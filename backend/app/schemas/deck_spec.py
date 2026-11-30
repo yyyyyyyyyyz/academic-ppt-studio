@@ -78,6 +78,8 @@ class LayoutId(str, Enum):
     funnel_screening_flow = "funnel_screening_flow"
     step_ladder_evolution = "step_ladder_evolution"
     swimlane_roadmap_grid = "swimlane_roadmap_grid"
+    fishbone_cause_matrix = "fishbone_cause_matrix"
+    concentric_target_layers = "concentric_target_layers"
     closing = "closing"
 
 
@@ -99,6 +101,8 @@ V5_LAYOUT_IDS = frozenset({
     LayoutId.funnel_screening_flow,
     LayoutId.step_ladder_evolution,
     LayoutId.swimlane_roadmap_grid,
+    LayoutId.fishbone_cause_matrix,
+    LayoutId.concentric_target_layers,
 })
 
 

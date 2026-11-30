@@ -310,6 +310,10 @@ class ArtDirectorAgent:
         if slide.table_data is not None:
             return LayoutId.data_dashboard_table
         txt = f"{slide.section_name} {slide.title} {slide.takeaway}".lower()
+        if any(k in txt for k in ("鱼骨", "归因", "因果", "溯源", "失活", "驱动因子")):
+            return LayoutId.fishbone_cause_matrix
+        if any(k in txt for k in ("同心", "洋葱", "内核", "多环", "层级模型")):
+            return LayoutId.concentric_target_layers
         if any(k in txt for k in ("漏斗", "筛选", "富集", "淘汰", "梯度筛")):
             return LayoutId.funnel_screening_flow
         if any(k in txt for k in ("阶梯", "演进", "跃迁", "递进", "升级", "trl")):
@@ -345,7 +349,9 @@ class ArtDirectorAgent:
 
         rotation = [
             LayoutId.bento_mosaic_grid,
+            LayoutId.fishbone_cause_matrix,
             LayoutId.funnel_screening_flow,
+            LayoutId.concentric_target_layers,
             LayoutId.bg_top_summary_3box,
             LayoutId.step_ladder_evolution,
             LayoutId.dual_compare_cards,
@@ -472,6 +478,9 @@ class ArtDirectorAgent:
                     {"badge": f"轨道 {i + 1:02d}", "badge_color": f"s{(i % 3) + 1}", "title": ins.heading, "body": ins.body}
                     for i, ins in enumerate(slide.insights[:3])
                 ]
+        elif slide.layout_id in (LayoutId.fishbone_cause_matrix, LayoutId.concentric_target_layers):
+            if not slide.left_cards:
+                slide.left_cards = [{"heading": ins.heading, "body": ins.body} for ins in slide.insights[:4]]
         elif slide.layout_id == LayoutId.vs_center_wing:
             if not slide.bottom_banner:
                 slide.bottom_banner = {"mode": "rose_quote", "text": slide.takeaway}

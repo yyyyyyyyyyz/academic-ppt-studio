@@ -21,7 +21,24 @@ from pptx.util import Inches, Pt
 
 from ..disciplines import get_discipline
 from ..figure_factory.palettes import ScientificPalette, blend_with_white, hex_to_rgb
-from ..schemas.deck_spec import DeckSpec, FigureBoxIn, InsightItem, LayoutId, SlideSpec
+from ..schemas.deck_spec import DeckSpec, FigureBoxIn, InsightItem, KpiItem, LayoutId, SlideSpec, TemplatePackId
+
+
+def _pack_canvas_hex(deck: DeckSpec) -> str:
+    pack = getattr(deck.meta, "template_pack_id", TemplatePackId.editorial_precision)
+    if pack == TemplatePackId.modular_defense:
+        return "#F3F6FB"
+    if pack == TemplatePackId.executive_minimal:
+        return "#FFFFFF"
+    return "#FAF9F6"
+
+
+def _apply_slide_canvas_bg(slide, hex_color: str) -> None:
+    if not hex_color or hex_color.upper() == "#FFFFFF":
+        return
+    fill = slide.background.fill
+    fill.solid()
+    fill.fore_color.rgb = _rgb(hex_color)
 from .xml_utils import (
     apply_soft_card_shadow,
     apply_zebra_table_borders,
@@ -82,10 +99,12 @@ def get_v5_figure_box(layout_id: LayoutId) -> FigureBoxIn:
         LayoutId.hub_spoke_radial: FigureBoxIn(left=1.50, top=2.48, width=2.68, height=2.64),
         LayoutId.dual_compare_cards: FigureBoxIn(left=7.35, top=2.12, width=5.34, height=2.78),
         LayoutId.tri_column_showcase: FigureBoxIn(left=0.56, top=3.62, width=7.90, height=2.36),
-        LayoutId.bento_mosaic_grid: FigureBoxIn(left=0.56, top=1.82, width=7.28, height=2.60),
-        LayoutId.funnel_screening_flow: FigureBoxIn(left=6.78, top=1.94, width=5.91, height=2.72),
-        LayoutId.step_ladder_evolution: FigureBoxIn(left=7.74, top=1.96, width=4.97, height=2.82),
-        LayoutId.swimlane_roadmap_grid: FigureBoxIn(left=8.60, top=1.96, width=4.13, height=2.82),
+        LayoutId.bento_mosaic_grid: FigureBoxIn(left=0.52, top=1.80, width=5.96, height=2.76),
+        LayoutId.funnel_screening_flow: FigureBoxIn(left=7.02, top=1.86, width=5.77, height=2.70),
+        LayoutId.step_ladder_evolution: FigureBoxIn(left=7.58, top=1.86, width=5.19, height=2.72),
+        LayoutId.swimlane_roadmap_grid: FigureBoxIn(left=8.88, top=1.86, width=3.91, height=2.74),
+        LayoutId.fishbone_cause_matrix: FigureBoxIn(left=8.86, top=1.86, width=3.93, height=2.74),
+        LayoutId.concentric_target_layers: FigureBoxIn(left=9.18, top=1.86, width=3.61, height=2.78),
     }
     return mapping.get(layout_id, FigureBoxIn(left=0.46, top=1.68, width=7.75, height=4.42))
 
@@ -322,50 +341,97 @@ def _add_faint_hex(slide, l_in: float, t_in: float, w_in: float, h_in: float, na
 # ---------------------------------------------------------------------------
 
 def build_v5_toc_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificPalette) -> None:
-    """Build split-panel 目录 slide modeled on reference PPTX Slide 3: left theme sidebar + offset layered tiles."""
+    """Build differentiated TOC slide across 3 template suites: split sidebar (editorial), 2x2 cards (modular), Swiss 2-col (executive)."""
+    _apply_slide_canvas_bg(slide, _pack_canvas_hex(deck))
     ea_f, lat_f = _fonts(deck)
     roles = pal.slide_roles()
     accents = roles["accents"]
+    tints = roles["tints"]
+    borders = roles["borders"]
+    pack = getattr(deck.meta, "template_pack_id", TemplatePackId.editorial_precision)
+
+    items = spec.toc_items or [f"{s.section_name}|Section {i+1:02d}" for i, s in enumerate(deck.slides) if s.section_name] or [
+        "研究背景与科学问题|Background & Rationale",
+        "总体方案与多维筛选|Methodology & Screening",
+        "核心实验与机理深化|Mechanism & Evidence",
+        "综合讨论与未来展望|Summary & Perspectives",
+    ]
+    items = items[:6]
+
+    if pack == TemplatePackId.modular_defense:
+        # Suite 2 (曜石 · 高密答辩版): Top hero banner + 5-color strip + 2x2 Floating Multi-Color Cards
+        add_rect(slide, 0.0, 0.0, 13.333, 1.50, fill_hex=roles["c1"], name="L2_toc_hero_top")
+        seg_w = 13.333 / 5.0
+        for si in range(5):
+            add_rect(slide, si * seg_w, 1.50, seg_w + 0.01, 0.08, fill_hex=accents[si], name=f"L2_toc_spec_{si}")
+        add_box_text(slide, 0.56, 0.24, 3.20, 0.34, "CONTENTS · 汇报目录", size_pt=14.0, bold=True, color_hex=blend_with_white(roles["c5"], 0.60), name="L3_toc_tag", ea_font=ea_f, latin_font=lat_f)
+        add_box_text(slide, 0.56, 0.62, 8.80, 0.64, deck.meta.deck_title, size_pt=24.0, bold=True, color_hex="#FFFFFF", name="L3_toc_hero_title", ea_font=ea_f, latin_font=lat_f)
+        add_box_text(slide, 9.45, 0.66, 3.32, 0.50, deck.meta.affiliation, size_pt=12.0, bold=True, color_hex="#E2E8F0", align=PP_ALIGN.RIGHT, name="L3_footer_right", ea_font=ea_f, latin_font=lat_f)
+
+        for idx, raw in enumerate(items[:4]):
+            col_i, row_i = idx % 2, idx // 2
+            cx = 0.56 + col_i * 6.26
+            cy = 1.94 + row_i * 2.48
+            card_c = accents[idx % 5]
+            cn, en = _split_bilingual(raw, idx)
+            cn_clean = re.sub(r"^\d{1,2}\s*", "", cn).strip() or cn
+            add_rounded_box(slide, cx, cy, 5.95, 2.22, fill_hex="#FFFFFF", border_hex=borders[idx % 5], border_pt=1.0, radius=0.06, shadow=True, name=f"L2_toc_card_{idx}")
+            add_rect(slide, cx + 0.04, cy + 0.04, 5.87, 0.09, fill_hex=card_c, name=f"L2_toc_bar_{idx}")
+            circ = slide.shapes.add_shape(MSO_SHAPE.OVAL, Inches(cx + 0.28), Inches(cy + 0.36), Inches(0.86), Inches(0.86))
+            circ.fill.solid()
+            circ.fill.fore_color.rgb = _rgb(card_c)
+            circ.line.fill.background()
+            circ.name = f"L2_toc_badge_{idx}"
+            add_box_text(slide, cx + 0.28, cy + 0.36, 0.86, 0.86, f"{idx + 1:02d}", size_pt=24.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, name=f"L3_toc_num_{idx}", ea_font=ea_f, latin_font=lat_f)
+            add_box_text(slide, cx + 1.32, cy + 0.36, 4.38, 0.52, cn_clean, size_pt=21.0, bold=True, color_hex=pal.ink, name=f"L3_toc_cn_{idx}", ea_font=ea_f, latin_font=lat_f)
+            if en:
+                add_box_text(slide, cx + 1.32, cy + 0.92, 4.38, 0.36, en, size_pt=11.5, color_hex="#64748B", name=f"L3_toc_sub_{idx}", ea_font=ea_f, latin_font=lat_f)
+            add_rounded_box(slide, cx + 4.44, cy + 1.54, 1.24, 0.36, fill_hex=tints[idx % 5], border_hex=borders[idx % 5], border_pt=0.75, radius=0.35, name=f"L2_toc_pg_{idx}")
+            add_box_text(slide, cx + 4.44, cy + 1.54, 1.24, 0.36, f"PART {idx + 1:02d}", size_pt=11.0, bold=True, color_hex=card_c, align=PP_ALIGN.CENTER, name=f"L3_toc_page_{idx}", ea_font=ea_f, latin_font=lat_f)
+        return
+
+    if pack == TemplatePackId.executive_minimal:
+        # Suite 3 (朱砂 · 战略看板版): Top 5-color spectrum band + Swiss 2-Column Editorial Index
+        seg_w = 13.333 / 5.0
+        for si in range(5):
+            add_rect(slide, si * seg_w, 0.0, seg_w + 0.01, 0.14, fill_hex=accents[si], name=f"L2_toc_spec_{si}")
+        add_box_text(slide, 0.58, 0.52, 3.60, 0.34, "RESEARCH AGENDA · 汇报总纲", size_pt=12.0, bold=True, color_hex=roles["c1"], name="L3_toc_tag", ea_font=ea_f, latin_font=lat_f)
+        add_box_text(slide, 0.58, 1.05, 3.60, 1.28, "目 录\nCONTENTS", size_pt=40.0, bold=True, color_hex=pal.ink, line_spacing=1.10, name="L3_toc_hero", ea_font=ea_f, latin_font=lat_f)
+        add_rect(slide, 0.58, 2.52, 1.20, 0.06, fill_hex=roles["alert"], name="L2_toc_accent_bar")
+        add_box_text(slide, 0.58, 2.86, 3.40, 1.40, deck.meta.deck_title, size_pt=15.0, bold=True, color_hex=pal.ink, anchor=MSO_ANCHOR.TOP, line_spacing=1.22, name="L3_footer_left", ea_font=ea_f, latin_font=lat_f)
+        add_box_text(slide, 0.58, 6.44, 3.40, 0.42, deck.meta.affiliation, size_pt=11.5, color_hex="#64748B", name="L3_footer_right", ea_font=ea_f, latin_font=lat_f)
+        add_line(slide, 4.36, 0.54, 4.36, 6.86, color_hex="#CBD5E1", width_pt=1.0)
+
+        for idx, raw in enumerate(items[:4]):
+            ry = 0.72 + idx * 1.56
+            rc = accents[idx % 5]
+            cn, en = _split_bilingual(raw, idx)
+            cn_clean = re.sub(r"^\d{1,2}\s*", "", cn).strip() or cn
+            add_box_text(slide, 4.74, ry + 0.08, 1.04, 0.90, f"{idx + 1:02d}", size_pt=32.0, bold=True, color_hex=rc, align=PP_ALIGN.CENTER, name=f"L3_toc_num_{idx}", ea_font=ea_f, latin_font=lat_f)
+            add_rect(slide, 5.88, ry + 0.22, 0.07, 0.64, fill_hex=rc, name=f"L2_toc_tick_{idx}")
+            add_box_text(slide, 6.14, ry + 0.10, 5.40, 0.48, cn_clean, size_pt=21.0, bold=True, color_hex=pal.ink, name=f"L3_toc_cn_{idx}", ea_font=ea_f, latin_font=lat_f)
+            if en:
+                add_box_text(slide, 6.14, ry + 0.60, 5.40, 0.28, en, size_pt=11.5, color_hex="#64748B", name=f"L3_toc_sub_{idx}", ea_font=ea_f, latin_font=lat_f)
+            add_box_text(slide, 11.72, ry + 0.26, 1.00, 0.36, f"P.{idx + 2:02d}", size_pt=12.0, bold=True, color_hex=rc, align=PP_ALIGN.RIGHT, name=f"L3_toc_page_{idx}", ea_font=ea_f, latin_font=lat_f)
+            add_line(slide, 4.74, ry + 1.24, 12.74, ry + 1.24, color_hex="#E2E8F0", width_pt=0.9)
+        return
+
+    # Suite 1 (青岚 · 顶刊典藏版): Classic Split-Panel Sidebar + 5-Color Offset Number Tiles
     sub_tint = blend_with_white(pal.s4, 0.56)
     rule_tint = blend_with_white(roles["c2"], 0.38)
-
-    # Left full-height theme vertical block (w=3.50") + subtle geometric hexagons
-    add_rect(slide, 0.0, 0.0, 3.50, 7.50, fill_hex=pal.s1, name="L2_toc_left_bg")
+    add_rect(slide, 0.0, 0.0, 3.50, 7.50, fill_hex=roles["c1"], name="L2_toc_left_bg")
     _add_faint_hex(slide, 0.12, 0.22, 1.38, 1.22, "L2_toc_hex_1")
     _add_faint_hex(slide, 1.02, 0.72, 0.86, 0.76, "L2_toc_hex_2")
     _add_faint_hex(slide, 1.98, 5.84, 1.42, 1.24, "L2_toc_hex_3")
-
     add_box_text(slide, 0.34, 0.36, 2.82, 0.30, "LITERATURE SEMINAR", size_pt=10.5, bold=True, color_hex=sub_tint, align=PP_ALIGN.LEFT, name="L3_toc_tag", ea_font=ea_f, latin_font=lat_f)
-
-    # Stacked giant "目\n录" + 90-degree clockwise vertical "CONTENTS" side-by-side
-    add_box_text(
-        slide, 0.58, 1.88, 1.10, 2.95,
-        "目\n录", size_pt=72.0, bold=True, color_hex="#FFFFFF",
-        align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, line_spacing=1.02,
-        name="L3_toc_hero", ea_font=ea_f, latin_font=lat_f,
-    )
-    tb_en = add_box_text(
-        slide, 1.78, 3.12, 1.60, 0.44,
-        "CONTENTS", size_pt=16.5, bold=True, color_hex=sub_tint,
-        align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, line_spacing=1.0,
-        name="L3_toc_en_hero", ea_font=ea_f, latin_font=lat_f,
-    )
+    add_box_text(slide, 0.58, 1.88, 1.10, 2.95, "目\n录", size_pt=72.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, line_spacing=1.02, name="L3_toc_hero", ea_font=ea_f, latin_font=lat_f)
+    tb_en = add_box_text(slide, 1.78, 3.12, 1.60, 0.44, "CONTENTS", size_pt=16.5, bold=True, color_hex=sub_tint, align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, line_spacing=1.0, name="L3_toc_en_hero", ea_font=ea_f, latin_font=lat_f)
     tb_en.rotation = 90.0
-
-    # Wrapped deck title + subtitle at bottom-left
     add_box_text(slide, 0.34, 6.02, 2.86, 0.68, deck.meta.deck_title, size_pt=11.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.BOTTOM, line_spacing=1.15, name="L3_footer_left", ea_font=ea_f, latin_font=lat_f)
     if deck.meta.deck_subtitle:
         add_box_text(slide, 0.34, 6.76, 2.86, 0.38, deck.meta.deck_subtitle, size_pt=9.5, bold=False, color_hex=sub_tint, align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.TOP, line_spacing=1.1, name="L3_footer_sub", ea_font=ea_f, latin_font=lat_f)
-
-    # Top-right affiliation micro-header
     add_box_text(slide, 8.60, 0.30, 4.30, 0.32, deck.meta.affiliation, size_pt=11.5, bold=True, color_hex=roles["c1"], align=PP_ALIGN.RIGHT, name="L3_footer_right", ea_font=ea_f, latin_font=lat_f)
 
-    items = spec.toc_items or [f"{s.section_name}|Section {i+1:02d}" for i, s in enumerate(deck.slides) if s.section_name] or [
-        "弹头与构效演进|SAR & Warhead Evolution",
-        "三维构象与机理|3D Conformation & Binding",
-        "药代与临床转化|Oral PK & Translation",
-    ]
-    items = items[:6]
     n = len(items)
     tile_s = 0.78 if n <= 4 else 0.72
     step_y = 1.32 if n <= 3 else (1.16 if n == 4 else (1.04 if n == 5 else 0.94))
@@ -378,13 +444,9 @@ def build_v5_toc_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificPa
         cn_clean = re.sub(r"^\d{1,2}\s*", "", cn).strip() or cn
         tile_c = accents[idx % len(accents)]
         shadow_tile = blend_with_white(tile_c, 0.76)
-
-        # Offset double-layer rounded number tile cycling across multi-color palette accents
         add_rounded_box(slide, 4.74, ry + 0.06, tile_s, tile_s, fill_hex=shadow_tile, border_hex=None, radius=0.18, name=f"L2_toc_tile_bg_{idx}")
         add_rounded_box(slide, 4.66, ry, tile_s, tile_s, fill_hex=tile_c, border_hex=None, radius=0.18, name=f"L2_toc_num_{idx}")
         add_box_text(slide, 4.66, ry, tile_s, tile_s, f"{idx+1:02d}", size_pt=24.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, name=f"L3_toc_num_{idx}", ea_font=ea_f, latin_font=lat_f)
-
-        # Clean unboxed section title + bilingual subtitle + right page ref + crisp underline
         add_box_text(slide, 5.74, ry + 0.04, 5.80, 0.42, cn_clean, size_pt=22.0, bold=True, color_hex=pal.ink, anchor=MSO_ANCHOR.MIDDLE, name=f"L3_toc_cn_{idx}", ea_font=ea_f, latin_font=lat_f)
         if en:
             add_box_text(slide, 5.74, ry + 0.46, 5.60, 0.24, en, size_pt=11.5, bold=False, color_hex="#64748B", name=f"L3_toc_sub_{idx}", ea_font=ea_f, latin_font=lat_f)
@@ -409,18 +471,55 @@ def add_v5_header(
     disc_mono = disc.monogram
     variant = spec.header_variant or "nav_tabs"
 
+    roles = pal.slide_roles()
+    accents = roles["accents"]
+
     if variant == "editorial":
-        add_rect(slide, 0.42, 0.20, 1.35, 0.05, fill_hex=pal.s1, name="L2_editorial_rule")
-        add_box_text(slide, 0.42, 0.28, 11.20, 0.46, spec.title, size_pt=20.5, bold=True, color_hex=pal.ink, line_spacing=1.08, name="L3_title", ea_font=ea_f, latin_font=lat_f)
-        add_box_text(slide, 11.75, 0.34, 1.16, 0.32, f"{spec.slide_no:02d} / {total_slides:02d}", size_pt=12.0, bold=True, color_hex=pal.s1, align=PP_ALIGN.RIGHT, name="L3_page_num", ea_font=ea_f, latin_font=lat_f)
+        for si in range(5):
+            add_rect(slide, 0.42 + si * 0.28, 0.16, 0.24, 0.06, fill_hex=accents[si], name=f"L2_editorial_rule_{si}")
+        add_box_text(slide, 0.42, 0.26, 10.90, 0.46, spec.title, size_pt=20.5, bold=True, color_hex=pal.ink, line_spacing=1.08, name="L3_title", ea_font=ea_f, latin_font=lat_f)
+        add_rounded_box(slide, 11.68, 0.30, 1.25, 0.34, fill_hex=roles["tints"][0], border_hex=roles["borders"][0], border_pt=0.75, radius=0.40, name="L2_page_badge")
+        add_box_text(slide, 11.68, 0.30, 1.25, 0.34, f"{spec.slide_no:02d} / {total_slides:02d}", size_pt=11.5, bold=True, color_hex=roles["c1"], align=PP_ALIGN.CENTER, name="L3_page_num", ea_font=ea_f, latin_font=lat_f)
+        add_rect(slide, 0.42, 0.84, 0.07, 0.30, fill_hex=roles["alert"], name="L2_editorial_tick")
         add_box_text(
-            slide, 0.42, 0.78, 12.48, 0.42,
+            slide, 0.58, 0.78, 12.32, 0.42,
             spec.takeaway, size_pt=14.0, bold=False, color_hex=pal.muted,
-            highlight_phrase=spec.takeaway_highlight, highlight_color_hex=pal.s1,
+            highlight_phrase=spec.takeaway_highlight, highlight_color_hex=roles["alert"],
             line_spacing=1.12, name="L3_takeaway", ea_font=ea_f, latin_font=lat_f,
         )
-        add_line(slide, 0.42, 1.26, 12.91, 1.26, color_hex=pal.line, width_pt=0.85)
+        add_line(slide, 0.42, 1.26, 12.91, 1.26, color_hex="#CBD5E1", width_pt=0.85)
         return 1.38
+
+    if variant == "solid_bar":
+        # 曜石 · 高密答辩版: Full-width solid ribbon + 5-color progress strip + Row 2 alert-accented takeaway
+        add_rect(slide, 0.0, 0.0, 13.333, 0.66, fill_hex=roles["c1"], name="L2_solid_hdr_bg")
+        seg_w = 13.333 / 5.0
+        for si in range(5):
+            add_rect(slide, si * seg_w, 0.66, seg_w + 0.01, 0.06, fill_hex=accents[si], name=f"L2_solid_hdr_spec_{si}")
+        add_rounded_box(slide, 0.40, 0.14, 0.90, 0.38, fill_hex="#FFFFFF", border_hex=None, radius=0.35, name="L2_solid_crest")
+        add_box_text(slide, 0.40, 0.14, 0.90, 0.38, disc_mono, size_pt=11.5, bold=True, color_hex=roles["c1"], align=PP_ALIGN.CENTER, name="L3_nav_crest", ea_font=ea_f, latin_font=lat_f)
+        sec_heading = _clean_section_heading(spec)
+        add_box_text(slide, 1.46, 0.10, 8.60, 0.46, sec_heading, size_pt=18.5, bold=True, color_hex="#FFFFFF", name="L3_title", ea_font=ea_f, latin_font=lat_f)
+        for di in range(5):
+            dot = slide.shapes.add_shape(MSO_SHAPE.OVAL, Inches(10.30 + di * 0.28), Inches(0.24), Inches(0.18), Inches(0.18))
+            dot.fill.solid()
+            dot.fill.fore_color.rgb = _rgb(accents[di])
+            dot.line.color.rgb = _rgb("#FFFFFF")
+            dot.line.width = Pt(1.0)
+            dot.name = f"L2_solid_dot_{di}"
+        add_rounded_box(slide, 11.78, 0.16, 1.15, 0.34, fill_hex=roles["alert"], border_hex=None, radius=0.35, name="L2_solid_pg_pill")
+        add_box_text(slide, 11.78, 0.16, 1.15, 0.34, f"P.{spec.slide_no:02d}/{total_slides:02d}", size_pt=11.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, name="L3_page_num", ea_font=ea_f, latin_font=lat_f)
+
+        add_rounded_box(slide, 0.40, 0.84, 12.53, 0.44, fill_hex="#FFFFFF", border_hex=roles["borders"][1], border_pt=0.85, radius=0.14, shadow=True, name="L2_takeaway_box")
+        add_rounded_box(slide, 0.48, 0.91, 1.24, 0.30, fill_hex=roles["c2"], border_hex=None, radius=0.22, name="L2_takeaway_badge")
+        add_box_text(slide, 0.48, 0.91, 1.24, 0.30, spec.takeaway_badge or "核心要点", size_pt=13.5, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, name="L3_nav_tab_0", ea_font=ea_f, latin_font=lat_f)
+        add_box_text(
+            slide, 1.84, 0.85, 10.96, 0.42,
+            spec.takeaway, size_pt=14.0, bold=False, color_hex=pal.ink,
+            highlight_phrase=spec.takeaway_highlight, highlight_color_hex=roles["alert"],
+            align=PP_ALIGN.LEFT, line_spacing=1.08, name="L3_takeaway", ea_font=ea_f, latin_font=lat_f,
+        )
+        return 1.42
 
     # Full-width deep-navy top bar + subtle bottom hairline BEFORE trapezoid cutout
     add_rect(slide, 0.0, 0.0, 13.333, 0.70, fill_hex=pal.s1, name="L2_nav_bg")
@@ -1355,207 +1454,433 @@ def _build_tri_column_showcase(slide, spec: SlideSpec, deck: DeckSpec, pal: Scie
 
 
 def _build_bento_mosaic_grid(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificPalette, figure_renderer: Callable) -> None:
+    """6-zone Bento panorama: Hero Fig (L) + 3-KPI Strip & 2x2 Micro-Cards (R) + 4-Stage Ribbon (B)."""
     ea_f, lat_f = _fonts(deck)
     roles = pal.slide_roles()
-    c1, c2, c3, c4, alert_c = roles["c1"], roles["c2"], roles["c3"], roles["c4"], roles["alert"]
-    tints, borders = roles["tints"], roles["borders"]
+    c1, c2, c3, c4, c5, alert_c = roles["c1"], roles["c2"], roles["c3"], roles["c4"], roles["c5"], roles["alert"]
+    accents, tints, borders = roles["accents"], roles["tints"], roles["borders"]
 
-    # Top-left hero Bento figure card
-    add_rounded_box(slide, 0.40, 1.50, 7.60, 3.04, fill_hex="#FFFFFF", border_hex=c1, border_pt=1.0, dashed=True, radius=0.06, shadow=True)
-    add_chamfered_header_tab(slide, 2.40, 1.35, 3.60, 0.30, "核心实验与图谱总览", fill_hex=c1, ea_font=ea_f, latin_font=lat_f)
+    # Zone 1 (Top-Left): Hero Bento Figure Card
+    add_rounded_box(slide, 0.40, 1.50, 6.20, 3.16, fill_hex="#FFFFFF", border_hex=c1, border_pt=1.0, dashed=True, radius=0.06, shadow=True)
+    add_chamfered_header_tab(slide, 1.70, 1.35, 3.60, 0.30, "核心实验与图谱总览", fill_hex=c1, ea_font=ea_f, latin_font=lat_f)
     if spec.figure_spec:
         figure_renderer(slide, spec.figure_spec, pal, override_box=get_v5_figure_box(LayoutId.bento_mosaic_grid), ea_font=ea_f, latin_font=lat_f)
 
-    # Top-right 2 stacked KPI Bento tiles (c2 & c3)
-    kpis = spec.kpis[:2] or [
-        KpiItem(value=spec.insights[0].highlight or "关键聚焦", label=spec.insights[0].heading[:12] if spec.insights else "核心发现", color_token="s1"),
-        KpiItem(value=spec.insights[-1].highlight or "定量互证", label=spec.insights[-1].heading[:12] if spec.insights else "性能跃升", color_token="s2"),
+    # Zone 2 (Top-Right): 3-KPI Horizontal Metric Strip with progress tracks (c1, c2, alert)
+    kpis = list(spec.kpis[:3])
+    kpi_fallbacks = [
+        KpiItem(value="94.2%", label="选择性增益", color_token="s1"),
+        KpiItem(value="3.8x", label="催化转化率", color_token="s2"),
+        KpiItem(value="p<0.01", label="统计显著性", color_token="alert"),
     ]
-    for idx, kp in enumerate(kpis[:2]):
-        ky = 1.50 + idx * 1.60
-        k_col = c2 if idx == 0 else c3
-        add_rounded_box(slide, 8.18, ky, 4.75, 1.44, fill_hex=tints[1 if idx == 0 else 2], border_hex=borders[1 if idx == 0 else 2], border_pt=0.85, radius=0.07, shadow=True)
-        add_rect(slide, 8.26, ky + 0.14, 0.08, 1.16, fill_hex=k_col)
-        add_box_text(slide, 8.48, ky + 0.16, 4.26, 0.56, str(kp.value)[:16], size_pt=22.0, bold=True, color_hex=k_col, ea_font=ea_f, latin_font=lat_f)
-        add_box_text(slide, 8.48, ky + 0.78, 4.26, 0.48, str(kp.label)[:20], size_pt=14.5, bold=True, color_hex=pal.ink, ea_font=ea_f, latin_font=lat_f)
+    while len(kpis) < 3:
+        kpis.append(kpi_fallbacks[len(kpis)])
+    kpi_cols = [c1, c2, c4]
+    kpi_tints = [tints[0], tints[1], tints[3]]
+    kpi_fills = [0.88, 0.74, 0.94]
+    for idx, kp in enumerate(kpis[:3]):
+        kx = 6.78 + idx * 2.10
+        kc = kpi_cols[idx]
+        add_rounded_box(slide, kx, 1.50, 1.95, 1.08, fill_hex="#FFFFFF", border_hex=borders[[0, 1, 3][idx]], border_pt=0.8, radius=0.07, shadow=True)
+        add_rect(slide, kx + 0.04, 1.52, 1.87, 0.06, fill_hex=kc)
+        add_box_text(slide, kx + 0.10, 1.60, 1.75, 0.42, str(kp.value)[:10], size_pt=18.0, bold=True, color_hex=kc, align=PP_ALIGN.CENTER, ea_font=ea_f, latin_font=lat_f)
+        add_box_text(slide, kx + 0.10, 2.02, 1.75, 0.30, str(kp.label)[:10], size_pt=14.0, color_hex=pal.ink, align=PP_ALIGN.CENTER, ea_font=ea_f, latin_font=lat_f)
+        add_rounded_box(slide, kx + 0.18, 2.38, 1.59, 0.08, fill_hex=kpi_tints[idx], border_hex=None, radius=0.4)
+        add_rounded_box(slide, kx + 0.18, 2.38, 1.59 * kpi_fills[idx], 0.08, fill_hex=kc, border_hex=None, radius=0.4)
 
-    # Bottom 3 Bento insight modules (c1, c4, alert)
-    mod_colors = [c1, c4, alert_c]
-    mod_tints = [tints[0], tints[3], roles["alert_tint"]]
-    bento_items = list(spec.insights[:3]) or [InsightItem(index="01", heading="科学发现", body=spec.takeaway)]
-    defaults = [
-        InsightItem(index="01", heading="机制锚点", body="揭示核心调控位点与构效作用路径。"),
-        InsightItem(index="02", heading="多维表征", body="通过定量指标与交叉对照相互印证。"),
-        InsightItem(index="03", heading="转化优势", body="兼顾高选择性与稳定可重复的工艺表现。"),
+    # Zone 3 (Mid-Right): 2x2 Nested Color-Coded Micro-Cards (c1, c2, c3, c4)
+    ins_list = list(spec.insights[:4])
+    ins_defaults = [
+        InsightItem(index="01", heading="科学痛点", body="突破单维瓶颈约束"),
+        InsightItem(index="02", heading="结构设计", body="模块化官能团协同"),
+        InsightItem(index="03", heading="定量表征", body="高分辨数据互证机理"),
+        InsightItem(index="04", heading="工程转化", body="具备放大量产可行性"),
     ]
-    while len(bento_items) < 3:
-        bento_items.append(defaults[len(bento_items)])
+    while len(ins_list) < 4:
+        ins_list.append(ins_defaults[len(ins_list)])
+    for idx, ins in enumerate(ins_list[:4]):
+        cx = 6.78 + (idx % 2) * 3.15
+        cy = 2.72 + (idx // 2) * 1.04
+        mc = accents[idx % 4]
+        add_rounded_box(slide, cx, cy, 3.00, 0.92, fill_hex="#FFFFFF", border_hex=borders[idx % 4], border_pt=0.8, radius=0.07, shadow=True)
+        dot = slide.shapes.add_shape(MSO_SHAPE.OVAL, Inches(cx + 0.12), Inches(cy + 0.12), Inches(0.32), Inches(0.32))
+        dot.fill.solid()
+        dot.fill.fore_color.rgb = _rgb(mc)
+        dot.line.fill.background()
+        add_box_text(slide, cx + 0.12, cy + 0.12, 0.32, 0.32, f"0{idx + 1}", size_pt=14.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, ea_font=ea_f, latin_font=lat_f)
+        add_box_text(slide, cx + 0.50, cy + 0.10, 2.38, 0.34, ins.heading[:11], size_pt=14.5, bold=True, color_hex=mc, ea_font=ea_f, latin_font=lat_f)
+        add_box_text(slide, cx + 0.12, cy + 0.50, 2.76, 0.34, ins.body[:14], size_pt=14.0, color_hex=pal.ink, ea_font=ea_f, latin_font=lat_f)
 
-    for idx, ins in enumerate(bento_items[:3]):
-        bx = 0.40 + idx * 4.24
-        col = mod_colors[idx]
-        add_rounded_box(slide, bx, 4.72, 4.05, 1.38, fill_hex="#FFFFFF", border_hex="#D6E0EC", border_pt=0.75, radius=0.06, shadow=True)
-        add_rect(slide, bx + 0.02, 4.74, 4.01, 0.07, fill_hex=col)
-        add_rounded_box(slide, bx + 0.14, 4.90, 0.42, 0.28, fill_hex=mod_tints[idx], border_hex=col, border_pt=0.75, radius=0.20)
-        add_box_text(slide, bx + 0.14, 4.90, 0.42, 0.28, f"0{idx + 1}", size_pt=14.0, bold=True, color_hex=col, align=PP_ALIGN.CENTER, ea_font=ea_f, latin_font=lat_f)
-        add_box_text(slide, bx + 0.64, 4.86, 3.28, 0.36, ins.heading[:14], size_pt=14.5, bold=True, color_hex=col, ea_font=ea_f, latin_font=lat_f)
-        add_box_text(slide, bx + 0.14, 5.26, 3.76, 0.78, ins.body[:42], size_pt=14.0, color_hex=pal.ink, line_spacing=1.08, anchor=MSO_ANCHOR.TOP, ea_font=ea_f, latin_font=lat_f)
+    # Zone 4 (Bottom Full-Width): 4-Stage Horizontal Process Ribbon (c1, c2, c3, c5)
+    add_rounded_box(slide, 0.40, 4.80, 12.53, 1.30, fill_hex="#FFFFFF", border_hex="#D6E0EC", border_pt=0.8, radius=0.06, shadow=True)
+    stage_cols = [c1, c2, c3, c5]
+    stage_tints = [tints[0], tints[1], tints[2], tints[4]]
+    stage_tags = ["阶段 01", "阶段 02", "阶段 03", "阶段 04"]
+    for idx in range(4):
+        sx = 0.56 + idx * 3.10
+        sc = stage_cols[idx]
+        item = ins_list[idx]
+        add_rounded_box(slide, sx, 4.92, 2.90, 1.06, fill_hex=stage_tints[idx], border_hex=borders[idx if idx < 3 else 4], border_pt=0.8, radius=0.07)
+        add_rounded_box(slide, sx + 0.10, 5.00, 0.96, 0.30, fill_hex=sc, border_hex=None, radius=0.28)
+        add_box_text(slide, sx + 0.10, 5.00, 0.96, 0.30, stage_tags[idx], size_pt=14.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, ea_font=ea_f, latin_font=lat_f)
+        add_box_text(slide, sx + 1.12, 4.98, 1.70, 0.34, item.heading[:8], size_pt=14.5, bold=True, color_hex=sc, ea_font=ea_f, latin_font=lat_f)
+        add_box_text(slide, sx + 0.10, 5.42, 2.70, 0.44, (item.highlight or item.body)[:13], size_pt=14.0, color_hex=pal.ink, ea_font=ea_f, latin_font=lat_f)
+        if idx < 3:
+            ch = slide.shapes.add_shape(MSO_SHAPE.CHEVRON, Inches(sx + 2.93), Inches(5.32), Inches(0.14), Inches(0.24))
+            ch.fill.solid()
+            ch.fill.fore_color.rgb = _rgb(stage_cols[idx + 1])
+            ch.line.fill.background()
 
 
 def _build_funnel_screening_flow(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificPalette, figure_renderer: Callable) -> None:
+    """4-Tier Funnel + Left Stage Badges + Right Retention Matrix + 3-Col Metric Bench."""
     ea_f, lat_f = _fonts(deck)
     roles = pal.slide_roles()
-    c1, c2, c3, c4, alert_c = roles["c1"], roles["c2"], roles["c3"], roles["c4"], roles["alert"]
-    tints = roles["tints"]
+    c1, c2, c3, c4, c5, alert_c = roles["c1"], roles["c2"], roles["c3"], roles["c4"], roles["c5"], roles["alert"]
+    tints, borders = roles["tints"], roles["borders"]
 
-    # Left Funnel Panel
-    add_rounded_box(slide, 0.40, 1.50, 5.96, 4.62, fill_hex="#FFFFFF", border_hex=roles["borders"][0], border_pt=0.85, radius=0.06, shadow=True)
-    add_rounded_box(slide, 0.40, 1.50, 5.96, 0.42, fill_hex=c1, border_hex=None, radius=0.06)
-    add_box_text(slide, 0.54, 1.52, 5.68, 0.38, "多层级递进筛选与收敛", size_pt=14.5, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, ea_font=ea_f, latin_font=lat_f)
+    add_rounded_box(slide, 0.40, 1.50, 6.32, 4.62, fill_hex="#FFFFFF", border_hex=borders[0], border_pt=0.85, radius=0.06, shadow=True)
+    add_rounded_box(slide, 0.40, 1.50, 6.32, 0.42, fill_hex=c1, border_hex=None, radius=0.06)
+    add_box_text(slide, 0.54, 1.52, 6.04, 0.38, "四级递进筛选漏斗与留存转化矩阵", size_pt=14.5, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, ea_font=ea_f, latin_font=lat_f)
 
     funnel_items = [{"heading": i.heading, "body": i.body} for i in spec.insights[:4]]
     defaults = [
-        {"heading": "01 初始筛选", "body": "全域库筛查与高通量初评"},
-        {"heading": "02 约束过滤", "body": "成药性/质量控制条件收紧"},
-        {"heading": "03 机制聚焦", "body": "关键构效或亚组特性验证"},
-        {"heading": "04 最优锁定", "body": "高选择性先导核心确立"},
+        {"heading": "全域初筛", "body": "高通量库初评"},
+        {"heading": "成药过滤", "body": "ADME 阈值约束"},
+        {"heading": "机制聚焦", "body": "靶点结合与构效"},
+        {"heading": "先导锁定", "body": "最优活性体确证"},
     ]
     while len(funnel_items) < 4:
         funnel_items.append(defaults[len(funnel_items)])
 
-    tier_cols = [c1, c2, c3, alert_c]
-    widths = [5.68, 5.26, 4.84, 4.42]
+    tier_cols = [c1, c2, c3, c4]
+    tier_tints = [tints[0], tints[1], tints[2], tints[3]]
+    widths = [3.62, 3.24, 2.86, 2.48]
+    retentions = ["100%", "38.0%", "9.2%", "1.5%"]
+    x_mid = 3.44
     for idx in range(4):
-        fw = widths[idx]
-        fx = 3.38 - fw * 0.5
         fy = 2.08 + idx * 0.98
         fcol = tier_cols[idx]
+        fw = widths[idx]
+        fx = x_mid - fw * 0.5
         item = funnel_items[idx]
+
+        # Left Stage Badge
+        add_rounded_box(slide, 0.52, fy + 0.14, 0.84, 0.54, fill_hex=fcol, border_hex=None, radius=0.24)
+        add_box_text(slide, 0.52, fy + 0.14, 0.84, 0.54, f"S{idx + 1}", size_pt=15.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, ea_font=ea_f, latin_font=lat_f)
+        add_line(slide, 1.38, fy + 0.41, fx, fy + 0.41, color_hex=fcol, width_pt=1.0, dashed=True)
+
+        # Center Tapering Funnel Bar
         add_rounded_box(slide, fx, fy, fw, 0.80, fill_hex=fcol, border_hex=None, radius=0.14, shadow=True)
-        add_box_text(slide, fx + 0.14, fy + 0.06, fw - 0.28, 0.34, str(item["heading"])[:16], size_pt=14.5, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, ea_font=ea_f, latin_font=lat_f)
-        add_box_text(slide, fx + 0.14, fy + 0.40, fw - 0.28, 0.34, str(item["body"])[:18], size_pt=14.0, color_hex="#F8FAFC", align=PP_ALIGN.CENTER, ea_font=ea_f, latin_font=lat_f)
+        add_box_text(slide, fx + 0.10, fy + 0.06, fw - 0.20, 0.34, str(item["heading"])[:10], size_pt=14.5, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, ea_font=ea_f, latin_font=lat_f)
+        add_box_text(slide, fx + 0.10, fy + 0.40, fw - 0.20, 0.34, str(item["body"])[:12], size_pt=14.0, color_hex="#F8FAFC", align=PP_ALIGN.CENTER, ea_font=ea_f, latin_font=lat_f)
+
+        # Right Retention Pill
+        add_line(slide, fx + fw, fy + 0.41, 5.46, fy + 0.41, color_hex=fcol, width_pt=1.0, dashed=True)
+        add_rounded_box(slide, 5.48, fy + 0.14, 1.12, 0.54, fill_hex=tier_tints[idx], border_hex=fcol, border_pt=0.9, radius=0.22)
+        add_box_text(slide, 5.48, fy + 0.14, 1.12, 0.54, retentions[idx], size_pt=14.0, bold=True, color_hex=fcol, align=PP_ALIGN.CENTER, ea_font=ea_f, latin_font=lat_f)
+
         if idx < 3:
-            dn = slide.shapes.add_shape(MSO_SHAPE.ISOSCELES_TRIANGLE, Inches(3.26), Inches(fy + 0.83), Inches(0.24), Inches(0.11))
+            dn = slide.shapes.add_shape(MSO_SHAPE.ISOSCELES_TRIANGLE, Inches(x_mid - 0.12), Inches(fy + 0.83), Inches(0.24), Inches(0.11))
             dn.rotation = 180
             dn.fill.solid()
             dn.fill.fore_color.rgb = _rgb(tier_cols[idx + 1])
             dn.line.fill.background()
 
-    # Right Verification Figure + Dual Retention Summary Cards
-    add_rounded_box(slide, 6.54, 1.50, 6.39, 4.62, fill_hex="#FFFFFF", border_hex="#D6E0EC", border_pt=0.85, radius=0.06, shadow=True)
-    add_rounded_box(slide, 6.68, 1.84, 6.11, 2.92, fill_hex="#FFFFFF", border_hex=c2, border_pt=1.0, dashed=True, radius=0.05)
-    add_chamfered_header_tab(slide, 8.33, 1.35, 2.80, 0.30, "筛选验证图谱", fill_hex=c2, ea_font=ea_f, latin_font=lat_f)
+    # Right Verification Figure + 3-Col Criterion Metric Bench (c2, c4, c5)
+    add_rounded_box(slide, 6.88, 1.50, 6.05, 4.62, fill_hex="#FFFFFF", border_hex="#D6E0EC", border_pt=0.85, radius=0.06, shadow=True)
+    add_rounded_box(slide, 6.98, 1.78, 5.85, 2.88, fill_hex="#FFFFFF", border_hex=c2, border_pt=1.0, dashed=True, radius=0.05)
+    add_chamfered_header_tab(slide, 8.50, 1.35, 2.80, 0.30, "筛选验证图谱", fill_hex=c2, ea_font=ea_f, latin_font=lat_f)
     if spec.figure_spec:
         figure_renderer(slide, spec.figure_spec, pal, override_box=get_v5_figure_box(LayoutId.funnel_screening_flow), ea_font=ea_f, latin_font=lat_f)
 
-    r_pills = [
-        {"title": spec.kpis[0].value if spec.kpis else "收敛锁定", "body": spec.kpis[0].label if spec.kpis else "高效精选"},
-        {"title": spec.kpis[1].value if len(spec.kpis) > 1 else "最优验证", "body": spec.kpis[1].label if len(spec.kpis) > 1 else "稳健可控"},
-    ]
-    pill_specs = [(6.68, 2.96, c1, tints[0]), (9.82, 2.97, c4, tints[3])]
-    for idx, (px, pw, pcol, ptint) in enumerate(pill_specs):
-        add_rounded_box(slide, px, 4.92, pw, 1.04, fill_hex=ptint, border_hex="#D6E0EC", border_pt=0.75, radius=0.06)
-        add_rect(slide, px + 0.06, 5.02, 0.06, 0.84, fill_hex=pcol)
-        add_box_text(slide, px + 0.18, 4.98, pw - 0.28, 0.42, str(r_pills[idx]["title"])[:14], size_pt=16.5, bold=True, color_hex=pcol, ea_font=ea_f, latin_font=lat_f)
-        add_box_text(slide, px + 0.18, 5.42, pw - 0.28, 0.44, str(r_pills[idx]["body"])[:18], size_pt=14.0, color_hex=pal.ink, ea_font=ea_f, latin_font=lat_f)
+    r_cols = [c2, c4, c5]
+    r_tints = [tints[1], tints[3], tints[4]]
+    r_metrics = list(spec.kpis[:3])
+    while len(r_metrics) < 3:
+        r_metrics.append(KpiItem(value=["1000+", "94.2%", "3.8x"][len(r_metrics)], label=["初筛通量", "富集纯度", "活性提升"][len(r_metrics)], color_token="s2"))
+    for idx, km in enumerate(r_metrics[:3]):
+        px = 7.00 + idx * 1.98
+        pc = r_cols[idx]
+        add_rounded_box(slide, px, 4.84, 1.86, 1.14, fill_hex=r_tints[idx], border_hex=borders[[1, 3, 4][idx]], border_pt=0.8, radius=0.06)
+        add_rect(slide, px + 0.04, 4.86, 1.78, 0.06, fill_hex=pc)
+        add_box_text(slide, px + 0.08, 4.98, 1.70, 0.44, str(km.value)[:10], size_pt=17.0, bold=True, color_hex=pc, align=PP_ALIGN.CENTER, ea_font=ea_f, latin_font=lat_f)
+        add_box_text(slide, px + 0.08, 5.46, 1.70, 0.42, str(km.label)[:10], size_pt=14.0, color_hex=pal.ink, align=PP_ALIGN.CENTER, ea_font=ea_f, latin_font=lat_f)
 
 
 def _build_step_ladder_evolution(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificPalette, figure_renderer: Callable) -> None:
+    """4 Ascending Podium Columns + Floating Milestone Cards + Trend Vector + Dual Baseline Compare."""
     ea_f, lat_f = _fonts(deck)
     roles = pal.slide_roles()
-    accents, tints, borders = roles["accents"], roles["tints"], roles["borders"]
-    alert_c = roles["alert"]
+    c1, c2, c3, c4, c5, alert_c = roles["c1"], roles["c2"], roles["c3"], roles["c4"], roles["c5"], roles["alert"]
+    tints, borders = roles["tints"], roles["borders"]
+
+    add_rounded_box(slide, 0.40, 1.50, 6.86, 4.62, fill_hex="#FFFFFF", border_hex="#D6E0EC", border_pt=0.85, radius=0.06, shadow=True)
+    # Subtle horizontal grid rules & base line
+    for gy in (2.56, 3.64, 4.72):
+        add_line(slide, 0.60, gy, 7.06, gy, color_hex="#E2E8F0", width_pt=0.65, dashed=True)
+    add_line(slide, 0.58, 5.82, 7.08, 5.82, color_hex=c1, width_pt=1.5)
+
+    # Top-left delta highlight pill
+    add_rounded_box(slide, 0.60, 1.66, 2.52, 0.44, fill_hex=roles["alert_tint"], border_hex=roles["alert_border"], border_pt=0.85, radius=0.20)
+    add_rect(slide, 0.68, 1.74, 0.06, 0.28, fill_hex=alert_c)
+    add_box_text(slide, 0.80, 1.66, 2.26, 0.44, "+240% 关键性能跃迁", size_pt=14.0, bold=True, color_hex=alert_c, ea_font=ea_f, latin_font=lat_f)
 
     step_items = [{"heading": i.heading, "body": i.body} for i in spec.insights[:4]]
     defaults = [
-        {"heading": "基准基线确立", "body": "构建基础对比参照体系"},
-        {"heading": "核心机制改进", "body": "引入关键创新组件或策略"},
-        {"heading": "协同优化跃升", "body": "多维性能指标获得明显突破"},
-        {"heading": "最终成果验证", "body": "达成最优稳定输出与推广价值"},
+        {"heading": "基线确立", "body": "构建基础对比参照"},
+        {"heading": "机制改进", "body": "引入核心调控组分"},
+        {"heading": "协同跃升", "body": "关键参数大幅突破"},
+        {"heading": "终极验证", "body": "稳态高效输出闭环"},
     ]
     while len(step_items) < 4:
         step_items.append(defaults[len(step_items)])
 
-    # 4 Ascending Staggered Staircase Cards (c1 -> c2 -> c3 -> c4)
+    pillar_cols = [c1, c2, c3, c4]
+    pillar_hs = [1.14, 1.76, 2.40, 3.04]
+    pillar_tags = ["1.0x", "1.6x", "2.5x", "3.4x"]
     for idx in range(4):
-        cx = 0.40 + idx * 0.62
-        cy = 5.02 - idx * 1.12
-        col = accents[idx % 5]
-        add_rounded_box(slide, cx, cy, 5.04, 1.00, fill_hex="#FFFFFF", border_hex=borders[idx % 5], border_pt=0.85, radius=0.06, shadow=True)
-        add_rounded_box(slide, cx, cy, 0.66, 1.00, fill_hex=col, border_hex=None, radius=0.06)
-        add_box_text(slide, cx, cy, 0.66, 1.00, f"0{idx + 1}", size_pt=16.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, ea_font=ea_f, latin_font=lat_f)
-        add_box_text(slide, cx + 0.78, cy + 0.08, 4.14, 0.36, str(step_items[idx]["heading"])[:16], size_pt=14.5, bold=True, color_hex=col, ea_font=ea_f, latin_font=lat_f)
-        add_box_text(slide, cx + 0.78, cy + 0.46, 4.14, 0.46, str(step_items[idx]["body"])[:24], size_pt=14.0, color_hex=pal.ink, line_spacing=1.06, anchor=MSO_ANCHOR.TOP, ea_font=ea_f, latin_font=lat_f)
+        cx = 0.62 + idx * 1.66
+        ph = pillar_hs[idx]
+        pt = 5.82 - ph
+        pcol = pillar_cols[idx]
 
-    # Diagonal rising indicator arrow along staircase flank
-    add_line(slide, 5.66, 5.66, 7.36, 2.26, color_hex=alert_c, width_pt=2.0, dashed=True, arrow_end=True)
+        # Solid podium bar rising from y=5.82
+        add_rounded_box(slide, cx, pt, 1.42, ph, fill_hex=pcol, border_hex=None, radius=0.08, shadow=True)
+        add_box_text(slide, cx + 0.08, 5.82 - 0.96, 1.26, 0.42, f"0{idx + 1}", size_pt=18.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, ea_font=ea_f, latin_font=lat_f)
+        add_box_text(slide, cx + 0.08, 5.82 - 0.50, 1.26, 0.36, pillar_tags[idx], size_pt=14.0, bold=True, color_hex="#F8FAFC", align=PP_ALIGN.CENTER, ea_font=ea_f, latin_font=lat_f)
 
-    # Right Column: Verification Figure + Peak Breakthrough Callout
-    add_rounded_box(slide, 7.52, 1.50, 5.41, 4.62, fill_hex="#FFFFFF", border_hex="#D6E0EC", border_pt=0.85, radius=0.06, shadow=True)
-    add_rounded_box(slide, 7.64, 1.88, 5.17, 2.98, fill_hex="#FFFFFF", border_hex=roles["c1"], border_pt=1.0, dashed=True, radius=0.05)
-    add_chamfered_header_tab(slide, 8.82, 1.35, 2.80, 0.30, "演进对比实证", fill_hex=roles["c1"], ea_font=ea_f, latin_font=lat_f)
+        # Floating white callout card anchored cleanly above pillar
+        card_t = pt - 0.92
+        add_rounded_box(slide, cx - 0.06, card_t, 1.54, 0.80, fill_hex="#FFFFFF", border_hex=pcol, border_pt=1.0, radius=0.08, shadow=True)
+        add_box_text(slide, cx - 0.02, card_t + 0.06, 1.46, 0.32, str(step_items[idx]["heading"])[:7], size_pt=14.0, bold=True, color_hex=pcol, align=PP_ALIGN.CENTER, ea_font=ea_f, latin_font=lat_f)
+        add_box_text(slide, cx - 0.02, card_t + 0.40, 1.46, 0.34, str(step_items[idx]["body"])[:6], size_pt=14.0, color_hex=pal.ink, align=PP_ALIGN.CENTER, ea_font=ea_f, latin_font=lat_f)
+
+    # Right Verification Figure + Dual Comparative Strip
+    add_rounded_box(slide, 7.42, 1.50, 5.51, 4.62, fill_hex="#FFFFFF", border_hex="#D6E0EC", border_pt=0.85, radius=0.06, shadow=True)
+    add_rounded_box(slide, 7.52, 1.78, 5.31, 2.88, fill_hex="#FFFFFF", border_hex=c1, border_pt=1.0, dashed=True, radius=0.05)
+    add_chamfered_header_tab(slide, 8.78, 1.35, 2.80, 0.30, "演进对比实证", fill_hex=c1, ea_font=ea_f, latin_font=lat_f)
     if spec.figure_spec:
         figure_renderer(slide, spec.figure_spec, pal, override_box=get_v5_figure_box(LayoutId.step_ladder_evolution), ea_font=ea_f, latin_font=lat_f)
 
-    pk_val = spec.kpis[0].value if spec.kpis else "阶梯跃升"
-    pk_lbl = spec.kpis[0].label if spec.kpis else (spec.takeaway[:24] or "最优性能收敛")
-    add_rounded_box(slide, 7.64, 5.00, 5.17, 0.96, fill_hex=roles["alert_tint"], border_hex=roles["alert_border"], border_pt=0.85, radius=0.06)
-    add_rect(slide, 7.72, 5.10, 0.08, 0.76, fill_hex=alert_c)
-    add_box_text(slide, 7.90, 5.06, 4.78, 0.40, str(pk_val)[:20], size_pt=16.5, bold=True, color_hex=alert_c, ea_font=ea_f, latin_font=lat_f)
-    add_box_text(slide, 7.90, 5.48, 4.78, 0.40, str(pk_lbl)[:28], size_pt=14.0, color_hex=pal.ink, ea_font=ea_f, latin_font=lat_f)
+    comp_specs = [
+        (7.52, 2.58, c4, tints[3], spec.kpis[1].value if len(spec.kpis) > 1 else "基线对照", spec.kpis[1].label if len(spec.kpis) > 1 else "传统单步路线"),
+        (10.25, 2.58, alert_c, roles["alert_tint"], spec.kpis[0].value if spec.kpis else "阶梯突破", spec.kpis[0].label if spec.kpis else "最优稳态指标"),
+    ]
+    for cx, cw, cc, ct, cval, clbl in comp_specs:
+        add_rounded_box(slide, cx, 4.84, cw, 1.12, fill_hex=ct, border_hex=cc, border_pt=0.85, radius=0.06)
+        add_rect(slide, cx + 0.06, 4.94, 0.07, 0.92, fill_hex=cc)
+        add_box_text(slide, cx + 0.18, 4.92, cw - 0.26, 0.42, str(cval)[:12], size_pt=17.0, bold=True, color_hex=cc, ea_font=ea_f, latin_font=lat_f)
+        add_box_text(slide, cx + 0.18, 5.40, cw - 0.26, 0.44, str(clbl)[:14], size_pt=14.0, color_hex=pal.ink, ea_font=ea_f, latin_font=lat_f)
 
 
 def _build_swimlane_roadmap_grid(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificPalette, figure_renderer: Callable) -> None:
+    """4-Phase Header Axis × 3 Staggered Swimlane Gantt Bars + Right Figure & Dual Delivery KPIs."""
     ea_f, lat_f = _fonts(deck)
     roles = pal.slide_roles()
-    accents, tints, borders = roles["accents"], roles["tints"], roles["borders"]
-    alert_c = roles["alert"]
+    c1, c2, c3, c4, c5, alert_c = roles["c1"], roles["c2"], roles["c3"], roles["c4"], roles["c5"], roles["alert"]
+    tints, borders = roles["tints"], roles["borders"]
+
+    add_rounded_box(slide, 0.40, 1.50, 8.18, 4.62, fill_hex="#FFFFFF", border_hex="#D6E0EC", border_pt=0.85, radius=0.06, shadow=True)
+    # 4-Phase Top Header Axis
+    add_rounded_box(slide, 0.52, 1.62, 1.24, 0.40, fill_hex="#334155", border_hex=None, radius=0.14)
+    add_box_text(slide, 0.52, 1.62, 1.24, 0.40, "层级/阶段", size_pt=14.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, ea_font=ea_f, latin_font=lat_f)
+    phase_cols = [c1, c2, c3, c5]
+    phase_names = ["P1 机制设计", "P2 构筑优化", "P3 定量验证", "P4 应用转化"]
+    for pi in range(4):
+        px = 1.84 + pi * 1.66
+        add_rounded_box(slide, px, 1.62, 1.58, 0.40, fill_hex=phase_cols[pi], border_hex=None, radius=0.14)
+        add_box_text(slide, px + 0.04, 1.62, 1.50, 0.40, phase_names[pi], size_pt=14.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, ea_font=ea_f, latin_font=lat_f)
+        if pi < 3:
+            add_line(slide, px + 1.62, 2.08, px + 1.62, 5.96, color_hex="#E2E8F0", width_pt=0.75, dashed=True)
 
     lane_titles = ["基础层", "核心层", "验证层"]
-    raw_ins = list(spec.insights[:3]) or [InsightItem(index="01", heading="方法主线", body=spec.takeaway)]
+    lane_cols = [c1, c2, c4]
+    lane_tints = [tints[0], tints[1], tints[3]]
+    lane_borders = [borders[0], borders[1], borders[3]]
+    raw_ins = list(spec.insights[:3])
     defaults = [
-        ("背景立题", "梳理领域关键边界条件", "方案构筑", "制定多维对照与实验参数"),
-        ("核心调控", "阐明底层作用路径机理", "关键表征", "联动图谱与定量测试互证"),
-        ("综合评测", "对比主流基线提升幅度", "推广应用", "形成标准化结论与优化建议"),
+        ("立题边界", "明确核心调控变量", "先导筛选", "完成对照参数设定"),
+        ("机理阐明", "定位反应/结合中心", "多维表征", "谱学定量交叉验证"),
+        ("基线评测", "验证关键指标跃升", "工程转化", "形成标准评估闭环"),
     ]
-    for idx in range(3):
-        ly = 1.50 + idx * 1.58
-        col = accents[idx % 5]
-        add_rounded_box(slide, 0.40, ly, 1.32, 1.44, fill_hex=col, border_hex=None, radius=0.06, shadow=True)
-        add_box_text(slide, 0.44, ly, 1.24, 1.44, lane_titles[idx], size_pt=15.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, ea_font=ea_f, latin_font=lat_f)
-        add_rounded_box(slide, 1.78, ly, 6.44, 1.44, fill_hex=tints[idx % 5], border_hex=borders[idx % 5], border_pt=0.85, radius=0.06)
+    gantt_bars = [
+        [(1.92, 3.06, c1), (5.20, 3.16, c2)],
+        [(2.38, 3.12, c2), (5.72, 2.64, c3)],
+        [(1.92, 2.86, c4), (5.00, 3.36, alert_c)],
+    ]
+    for row in range(3):
+        ly = 2.12 + row * 1.32
+        lcol = lane_cols[row]
+        add_rounded_box(slide, 0.52, ly, 1.24, 1.18, fill_hex=lcol, border_hex=None, radius=0.06, shadow=True)
+        add_box_text(slide, 0.54, ly, 1.20, 1.18, lane_titles[row], size_pt=15.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, ea_font=ea_f, latin_font=lat_f)
+        add_rounded_box(slide, 1.84, ly, 6.62, 1.18, fill_hex=lane_tints[row], border_hex=lane_borders[row], border_pt=0.8, radius=0.06)
 
-        h1, b1, h2, b2 = defaults[idx]
-        if idx < len(raw_ins):
-            h1 = raw_ins[idx].heading[:12] or h1
-            b1 = raw_ins[idx].body[:22] or b1
-        if idx == 0 and spec.right_chain:
-            h2 = str(spec.right_chain[0].get("title", h2))[:12]
-            b2 = str(spec.right_chain[0].get("body", b2))[:22]
-        elif idx == 1 and len(spec.right_chain) > 1:
-            h2 = str(spec.right_chain[1].get("title", h2))[:12]
-            b2 = str(spec.right_chain[1].get("body", b2))[:22]
+        h1, b1, h2, b2 = defaults[row]
+        if row < len(raw_ins):
+            h1 = raw_ins[row].heading[:10] or h1
+            b1 = raw_ins[row].body[:14] or b1
+        if row == 0 and spec.right_chain:
+            h2 = str(spec.right_chain[0].get("title", h2))[:10]
+            b2 = str(spec.right_chain[0].get("body", b2))[:14]
+        elif row == 1 and len(spec.right_chain) > 1:
+            h2 = str(spec.right_chain[1].get("title", h2))[:10]
+            b2 = str(spec.right_chain[1].get("body", b2))[:14]
 
-        for s_idx, (sx, sh, sb) in enumerate([(1.92, h1, b1), (5.20, h2, b2)]):
-            add_rounded_box(slide, sx, ly + 0.14, 2.88, 1.16, fill_hex="#FFFFFF", border_hex="#D6E0EC", border_pt=0.75, radius=0.06, shadow=True)
-            add_rect(slide, sx + 0.04, ly + 0.16, 2.80, 0.04, fill_hex=col if s_idx == 0 else accents[(idx + 1) % 5])
-            add_box_text(slide, sx + 0.12, ly + 0.24, 2.64, 0.34, sh, size_pt=14.5, bold=True, color_hex=col, ea_font=ea_f, latin_font=lat_f)
-            add_box_text(slide, sx + 0.12, ly + 0.60, 2.64, 0.62, sb, size_pt=14.0, color_hex=pal.ink, line_spacing=1.06, anchor=MSO_ANCHOR.TOP, ea_font=ea_f, latin_font=lat_f)
-        add_line(slide, 4.84, ly + 0.72, 5.16, ly + 0.72, color_hex=col, width_pt=1.8, arrow_end=True)
+        for b_idx, ((bx, bw, bcol), (bh, bb)) in enumerate(zip(gantt_bars[row], [(h1, b1), (h2, b2)])):
+            add_rounded_box(slide, bx, ly + 0.14, bw, 0.90, fill_hex="#FFFFFF", border_hex=bcol, border_pt=1.0, radius=0.08, shadow=True)
+            add_rect(slide, bx + 0.06, ly + 0.22, 0.07, 0.74, fill_hex=bcol)
+            add_box_text(slide, bx + 0.18, ly + 0.18, bw - 0.28, 0.34, bh, size_pt=14.0, bold=True, color_hex=bcol, ea_font=ea_f, latin_font=lat_f)
+            add_box_text(slide, bx + 0.18, ly + 0.54, bw - 0.28, 0.36, bb, size_pt=14.0, color_hex=pal.ink, ea_font=ea_f, latin_font=lat_f)
 
-    # Right Showcase Card
-    add_rounded_box(slide, 8.40, 1.50, 4.53, 4.62, fill_hex="#FFFFFF", border_hex="#D6E0EC", border_pt=0.85, radius=0.06, shadow=True)
-    add_rounded_box(slide, 8.52, 1.88, 4.29, 2.98, fill_hex="#FFFFFF", border_hex=roles["c4"], border_pt=1.0, dashed=True, radius=0.05)
-    add_chamfered_header_tab(slide, 9.26, 1.35, 2.80, 0.30, "架构与路线示意", fill_hex=roles["c4"], ea_font=ea_f, latin_font=lat_f)
+    # Right Figure + Dual Delivery KPIs
+    add_rounded_box(slide, 8.74, 1.50, 4.19, 4.62, fill_hex="#FFFFFF", border_hex="#D6E0EC", border_pt=0.85, radius=0.06, shadow=True)
+    add_rounded_box(slide, 8.84, 1.78, 3.99, 2.90, fill_hex="#FFFFFF", border_hex=c4, border_pt=1.0, dashed=True, radius=0.05)
+    add_chamfered_header_tab(slide, 9.44, 1.35, 2.80, 0.30, "架构与路线示意", fill_hex=c4, ea_font=ea_f, latin_font=lat_f)
     if spec.figure_spec:
         figure_renderer(slide, spec.figure_spec, pal, override_box=get_v5_figure_box(LayoutId.swimlane_roadmap_grid), ea_font=ea_f, latin_font=lat_f)
 
-    kp_v = spec.kpis[0].value if spec.kpis else "三轨协同"
-    kp_l = spec.kpis[0].label if spec.kpis else "全流程技术闭环"
-    add_rounded_box(slide, 8.52, 5.00, 4.29, 0.96, fill_hex=tints[3], border_hex=borders[3], border_pt=0.85, radius=0.06)
-    add_rect(slide, 8.56, 5.02, 4.21, 0.05, fill_hex=alert_c)
-    add_box_text(slide, 8.66, 5.10, 4.01, 0.38, str(kp_v)[:18], size_pt=16.0, bold=True, color_hex=alert_c, align=PP_ALIGN.CENTER, ea_font=ea_f, latin_font=lat_f)
-    add_box_text(slide, 8.66, 5.50, 4.01, 0.38, str(kp_l)[:22], size_pt=14.0, color_hex=pal.ink, align=PP_ALIGN.CENTER, ea_font=ea_f, latin_font=lat_f)
+    d_kpis = [
+        (8.84, 1.94, c3, tints[2], spec.kpis[0].value if spec.kpis else "三轨协同", spec.kpis[0].label if spec.kpis else "闭环推进"),
+        (10.89, 1.94, alert_c, roles["alert_tint"], spec.kpis[1].value if len(spec.kpis) > 1 else "100%", spec.kpis[1].label if len(spec.kpis) > 1 else "里程碑达成"),
+    ]
+    for dx, dw, dc, dt, dv, dl in d_kpis:
+        add_rounded_box(slide, dx, 4.84, dw, 1.12, fill_hex=dt, border_hex=dc, border_pt=0.85, radius=0.06)
+        add_rect(slide, dx + 0.04, 4.86, dw - 0.08, 0.06, fill_hex=dc)
+        add_box_text(slide, dx + 0.08, 4.98, dw - 0.16, 0.42, str(dv)[:10], size_pt=16.5, bold=True, color_hex=dc, align=PP_ALIGN.CENTER, ea_font=ea_f, latin_font=lat_f)
+        add_box_text(slide, dx + 0.08, 5.46, dw - 0.16, 0.40, str(dl)[:10], size_pt=14.0, color_hex=pal.ink, align=PP_ALIGN.CENTER, ea_font=ea_f, latin_font=lat_f)
+
+
+def _build_fishbone_cause_matrix(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificPalette, figure_renderer: Callable) -> None:
+    """Multi-dimensional Cause Fishbone Diagram: horizontal spine -> Target Hub + 4 angled factor branches + right figure."""
+    ea_f, lat_f = _fonts(deck)
+    roles = pal.slide_roles()
+    c1, c2, c3, c4, c5, alert_c = roles["c1"], roles["c2"], roles["c3"], roles["c4"], roles["c5"], roles["alert"]
+    tints, borders = roles["tints"], roles["borders"]
+
+    add_rounded_box(slide, 0.40, 1.50, 8.16, 4.62, fill_hex="#FFFFFF", border_hex="#D6E0EC", border_pt=0.85, radius=0.06, shadow=True)
+    # Central horizontal Fishbone Spine + Right Target Hub Capsule
+    add_line(slide, 0.64, 3.81, 6.86, 3.81, color_hex=c1, width_pt=2.5, arrow_end=True)
+    add_rounded_box(slide, 6.90, 3.16, 1.50, 1.30, fill_hex=alert_c, border_hex=None, radius=0.14, shadow=True)
+    add_box_text(slide, 6.96, 3.24, 1.38, 1.14, "核心归因\n目标靶心", size_pt=15.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, line_spacing=1.18, ea_font=ea_f, latin_font=lat_f)
+
+    factors = list(spec.insights[:4])
+    defaults = [
+        InsightItem(index="01", heading="结构驱动因子", body="精确调控关键位阻与电子云密度。"),
+        InsightItem(index="02", heading="微环境协调", body="溶剂与界面极性协同降低能垒。"),
+        InsightItem(index="03", heading="动力学稳态", body="抑制副反应通道并延长寿命。"),
+        InsightItem(index="04", heading="表征强互证", body="原位谱学与理论计算直接吻合。"),
+    ]
+    while len(factors) < 4:
+        factors.append(defaults[len(factors)])
+
+    branch_specs = [
+        (0.58, 1.66, 2.04, 3.30, 2.48, 3.81, c1, tints[0], borders[0]),
+        (3.74, 1.66, 5.20, 3.30, 5.64, 3.81, c2, tints[1], borders[1]),
+        (0.58, 4.30, 2.04, 4.30, 2.48, 3.81, c3, tints[2], borders[2]),
+        (3.74, 4.30, 5.20, 4.30, 5.64, 3.81, c4, tints[3], borders[3]),
+    ]
+    for idx, (fx, fy, lx1, ly1, lx2, ly2, fc, ft, fb) in enumerate(branch_specs):
+        ins = factors[idx]
+        add_line(slide, lx1, ly1, lx2, ly2, color_hex=fc, width_pt=2.0)
+        joint = slide.shapes.add_shape(MSO_SHAPE.OVAL, Inches(lx2 - 0.10), Inches(ly2 - 0.10), Inches(0.20), Inches(0.20))
+        joint.fill.solid()
+        joint.fill.fore_color.rgb = _rgb(fc)
+        joint.line.color.rgb = _rgb("#FFFFFF")
+        joint.line.width = Pt(1.2)
+
+        add_rounded_box(slide, fx, fy, 2.94, 1.64, fill_hex=ft, border_hex=fb, border_pt=0.9, radius=0.07, shadow=True)
+        add_rect(slide, fx + 0.04, fy + 0.02, 2.86, 0.07, fill_hex=fc)
+        add_rounded_box(slide, fx + 0.12, fy + 0.16, 0.50, 0.30, fill_hex=fc, border_hex=None, radius=0.24)
+        add_box_text(slide, fx + 0.12, fy + 0.16, 0.50, 0.30, f"F{idx + 1}", size_pt=14.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, ea_font=ea_f, latin_font=lat_f)
+        add_box_text(slide, fx + 0.70, fy + 0.14, 2.12, 0.36, ins.heading[:11], size_pt=14.5, bold=True, color_hex=fc, ea_font=ea_f, latin_font=lat_f)
+        add_box_text(slide, fx + 0.12, fy + 0.56, 2.70, 0.96, ins.body[:28], size_pt=14.0, color_hex=pal.ink, anchor=MSO_ANCHOR.TOP, line_spacing=1.10, ea_font=ea_f, latin_font=lat_f)
+
+    # Right Verification Figure + Dual Attribution KPIs
+    add_rounded_box(slide, 8.72, 1.50, 4.21, 4.62, fill_hex="#FFFFFF", border_hex="#D6E0EC", border_pt=0.85, radius=0.06, shadow=True)
+    add_rounded_box(slide, 8.82, 1.78, 4.01, 2.90, fill_hex="#FFFFFF", border_hex=c5, border_pt=1.0, dashed=True, radius=0.05)
+    add_chamfered_header_tab(slide, 9.42, 1.35, 2.80, 0.30, "因果实证图谱", fill_hex=c5, ea_font=ea_f, latin_font=lat_f)
+    if spec.figure_spec:
+        figure_renderer(slide, spec.figure_spec, pal, override_box=get_v5_figure_box(LayoutId.fishbone_cause_matrix), ea_font=ea_f, latin_font=lat_f)
+
+    akpis = [
+        (8.82, 1.94, c5, tints[4], spec.kpis[0].value if spec.kpis else "主因贡献", spec.kpis[0].label if spec.kpis else "核心机制锚点"),
+        (10.88, 1.95, alert_c, roles["alert_tint"], spec.kpis[1].value if len(spec.kpis) > 1 else "R2=0.98", spec.kpis[1].label if len(spec.kpis) > 1 else "多因素拟合"),
+    ]
+    for ax, aw, ac, at, av, al in akpis:
+        add_rounded_box(slide, ax, 4.84, aw, 1.12, fill_hex=at, border_hex=ac, border_pt=0.85, radius=0.06)
+        add_rect(slide, ax + 0.04, 4.86, aw - 0.08, 0.06, fill_hex=ac)
+        add_box_text(slide, ax + 0.08, 4.98, aw - 0.16, 0.42, str(av)[:10], size_pt=16.5, bold=True, color_hex=ac, align=PP_ALIGN.CENTER, ea_font=ea_f, latin_font=lat_f)
+        add_box_text(slide, ax + 0.08, 5.46, aw - 0.16, 0.40, str(al)[:10], size_pt=14.0, color_hex=pal.ink, align=PP_ALIGN.CENTER, ea_font=ea_f, latin_font=lat_f)
+
+
+def _build_concentric_target_layers(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificPalette, figure_renderer: Callable) -> None:
+    """Concentric Target Onion Rings (L) + 4 Linked Breakdown Cards (M) + Verification Fig & Alert Card (R)."""
+    ea_f, lat_f = _fonts(deck)
+    roles = pal.slide_roles()
+    c1, c2, c3, c4, c5, alert_c = roles["c1"], roles["c2"], roles["c3"], roles["c4"], roles["c5"], roles["alert"]
+    accents, tints, borders = roles["accents"], roles["tints"], roles["borders"]
+
+    # Left Concentric Ring Arena
+    add_rounded_box(slide, 0.40, 1.50, 4.60, 4.62, fill_hex="#FFFFFF", border_hex="#D6E0EC", border_pt=0.85, radius=0.06, shadow=True)
+    ring_specs = [
+        (0.74, 1.96, 3.92, tints[2], c3, 1.8),
+        (1.36, 2.58, 2.68, tints[1], c2, 1.8),
+        (1.96, 3.18, 1.48, c1, c1, 0.0),
+    ]
+    for rx, ry, rd, rfill, rbor, rpt in ring_specs:
+        ov = slide.shapes.add_shape(MSO_SHAPE.OVAL, Inches(rx), Inches(ry), Inches(rd), Inches(rd))
+        ov.fill.solid()
+        ov.fill.fore_color.rgb = _rgb(rfill)
+        if rpt > 0:
+            ov.line.color.rgb = _rgb(rbor)
+            ov.line.width = Pt(rpt)
+        else:
+            ov.line.fill.background()
+
+    add_rounded_box(slide, 1.56, 1.62, 2.28, 0.34, fill_hex=c3, border_hex=None, radius=0.30)
+    add_box_text(slide, 1.56, 1.62, 2.28, 0.34, "外环 · 应用场景层", size_pt=14.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, ea_font=ea_f, latin_font=lat_f)
+    add_box_text(slide, 1.60, 2.76, 2.20, 0.34, "中环 · 方法平台层", size_pt=14.0, bold=True, color_hex=c2, align=PP_ALIGN.CENTER, ea_font=ea_f, latin_font=lat_f)
+    add_box_text(slide, 2.02, 3.44, 1.36, 0.96, "科学内核\n核心假说", size_pt=15.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, line_spacing=1.12, ea_font=ea_f, latin_font=lat_f)
+
+    # Middle 4 Stacked Horizontal Breakdown Cards (c1, c2, c4, c5)
+    ins_list = list(spec.insights[:4])
+    defaults = [
+        InsightItem(index="01", heading="核心假说定义", body="锚定微观机制与关键科学假设"),
+        InsightItem(index="02", heading="技术平台支撑", body="集成多模态筛选与精准定量工具"),
+        InsightItem(index="03", heading="多维交叉验证", body="结合对照实验完成证据链闭环"),
+        InsightItem(index="04", heading="场景拓展落地", body="辐射实际应用与工业放大潜力"),
+    ]
+    while len(ins_list) < 4:
+        ins_list.append(defaults[len(ins_list)])
+    card_cols = [c1, c2, c4, c5]
+    card_borders = [borders[0], borders[1], borders[3], borders[4]]
+    for idx, ins in enumerate(ins_list[:4]):
+        cy = 1.50 + idx * 1.18
+        cc = card_cols[idx]
+        add_line(slide, 4.66, cy + 0.53, 5.14, cy + 0.53, color_hex=cc, width_pt=1.5)
+        add_rounded_box(slide, 5.16, cy, 3.70, 1.06, fill_hex="#FFFFFF", border_hex=card_borders[idx], border_pt=0.9, radius=0.07, shadow=True)
+        nc = slide.shapes.add_shape(MSO_SHAPE.OVAL, Inches(5.28), Inches(cy + 0.14), Inches(0.36), Inches(0.36))
+        nc.fill.solid()
+        nc.fill.fore_color.rgb = _rgb(cc)
+        nc.line.fill.background()
+        add_box_text(slide, 5.28, cy + 0.14, 0.36, 0.36, f"0{idx + 1}", size_pt=14.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, ea_font=ea_f, latin_font=lat_f)
+        add_box_text(slide, 5.72, cy + 0.12, 3.00, 0.36, ins.heading[:12], size_pt=14.5, bold=True, color_hex=cc, ea_font=ea_f, latin_font=lat_f)
+        add_box_text(slide, 5.28, cy + 0.54, 3.44, 0.42, ins.body[:18], size_pt=14.0, color_hex=pal.ink, ea_font=ea_f, latin_font=lat_f)
+
+    # Right Verification Figure + Alert Highlight Card
+    add_rounded_box(slide, 9.04, 1.50, 3.89, 4.62, fill_hex="#FFFFFF", border_hex="#D6E0EC", border_pt=0.85, radius=0.06, shadow=True)
+    add_rounded_box(slide, 9.14, 1.78, 3.69, 2.94, fill_hex="#FFFFFF", border_hex=c1, border_pt=1.0, dashed=True, radius=0.05)
+    add_chamfered_header_tab(slide, 9.68, 1.35, 2.60, 0.30, "结构验证图谱", fill_hex=c1, ea_font=ea_f, latin_font=lat_f)
+    if spec.figure_spec:
+        figure_renderer(slide, spec.figure_spec, pal, override_box=get_v5_figure_box(LayoutId.concentric_target_layers), ea_font=ea_f, latin_font=lat_f)
+
+    hl_val = spec.kpis[0].value if spec.kpis else "三环一体"
+    hl_lbl = spec.kpis[0].label if spec.kpis else "从科学假说到场景落地"
+    add_rounded_box(slide, 9.14, 4.86, 3.69, 1.10, fill_hex=roles["alert_tint"], border_hex=roles["alert_border"], border_pt=0.85, radius=0.06)
+    add_rect(slide, 9.22, 4.96, 0.08, 0.90, fill_hex=alert_c)
+    add_box_text(slide, 9.38, 4.94, 3.34, 0.42, str(hl_val)[:14], size_pt=16.5, bold=True, color_hex=alert_c, ea_font=ea_f, latin_font=lat_f)
+    add_box_text(slide, 9.38, 5.42, 3.34, 0.44, str(hl_lbl)[:18], size_pt=14.0, color_hex=pal.ink, ea_font=ea_f, latin_font=lat_f)
 
 
 _V5_DISPATCH = {
@@ -1576,6 +1901,8 @@ _V5_DISPATCH = {
     LayoutId.funnel_screening_flow: _build_funnel_screening_flow,
     LayoutId.step_ladder_evolution: _build_step_ladder_evolution,
     LayoutId.swimlane_roadmap_grid: _build_swimlane_roadmap_grid,
+    LayoutId.fishbone_cause_matrix: _build_fishbone_cause_matrix,
+    LayoutId.concentric_target_layers: _build_concentric_target_layers,
 }
 
 
@@ -1587,10 +1914,11 @@ def build_v5_content_slide(
     total_slides: int,
     figure_renderer: Callable,
 ) -> bool:
-    """Build any of the 8 v5.0 pure-white elevated layouts cleanly. Returns True if handled."""
+    """Build any of the v5.0+ elevated layouts cleanly. Returns True if handled."""
     builder = _V5_DISPATCH.get(spec.layout_id)
     if builder is None:
         return False
+    _apply_slide_canvas_bg(slide, _pack_canvas_hex(deck))
     add_v5_header(slide, spec, deck, pal, total_slides)
     builder(slide, spec, deck, pal, figure_renderer)
     add_v5_bottom_banner(slide, spec, deck, pal)

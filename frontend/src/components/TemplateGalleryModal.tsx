@@ -40,10 +40,12 @@ const LAYOUT_SHORT_ZH: Record<string, string> = {
   toc: "四段目录",
   part_divider: "章节过渡页",
   closing: "致谢尾页",
-  bento_mosaic_grid: "Bento 拼贴全景",
+  bento_mosaic_grid: "Bento 六区全景",
+  fishbone_cause_matrix: "多维因果鱼骨",
+  concentric_target_layers: "三层同心架构",
   funnel_screening_flow: "四级漏斗筛选",
-  step_ladder_evolution: "四阶梯跃迁",
-  swimlane_roadmap_grid: "三泳道并行图",
+  step_ladder_evolution: "四阶柱梯跃迁",
+  swimlane_roadmap_grid: "四×三泳道甘特",
   lit_overview_dual_card: "文献双栏卡片",
   bg_top_summary_3box: "立题三框总览",
   hub_spoke_radial: "中心辐射拓扑",
@@ -73,7 +75,8 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
   const [selectedPackId, setSelectedPackId] = useState<TemplatePackId>(
     activeDeck?.meta.template_pack_id || "editorial_precision",
   );
-  const [previewPaletteId, setPreviewPaletteId] = useState<string>(currentPaletteId || "sci_angew_blue_orange");
+  const [previewPaletteId, setPreviewPaletteId] = useState<string>(currentPaletteId || "sci_morandi_catalysis");
+  const [lockPalette, setLockPalette] = useState<boolean>(false);
   const [pages, setPages] = useState<TemplatePreviewPage[]>([]);
   const [loadingPacks, setLoadingPacks] = useState(false);
   const [loadingPreview, setLoadingPreview] = useState(false);
@@ -83,11 +86,20 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
 
   useEffect(() => {
     if (!open) return;
-    setPreviewPaletteId(currentPaletteId || activeDeck?.meta.palette_id || "sci_angew_blue_orange");
-    if (activeDeck?.meta.template_pack_id) {
-      setSelectedPackId(activeDeck.meta.template_pack_id);
+    const initPackId = activeDeck?.meta.template_pack_id || "editorial_precision";
+    setSelectedPackId(initPackId);
+    const matchedPack = packs.find((p) => p.id === initPackId);
+    setPreviewPaletteId(
+      activeDeck?.meta.palette_id || matchedPack?.recommended_palette_id || currentPaletteId || "sci_morandi_catalysis",
+    );
+  }, [open]);
+
+  const handleSelectPackCard = (pack: TemplatePackInfo) => {
+    setSelectedPackId(pack.id);
+    if (!lockPalette && pack.recommended_palette_id) {
+      setPreviewPaletteId(pack.recommended_palette_id);
     }
-  }, [open, currentPaletteId, activeDeck]);
+  };
 
   useEffect(() => {
     if (!open || packs.length > 0) return;
@@ -190,6 +202,10 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
           </div>
 
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <label style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 11.5, color: "#475569", cursor: "pointer" }}>
+              <input type="checkbox" checked={lockPalette} onChange={(e) => setLockPalette(e.target.checked)} />
+              <span>锁定配色</span>
+            </label>
             {selectedPack && (
               <button
                 type="button"
@@ -197,7 +213,7 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                 className="studio-btn-ghost"
                 style={{ height: 30, fontSize: 11.5 }}
               >
-                用推荐 5 色预览
+                用本套推荐 5 色
               </button>
             )}
             <select
@@ -258,12 +274,13 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
               packs.map((pack) => {
                 const active = pack.id === selectedPackId;
                 const recPal = palettes.find((p) => p.id === pack.recommended_palette_id);
-                const dots = (recPal?.series || []).slice(0, 5);
+                const sigCols = (pack as TemplatePackInfo & { signature_colors?: string[] }).signature_colors;
+                const dots = sigCols && sigCols.length > 0 ? sigCols.slice(0, 5) : (recPal?.series || []).slice(0, 5);
                 return (
                   <button
                     key={pack.id}
                     type="button"
-                    onClick={() => setSelectedPackId(pack.id)}
+                    onClick={() => handleSelectPackCard(pack)}
                     className={`studio-card ${active ? "active" : ""}`}
                     style={{ width: "100%", textAlign: "left", padding: 12, cursor: "pointer" }}
                   >

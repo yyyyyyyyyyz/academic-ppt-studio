@@ -185,6 +185,8 @@ export type LayoutId =
   | "funnel_screening_flow"
   | "step_ladder_evolution"
   | "swimlane_roadmap_grid"
+  | "fishbone_cause_matrix"
+  | "concentric_target_layers"
   | "closing";
 
 export type ArchetypeId =

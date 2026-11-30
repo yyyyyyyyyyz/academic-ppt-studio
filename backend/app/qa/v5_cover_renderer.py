@@ -10,7 +10,7 @@ from PIL import Image, ImageDraw
 from ..builder.v5_covers import _PART_WORDS, _SCENARIO_LABELS, _closing_fields, _cover_meta_fields, _parse_part_number
 from ..disciplines import get_discipline
 from ..figure_factory.palettes import ScientificPalette, blend_with_white, darken_hex, get_palette, hex_to_rgb
-from ..schemas.deck_spec import CoverTemplateId, DeckSpec, DesignStyle, SlideSpec
+from ..schemas.deck_spec import CoverTemplateId, DeckSpec, DesignStyle, SlideSpec, TemplatePackId
 from .v5_renderer import (
     _draw_dashed_line,
     _draw_elevated_box,
@@ -263,12 +263,13 @@ def render_v5_part_divider_preview(
     output_png: Path | str,
     layers: Sequence[str] = ("L1", "L2", "L3"),
 ) -> Optional[Path]:
-    """Render center hero-band Part Divider at 1920x1080 matching v5_covers.py 1-to-1."""
+    """Render pack-differentiated Part Divider at 1920x1080 matching v5_covers.py 1-to-1."""
     if deck.meta.cover_template is None and deck.meta.design_style == DesignStyle.zero_fill_frameless:
         return None
 
     pal: ScientificPalette = get_palette(deck.meta.palette_id)
-    disc = get_discipline(getattr(deck.meta, "discipline", None))
+    roles = pal.slide_roles()
+    accents, tints, borders = roles["accents"], roles["tints"], roles["borders"]
     fonts = deck.locked_standards.fonts or {}
     ea_f = fonts.get("ea", "微软雅黑")
     lat_f = fonts.get("latin", "Arial")
@@ -277,34 +278,88 @@ def render_v5_part_divider_preview(
     p_num = _parse_part_number(spec)
     num_str = f"{p_num:02d}"
     part_pill_txt = _PART_WORDS.get(p_num, f"PART {num_str}")
-    deep_emboss = darken_hex(pal.s1, 0.34)
-    chip_fill = darken_hex(pal.s1, 0.24)
-    chip_border = blend_with_white(pal.s3, 0.30)
+    sub_txt = (spec.takeaway or "Research Design, Mechanism & Quantitative Milestones").strip()
+    chips = (spec.figure_chips or ["科学问题与假说", "方法路径与表征", "关键进展与验证"])[:3]
+    pack = getattr(deck.meta, "template_pack_id", TemplatePackId.editorial_precision)
 
-    canvas = Image.new("RGBA", (1920, 1080), (255, 255, 255, 255))
+    if pack == TemplatePackId.modular_defense:
+        canvas = Image.new("RGBA", (1920, 1080), (*hex_to_rgb("#F3F6FB"), 255))
+        draw = ImageDraw.Draw(canvas)
+        if show_l2:
+            _draw_rounded_box(draw, 0.72, 1.02, 11.89, 5.46, fill_hex=roles["c1"], border_hex=None, radius=0.06)
+            seg_w = 11.25 / 5.0
+            for si in range(5):
+                draw.rectangle([_px(1.04 + si * seg_w), _px(6.56), _px(1.04 + (si + 1) * seg_w + 0.01), _px(6.65)], fill=hex_to_rgb(accents[si]))
+            _draw_rounded_box(draw, 1.24, 1.48, 2.10, 0.42, fill_hex=roles["alert"], border_hex=None, radius=0.40)
+            _draw_text_box(draw, 9.60, 1.24, 2.50, 1.28, num_str, size_pt=72.0, bold=True, color_hex=darken_hex(roles["c1"], 0.30), align="right", ea_font=ea_f, latin_font=lat_f)
+        if show_l3:
+            _draw_text_box(draw, 1.24, 1.48, 2.10, 0.42, part_pill_txt, size_pt=14.0, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 1.24, 2.38, 10.85, 1.12, spec.title, size_pt=44.0, bold=True, color_hex="#FFFFFF", align="left", line_spacing=1.10, ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 1.24, 3.62, 10.60, 0.42, sub_txt, size_pt=14.5, bold=True, color_hex=blend_with_white(roles["c5"], 0.48), align="left", ea_font=ea_f, latin_font=lat_f)
+        for idx, ch_txt in enumerate(chips):
+            cx = 1.24 + idx * 2.66
+            if show_l2:
+                _draw_rounded_box(draw, cx, 4.78, 2.42, 0.44, fill_hex=accents[(idx + 1) % 5], border_hex="#FFFFFF", border_px=2, radius=0.40)
+            if show_l3:
+                _draw_text_box(draw, cx + 0.08, 4.78, 2.26, 0.44, ch_txt, size_pt=14.0, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
+        out_p = Path(output_png)
+        out_p.parent.mkdir(parents=True, exist_ok=True)
+        canvas.convert("RGB").save(str(out_p), format="PNG")
+        return out_p
+
+    if pack == TemplatePackId.executive_minimal:
+        canvas = Image.new("RGBA", (1920, 1080), (255, 255, 255, 255))
+        draw = ImageDraw.Draw(canvas)
+        if show_l2:
+            seg_w = 13.333 / 5.0
+            for si in range(5):
+                draw.rectangle([_px(si * seg_w), 0, _px((si + 1) * seg_w + 0.01), _px(0.14)], fill=hex_to_rgb(accents[si]))
+            draw.rectangle([_px(3.74), _px(1.90), _px(3.82), _px(5.30)], fill=hex_to_rgb(roles["c2"]))
+        if show_l3:
+            _draw_text_box(draw, 0.72, 1.84, 2.80, 2.40, num_str, size_pt=96.0, bold=True, color_hex=roles["c1"], align="center", ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 4.18, 1.94, 4.80, 0.36, part_pill_txt, size_pt=14.0, bold=True, color_hex=roles["alert"], ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 4.18, 2.44, 8.30, 1.22, spec.title, size_pt=42.0, bold=True, color_hex=pal.ink, line_spacing=1.10, ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 4.18, 3.78, 8.10, 0.42, sub_txt, size_pt=14.5, color_hex="#475569", ea_font=ea_f, latin_font=lat_f)
+        for idx, ch_txt in enumerate(chips):
+            cx = 4.18 + idx * 2.66
+            cc = accents[(idx + 2) % 5]
+            if show_l2:
+                _draw_rounded_box(draw, cx, 4.64, 2.44, 0.44, fill_hex=tints[(idx + 2) % 5], border_hex=borders[(idx + 2) % 5], border_px=2, radius=0.40)
+            if show_l3:
+                _draw_text_box(draw, cx + 0.06, 4.64, 2.32, 0.44, ch_txt, size_pt=14.0, bold=True, color_hex=cc, align="center", ea_font=ea_f, latin_font=lat_f)
+        out_p = Path(output_png)
+        out_p.parent.mkdir(parents=True, exist_ok=True)
+        canvas.convert("RGB").save(str(out_p), format="PNG")
+        return out_p
+
+    # Suite 1 (青岚 · 顶刊典藏版)
+    deep_emboss = darken_hex(roles["c1"], 0.34)
+    chip_fill = darken_hex(roles["c1"], 0.24)
+    chip_border = blend_with_white(roles["c2"], 0.30)
+
+    canvas = Image.new("RGBA", (1920, 1080), (*hex_to_rgb("#FAF9F6"), 255))
     draw = ImageDraw.Draw(canvas)
 
     if show_l2:
-        draw.rectangle([0, _px(1.44), 1920, _px(5.75)], fill=hex_to_rgb(pal.s1))
-        draw.rectangle([0, _px(1.38), 1920, _px(1.44)], fill=hex_to_rgb(blend_with_white(pal.s3, 0.42)))
-        draw.rectangle([0, _px(5.75), 1920, _px(5.81)], fill=hex_to_rgb(blend_with_white(pal.s3, 0.42)))
+        draw.rectangle([0, _px(1.44), 1920, _px(5.75)], fill=hex_to_rgb(roles["c1"]))
+        draw.rectangle([0, _px(1.38), 1920, _px(1.44)], fill=hex_to_rgb(roles["c2"]))
+        draw.rectangle([0, _px(5.75), 1920, _px(5.81)], fill=hex_to_rgb(roles["c3"]))
         _draw_text_box(draw, 5.36, 1.50, 2.61, 1.46, num_str, size_pt=72.0, bold=True, color_hex=deep_emboss, align="center", ea_font=ea_f, latin_font=lat_f)
         _draw_rounded_box(draw, 5.56, 2.40, 2.21, 0.38, fill_hex="#FFFFFF", border_hex=None, radius=0.45)
         draw.line([_px(4.20), _px(4.52), _px(9.13), _px(4.52)], fill=hex_to_rgb(chip_border), width=2)
 
     if show_l3:
-        _draw_text_box(draw, 5.56, 2.40, 2.21, 0.38, part_pill_txt, size_pt=14.0, bold=True, color_hex=pal.s1, align="center", ea_font=ea_f, latin_font=lat_f)
+        _draw_text_box(draw, 5.56, 2.40, 2.21, 0.38, part_pill_txt, size_pt=14.0, bold=True, color_hex=roles["c1"], align="center", ea_font=ea_f, latin_font=lat_f)
         _draw_text_box(draw, 1.20, 2.94, 10.93, 1.04, spec.title, size_pt=46.0, bold=True, color_hex="#FFFFFF", align="center", line_spacing=1.10, ea_font=ea_f, latin_font=lat_f)
-        sub_txt = (spec.takeaway or "Research Design, Mechanism & Quantitative Milestones").strip()
         _draw_text_box(draw, 1.80, 4.04, 9.73, 0.36, sub_txt, size_pt=14.0, bold=True, color_hex=blend_with_white(pal.s5, 0.38), align="center", ea_font=ea_f, latin_font=lat_f)
 
-    chips = (spec.figure_chips or ["科学问题与假说", "方法路径与表征", "关键进展与验证"])[:3]
     chip_w, gap = 2.24, 0.36
     start_x = 6.667 - (len(chips) * chip_w + max(0, len(chips) - 1) * gap) * 0.5
     for idx, ch_txt in enumerate(chips):
         cx = start_x + idx * (chip_w + gap)
+        cc = accents[(idx + 1) % 5]
         if show_l2:
-            _draw_rounded_box(draw, cx, 4.76, chip_w, 0.38, fill_hex=chip_fill, border_hex=chip_border, border_px=2, radius=0.45)
+            _draw_rounded_box(draw, cx, 4.76, chip_w, 0.38, fill_hex=chip_fill, border_hex=cc, border_px=2, radius=0.45)
         if show_l3:
             _draw_text_box(draw, cx + 0.06, 4.76, chip_w - 0.12, 0.38, ch_txt, size_pt=14.0, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
 

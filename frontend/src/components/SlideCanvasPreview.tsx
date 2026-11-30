@@ -4,9 +4,11 @@ import type { CoverTemplateId, DeckSpec, LayoutId, SlideSpec } from "../types/de
 
 const LAYOUT_OPTIONS: Array<{ id: LayoutId; label: string }> = [
   { id: "bento_mosaic_grid", label: "Bento 拼贴全景" },
+  { id: "fishbone_cause_matrix", label: "多维因果鱼骨" },
+  { id: "concentric_target_layers", label: "三层同心架构" },
   { id: "funnel_screening_flow", label: "四级漏斗筛选" },
-  { id: "step_ladder_evolution", label: "四阶梯递进演化" },
-  { id: "swimlane_roadmap_grid", label: "三泳道并行路线" },
+  { id: "step_ladder_evolution", label: "四阶梯跃迁" },
+  { id: "swimlane_roadmap_grid", label: "四×三泳道甘特" },
   { id: "lit_overview_dual_card", label: "双分子卡片" },
   { id: "mechanism_3col_flow", label: "三栏构象" },
   { id: "data_dashboard_table", label: "数据看板" },

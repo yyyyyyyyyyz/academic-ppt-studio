@@ -1,9 +1,10 @@
-"""End-to-end tests for 5-color primary rotation, 4 new Xiaohongshu layouts,
-and 3 complete 20-page academic template packs + API routes.
+"""End-to-end tests for true 5-color chromatic harmony, 6 complex infographic layouts,
+3 strongly differentiated 20-page academic template suites, and Template API routes.
 """
 
 from __future__ import annotations
 
+import hashlib
 import sys
 from pathlib import Path
 
@@ -19,7 +20,7 @@ from app.agents.art_director_agent import ArtDirectorAgent
 from app.builder.ppt_core import compile_deck_to_pptx
 from app.config import Settings
 from app.figure_factory.factory import ScientificFigureFactory
-from app.figure_factory.palettes import PALETTES, get_palette
+from app.figure_factory.palettes import PALETTES, _hex_hls, _hue_diff, get_palette
 from app.qa.audit_pptx import audit_pptx
 from app.qa.slide_renderer import render_slide_preview_png
 from app.schemas.deck_spec import (
@@ -36,31 +37,41 @@ from app.schemas.deck_spec import (
 from app.templates import build_template_skeleton_deck, list_template_packs
 
 
-def test_five_color_primary_rotation_and_dual_custom_palette() -> None:
+def test_five_color_chromatic_harmony_and_dual_custom_palette() -> None:
+    # Every non-gray palette must synthesize/harvest 5 distinct chromatic hues (no gray filler)
+    for pid, pal in PALETTES.items():
+        if pid == "medical_gray":
+            continue
+        roles = pal.slide_roles()
+        accents = roles["accents"]
+        assert len(accents) == 5
+        sats = [_hex_hls(hx)[2] for hx in accents]
+        hues = [_hex_hls(hx)[0] for hx in accents]
+        assert all(s >= 0.16 for s in sats), f"Found gray/low-saturation accent in {pid}: {accents} (sats={sats})"
+        # All 5 hues must differ by at least 22 deg from each other
+        for i in range(len(hues)):
+            for j in range(i + 1, len(hues)):
+                assert _hue_diff(hues[i], hues[j]) >= 22.0, f"Duplicate/near hue in {pid}: {accents}"
+
     base = get_palette("lancet")
     rot2 = get_palette("lancet__p2")
-    roles_base = base.slide_roles()
-    roles_rot2 = rot2.slide_roles()
-
-    assert len(roles_base["accents"]) == 5
-    assert roles_rot2["c1"] != roles_base["c1"]
-    assert len({c.upper() for c in roles_rot2["accents"]}) == 5
+    assert rot2.slide_roles()["c1"] != base.slide_roles()["c1"]
 
     dual = get_palette("custom_1B6B52_D95F02")
     dual_roles = dual.slide_roles()
     assert dual.s1 == "#1B6B52"
     assert dual.alert == "#D95F02"
     assert len(dual_roles["accents"]) == 5
-    assert dual_roles["alert"] == "#D95F02" or dual_roles["alert"].startswith("#")
-    assert len(PALETTES) == 15
 
 
-def test_four_new_xiaohongshu_layouts_compile_render_and_audit(tmp_path: Path) -> None:
-    new_layouts = [
+def test_six_complex_xiaohongshu_layouts_compile_render_and_audit(tmp_path: Path) -> None:
+    complex_layouts = [
         LayoutId.bento_mosaic_grid,
         LayoutId.funnel_screening_flow,
         LayoutId.step_ladder_evolution,
         LayoutId.swimlane_roadmap_grid,
+        LayoutId.fishbone_cause_matrix,
+        LayoutId.concentric_target_layers,
     ]
     director = ArtDirectorAgent()
     factory = ScientificFigureFactory(settings=Settings())
@@ -72,12 +83,12 @@ def test_four_new_xiaohongshu_layouts_compile_render_and_audit(tmp_path: Path) -
             layout_id=LayoutId.cover,
             section_name="封面",
             eyebrow="DEFENSE",
-            title="全新复杂排版与 5 色配色验证",
-            takeaway="Bento + 漏斗 + 阶梯 + 泳道四套信息图骨架",
+            title="六套复杂信息图与五色学术配色验证",
+            takeaway="Bento + 漏斗 + 柱梯 + 甘特泳道 + 鱼骨归因 + 同心靶环",
         )
     ]
 
-    for idx, lid in enumerate(new_layouts, start=2):
+    for idx, lid in enumerate(complex_layouts, start=2):
         sl = SlideSpec(
             slide_no=idx,
             slide_type=SlideType.content,
@@ -85,29 +96,28 @@ def test_four_new_xiaohongshu_layouts_compile_render_and_audit(tmp_path: Path) -
             header_variant="nav_tabs",
             section_name=f"模块 {idx - 1}",
             eyebrow=f"SECTION {idx - 1:02d}",
-            title=f"复杂学术排版实证 {lid.value}",
-            takeaway="通过多色卡片分级与清晰留白建立高可读学术信息层次",
+            title=f"复杂排版验证 {lid.value}",
+            takeaway="五色协调配色搭配多层视觉框架建立清晰学术叙事层级",
             takeaway_badge="核心结论",
-            takeaway_highlight="结构跃迁",
+            takeaway_highlight="多维协同",
             kpis=[
-                KpiItem(label="选择性", value="94.8%", color_token="s1"),
-                KpiItem(label="富集倍", value="3.9x", color_token="s2"),
-                KpiItem(label="显著性", value="p<0.001", color_token="alert"),
+                KpiItem(value="94.8%", label="选择性增益", color_token="s1"),
+                KpiItem(value="3.9x", label="富集倍数", color_token="s2"),
+                KpiItem(value="p<0.001", label="统计显著", color_token="alert"),
             ],
             insights=[
-                InsightItem(index="01", heading="背景痛点", body="传统单维评价难以兼顾多参数权衡。", highlight="瓶颈"),
-                InsightItem(index="02", heading="精准设计", body="引入双功能模块化协同策略提升稳定性。", highlight="创新"),
-                InsightItem(index="03", heading="实验确证", body="体内外指标一致证明显著生物学增益。", highlight="证据"),
-                InsightItem(index="04", heading="转化前景", body="具备向大规模工程放大制备的明确路径。", highlight="展望"),
+                InsightItem(index="01", heading="背景痛点", body="传统单维评价难以兼顾多参数权衡", highlight="瓶颈识别"),
+                InsightItem(index="02", heading="精准设计", body="引入双功能模块化协同策略", highlight="结构创新"),
+                InsightItem(index="03", heading="实验确证", body="体内外指标一致证实显著增益", highlight="定量证据"),
+                InsightItem(index="04", heading="转化前景", body="具备向大规模放大制备明确路径", highlight="工程落地"),
             ],
             nav_sections=["立题背景|Background", "多维筛选|Screening", "机理演化|Mechanism", "总结展望|Summary"],
             active_nav_idx=(idx - 2) % 4,
-            speaker_notes="复杂排版测试页。",
+            speaker_notes="复杂排版审计页。",
         )
-        # Keep chosen layout explicit while letting ArtDirector build figure_spec & layout defaults
         directed = director.direct_slide(
             sl,
-            palette_id="sci_angew_blue_orange",
+            palette_id="sci_morandi_catalysis",
             is_proposal=False,
             content_index=idx - 2,
             design_style=DesignStyle.defense_modular,
@@ -119,22 +129,22 @@ def test_four_new_xiaohongshu_layouts_compile_render_and_audit(tmp_path: Path) -
             factory.render_figure_spec(
                 directed.figure_spec,
                 output_dir=tmp_path / f"figs_{idx:02d}",
-                palette_id="sci_angew_blue_orange",
+                palette_id="sci_morandi_catalysis",
             )
         slides.append(directed)
 
     deck = DeckSpec(
         meta=DeckMeta(
-            deck_id="test_4_new_layouts",
-            deck_title="四套复杂学术信息图测试",
-            palette_id="sci_angew_blue_orange",
+            deck_id="test_6_complex_layouts",
+            deck_title="六套复杂学术信息图验证",
+            palette_id="sci_morandi_catalysis",
             design_style=DesignStyle.defense_modular,
             template_pack_id=TemplatePackId.editorial_precision,
         ),
         slides=slides,
     )
 
-    pptx_path = compile_deck_to_pptx(deck, tmp_path / "four_new_layouts.pptx")
+    pptx_path = compile_deck_to_pptx(deck, tmp_path / "six_complex_layouts.pptx")
     assert pptx_path.is_file()
 
     report = audit_pptx(pptx_path, deck)
@@ -149,10 +159,16 @@ def test_four_new_xiaohongshu_layouts_compile_render_and_audit(tmp_path: Path) -
         assert img.size == (1920, 1080)
 
 
-def test_three_20page_template_packs_compile_and_audit(tmp_path: Path) -> None:
+def test_three_differentiated_20page_template_packs_compile_and_audit(tmp_path: Path) -> None:
     packs = list_template_packs()
     assert len(packs) == 3
+    names = [p.name for p in packs]
+    assert any("青岚" in n for n in names)
+    assert any("曜石" in n for n in names)
+    assert any("朱砂" in n for n in names)
 
+    toc_hashes = set()
+    div_hashes = set()
     for pack in packs:
         deck = build_template_skeleton_deck(
             pack.id,
@@ -170,6 +186,14 @@ def test_three_20page_template_packs_compile_and_audit(tmp_path: Path) -> None:
         assert report.passed, f"Pack {pack.id.value} audit failed: {[v.model_dump() for v in report.violations]}"
         assert report.overlap_count == 0
         assert report.out_of_bounds_count == 0
+
+        toc_png = render_slide_preview_png(deck.slides[1], deck, tmp_path / f"{pack.id.value}_toc.png")
+        div_png = render_slide_preview_png(deck.slides[2], deck, tmp_path / f"{pack.id.value}_div.png")
+        toc_hashes.add(hashlib.md5(toc_png.read_bytes()).hexdigest())
+        div_hashes.add(hashlib.md5(div_png.read_bytes()).hexdigest())
+
+    assert len(toc_hashes) == 3, "Each template suite must produce a distinct TOC architecture"
+    assert len(div_hashes) == 3, "Each template suite must produce a distinct Part Divider architecture"
 
 
 def test_template_gallery_and_apply_endpoints(tmp_path: Path, monkeypatch) -> None:
@@ -190,7 +214,7 @@ def test_template_gallery_and_apply_endpoints(tmp_path: Path, monkeypatch) -> No
 
     res_prev = client.post(
         "/api/templates/preview-pack",
-        json={"template_pack_id": "modular_defense", "palette_id": "lancet__p1"},
+        json={"template_pack_id": "modular_defense"},
     )
     assert res_prev.status_code == 200
     prev_body = res_prev.json()
@@ -200,7 +224,7 @@ def test_template_gallery_and_apply_endpoints(tmp_path: Path, monkeypatch) -> No
 
     res_skel = client.post(
         "/api/templates/skeleton",
-        json={"template_pack_id": "executive_minimal", "palette_id": "custom_1B6B52_D95F02"},
+        json={"template_pack_id": "executive_minimal"},
     )
     assert res_skel.status_code == 200
     skel_body = res_skel.json()
@@ -213,7 +237,7 @@ def test_template_gallery_and_apply_endpoints(tmp_path: Path, monkeypatch) -> No
         json={
             "deck_spec": deck_spec,
             "template_pack_id": "editorial_precision",
-            "palette_id": "sci_angew_blue_orange",
+            "palette_id": "sci_morandi_catalysis",
             "rerender_figures": False,
         },
     )
@@ -221,4 +245,4 @@ def test_template_gallery_and_apply_endpoints(tmp_path: Path, monkeypatch) -> No
     applied_deck = res_apply.json()["deck_spec"]
     assert applied_deck["meta"]["template_pack_id"] == "editorial_precision"
     assert applied_deck["meta"]["cover_template"] == "hero_band_bottom_bar"
-    assert applied_deck["meta"]["palette_id"] == "sci_angew_blue_orange"
+    assert applied_deck["meta"]["palette_id"] == "sci_morandi_catalysis"

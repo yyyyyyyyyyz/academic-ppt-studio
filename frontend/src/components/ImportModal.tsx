@@ -49,33 +49,37 @@ const TEMPLATE_PACK_OPTIONS: Array<{
   cover: CoverTemplateId;
   style: DesignStyle;
   palette: string;
+  swatches: string[];
 }> = [
   {
     id: "editorial_precision",
-    name: "套系 01 · 顶刊典雅栏式",
-    badge: "答辩/综述",
-    desc: "通栏封面 + 顶部导航栏 + Bento/漏斗/阶梯骨架 + 尾页",
+    name: "青岚 · 顶刊典藏版",
+    badge: "答辩 / 综述",
+    desc: "温润米白画布 · 梯形双语顶栏 · 莫兰迪五色",
     cover: "hero_band_bottom_bar",
     style: "defense_modular",
-    palette: "sci_angew_blue_orange",
+    palette: "sci_morandi_catalysis",
+    swatches: ["#2E7D8B", "#EC7576", "#5E965C", "#7C649B", "#C27A38"],
   },
   {
     id: "modular_defense",
-    name: "套系 02 · 精工卡片信息流",
-    badge: "开题/中期",
-    desc: "悬浮圆角封面 + 实心主题页眉 + 漏斗/箭头/泳道信息板",
+    name: "曜石 · 高密答辩版",
+    badge: "开题 / 竞赛",
+    desc: "冷灰视觉浮卡 · 实心五色进度栏 · 2×2 目录",
     cover: "floating_rounded_hero_card",
     style: "defense_modular",
     palette: "sci_nanoconfined_xps",
+    swatches: ["#3D73B9", "#D9625C", "#5EB0A2", "#9A5B8A", "#B5793E"],
   },
   {
     id: "executive_minimal",
-    name: "套系 03 · 现代极简双带风",
-    badge: "组会/基金",
-    desc: "上下边框封面 + 极简咨询级页眉 + 四象限/双翼对比",
+    name: "朱砂 · 战略看板版",
+    badge: "组会 / 基金",
+    desc: "瑞士纯白网格 · 五色谱带细线页眉 · 双栏目录",
     cover: "top_bottom_bands_framed",
     style: "consulting_editorial",
-    palette: "sci_high_entropy_echem",
+    palette: "nejm",
+    swatches: ["#9E2F1E", "#1F4E78", "#2B7A67", "#6B428A", "#A86820"],
   },
 ];
 
@@ -218,8 +222,9 @@ export const ImportModal: React.FC<ImportModalProps> = ({
   const [dateStr, setDateStr] = useState("2026 年 11 月");
   const [scenario, setScenario] = useState<ScenarioType>("defense");
   const [slideCount, setSlideCount] = useState<number>(10);
-  const [paletteId, setPaletteId] = useState<string>("lancet");
+  const [paletteId, setPaletteId] = useState<string>("sci_morandi_catalysis");
   const [customHex, setCustomHex] = useState<string>("#1B5E7A");
+  const [customAlertHex, setCustomAlertHex] = useState<string>("#D95F02");
   const [designStyle, setDesignStyle] = useState<DesignStyle>("defense_modular");
   const [templatePackId, setTemplatePackId] = useState<TemplatePackId>(initialTemplatePack);
   const [coverTemplate, setCoverTemplate] = useState<CoverTemplateId>("hero_band_bottom_bar");
@@ -430,27 +435,19 @@ export const ImportModal: React.FC<ImportModalProps> = ({
             <span className="font-serif" style={{ fontSize: 18, fontWeight: 700, color: "var(--ink-primary)" }}>
               新建 / 导入文献与 Word
             </span>
-            <div style={{ display: "inline-flex", border: "1px solid var(--rule-hairline)", borderRadius: 2, overflow: "hidden" }}>
+            <div className="studio-pill-group">
               {[
                 { n: 1 as const, label: "1. 内容与大纲" },
-                { n: 2 as const, label: "2. 样式与封面" },
-              ].map((st, idx) => {
+                { n: 2 as const, label: "2. 样式与套系" },
+              ].map((st) => {
                 const active = step === st.n;
                 return (
                   <button
                     key={st.n}
                     type="button"
                     onClick={() => setStep(st.n)}
-                    style={{
-                      padding: "4px 11px",
-                      fontSize: 11.5,
-                      fontWeight: active ? 700 : 500,
-                      border: "none",
-                      borderLeft: idx > 0 ? "1px solid var(--rule-hairline)" : "none",
-                      background: active ? previewPrimary : "var(--paper-bg)",
-                      color: active ? "#FFFFFF" : "var(--ink-secondary)",
-                      cursor: "pointer",
-                    }}
+                    className={`studio-pill-btn ${active ? "active" : ""}`}
+                    style={active ? { color: previewPrimary } : undefined}
                   >
                     {st.label}
                   </button>
@@ -758,63 +755,168 @@ export const ImportModal: React.FC<ImportModalProps> = ({
               </>
             ) : (
               <>
-                {/* Step 2: Style, Metadata & Cover */}
-                <label style={{ fontSize: 12 }}>
-                  <div style={{ fontWeight: 600, marginBottom: 4, color: "var(--ink-secondary)" }}>汇报主标题</div>
-                  <input
-                    className="editorial-input"
-                    value={deckTitle}
-                    onChange={(e) => {
-                      setDeckTitle(e.target.value);
-                      setSourceText(serializeCardsToMarkdown(e.target.value, editableCards));
-                    }}
-                    style={{ fontSize: 13.5, fontWeight: 600 }}
-                  />
-                </label>
-
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1.2fr 0.9fr 0.9fr", gap: 10 }}>
-                  <label style={{ fontSize: 12 }}>
-                    <div style={{ fontWeight: 600, marginBottom: 4, color: "var(--ink-secondary)" }}>汇报人</div>
-                    <input className="editorial-input" value={author} onChange={(e) => setAuthor(e.target.value)} />
-                  </label>
-                  <label style={{ fontSize: 12 }}>
-                    <div style={{ fontWeight: 600, marginBottom: 4, color: "var(--ink-secondary)" }}>所在单位</div>
-                    <input className="editorial-input" value={affiliation} onChange={(e) => setAffiliation(e.target.value)} />
-                  </label>
-                  <label style={{ fontSize: 12 }}>
-                    <div style={{ fontWeight: 600, marginBottom: 4, color: "var(--ink-secondary)" }}>指导教师</div>
-                    <input className="editorial-input" value={advisor} onChange={(e) => setAdvisor(e.target.value)} placeholder="选填" />
-                  </label>
-                  <label style={{ fontSize: 12 }}>
-                    <div style={{ fontWeight: 600, marginBottom: 4, color: "var(--ink-secondary)" }}>汇报日期</div>
-                    <input className="editorial-input" value={dateStr} onChange={(e) => setDateStr(e.target.value)} />
-                  </label>
+                {/* Step 2 (Streamlined 3-Section Stack): Template Pack -> 5-Color Palette -> Core Meta + Collapsed Advanced */}
+                <div>
+                  <div style={{ fontSize: 12.5, fontWeight: 700, color: "#0F172A", marginBottom: 8, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                    <span>1. 选择整套模板风格（统一封面 · 目录 · 过渡 · 内容排版 · 尾页）</span>
+                    <span className="studio-chip">3 套 20 页风格体系</span>
+                  </div>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10 }}>
+                    {TEMPLATE_PACK_OPTIONS.map((pk) => {
+                      const selected = templatePackId === pk.id;
+                      const cardColor = pk.swatches[0];
+                      return (
+                        <button
+                          key={pk.id}
+                          type="button"
+                          onClick={() => {
+                            setTemplatePackId(pk.id);
+                            setCoverTemplate(pk.cover);
+                            setDesignStyle(pk.style);
+                            setPaletteId(pk.palette);
+                          }}
+                          className={`studio-card ${selected ? "active" : ""}`}
+                          style={{
+                            textAlign: "left",
+                            padding: 11,
+                            cursor: "pointer",
+                            background: selected ? "#FCFBFA" : "#FFFFFF",
+                          }}
+                        >
+                          <CoverMiniPreview id={pk.cover} color={cardColor} tint={pk.swatches[2]} />
+                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6, marginTop: 8 }}>
+                            <span style={{ fontSize: 12.5, fontWeight: 700, color: selected ? cardColor : "#0F172A" }}>
+                              {pk.name}
+                            </span>
+                            <span className="studio-chip" style={{ fontSize: 10 }}>{pk.badge}</span>
+                          </div>
+                          <div style={{ fontSize: 11, color: "#64748B", marginTop: 4, lineHeight: 1.4 }}>
+                            {pk.desc}
+                          </div>
+                          <div style={{ display: "flex", alignItems: "center", gap: 4, marginTop: 8 }}>
+                            {pk.swatches.map((hx) => (
+                              <span
+                                key={hx}
+                                style={{ width: 14, height: 6, borderRadius: 3, background: hx }}
+                              />
+                            ))}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
 
+                {/* Section 2: Compact 5-Color Quick Strip + Dual Custom Pickers */}
                 <div
                   style={{
-                    display: "grid",
-                    gridTemplateColumns: "1fr 1fr 1fr 1fr",
-                    gap: 10,
-                    alignItems: "center",
-                    padding: 12,
-                    background: "var(--paper-bg)",
-                    border: "1px solid var(--rule-hairline)",
-                    borderRadius: 2,
+                    padding: "10px 14px",
+                    borderRadius: 10,
+                    border: "1px solid #E2E8F0",
+                    background: "#F8FAFC",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 8,
                   }}
                 >
-                  <label style={{ fontSize: 12 }}>
-                    <div style={{ fontWeight: 600, marginBottom: 4, color: "var(--ink-secondary)" }}>汇报场景</div>
-                    <select className="editorial-select" value={scenario} onChange={(e) => setScenario(e.target.value as ScenarioType)}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+                    <span style={{ fontSize: 12, fontWeight: 700, color: "#0F172A" }}>2. 5 色学术配色</span>
+                    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                      <span style={{ fontSize: 11, color: "#64748B" }}>自定义主色/点缀色：</span>
+                      <input
+                        type="color"
+                        value={customHex}
+                        title="自选主色调"
+                        onChange={(e) => {
+                          const hx = e.target.value.toUpperCase();
+                          setCustomHex(hx);
+                          setPaletteId(`custom_${hx.replace(/^#/, "")}_${customAlertHex.replace(/^#/, "")}`);
+                        }}
+                        style={{ width: 26, height: 24, padding: 1, border: "1px solid #CBD5E1", borderRadius: 5, cursor: "pointer" }}
+                      />
+                      <input
+                        type="color"
+                        value={customAlertHex}
+                        title="自选点缀强调色"
+                        onChange={(e) => {
+                          const ax = e.target.value.toUpperCase();
+                          setCustomAlertHex(ax);
+                          setPaletteId(`custom_${customHex.replace(/^#/, "")}_${ax.replace(/^#/, "")}`);
+                        }}
+                        style={{ width: 26, height: 24, padding: 1, border: "1px solid #CBD5E1", borderRadius: 5, cursor: "pointer" }}
+                      />
+                    </div>
+                  </div>
+
+                  <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                    <select
+                      key={`pal_${palettes.length}`}
+                      className="editorial-select"
+                      value={paletteId}
+                      onChange={(e) => setPaletteId(e.target.value)}
+                      style={{ flex: 1, minWidth: 220, height: 32, borderRadius: 8, background: "#FFFFFF" }}
+                    >
+                      {palettes.length === 0 ? (
+                        <option value="sci_morandi_catalysis">催化 · 莫兰迪青（默认五色）</option>
+                      ) : (
+                        palettes.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.name}
+                          </option>
+                        ))
+                      )}
+                      <option value={`custom_${customHex.replace(/^#/, "").toUpperCase()}_${customAlertHex.replace(/^#/, "").toUpperCase()}`}>
+                        自定义双色 · {customHex.toUpperCase()} + {customAlertHex.toUpperCase()}
+                      </option>
+                    </select>
+                    <div style={{ display: "flex", width: 120, height: 12, borderRadius: 6, overflow: "hidden", border: "1px solid #CBD5E1", flexShrink: 0 }}>
+                      {activeRamp.slice(0, 5).map((hx, idx) => (
+                        <div key={`${hx}_${idx}`} style={{ flex: 1, background: hx }} />
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Section 3: Compact Core Presentation Metadata */}
+                <div
+                  style={{
+                    padding: "12px 14px",
+                    borderRadius: 10,
+                    border: "1px solid #E2E8F0",
+                    background: "#FFFFFF",
+                    display: "grid",
+                    gridTemplateColumns: "1.6fr 0.9fr 0.9fr 0.9fr",
+                    gap: 10,
+                    alignItems: "end",
+                  }}
+                >
+                  <label style={{ fontSize: 11.5 }}>
+                    <div style={{ fontWeight: 600, marginBottom: 4, color: "#475569" }}>汇报主标题</div>
+                    <input
+                      className="editorial-input"
+                      value={deckTitle}
+                      onChange={(e) => {
+                        setDeckTitle(e.target.value);
+                        setSourceText(serializeCardsToMarkdown(e.target.value, editableCards));
+                      }}
+                      style={{ height: 32, fontSize: 12.5, fontWeight: 600, borderRadius: 8 }}
+                    />
+                  </label>
+                  <label style={{ fontSize: 11.5 }}>
+                    <div style={{ fontWeight: 600, marginBottom: 4, color: "#475569" }}>汇报人</div>
+                    <input className="editorial-input" value={author} onChange={(e) => setAuthor(e.target.value)} style={{ height: 32, borderRadius: 8 }} />
+                  </label>
+                  <label style={{ fontSize: 11.5 }}>
+                    <div style={{ fontWeight: 600, marginBottom: 4, color: "#475569" }}>汇报场景</div>
+                    <select className="editorial-select" value={scenario} onChange={(e) => setScenario(e.target.value as ScenarioType)} style={{ height: 32, borderRadius: 8 }}>
                       <option value="defense">学位答辩</option>
                       <option value="midterm">中期考核</option>
                       <option value="group_meeting">组会汇报</option>
                       <option value="literature_review">文献综述</option>
                     </select>
                   </label>
-
-                  <label style={{ fontSize: 12 }}>
-                    <div style={{ fontWeight: 600, marginBottom: 5, color: "var(--ink-secondary)", display: "flex", justifyContent: "space-between" }}>
+                  <label style={{ fontSize: 11.5 }}>
+                    <div style={{ fontWeight: 600, marginBottom: 6, color: "#475569", display: "flex", justifyContent: "space-between" }}>
                       <span>总页数</span>
                       <span className="font-mono" style={{ color: previewPrimary, fontWeight: 700 }}>{slideCount} 页</span>
                     </div>
@@ -827,129 +929,40 @@ export const ImportModal: React.FC<ImportModalProps> = ({
                       style={{ width: "100%", accentColor: previewPrimary }}
                     />
                   </label>
-
-                  <label style={{ fontSize: 12 }}>
-                    <div style={{ fontWeight: 600, marginBottom: 4, color: "var(--ink-secondary)" }}>正文版式</div>
-                    <select className="editorial-select" value={designStyle} onChange={(e) => setDesignStyle(e.target.value as DesignStyle)}>
-                      <option value="defense_modular">答辩卡片风</option>
-                      <option value="consulting_editorial">看板风</option>
-                      <option value="zero_fill_frameless">极简去框</option>
-                    </select>
-                  </label>
-
-                  <div style={{ display: "flex", flexDirection: "column", gap: 6, paddingTop: 12 }}>
-                    <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, color: "var(--ink-secondary)", cursor: "pointer" }}>
-                      <input type="checkbox" checked={includeDividers} onChange={(e) => setIncludeDividers(e.target.checked)} style={{ accentColor: previewPrimary }} />
-                      <span>含章节过渡页</span>
-                    </label>
-                    <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, color: "var(--ink-secondary)", cursor: "pointer" }}>
-                      <input type="checkbox" checked={isProposal} onChange={(e) => setIsProposal(e.target.checked)} style={{ accentColor: previewPrimary }} />
-                      <span>开题报告模式</span>
-                    </label>
-                  </div>
                 </div>
 
-                {/* Palette + Live 6-Color Ramp */}
-                <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                    <span style={{ fontSize: 12, fontWeight: 600, color: "var(--ink-secondary)" }}>期刊主题配色（支持色盘自定义）</span>
-                    <div style={{ display: "flex", width: 120, height: 10, borderRadius: 2, overflow: "hidden", border: "1px solid #D5D1C8" }}>
-                      {activeRamp.slice(0, 6).map((hx) => (
-                        <div key={hx} style={{ flex: 1, background: hx }} />
-                      ))}
+                {/* Collapsed Secondary Options */}
+                <details style={{ border: "1px solid #E2E8F0", borderRadius: 10, padding: "8px 12px", background: "#F8FAFC" }}>
+                  <summary style={{ fontSize: 11.5, fontWeight: 600, color: "#475569", cursor: "pointer" }}>
+                    高级选项 ▾（单位 · 导师 · 日期 · 开题保护 · 单页封面覆盖）
+                  </summary>
+                  <div style={{ marginTop: 10, display: "flex", flexDirection: "column", gap: 10 }}>
+                    <div style={{ display: "grid", gridTemplateColumns: "1.4fr 1fr 0.9fr auto", gap: 10, alignItems: "end" }}>
+                      <label style={{ fontSize: 11.5 }}>
+                        <div style={{ fontWeight: 600, marginBottom: 3, color: "#64748B" }}>所在单位</div>
+                        <input className="editorial-input" value={affiliation} onChange={(e) => setAffiliation(e.target.value)} style={{ height: 30, borderRadius: 6 }} />
+                      </label>
+                      <label style={{ fontSize: 11.5 }}>
+                        <div style={{ fontWeight: 600, marginBottom: 3, color: "#64748B" }}>指导教师</div>
+                        <input className="editorial-input" value={advisor} onChange={(e) => setAdvisor(e.target.value)} placeholder="选填" style={{ height: 30, borderRadius: 6 }} />
+                      </label>
+                      <label style={{ fontSize: 11.5 }}>
+                        <div style={{ fontWeight: 600, marginBottom: 3, color: "#64748B" }}>日期</div>
+                        <input className="editorial-input" value={dateStr} onChange={(e) => setDateStr(e.target.value)} style={{ height: 30, borderRadius: 6 }} />
+                      </label>
+                      <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                        <label style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 11.5, color: "#475569", cursor: "pointer" }}>
+                          <input type="checkbox" checked={includeDividers} onChange={(e) => setIncludeDividers(e.target.checked)} style={{ accentColor: previewPrimary }} />
+                          <span>章节过渡页</span>
+                        </label>
+                        <label style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 11.5, color: "#475569", cursor: "pointer" }}>
+                          <input type="checkbox" checked={isProposal} onChange={(e) => setIsProposal(e.target.checked)} style={{ accentColor: previewPrimary }} />
+                          <span>开题无假图模式</span>
+                        </label>
+                      </div>
                     </div>
-                  </div>
-                  <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                    <select
-                      key={`pal_${palettes.length}`}
-                      className="editorial-select"
-                      value={paletteId}
-                      onChange={(e) => setPaletteId(e.target.value)}
-                      style={{ flex: 1 }}
-                    >
-                      {palettes.length === 0 ? (
-                        <option value="lancet">Lancet · 深海蓝（默认）</option>
-                      ) : (
-                        palettes.map((p) => (
-                          <option key={p.id} value={p.id}>
-                            {p.name}
-                          </option>
-                        ))
-                      )}
-                      <option value={`custom_${customHex.replace(/^#/, "").toUpperCase()}`}>
-                        自定义 · {customHex.toUpperCase()}
-                      </option>
-                    </select>
-                    <input
-                      type="color"
-                      value={customHex}
-                      title="自选主题色"
-                      onChange={(e) => {
-                        const hx = e.target.value.toUpperCase();
-                        setCustomHex(hx);
-                        setPaletteId(`custom_${hx.replace(/^#/, "")}`);
-                      }}
-                      style={{
-                        width: 34,
-                        height: 34,
-                        padding: 1,
-                        border: "1px solid #CBD5E1",
-                        borderRadius: 2,
-                        background: "#FFFFFF",
-                        cursor: "pointer",
-                        flexShrink: 0,
-                      }}
-                    />
-                  </div>
-                </div>
 
-                {/* Full-Deck Template Pack Selection (Unified Cover + TOC + Dividers + Content + Closing) */}
-                <div>
-                  <div style={{ fontSize: 12, fontWeight: 700, color: "#0F172A", marginBottom: 6, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                    <span>选择整套学术模板（默认统一封面 · 目录 · 过渡页 · 排版 · 尾页）</span>
-                    <span style={{ fontSize: 11, color: "#64748B", fontWeight: 400 }}>3 套全套风格可选</span>
-                  </div>
-                  <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10 }}>
-                    {TEMPLATE_PACK_OPTIONS.map((pk) => {
-                      const selected = templatePackId === pk.id;
-                      return (
-                        <button
-                          key={pk.id}
-                          type="button"
-                          onClick={() => {
-                            setTemplatePackId(pk.id);
-                            setCoverTemplate(pk.cover);
-                            setDesignStyle(pk.style);
-                          }}
-                          className={`studio-card ${selected ? "active" : ""}`}
-                          style={{
-                            textAlign: "left",
-                            padding: 10,
-                            cursor: "pointer",
-                            background: selected ? "#FCFBFA" : "#FFFFFF",
-                          }}
-                        >
-                          <CoverMiniPreview id={pk.cover} color={previewPrimary} tint={previewTint} />
-                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6, marginTop: 7 }}>
-                            <span style={{ fontSize: 12, fontWeight: 700, color: selected ? previewPrimary : "#0F172A" }}>
-                              {pk.name}
-                            </span>
-                            <span className="studio-chip" style={{ fontSize: 10 }}>{pk.badge}</span>
-                          </div>
-                          <div style={{ fontSize: 10.5, color: "#64748B", marginTop: 3, lineHeight: 1.4 }}>
-                            {pk.desc}
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {/* Collapsible Cover Override */}
-                  <details style={{ marginTop: 10, border: "1px solid #E2E8F0", borderRadius: 8, padding: "6px 10px", background: "#F8FAFC" }}>
-                    <summary style={{ fontSize: 11.5, fontWeight: 600, color: "#475569", cursor: "pointer" }}>
-                      高级：单独覆盖封面 / 尾页样式（当前跟随套系：{coverTemplate}）
-                    </summary>
-                    <div style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: 8, marginTop: 8 }}>
+                    <div style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: 8 }}>
                       {COVER_TEMPLATE_OPTIONS.map((tpl) => {
                         const selected = coverTemplate === tpl.id;
                         return (
@@ -960,7 +973,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
                             style={{
                               textAlign: "left",
                               padding: 6,
-                              background: selected ? "#FFFFFF" : "#F8FAFC",
+                              background: selected ? "#FFFFFF" : "#F1F5F9",
                               border: selected ? `1.5px solid ${previewPrimary}` : "1px solid #E2E8F0",
                               borderRadius: 6,
                               cursor: "pointer",
@@ -974,8 +987,8 @@ export const ImportModal: React.FC<ImportModalProps> = ({
                         );
                       })}
                     </div>
-                  </details>
-                </div>
+                  </div>
+                </details>
               </>
             )}
           </div>
@@ -1002,8 +1015,8 @@ export const ImportModal: React.FC<ImportModalProps> = ({
                 </button>
               )}
               {step === 1 && (
-                <button type="button" className="btn-editorial-ghost" onClick={() => setStep(2)}>
-                  下一步：样式与封面 →
+                <button type="button" className="studio-btn-ghost" onClick={() => setStep(2)}>
+                  下一步：套系与配色 →
                 </button>
               )}
               <button

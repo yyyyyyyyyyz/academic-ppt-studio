@@ -47,7 +47,7 @@ from .figure_factory.chem_grounding import resolve_compound_smiles
 from .figure_factory.factory import ScientificFigureFactory
 from .figure_factory.literature_splitter import extract_literature_bundle, resplit_literature_figure
 from .figure_factory.origin_engine import ORIGIN_PRESET_CATALOG
-from .figure_factory.palettes import list_palettes
+from .figure_factory.palettes import get_palette, list_palettes
 from .figure_factory.vector_mech import MECH_MODE_CATALOG
 from .providers.llm_image_provider import ModelProvider, settings_from_request_headers
 from .qa.slide_renderer import render_slide_preview_png
@@ -1137,6 +1137,7 @@ def api_list_templates() -> Dict[str, object]:
                 "header_variant": p.header_variant,
                 "design_style": p.design_style.value,
                 "recommended_palette_id": p.recommended_palette_id,
+                "signature_colors": get_palette(p.recommended_palette_id).slide_roles()["accents"],
                 "theme_tags": p.theme_tags,
                 "page_count": len(p.blueprint),
                 "content_layouts": [lid.value for lid in p.content_layouts],

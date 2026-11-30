@@ -6,6 +6,7 @@ All HEX codes match Spec Section 4.2 verbatim, with unified global semantic toke
 
 from __future__ import annotations
 
+import colorsys
 import math
 import re
 from dataclasses import dataclass
@@ -34,6 +35,23 @@ def _rgb_dist(hex_a: str, hex_b: str) -> float:
     r1, g1, b1 = hex_to_rgb(hex_a)
     r2, g2, b2 = hex_to_rgb(hex_b)
     return math.sqrt((r1 - r2) ** 2 + (g1 - g2) ** 2 + (b1 - b2) ** 2)
+
+
+def _hex_hls(hex_color: str) -> Tuple[float, float, float]:
+    """Return (hue_deg 0..360, lightness 0..1, saturation 0..1)."""
+    r, g, b = hex_to_rgb(hex_color)
+    h, l, s = colorsys.rgb_to_hls(r / 255.0, g / 255.0, b / 255.0)
+    return (h * 360.0, l, s)
+
+
+def _hue_diff(h1: float, h2: float) -> float:
+    d = abs(h1 - h2) % 360.0
+    return min(d, 360.0 - d)
+
+
+def _hls_to_hex(hue_deg: float, lum: float, sat: float) -> str:
+    r, g, b = colorsys.hls_to_rgb((hue_deg % 360.0) / 360.0, max(0.18, min(0.62, lum)), max(0.35, min(0.75, sat)))
+    return f"#{int(round(r * 255)):02X}{int(round(g * 255)):02X}{int(round(b * 255)):02X}"
 
 
 @dataclass(frozen=True)
@@ -93,36 +111,57 @@ class ScientificPalette:
         }
 
     def slide_roles(self) -> Dict[str, Any]:
-        """Return 5 contrast-safe semantic accents (c1..c5, alert, tints, borders) for multi-color layouts."""
+        """Return 5 rich, contrast-safe chromatic accents (c1..c5, alert, tints, borders) for multi-color layouts."""
         c1 = _ensure_legible_accent(self.s1, max_luma=0.56)
         alert_c = _ensure_legible_accent(self.alert, max_luma=0.56)
 
+        if self.id == "medical_gray":
+            accents = [c1, "#404040", "#555555", "#686868", "#7C2D36"]
+            return {
+                "c1": accents[0],
+                "c2": accents[1],
+                "c3": accents[2],
+                "c4": accents[3],
+                "c5": accents[4],
+                "alert": alert_c,
+                "accents": accents,
+                "tints": [blend_with_white(c, 0.90) for c in accents],
+                "borders": [blend_with_white(c, 0.58) for c in accents],
+                "alert_tint": blend_with_white(alert_c, 0.91),
+                "alert_border": blend_with_white(alert_c, 0.55),
+            }
+
         picked: List[str] = [c1]
-        candidates = [self.s2, self.s3, self.s4, self.s5, *self.series, self.alert]
+        picked_hues: List[float] = [_hex_hls(c1)[0]]
+        candidates = [self.s2, self.alert, self.s3, self.s4, self.s5, *self.series]
+
         for raw_c in candidates:
-            if not raw_c or _hex_luma(raw_c) > 0.88:
+            if not raw_c or _hex_luma(raw_c) > 0.87:
                 continue
             cand = _ensure_legible_accent(raw_c, max_luma=0.56)
-            if all(_rgb_dist(cand, ex) >= 34.0 for ex in picked):
+            ch, _, cs = _hex_hls(cand)
+            if cs < 0.16:
+                continue  # skip dull neutral grays when building chromatic themes
+            if all(_rgb_dist(cand, ex) >= 38.0 for ex in picked) and all(_hue_diff(ch, eh) >= 24.0 for eh in picked_hues):
                 picked.append(cand)
+                picked_hues.append(ch)
             if len(picked) >= 5:
                 break
 
-        fallbacks = [
-            _ensure_legible_accent(self.s2, max_luma=0.56),
-            alert_c,
-            _ensure_legible_accent(self.s3, max_luma=0.56),
-            _ensure_legible_accent(self.s4, max_luma=0.56),
-            darken_hex(c1, 0.24),
-            "#334155",
-        ]
-        for fb in fallbacks:
-            if len(picked) >= 5:
-                break
-            if fb not in picked:
-                picked.append(fb)
-        while len(picked) < 5:
-            picked.append(c1)
+        # Harmonious split-complementary / analogous synthesis so no palette ever collapses into 2 colors + gray
+        if len(picked) < 5:
+            h0, _, s0 = _hex_hls(c1)
+            synth_sat = max(0.50, min(0.68, s0 if s0 >= 0.25 else 0.56))
+            for off in (152.0, 44.0, -54.0, 212.0, 96.0, 268.0):
+                if len(picked) >= 5:
+                    break
+                hk = (h0 + off) % 360.0
+                base_lum = 0.38 if 42.0 <= hk <= 85.0 else 0.44
+                cand = _ensure_legible_accent(_hls_to_hex(hk, base_lum, synth_sat), max_luma=0.55)
+                ch, _, _ = _hex_hls(cand)
+                if all(_rgb_dist(cand, ex) >= 38.0 for ex in picked) and all(_hue_diff(ch, eh) >= 24.0 for eh in picked_hues):
+                    picked.append(cand)
+                    picked_hues.append(ch)
 
         accents = picked[:5]
         return {
