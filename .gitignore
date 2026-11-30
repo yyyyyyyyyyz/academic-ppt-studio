@@ -13,8 +13,8 @@ frontend/dist/
 frontend/.vite/
 
 # Generated runtime & showcase artifacts (rebuilt cleanly in Docker at build time)
-artifacts/
-data/
+/artifacts/
+/data/
 *.tmp
 .DS_Store
 Thumbs.db
