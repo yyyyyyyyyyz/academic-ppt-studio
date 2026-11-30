@@ -14,6 +14,7 @@ interface FigureWorkbenchProps {
   deckId: string;
   paletteId: string;
   discipline?: DisciplineId;
+  disciplineInfo?: import("../types/deckSpec").DisciplineInfo;
   accentColor?: string;
   slide: SlideSpec;
   archetypes: ArchetypeInfo[];
@@ -22,6 +23,7 @@ interface FigureWorkbenchProps {
   assetUrls: Record<string, AssetUrlBundle>;
   busy: boolean;
   onRegenerate: () => Promise<void>;
+  onOpenLiteratureSplitter?: () => void;
   onRefineOrSwitch: (params: {
     asset_id?: string;
     selected_candidate_idx?: number;
@@ -36,6 +38,8 @@ interface FigureWorkbenchProps {
     style_3d_override?: string;
     rotation_deg_override?: number[];
     show_nonpolar_h_override?: boolean;
+    plot_data_override?: Record<string, unknown>;
+    mech_data_override?: Record<string, unknown>;
   }) => Promise<void>;
   onUploadReplacement: (file: File, assetId: string) => Promise<void>;
 }
@@ -74,6 +78,7 @@ const VIEW_PRESETS_3D: Array<{ label: string; deg: number[] }> = [
 
 export const FigureWorkbench: React.FC<FigureWorkbenchProps> = ({
   discipline = "chem_pharma",
+  disciplineInfo,
   accentColor = "var(--nature-crimson)",
   slide,
   originPresets,
@@ -81,16 +86,19 @@ export const FigureWorkbench: React.FC<FigureWorkbenchProps> = ({
   assetUrls,
   busy,
   onRegenerate,
+  onOpenLiteratureSplitter,
   onRefineOrSwitch,
   onUploadReplacement,
 }) => {
   const fig: FigureSpec | null | undefined = slide.figure_spec;
   const [smilesInput, setSmilesInput] = useState("");
   const [bondLen, setBondLen] = useState<number>(28);
+  const [paramDraft, setParamDraft] = useState<Record<string, string>>({});
   const uploadRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     setSmilesInput("");
+    setParamDraft({});
     const bLen = slide.figure_spec?.assets?.[0]?.fixed_bond_length_px;
     if (typeof bLen === "number" && bLen >= 20 && bLen <= 42) {
       setBondLen(bLen);
@@ -136,20 +144,107 @@ export const FigureWorkbench: React.FC<FigureWorkbenchProps> = ({
   const sortedOrigin = [...originPresets].sort((a, b) => Number(b.discipline === discipline) - Number(a.discipline === discipline));
   const sortedMech = [...mechModes].sort((a, b) => Number(b.discipline === discipline) - Number(a.discipline === discipline));
 
+  const supportsMolecules = discipline === "chem_pharma" || discipline === "materials_energy";
+  const mechTabLabel =
+    discipline === "bio_life"
+      ? "信号通路"
+      : discipline === "clinical_med"
+        ? "CONSORT 流程"
+        : discipline === "cs_engineering"
+          ? "系统架构"
+          : discipline === "social_econ"
+            ? "SEM 路径"
+            : discipline === "materials_energy"
+              ? "能垒/机理"
+              : "机理路线";
+
   const modeTabs: Array<{ id: ArchetypeId; label: string; active: boolean; extra?: Record<string, string> }> =
     discipline === "chem_pharma"
       ? [
           { id: "A05_chemdraw_halo", label: "2D 结构", active: is2D },
           { id: "A04_cylview_3d", label: "3D 构象", active: is3D },
           { id: "A06_origin_suite", label: "定量图表", active: isChart, extra: { origin_preset: curPreset } },
-          { id: "A10_vector_cycle", label: "机理/架构", active: isMech, extra: { mech_mode_override: curMechMode } },
+          { id: "A10_vector_cycle", label: mechTabLabel, active: isMech, extra: { mech_mode_override: curMechMode } },
         ]
-      : [
-          { id: "A06_origin_suite", label: "定量图表", active: isChart, extra: { origin_preset: curPreset } },
-          { id: "A10_vector_cycle", label: "架构/机制", active: isMech, extra: { mech_mode_override: curMechMode } },
-          { id: "A05_chemdraw_halo", label: "2D 分子", active: is2D },
-          { id: "A04_cylview_3d", label: "3D 分子", active: is3D },
-        ];
+      : supportsMolecules
+        ? [
+            { id: "A06_origin_suite", label: "定量图表", active: isChart, extra: { origin_preset: curPreset } },
+            { id: "A10_vector_cycle", label: mechTabLabel, active: isMech, extra: { mech_mode_override: curMechMode } },
+            { id: "A05_chemdraw_halo", label: "2D 配体", active: is2D },
+            { id: "A04_cylview_3d", label: "3D 配体", active: is3D },
+          ]
+        : [
+            { id: "A06_origin_suite", label: "定量图表", active: isChart, extra: { origin_preset: curPreset } },
+            { id: "A10_vector_cycle", label: mechTabLabel, active: isMech, extra: { mech_mode_override: curMechMode } },
+          ];
+
+  const paramFields: Array<{ key: string; label: string; placeholder: string; target: "plot" | "mech" }> = (() => {
+    if (isChart && curPreset === "bio_volcano_plot") {
+      return [{ key: "gene_names", label: "标注基因（逗号分隔）", placeholder: "CXCL9, GZMB, PDCD1, TOX", target: "plot" }];
+    }
+    if (isChart && curPreset === "clinical_km_survival") {
+      return [
+        { key: "exp_label", label: "实验组名称", placeholder: "Experimental Arm", target: "plot" },
+        { key: "ctl_label", label: "对照组名称", placeholder: "Standard Control", target: "plot" },
+        { key: "hr_text", label: "HR 与 P 值标注", placeholder: "HR = 0.58 (0.44-0.76) p < 0.001", target: "plot" },
+      ];
+    }
+    if (isChart) {
+      return [
+        { key: "xlabel", label: "横轴标题", placeholder: "输入 X 轴指标名称", target: "plot" },
+        { key: "ylabel", label: "纵轴标题", placeholder: "输入 Y 轴指标名称", target: "plot" },
+      ];
+    }
+    if (isMech && curMechMode === "bio_signaling_pathway") {
+      return [
+        { key: "receptor", label: "膜受体节点", placeholder: "RTK / Receptor", target: "mech" },
+        { key: "kinase_1", label: "上游激酶", placeholder: "JAK / RAS Phospho.", target: "mech" },
+        { key: "target_gene", label: "核内效应基因", placeholder: "CXCL9 / GZMB", target: "mech" },
+      ];
+    }
+    if (isMech && curMechMode === "clinical_consort_flow") {
+      return [
+        { key: "assessed", label: "筛查纳入", placeholder: "Assessed (n = 560)", target: "mech" },
+        { key: "excluded", label: "排除说明", placeholder: "Excluded (n = 140)", target: "mech" },
+        { key: "randomized", label: "随机分组", placeholder: "Randomized 1:1 (n = 420)", target: "mech" },
+      ];
+    }
+    if (isMech && curMechMode === "cs_system_architecture") {
+      return [
+        { key: "input_a", label: "输入流 A", placeholder: "Visual / Spatial Stream X", target: "mech" },
+        { key: "core_title", label: "核心架构标题", placeholder: "Core Sparse Attention Architecture", target: "mech" },
+        { key: "fusion_block", label: "融合模块", placeholder: "Cross-Modal Sparse Fusion", target: "mech" },
+        { key: "head", label: "输出头与指标", placeholder: "Prediction Head AUROC 0.962", target: "mech" },
+      ];
+    }
+    if (isMech && curMechMode === "social_sem_framework") {
+      return [
+        { key: "x_var", label: "自变量 (X)", placeholder: "Independent (X) Policy Input", target: "mech" },
+        { key: "m_var", label: "中介变量 (M)", placeholder: "Mediator (M) Info Transparency", target: "mech" },
+        { key: "y_var", label: "因变量 (Y)", placeholder: "Outcome (Y) TFP & Resilience", target: "mech" },
+        { key: "w_var", label: "调节变量 (W)", placeholder: "Moderator (W) Institutional Env.", target: "mech" },
+      ];
+    }
+    return [];
+  })();
+
+  const applyParamDraft = async () => {
+    if (!primaryAsset || paramFields.length === 0) return;
+    const plotPatch: Record<string, unknown> = {};
+    const mechPatch: Record<string, unknown> = {};
+    for (const f of paramFields) {
+      const val = (paramDraft[f.key] ?? "").trim();
+      if (!val) continue;
+      if (f.target === "plot") plotPatch[f.key] = val;
+      else mechPatch[f.key] = val;
+    }
+    if (Object.keys(plotPatch).length === 0 && Object.keys(mechPatch).length === 0) return;
+    await onRefineOrSwitch({
+      asset_id: primaryAsset.asset_id,
+      plot_data_override: Object.keys(plotPatch).length > 0 ? plotPatch : undefined,
+      mech_data_override: Object.keys(mechPatch).length > 0 ? mechPatch : undefined,
+    });
+  };
 
   return (
     <aside
@@ -371,8 +466,38 @@ export const FigureWorkbench: React.FC<FigureWorkbenchProps> = ({
 
         {/* Molecule Input (only shown in 2D / 3D molecule modes) */}
         {(is2D || is3D) && (
-          <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
             <span style={{ fontSize: 12, color: "var(--ink-secondary)", fontWeight: 600 }}>药名或 SMILES</span>
+            {disciplineInfo?.quick_compounds && disciplineInfo.quick_compounds.length > 0 && (
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
+                {disciplineInfo.quick_compounds.map((qc) => (
+                  <button
+                    key={qc.name}
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      setSmilesInput(qc.smiles);
+                      onRefineOrSwitch({
+                        asset_id: primaryAsset?.asset_id,
+                        smiles_override: qc.smiles,
+                        fixed_bond_length_px: is2D ? bondLen : undefined,
+                      });
+                    }}
+                    style={{
+                      fontSize: 10.5,
+                      padding: "2px 7px",
+                      borderRadius: 2,
+                      border: "1px solid #DCD8CF",
+                      background: "var(--paper-bg)",
+                      color: "var(--ink-secondary)",
+                      cursor: "pointer",
+                    }}
+                  >
+                    {qc.name}
+                  </button>
+                ))}
+              </div>
+            )}
             <div style={{ display: "flex", gap: 6 }}>
               <input
                 className="editorial-input font-mono"
@@ -578,16 +703,83 @@ export const FigureWorkbench: React.FC<FigureWorkbenchProps> = ({
           </div>
         )}
 
-        {/* Custom Upload */}
+        {/* Discipline-Targeted Parameter Micro-Editor */}
+        {primaryAsset && paramFields.length > 0 && (
+          <div
+            style={{
+              padding: 10,
+              background: "var(--paper-bg)",
+              border: "1px solid var(--rule-hairline)",
+              borderRadius: 2,
+              display: "flex",
+              flexDirection: "column",
+              gap: 7,
+            }}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <span style={{ fontSize: 11.5, fontWeight: 700, color: "var(--ink-primary)" }}>
+                {disciplineInfo?.short_name || "当前学科"} · 参数微调
+              </span>
+              <button
+                type="button"
+                disabled={busy}
+                className="btn-editorial-primary"
+                onClick={applyParamDraft}
+                style={{ padding: "3px 9px", fontSize: 11, background: accentColor, borderColor: accentColor }}
+              >
+                应用到图
+              </button>
+            </div>
+            {paramFields.map((pf) => {
+              const existingVal = String(
+                (pf.target === "plot" ? primaryAsset.plot_data?.[pf.key] : primaryAsset.mech_data?.[pf.key]) ?? "",
+              );
+              return (
+                <label key={pf.key} style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                  <span style={{ fontSize: 10.5, color: "var(--ink-muted)", fontWeight: 600 }}>{pf.label}</span>
+                  <input
+                    className="editorial-input"
+                    value={paramDraft[pf.key] ?? existingVal}
+                    placeholder={pf.placeholder}
+                    onChange={(e) => setParamDraft((prev) => ({ ...prev, [pf.key]: e.target.value }))}
+                    style={{ fontSize: 11.5, padding: "5px 8px" }}
+                  />
+                </label>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Custom Upload & Literature Splitter */}
         {primaryAsset && (
-          <div style={{ paddingTop: 6, borderTop: "1px solid #ECEAE3" }}>
+          <div style={{ paddingTop: 8, borderTop: "1px solid #ECEAE3", display: "flex", flexDirection: "column", gap: 6 }}>
+            {onOpenLiteratureSplitter && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={onOpenLiteratureSplitter}
+                style={{
+                  width: "100%",
+                  padding: "7px 12px",
+                  borderRadius: 2,
+                  border: `1px solid ${accentColor}`,
+                  background: "#FFFFFF",
+                  color: accentColor,
+                  fontSize: 12,
+                  fontWeight: 700,
+                  cursor: "pointer",
+                }}
+              >
+                从 PDF 文献拆切子图并插入本页
+              </button>
+            )}
             <button
               type="button"
               disabled={busy}
               onClick={() => uploadRef.current?.click()}
               style={{
                 width: "100%",
-                padding: "8px 12px",
+                padding: "7px 12px",
                 borderRadius: 2,
                 border: "1px dashed #A8A49B",
                 background: "var(--paper-bg)",
@@ -597,7 +789,7 @@ export const FigureWorkbench: React.FC<FigureWorkbenchProps> = ({
                 cursor: "pointer",
               }}
             >
-              上传图片替换
+              上传本地图片替换
             </button>
             <input
               ref={uploadRef}

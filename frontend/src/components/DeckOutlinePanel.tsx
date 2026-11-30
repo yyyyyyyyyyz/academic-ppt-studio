@@ -91,7 +91,13 @@ export const DeckOutlinePanel: React.FC<DeckOutlinePanelProps> = ({
                       ? "3D"
                       : fig?.assets?.[0]?.engine === "chemdraw_rdkit"
                         ? "2D"
-                        : "正文";
+                        : fig?.assets?.[0]?.engine === "origin_plot"
+                          ? "图表"
+                          : fig?.assets?.[0]?.engine === "vector_mech"
+                            ? "机制"
+                            : fig?.assets?.[0]?.engine === "uploaded_image"
+                              ? "文献图"
+                              : "正文";
 
           return (
             <div

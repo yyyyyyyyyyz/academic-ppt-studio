@@ -32,6 +32,7 @@ interface SlideCanvasPreviewProps {
   slide: SlideSpec;
   previewUrl?: string;
   accentColor?: string;
+  layoutLabels?: Record<string, string>;
   activeLayers: string[];
   onToggleLayer: (layer: string) => void;
   onUpdateSlide: (updated: SlideSpec) => void;
@@ -44,6 +45,7 @@ export const SlideCanvasPreview: React.FC<SlideCanvasPreviewProps> = ({
   slide,
   previewUrl,
   accentColor = "var(--rule-strong)",
+  layoutLabels,
   activeLayers,
   onToggleLayer,
   onUpdateSlide,
@@ -129,7 +131,7 @@ export const SlideCanvasPreview: React.FC<SlideCanvasPreviewProps> = ({
             >
               {LAYOUT_OPTIONS.map((opt) => (
                 <option key={opt.id} value={opt.id}>
-                  {opt.label}
+                  {layoutLabels?.[opt.id] || opt.label}
                 </option>
               ))}
             </select>

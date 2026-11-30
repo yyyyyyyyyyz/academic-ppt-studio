@@ -3,6 +3,7 @@ FROM node:22-slim AS frontend-builder
 WORKDIR /build/frontend
 COPY frontend/package*.json ./
 RUN npm ci
+ARG BUILD_SHA=dev
 COPY frontend/ ./
 RUN npm run build
 
@@ -24,6 +25,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 COPY backend/requirements.txt /app/backend/requirements.txt
 RUN pip install --no-cache-dir -r /app/backend/requirements.txt
+
+ARG BUILD_SHA=dev
+ENV APP_BUILD_SHA=${BUILD_SHA}
 
 COPY backend/ /app/backend/
 COPY skill/ /app/skill/

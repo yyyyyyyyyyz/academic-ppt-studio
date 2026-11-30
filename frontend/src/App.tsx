@@ -1,11 +1,15 @@
 import React, { useEffect, useState } from "react";
 import {
+  applyLiteraturePanel,
   applyPaletteToDeck,
+  buildDeckFromLiterature,
   buildPptx,
   checkAccessCode,
   fetchArchetypes,
   fetchDisciplines,
+  fetchHealth,
   fetchPalettes,
+  fetchShowcasePlates,
   planDeck,
   planDeckFromFile,
   regenerateFigure,
@@ -23,18 +27,24 @@ import type {
   CoverTemplateId,
   DeckSpec,
   DesignStyle,
+  DisciplineId,
   DisciplineInfo,
   DisciplineOptionId,
+  HealthInfo,
+  LiteratureFigure,
+  LiteraturePanel,
   MechModeInfo,
   OriginPresetInfo,
   PaletteInfo,
   ScenarioType,
+  ShowcasePlate,
   SlideSpec,
 } from "./types/deckSpec";
 import { DeckOutlinePanel } from "./components/DeckOutlinePanel";
 import { SlideCanvasPreview } from "./components/SlideCanvasPreview";
 import { FigureWorkbench } from "./components/FigureWorkbench";
 import { ImportModal } from "./components/ImportModal";
+import { LiteratureSplitterModal } from "./components/LiteratureSplitterModal";
 import { PaletteSelector } from "./components/PaletteSelector";
 import { ExportPanel } from "./components/ExportPanel";
 import { ModelSettingsModal } from "./components/ModelSettingsModal";
@@ -52,39 +62,131 @@ SMILES: C[C@@H]1CC[C@H]2[C@@H](C)C(=O)O[C@@H]3O[C@@]4(C)CC[C@@H]1[C@@]23OO4
 Pd(0)/Pd(II) Buchwald–Hartwig C–N 催化循环驱动伊马替尼 (Imatinib) 关键二芳胺键高效构筑。
 SMILES: Cc1ccc(NC(=O)c2ccc(CN3CCN(C)CC3)cc2)cc1Nc4nccc(n4)c5cccnc5`;
 
-const CURATED_PLATES = [
+const FALLBACK_DISCIPLINES: DisciplineInfo[] = [
   {
-    id: "plate_01",
-    tab: "目录",
-    label: "分镜目录",
-    src: "/api/artifacts/decks/nature_editorial_showcase/previews/slide_01.png",
+    id: "chem_pharma",
+    name: "药学与化学",
+    short_name: "药学化学",
+    monogram: "Rx",
+    description: "小分子药物设计、构效关系、3D 构象对接与催化合成",
+    default_affiliation: "药学院计算与合成实验室",
+    cover_tagline: "计算药物化学与精准合成工作台",
+    default_palette_id: "lancet",
+    supports_molecules: true,
+    recommended_origin_presets: ["nature_grouped_bar", "nature_horizontal_ranked", "kinetics_spline", "paired_gain_bar"],
+    recommended_mech_modes: ["molecular_3d_pathway", "pd_coupling_cycle", "dual_cycle", "roadmap_4stage"],
+    sample_title: "EGFR 抑制剂先导化合物研究汇报",
+    sample_outline: "",
+    en_kicker: "MEDICINAL CHEMISTRY · COMPUTATIONAL DRUG DESIGN",
+    hero_title: "分子结构与催化机理工作台",
+    hero_subtitle: "支持 ChemDraw 2D、PyMOL 3D 构象、Pd 催化循环与 SAR 定量图表，原生可编辑导出 PPTX。",
+    capability_pillars: [
+      { num: "01", title: "2D 药效团与 3D 构象", desc: "固定键长 ACS/Nature 风格与五种 3D 球棍/棒状渲染" },
+      { num: "02", title: "文献反应图分割", desc: "自动裁切 PDF 多面板反应路线与表征谱图" },
+      { num: "03", title: "定量构效与原生 PPTX", desc: "600 DPI 活性谱学图与真 Excel 驱动可编辑组会汇报" },
+    ],
   },
   {
-    id: "plate_02",
-    tab: "2D 结构",
-    label: "ChemDraw 2D",
-    src: "/api/artifacts/decks/nature_editorial_showcase/previews/slide_02.png",
+    id: "bio_life",
+    name: "生命科学与基础医学",
+    short_name: "生物医药",
+    monogram: "Bio",
+    description: "肿瘤免疫、单细胞组学、信号通路调控与 CRISPR 机制研究",
+    default_affiliation: "生命科学学院细胞与分子生物学实验室",
+    cover_tagline: "生命科学与肿瘤免疫可视化工作台",
+    default_palette_id: "immunology",
+    supports_molecules: false,
+    recommended_origin_presets: ["bio_volcano_plot", "nature_grouped_bar"],
+    recommended_mech_modes: ["bio_signaling_pathway", "roadmap_4stage"],
+    sample_title: "肿瘤微环境关键免疫检查点调控机制",
+    sample_outline: "",
+    en_kicker: "LIFE SCIENCES · MULTI-OMICS & SIGNALING",
+    hero_title: "生命科学与多组学调控工作台",
+    hero_subtitle: "内置差异基因火山图、细胞膜-核信号通路矢量图及文献显微荧光自动拆图引擎。",
   },
   {
-    id: "plate_03",
-    tab: "3D 结构",
-    label: "3D 球棍模型",
-    src: "/api/artifacts/decks/nature_editorial_showcase/previews/slide_03.png",
+    id: "clinical_med",
+    name: "临床医学与公共卫生",
+    short_name: "临床公卫",
+    monogram: "MD",
+    description: "随机对照临床试验、队列生存分析、亚组森林图与循证医学",
+    default_affiliation: "附属医院临床医学研究中心",
+    cover_tagline: "临床试验设计与循证可视化工作台",
+    default_palette_id: "nejm",
+    supports_molecules: false,
+    recommended_origin_presets: ["clinical_km_survival", "clinical_forest_plot"],
+    recommended_mech_modes: ["clinical_consort_flow", "roadmap_4stage"],
+    sample_title: "多中心前瞻性联合治疗临床队列研究",
+    sample_outline: "",
+    en_kicker: "CLINICAL MEDICINE · EVIDENCE-BASED TRIALS",
+    hero_title: "临床队列与循证医学汇报台",
+    hero_subtitle: "精准生成 Kaplan-Meier 生存曲线、亚组森林图与 CONSORT 入排流程图，严格循证排布。",
   },
   {
-    id: "plate_04",
-    tab: "对比",
-    label: "结构线稿",
-    src: "/api/artifacts/decks/nature_editorial_showcase/previews/slide_04.png",
+    id: "materials_energy",
+    name: "材料、能源与化工",
+    short_name: "材料化工",
+    monogram: "Mat",
+    description: "电化学储能、多相催化反应、原位光谱表征与第一性原理计算",
+    default_affiliation: "材料科学与化学工程学院重点实验室",
+    cover_tagline: "先进能源材料与表界面催化工作台",
+    default_palette_id: "sci_nanoconfined_xps",
+    supports_molecules: false,
+    recommended_origin_presets: ["electrochem_suite", "xps_deconv", "dft_energy_profile"],
+    recommended_mech_modes: ["delta_g_concept", "pd_coupling_cycle"],
+    sample_title: "限域单原子双活性位点电催化二氧化碳还原",
+    sample_outline: "",
+    en_kicker: "MATERIALS SCIENCE · CATALYSIS & SPECTROSCOPY",
+    hero_title: "先进材料表征与电化学工作台",
+    hero_subtitle: "专注 LSV/Tafel 电化学套图、XPS 分峰拟合、DFT 自由能台阶及电镜图谱多面板分割。",
+  },
+  {
+    id: "cs_engineering",
+    name: "计算机、AI 与工科",
+    short_name: "计算机AI",
+    monogram: "AI",
+    description: "大模型多模态架构、计算机视觉检测、消融实验与系统基准评测",
+    default_affiliation: "计算机科学与人工智能学院实验室",
+    cover_tagline: "智能算法架构与系统评测工作台",
+    default_palette_id: "science",
+    supports_molecules: false,
+    recommended_origin_presets: ["cs_ablation_bar", "cs_roc_curve", "cs_confusion_matrix"],
+    recommended_mech_modes: ["cs_system_architecture", "roadmap_4stage"],
+    sample_title: "面向长尾场景的多模态稀疏注意力感知架构",
+    sample_outline: "",
+    en_kicker: "COMPUTER SCIENCE · AI ARCHITECTURES & BENCHMARKS",
+    hero_title: "计算机与人工智能架构评测台",
+    hero_subtitle: "支持模块级系统架构图、渐进消融对比柱图、ROC/混淆矩阵及顶会论文组合图裁切。",
+  },
+  {
+    id: "social_econ",
+    name: "经管、人文社科与教育",
+    short_name: "经管社科",
+    monogram: "SS",
+    description: "双重差分准自然实验、结构方程模型(SEM)、中介调节效应与政策评估",
+    default_affiliation: "经济管理与公共政策学院研究中心",
+    cover_tagline: "实证研究框架与政策评估工作台",
+    default_palette_id: "cell",
+    supports_molecules: false,
+    recommended_origin_presets: ["social_coef_plot", "social_radar_profile"],
+    recommended_mech_modes: ["social_sem_framework", "gap_quadrant"],
+    sample_title: "数字化转型对制造业全要素生产率的因果效应评估",
+    sample_outline: "",
+    en_kicker: "ECONOMICS & SOCIAL SCIENCES · EMPIRICAL CAUSALITY",
+    hero_title: "经管社科实证因果与模型汇报台",
+    hero_subtitle: "内置结构方程 SEM 路径模型、DID 动态事件研究系数图、多维雷达画像与文献图裁切。",
   },
 ];
 
 export function App() {
   const [palettes, setPalettes] = useState<PaletteInfo[]>([]);
   const [archetypes, setArchetypes] = useState<ArchetypeInfo[]>([]);
-  const [disciplines, setDisciplines] = useState<DisciplineInfo[]>([]);
+  const [disciplines, setDisciplines] = useState<DisciplineInfo[]>(FALLBACK_DISCIPLINES);
   const [originPresets, setOriginPresets] = useState<OriginPresetInfo[]>([]);
   const [mechModes, setMechModes] = useState<MechModeInfo[]>([]);
+  const [showcasePlates, setShowcasePlates] = useState<ShowcasePlate[]>([]);
+  const [healthInfo, setHealthInfo] = useState<HealthInfo | null>(null);
+  const [activeLandingDisc, setActiveLandingDisc] = useState<DisciplineId>("chem_pharma");
   const [landingDiscipline, setLandingDiscipline] = useState<DisciplineOptionId>("auto");
   const [deck, setDeck] = useState<DeckSpec | null>(null);
   const [selectedSlideNo, setSelectedSlideNo] = useState<number>(1);
@@ -93,6 +195,7 @@ export function App() {
   const [activeLayers, setActiveLayers] = useState<string[]>(["L1", "L2", "L3"]);
 
   const [importOpen, setImportOpen] = useState(false);
+  const [splitterOpen, setSplitterOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [modelSettingsOpen, setModelSettingsOpen] = useState(false);
@@ -100,8 +203,6 @@ export function App() {
   const [hostedCredits, setHostedCredits] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-
-  const [featuredPlateIdx, setFeaturedPlateIdx] = useState<number>(1);
   const [plateLoadFailed, setPlateLoadFailed] = useState<boolean>(false);
 
   const [buildResult, setBuildResult] = useState<{
@@ -113,15 +214,19 @@ export function App() {
   const [syncedUrl, setSyncedUrl] = useState<string | null>(null);
 
   useEffect(() => {
-    Promise.all([fetchPalettes(), fetchArchetypes(), fetchDisciplines()])
-      .then(([pals, archs, discRes]) => {
-        setPalettes(pals);
-        setArchetypes(archs);
-        setDisciplines(discRes.disciplines || []);
-        setOriginPresets(discRes.origin_presets || []);
-        setMechModes(discRes.mech_modes || []);
-      })
-      .catch((err) => setErrorMsg(String(err)));
+    Promise.allSettled([fetchPalettes(), fetchArchetypes(), fetchDisciplines(), fetchShowcasePlates(), fetchHealth()]).then(
+      ([palsRes, archsRes, discRes, platesRes, healthRes]) => {
+        if (palsRes.status === "fulfilled") setPalettes(palsRes.value);
+        if (archsRes.status === "fulfilled") setArchetypes(archsRes.value);
+        if (discRes.status === "fulfilled") {
+          if (discRes.value.disciplines?.length) setDisciplines(discRes.value.disciplines);
+          setOriginPresets(discRes.value.origin_presets || []);
+          setMechModes(discRes.value.mech_modes || []);
+        }
+        if (platesRes.status === "fulfilled") setShowcasePlates(platesRes.value);
+        if (healthRes.status === "fulfilled") setHealthInfo(healthRes.value);
+      },
+    );
   }, []);
 
   useEffect(() => {
@@ -200,17 +305,21 @@ export function App() {
     }
   };
 
-  const handleLoadNirmatrelvirDemo = async () => {
+  const handleLoadDisciplineDemo = async (discId: DisciplineId) => {
+    const info = disciplines.find((d) => d.id === discId);
+    const useOutline = info?.sample_outline?.trim() ? info.sample_outline : NIRMATRELVIR_DEMO_OUTLINE;
+    const useTitle = info?.sample_title || "Classic Medicinal Chemistry Structures & Catalytic Mechanisms";
     await handlePlanText({
-      source_text: NIRMATRELVIR_DEMO_OUTLINE,
-      deck_title: "Classic Medicinal Chemistry Structures & Catalytic Mechanisms",
-      author: "计算药化课题组",
-      affiliation: "Nature Editorial Desk",
-      advisor: "计算药化教研室",
+      source_text: useOutline,
+      deck_title: useTitle,
+      author: "科研汇报人",
+      affiliation: info?.default_affiliation || "Academic Studio 实验室",
+      advisor: "",
       date_str: "2026 年 11 月",
-      scenario: "literature_review",
+      scenario: "defense",
       target_slide_count: 8,
-      palette_id: "nejm",
+      palette_id: info?.default_palette_id || "nejm",
+      discipline: discId,
       is_proposal: false,
       design_style: "defense_modular",
       cover_template: "hero_band_bottom_bar",
@@ -404,6 +513,8 @@ export function App() {
     style_3d_override?: string;
     rotation_deg_override?: number[];
     show_nonpolar_h_override?: boolean;
+    plot_data_override?: Record<string, unknown>;
+    mech_data_override?: Record<string, unknown>;
   }) => {
     if (!deck || !currentSlide?.figure_spec) return;
     setBusy(true);
@@ -496,22 +607,103 @@ export function App() {
     }
   };
 
+  const handleInsertSplitPanel = async (panel: LiteraturePanel, fig: LiteratureFigure) => {
+    if (!deck || !currentSlide?.figure_spec) return;
+    const primaryAsset = currentSlide.figure_spec.assets[0];
+    if (!primaryAsset) return;
+    setBusy(true);
+    try {
+      const res = await applyLiteraturePanel({
+        deck_id: deck.meta.deck_id,
+        slide_no: currentSlide.slide_no,
+        asset_id: primaryAsset.asset_id,
+        panel_rel_path: panel.rel_path,
+        label: `${panel.panel_tag} (${panel.label})`,
+        sublabel: fig.caption.slice(0, 36),
+      });
+      const updatedAssets = currentSlide.figure_spec.assets.map((a) =>
+        a.asset_id === primaryAsset.asset_id
+          ? {
+              ...a,
+              engine: "uploaded_image" as const,
+              png_path: String(res.asset.png_path || ""),
+              label: `${panel.panel_tag} (${panel.label})`,
+            }
+          : a,
+      );
+      const updatedSlide = { ...currentSlide, figure_spec: { ...currentSlide.figure_spec, assets: updatedAssets } };
+      const nextDeck = { ...deck, slides: deck.slides.map((s) => (s.slide_no === updatedSlide.slide_no ? updatedSlide : s)) };
+      setDeck(nextDeck);
+      setAssetUrls((prev) => ({
+        ...prev,
+        [primaryAsset.asset_id]: { png_url: appendCacheBust(res.png_url, Date.now()) },
+      }));
+      setSplitterOpen(false);
+      await refreshSlidePreview(nextDeck, updatedSlide.slide_no, activeLayers);
+    } catch (err) {
+      setErrorMsg(String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleBuildFromLiterature = async (params: {
+    session_id: string;
+    deck_title: string;
+    discipline: DisciplineId;
+    palette_id: string;
+    selected_panels: Array<{ panel_rel_path: string; caption: string; tag: string }>;
+  }) => {
+    setBusy(true);
+    setErrorMsg(null);
+    try {
+      const res = await buildDeckFromLiterature({
+        session_id: params.session_id,
+        deck_title: params.deck_title,
+        discipline: params.discipline,
+        palette_id: params.palette_id,
+        selected_panels: params.selected_panels,
+        scenario: "literature_review",
+        target_slide_count: Math.min(16, Math.max(6, params.selected_panels.length + 3)),
+        design_style: "defense_modular",
+        cover_template: "hero_band_bottom_bar",
+        include_dividers: true,
+      });
+      setDeck(res.deck_spec);
+      setPreviewUrls(res.artifact_urls);
+      setAssetUrls(res.asset_urls);
+      setSelectedSlideNo(res.deck_spec.slides.find((s) => s.slide_type === "content")?.slide_no || 1);
+      setSplitterOpen(false);
+      setBuildResult(null);
+      if (typeof res.billing?.credits_left === "number") {
+        setHostedCredits(res.billing.credits_left);
+      }
+    } catch (err) {
+      setErrorMsg(String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const previewKey = currentSlide ? `slide_${String(currentSlide.slide_no).padStart(2, "0")}` : "";
-  const activePlate = CURATED_PLATES[featuredPlateIdx] || CURATED_PLATES[0];
-  const activeAccent = deck ? resolvePaletteAccent(deck.meta.palette_id, palettes) : "#B5121B";
+  const activeLandingInfo = disciplines.find((d) => d.id === activeLandingDisc) || disciplines[0];
+  const deckDiscInfo = deck ? disciplines.find((d) => d.id === deck.meta.discipline) : undefined;
+  const activePlate = showcasePlates.find((p) => p.discipline_id === activeLandingDisc);
+  const landingAccent = activeLandingInfo ? resolvePaletteAccent(activeLandingInfo.default_palette_id, palettes) : "#B5121B";
+  const activeAccent = deck ? resolvePaletteAccent(deck.meta.palette_id, palettes) : landingAccent;
 
   return (
     <div style={{ height: "100vh", display: "flex", flexDirection: "column", overflow: "hidden", background: "var(--paper-bg)" }}>
       {/* Tier 1: Theme Accent Masthead Rule */}
       <div style={{ height: 3, background: activeAccent, flexShrink: 0, transition: "background-color 180ms ease" }} />
 
-      {/* Tier 2: Archival White Masthead Bar */}
+      {/* Tier 2: Quiet Museum-White Masthead */}
       <header
         style={{
           height: 60,
-          padding: "0 24px",
+          padding: "0 28px",
           background: "var(--surface-pure)",
-          borderBottom: "1px solid var(--rule-strong)",
+          borderBottom: "1px solid var(--rule-hairline)",
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
@@ -531,20 +723,37 @@ export function App() {
               alignItems: "baseline",
               gap: 6,
             }}
-            title="返回 Nature 编辑部首页"
+            title="返回工作台首页"
           >
             <span className="font-serif" style={{ fontSize: 22, fontWeight: 700, color: "var(--ink-primary)", letterSpacing: "-0.02em" }}>
               Academic
             </span>
-            <span className="font-serif" style={{ fontSize: 22, fontWeight: 600, fontStyle: "italic", color: "var(--nature-crimson)" }}>
+            <span className="font-serif" style={{ fontSize: 22, fontWeight: 600, fontStyle: "italic", color: activeAccent }}>
               Studio
             </span>
           </button>
 
-          <span style={{ width: 1, height: 22, background: "var(--rule-hairline)" }} />
+          <span style={{ width: 1, height: 20, background: "var(--rule-hairline)" }} />
 
           {deck ? (
             <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
+              {deckDiscInfo && (
+                <span
+                  className="font-mono"
+                  style={{
+                    fontSize: 10.5,
+                    fontWeight: 700,
+                    padding: "2px 7px",
+                    borderRadius: 2,
+                    border: `1px solid ${activeAccent}`,
+                    color: activeAccent,
+                    background: "var(--paper-bg)",
+                    flexShrink: 0,
+                  }}
+                >
+                  {deckDiscInfo.monogram} · {deckDiscInfo.short_name}
+                </span>
+              )}
               <span
                 className="font-serif"
                 style={{
@@ -554,21 +763,28 @@ export function App() {
                   overflow: "hidden",
                   textOverflow: "ellipsis",
                   whiteSpace: "nowrap",
-                  maxWidth: 440,
+                  maxWidth: 420,
                 }}
               >
                 {deck.meta.deck_title}
               </span>
             </div>
-          ) : null}
+          ) : (
+            <span style={{ fontSize: 12.5, color: "var(--ink-muted)", letterSpacing: "0.02em" }}>
+              全学科科研汇报与文献可视化出版台
+            </span>
+          )}
         </div>
 
-        <div style={{ display: "flex", alignItems: "center", gap: 10, flexShrink: 0 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 9, flexShrink: 0 }}>
           {deck && (
             <button type="button" className="btn-editorial-ghost" onClick={() => setDeck(null)}>
-              返回
+              首页
             </button>
           )}
+          <button type="button" className="btn-editorial-ghost" onClick={() => setSplitterOpen(true)}>
+            文献拆图
+          </button>
           <button type="button" className="btn-editorial-ghost" onClick={() => setModelSettingsOpen(true)}>
             <span>AI 模型</span>
             <span
@@ -590,7 +806,15 @@ export function App() {
                   : "本地"}
             </span>
           </button>
-          <button type="button" className="btn-editorial-ghost" onClick={() => setImportOpen(true)}>
+          <button
+            type="button"
+            className={deck ? "btn-editorial-ghost" : "btn-editorial-primary"}
+            style={!deck ? { background: activeAccent, borderColor: activeAccent } : undefined}
+            onClick={() => {
+              setLandingDiscipline(deck?.meta.discipline || activeLandingDisc);
+              setImportOpen(true);
+            }}
+          >
             新建 / 导入
           </button>
           {deck && (
@@ -627,7 +851,7 @@ export function App() {
       {errorMsg && (
         <div
           style={{
-            padding: "8px 24px",
+            padding: "8px 28px",
             background: "#FDF2F2",
             borderBottom: "1px solid #E5B4B4",
             color: "var(--nature-crimson)",
@@ -648,7 +872,7 @@ export function App() {
         </div>
       )}
 
-      {/* Main Content Area: 3-Pane Editorial Desk OR Curated Nature Journal Cover Landing */}
+      {/* Main Content Area: 3-Pane Editorial Desk OR Minimalist Academic Landing Spread */}
       {deck && currentSlide ? (
         <div style={{ flex: 1, display: "flex", overflow: "hidden" }}>
           <DeckOutlinePanel
@@ -665,6 +889,7 @@ export function App() {
             slide={currentSlide}
             previewUrl={previewUrls[previewKey]}
             accentColor={activeAccent}
+            layoutLabels={deckDiscInfo?.layout_labels}
             activeLayers={activeLayers}
             onToggleLayer={handleToggleLayer}
             onUpdateSlide={handleUpdateSlide}
@@ -675,6 +900,7 @@ export function App() {
             deckId={deck.meta.deck_id}
             paletteId={deck.meta.palette_id}
             discipline={deck.meta.discipline}
+            disciplineInfo={deckDiscInfo}
             accentColor={activeAccent}
             slide={currentSlide}
             archetypes={archetypes}
@@ -683,156 +909,211 @@ export function App() {
             assetUrls={assetUrls}
             busy={busy}
             onRegenerate={handleRegenerateFigure}
+            onOpenLiteratureSplitter={() => setSplitterOpen(true)}
             onRefineOrSwitch={handleRefineOrSwitch}
             onUploadReplacement={handleUploadReplacement}
           />
         </div>
       ) : (
-        <main style={{ flex: 1, overflowY: "auto", padding: "40px 32px" }}>
-          <div className="editorial-fade-in" style={{ maxWidth: 1180, margin: "0 auto" }}>
+        <main style={{ flex: 1, overflowY: "auto", display: "flex", flexDirection: "column" }}>
+          <div
+            className="editorial-fade-in"
+            style={{
+              width: "100%",
+              maxWidth: 1240,
+              margin: "0 auto",
+              padding: "24px 32px 28px",
+              flex: 1,
+              display: "flex",
+              flexDirection: "column",
+              justifyContent: "space-between",
+              gap: 28,
+            }}
+          >
+            {/* Horizontal 6-Discipline Hairline Navigation Bar */}
+            <nav
+              aria-label="学科专场切换"
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(6, minmax(0, 1fr))",
+                borderBottom: "1px solid var(--rule-hairline)",
+                gap: 4,
+              }}
+            >
+              {disciplines.map((d) => {
+                const active = d.id === activeLandingDisc;
+                const dAccent = resolvePaletteAccent(d.default_palette_id, palettes);
+                return (
+                  <button
+                    key={d.id}
+                    type="button"
+                    onClick={() => {
+                      setActiveLandingDisc(d.id);
+                      setPlateLoadFailed(false);
+                    }}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      gap: 7,
+                      padding: "11px 8px",
+                      background: "transparent",
+                      border: "none",
+                      borderBottom: active ? `2px solid ${dAccent}` : "2px solid transparent",
+                      marginBottom: -1,
+                      cursor: "pointer",
+                      transition: "color 150ms ease, border-color 150ms ease",
+                    }}
+                  >
+                    <span
+                      className="font-mono"
+                      style={{
+                        fontSize: 10,
+                        fontWeight: 700,
+                        padding: "1px 5px",
+                        borderRadius: 2,
+                        background: active ? dAccent : "var(--surface-tint)",
+                        color: active ? "#FFFFFF" : "var(--ink-muted)",
+                      }}
+                    >
+                      {d.monogram}
+                    </span>
+                    <span
+                      style={{
+                        fontSize: 13,
+                        fontWeight: active ? 700 : 500,
+                        color: active ? "var(--ink-primary)" : "var(--ink-secondary)",
+                      }}
+                    >
+                      {d.short_name}
+                    </span>
+                  </button>
+                );
+              })}
+            </nav>
+
+            {/* Asymmetric Minimalist Editorial Spread */}
             <div
               style={{
                 display: "grid",
-                gridTemplateColumns: "minmax(320px, 0.95fr) minmax(380px, 1.15fr)",
-                gap: 44,
+                gridTemplateColumns: "minmax(330px, 0.88fr) minmax(420px, 1.12fr)",
+                gap: 48,
                 alignItems: "center",
+                flex: 1,
               }}
             >
+              {/* Left Typographic Narrative */}
               <div style={{ display: "flex", flexDirection: "column" }}>
-                <div
-                  className="kicker"
-                  style={{ color: "var(--nature-crimson)", marginBottom: 10, letterSpacing: "0.08em" }}
-                >
-                  全学科顶刊 · 科研汇报工作台
+                <div className="kicker" style={{ color: landingAccent, marginBottom: 12 }}>
+                  {activeLandingInfo?.en_kicker || activeLandingInfo?.cover_tagline}
                 </div>
+
                 <h1
                   className="font-serif"
                   style={{
                     margin: "0 0 14px 0",
-                    fontSize: "clamp(28px, 3vw, 38px)",
-                    lineHeight: 1.24,
+                    fontSize: "clamp(28px, 2.8vw, 38px)",
+                    lineHeight: 1.22,
                     fontWeight: 700,
+                    letterSpacing: "-0.01em",
                     color: "var(--ink-primary)",
                   }}
                 >
-                  多学科科研汇报与可视化排版台
+                  {activeLandingInfo?.hero_title || activeLandingInfo?.name}
                 </h1>
 
                 <p
                   style={{
-                    margin: "0 0 18px 0",
-                    fontSize: 15,
-                    lineHeight: 1.7,
+                    margin: "0 0 24px 0",
+                    fontSize: 14.5,
+                    lineHeight: 1.75,
                     color: "var(--ink-secondary)",
-                    maxWidth: 460,
+                    maxWidth: 470,
                   }}
                 >
-                  导入 Word 自动提炼大纲，匹配各学科顶刊图表、矢量架构与分子结构，一键导出全原生可编辑 PPT。
+                  {activeLandingInfo?.hero_subtitle || activeLandingInfo?.description}
                 </p>
 
-                <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 22 }}>
-                  {(disciplines.length > 0
-                    ? disciplines
-                    : [
-                        { id: "chem_pharma", short_name: "药学化学" },
-                        { id: "bio_life", short_name: "生物医药" },
-                        { id: "clinical_med", short_name: "临床公卫" },
-                        { id: "materials_energy", short_name: "材料化工" },
-                        { id: "cs_engineering", short_name: "计算机AI" },
-                        { id: "social_econ", short_name: "经管社科" },
-                      ]
-                  ).map((d, idx) => (
-                    <button
-                      key={d.id}
-                      type="button"
-                      onClick={() => {
-                        setLandingDiscipline(d.id as DisciplineOptionId);
-                        setImportOpen(true);
-                      }}
-                      style={{
-                        fontSize: 11.5,
-                        fontWeight: 600,
-                        padding: "4px 10px",
-                        borderRadius: 2,
-                        background: "var(--surface-pure)",
-                        border: "1px solid #DCD8CF",
-                        color: idx === 0 ? "var(--nature-crimson)" : "var(--ink-secondary)",
-                        cursor: "pointer",
-                      }}
-                    >
-                      {d.short_name}
-                    </button>
-                  ))}
-                </div>
-
-                <div style={{ display: "flex", flexWrap: "wrap", gap: 12, marginBottom: 28 }}>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginBottom: 32 }}>
                   <button
                     type="button"
                     className="btn-editorial-primary"
-                    style={{ padding: "11px 22px", fontSize: 13.5 }}
+                    style={{ padding: "11px 20px", fontSize: 13, background: landingAccent, borderColor: landingAccent }}
                     onClick={() => {
-                      setLandingDiscipline("auto");
+                      setLandingDiscipline(activeLandingDisc);
                       setImportOpen(true);
                     }}
                   >
-                    新建 / 导入 Word
+                    导入文献 / Word
                   </button>
                   <button
                     type="button"
                     className="btn-editorial-ghost"
-                    style={{ padding: "11px 20px", fontSize: 13.5, borderColor: "var(--ink-primary)" }}
-                    disabled={busy}
-                    onClick={handleLoadNirmatrelvirDemo}
+                    style={{ padding: "11px 16px", fontSize: 13, borderColor: landingAccent, color: landingAccent }}
+                    onClick={() => setSplitterOpen(true)}
                   >
-                    {busy ? "载入中..." : "载入示例"}
+                    文献图表分割
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-editorial-ghost"
+                    style={{ padding: "11px 16px", fontSize: 13 }}
+                    disabled={busy}
+                    onClick={() => handleLoadDisciplineDemo(activeLandingDisc)}
+                  >
+                    {busy ? "载入中..." : "载入本学科示例"}
                   </button>
                 </div>
 
+                {/* 3 Quiet Capability Pillars */}
                 <div
                   style={{
                     display: "grid",
                     gridTemplateColumns: "repeat(3, 1fr)",
-                    borderTop: "1px solid var(--rule-strong)",
-                    paddingTop: 16,
+                    borderTop: "1px solid var(--rule-hairline)",
+                    paddingTop: 18,
                     gap: 16,
                   }}
                 >
-                  <div>
-                    <div className="font-mono" style={{ fontSize: 18, fontWeight: 700, color: "var(--nature-crimson)" }}>
-                      01
+                  {(activeLandingInfo?.capability_pillars && activeLandingInfo.capability_pillars.length > 0
+                    ? activeLandingInfo.capability_pillars
+                    : [
+                        { num: "01", title: "Word / PDF 提大纲", desc: "自动总结研究脉络与核心数据表" },
+                        { num: "02", title: "文献多图自动裁切", desc: "识别 (a)(b)(c) 子图一键插页" },
+                        { num: "03", title: "全原生可编辑导出", desc: "600 DPI 图表 + 真 Excel PPTX" },
+                      ]
+                  ).map((pil, idx) => (
+                    <div
+                      key={pil.num}
+                      style={{
+                        borderLeft: idx > 0 ? "1px solid var(--rule-hairline)" : "none",
+                        paddingLeft: idx > 0 ? 14 : 0,
+                      }}
+                    >
+                      <div className="font-mono" style={{ fontSize: 12, fontWeight: 700, color: landingAccent }}>
+                        {pil.num}
+                      </div>
+                      <div style={{ fontSize: 12.5, fontWeight: 700, color: "var(--ink-primary)", marginTop: 4 }}>
+                        {pil.title}
+                      </div>
+                      <div style={{ fontSize: 11.5, color: "var(--ink-muted)", lineHeight: 1.45, marginTop: 4 }}>
+                        {pil.desc}
+                      </div>
                     </div>
-                    <div style={{ fontSize: 12.5, fontWeight: 700, color: "var(--ink-primary)", marginTop: 3 }}>
-                      Word 总结大纲
-                    </div>
-                  </div>
-                  <div style={{ borderLeft: "1px solid var(--rule-hairline)", paddingLeft: 16 }}>
-                    <div className="font-mono" style={{ fontSize: 18, fontWeight: 700, color: "var(--oxford-navy)" }}>
-                      02
-                    </div>
-                    <div style={{ fontSize: 12.5, fontWeight: 700, color: "var(--ink-primary)", marginTop: 3 }}>
-                      学科图表与结构
-                    </div>
-                  </div>
-                  <div style={{ borderLeft: "1px solid var(--rule-hairline)", paddingLeft: 16 }}>
-                    <div className="font-mono" style={{ fontSize: 18, fontWeight: 700, color: "var(--audit-sage)" }}>
-                      03
-                    </div>
-                    <div style={{ fontSize: 12.5, fontWeight: 700, color: "var(--ink-primary)", marginTop: 3 }}>
-                      换肤导出 PPTX
-                    </div>
-                  </div>
+                  ))}
                 </div>
               </div>
 
-              <div style={{ display: "flex", flexDirection: "column" }}>
+              {/* Right Column: Museum-Matted 16:9 Live Discipline Specimen */}
+              <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                 <div
                   style={{
                     background: "var(--surface-pure)",
-                    border: "1px solid #D6D2C8",
-                    borderTop: "2px solid var(--ink-primary)",
+                    border: "1px solid var(--rule-hairline)",
+                    borderTop: `2px solid ${landingAccent}`,
                     borderRadius: 2,
-                    padding: 12,
-                    boxShadow: "0 18px 42px rgba(23, 23, 23, 0.08)",
+                    padding: 14,
+                    boxShadow: "0 20px 48px rgba(20, 22, 25, 0.07)",
                   }}
                 >
                   <div
@@ -840,71 +1121,71 @@ export function App() {
                       width: "100%",
                       aspectRatio: "16 / 9",
                       background: "#FFFFFF",
-                      border: "1px solid var(--rule-hairline)",
+                      border: "1px solid #ECEAE3",
                       overflow: "hidden",
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "center",
                     }}
                   >
-                    {!plateLoadFailed ? (
+                    {activePlate?.preview_url && !plateLoadFailed ? (
                       <img
-                        src={activePlate.src}
-                        alt={activePlate.label}
+                        key={activePlate.preview_url}
+                        src={activePlate.preview_url}
+                        alt={activePlate.caption}
                         onError={() => setPlateLoadFailed(true)}
                         style={{ width: "100%", height: "100%", objectFit: "contain", display: "block" }}
                       />
                     ) : (
-                      <div style={{ textAlign: "center", padding: 24, color: "var(--ink-muted)", fontSize: 13 }}>
-                        点击左侧“载入示例”查看预览
+                      <div style={{ textAlign: "center", padding: 28, color: "var(--ink-muted)", fontSize: 13 }}>
+                        点击左侧“载入本学科示例”即刻体验 {activeLandingInfo?.name} 全套学术幻灯片
                       </div>
                     )}
                   </div>
                 </div>
 
+                {/* Understated Specimen Caption Strip */}
                 <div
                   style={{
-                    display: "grid",
-                    gridTemplateColumns: "repeat(4, 1fr)",
-                    gap: 8,
-                    marginTop: 10,
-                    paddingTop: 8,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    padding: "4px 2px",
+                    fontSize: 11.5,
+                    color: "var(--ink-muted)",
                   }}
                 >
-                  {CURATED_PLATES.map((pl, idx) => {
-                    const isActive = idx === featuredPlateIdx;
-                    return (
-                      <button
-                        key={pl.id}
-                        type="button"
-                        onClick={() => {
-                          setFeaturedPlateIdx(idx);
-                          setPlateLoadFailed(false);
-                        }}
-                        style={{
-                          textAlign: "left",
-                          padding: "6px 4px",
-                          background: "transparent",
-                          border: "none",
-                          borderTop: isActive ? "2px solid var(--nature-crimson)" : "2px solid var(--rule-hairline)",
-                          cursor: "pointer",
-                        }}
-                      >
-                        <div
-                          style={{
-                            fontSize: 12,
-                            fontWeight: isActive ? 700 : 500,
-                            color: isActive ? "var(--nature-crimson)" : "var(--ink-secondary)",
-                          }}
-                        >
-                          {pl.label}
-                        </div>
-                      </button>
-                    );
-                  })}
+                  <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: "72%" }}>
+                    <strong style={{ color: "var(--ink-primary)", fontWeight: 600 }}>
+                      {activeLandingInfo?.short_name} Specimen
+                    </strong>
+                    {" · "}
+                    {activePlate?.caption || activeLandingInfo?.sample_title}
+                  </span>
+                  <span className="font-mono" style={{ fontSize: 10.5, color: landingAccent }}>
+                    {formatPaletteLabel(activeLandingInfo?.default_palette_id || "lancet", palettes)}
+                  </span>
                 </div>
               </div>
             </div>
+
+            {/* Quiet Editorial Footer with Build/Version Stamp */}
+            <footer
+              style={{
+                borderTop: "1px solid var(--rule-hairline)",
+                paddingTop: 12,
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                fontSize: 11.5,
+                color: "var(--ink-muted)",
+              }}
+            >
+              <span>6 大学科专属图谱引擎 · 15 套顶刊标准配色 · 原生可编辑向量 PPTX</span>
+              <span className="font-mono" style={{ fontSize: 11 }}>
+                Academic Studio v{healthInfo?.version || "5.2.0"} · {healthInfo?.build_sha || "local"}
+              </span>
+            </footer>
           </div>
         </main>
       )}
@@ -916,8 +1197,22 @@ export function App() {
         initialDiscipline={landingDiscipline}
         loading={busy}
         onClose={() => setImportOpen(false)}
+        onOpenSplitter={() => setSplitterOpen(true)}
         onPlanText={handlePlanText}
         onPlanFile={handlePlanFile}
+      />
+
+      <LiteratureSplitterModal
+        open={splitterOpen}
+        disciplines={disciplines}
+        palettes={palettes}
+        activeDiscipline={deck?.meta.discipline || activeLandingDisc}
+        activePaletteId={deck ? deck.meta.palette_id : activeLandingInfo?.default_palette_id}
+        hasActiveSlide={Boolean(deck && currentSlide?.figure_spec)}
+        busy={busy}
+        onClose={() => setSplitterOpen(false)}
+        onInsertPanelToSlide={handleInsertSplitPanel}
+        onBuildDeckFromPanels={handleBuildFromLiterature}
       />
 
       <ModelSettingsModal

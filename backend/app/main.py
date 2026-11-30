@@ -20,6 +20,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 import hmac
+import json
 import os
 import re
 import shutil
@@ -30,20 +31,21 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
 from .agents.art_director_agent import build_default_figure_spec
-from .agents.doc_parser import ParsedDocument, parse_document_file
+from .agents.doc_parser import ParsedDocument, ParsedSection, _finalize_section, parse_document_file, parse_scientific_text
 from .agents.outline_agent import OutlineAgent, load_word_outline_skill
 from .agents.planner_agent import PlannerAgent
 from .agents.qa_agent import SlideVisualQAAgent
 from .billing import BillingError, BillingStore, default_billing_db_path
 from .builder.word_sync import sync_word_into_pptx
 from .config import Settings, get_settings
-from .disciplines import list_disciplines
+from .disciplines import DISCIPLINES, get_discipline, list_disciplines
 from .figure_factory.chem_grounding import resolve_compound_smiles
 from .figure_factory.factory import ScientificFigureFactory
+from .figure_factory.literature_splitter import extract_literature_bundle, resplit_literature_figure
 from .figure_factory.origin_engine import ORIGIN_PRESET_CATALOG
 from .figure_factory.palettes import list_palettes
 from .figure_factory.vector_mech import MECH_MODE_CATALOG
@@ -73,7 +75,7 @@ _RAW_ORIGINS = os.environ.get("ALLOWED_ORIGINS", "*").strip()
 _CORS_ORIGINS = ["*"] if not _RAW_ORIGINS or _RAW_ORIGINS == "*" else [o.strip() for o in _RAW_ORIGINS.split(",") if o.strip()]
 MAX_UPLOAD_BYTES = max(1, int(os.environ.get("MAX_UPLOAD_MB", "20"))) * 1024 * 1024
 DECK_TTL_HOURS = float(os.environ.get("DECK_TTL_HOURS", "24"))
-_PROTECTED_DECK_IDS: Set[str] = {"nature_editorial_showcase", "science2021_nirmatrelvir"}
+_PROTECTED_DECK_IDS: Set[str] = {"nature_editorial_showcase", "science2021_nirmatrelvir", "discipline_showcase"}
 _last_cleanup_ts: float = 0.0
 
 app.add_middleware(
@@ -317,16 +319,20 @@ def _request_provider(request: Request) -> Tuple[Settings, ModelProvider]:
 
 
 @app.get("/api/health")
-def health() -> Dict[str, object]:
+def health() -> JSONResponse:
     server_backend = ModelProvider(settings).active_text_backend()
-    return {
-        "status": "ok",
-        "version": "4.0.0",
-        "artifacts_root": str(settings.artifacts_root),
-        "server_llm_backend": server_backend,
-        "hosted_ai_enabled": server_backend != "local",
-        "frontend_bundled": (_frontend_dist_dir() / "index.html").exists(),
-    }
+    return JSONResponse(
+        content={
+            "status": "ok",
+            "version": "5.2.0",
+            "build_sha": os.environ.get("APP_BUILD_SHA", "local"),
+            "artifacts_root": str(settings.artifacts_root),
+            "server_llm_backend": server_backend,
+            "hosted_ai_enabled": server_backend != "local",
+            "frontend_bundled": (_frontend_dist_dir() / "index.html").exists(),
+        },
+        headers={"Cache-Control": "no-cache, no-store, must-revalidate", "Pragma": "no-cache"},
+    )
 
 
 @app.get("/api/billing/status")
@@ -431,6 +437,31 @@ def api_disciplines() -> Dict[str, object]:
         "origin_presets": ORIGIN_PRESET_CATALOG,
         "mech_modes": MECH_MODE_CATALOG,
     }
+
+
+@app.get("/api/showcase/plates")
+def api_showcase_plates() -> Dict[str, object]:
+    from docker_entrypoint import ensure_discipline_showcase_plates
+
+    plate_map = ensure_discipline_showcase_plates(settings.artifacts_root)
+    build_sha = os.environ.get("APP_BUILD_SHA", "local")
+    plates: List[Dict[str, object]] = []
+    for d in list_disciplines():
+        did = str(d["id"])
+        p = plate_map.get(did)
+        url = _with_cache_bust(_to_artifact_url(str(p)), build_sha) if p and p.is_file() else None
+        plates.append(
+            {
+                "discipline_id": did,
+                "name": d["name"],
+                "short_name": d["short_name"],
+                "monogram": d["monogram"],
+                "palette_id": d["default_palette_id"],
+                "caption": d.get("sample_title") or d["description"],
+                "preview_url": url,
+            }
+        )
+    return {"plates": plates}
 
 
 @app.get("/api/cover-templates")
@@ -712,6 +743,10 @@ def api_figures_select_or_refine(req: SelectOrRefineFigureRequest, request: Requ
             asset.render_mode = req.render_mode
         if req.mech_mode_override:
             asset.mech_mode = req.mech_mode_override
+        if req.plot_data_override:
+            asset.plot_data = {**(asset.plot_data or {}), **req.plot_data_override}
+        if req.mech_data_override:
+            asset.mech_data = {**(asset.mech_data or {}), **req.mech_data_override}
         if req.refinement_instruction:
             asset.refinement_note = req.refinement_instruction
 
@@ -841,6 +876,217 @@ async def api_sync_word(
     }
 
 
+def _resolve_artifact_path(rel_or_url: str) -> Path:
+    raw = (rel_or_url or "").strip()
+    if raw.startswith("/api/artifacts/"):
+        raw = raw[len("/api/artifacts/") :]
+    raw = raw.split("?", 1)[0].lstrip("/")
+    root = settings.artifacts_root.resolve()
+    target = (root / raw).resolve()
+    if root not in target.parents and target != root:
+        raise HTTPException(status_code=403, detail="Forbidden artifact path")
+    if not target.is_file():
+        raise HTTPException(status_code=404, detail=f"Artifact not found: {raw}")
+    return target
+
+
+def _serialize_lit_figure(fig: Dict[str, Any], bust: Optional[str] = None) -> Dict[str, Any]:
+    root = settings.artifacts_root.resolve()
+
+    def _rel(p_str: str) -> str:
+        return Path(p_str).resolve().relative_to(root).as_posix()
+
+    panels_out = []
+    for pan in fig.get("panels", []):
+        rel_p = _rel(pan["png_path"])
+        u = _to_artifact_url(pan["png_path"])
+        if bust and u:
+            u = _with_cache_bust(u, bust)
+        panels_out.append({**pan, "rel_path": rel_p, "png_url": u})
+    orig_u = _to_artifact_url(fig["orig_path"])
+    if bust and orig_u:
+        orig_u = _with_cache_bust(orig_u, bust)
+    return {**fig, "orig_rel_path": _rel(fig["orig_path"]), "orig_url": orig_u, "panels": panels_out}
+
+
+class LiteratureResplitRequest(BaseModel):
+    session_id: str
+    figure_id: str
+    mode: str = "auto"
+    sensitivity: float = Field(default=0.5, ge=0.1, le=0.95)
+    custom_boxes: Optional[List[List[float]]] = None
+    discipline: str = "chem_pharma"
+
+
+class LiteratureApplyPanelRequest(BaseModel):
+    deck_id: str
+    slide_no: int = 1
+    asset_id: str = "lit_panel"
+    panel_rel_path: str
+    label: Optional[str] = None
+    sublabel: Optional[str] = None
+
+
+class SelectedLiteraturePanel(BaseModel):
+    panel_rel_path: str
+    caption: str = ""
+    tag: str = ""
+
+
+class LiteratureBuildDeckRequest(BaseModel):
+    session_id: str
+    selected_panels: List[SelectedLiteraturePanel] = Field(default_factory=list)
+    deck_title: Optional[str] = None
+    author: str = "Researcher"
+    affiliation: str = ""
+    advisor: str = ""
+    date_str: str = ""
+    scenario: ScenarioType = ScenarioType.literature_review
+    target_slide_count: int = Field(default=8, ge=3, le=30)
+    palette_id: str = "lancet"
+    discipline: str = "auto"
+    is_proposal: bool = False
+    design_style: DesignStyle = DesignStyle.defense_modular
+    cover_template: CoverTemplateId = CoverTemplateId.hero_band_bottom_bar
+    include_dividers: Optional[bool] = None
+
+
+@app.post("/api/literature/extract")
+async def api_literature_extract(
+    file: UploadFile = File(...),
+    discipline: str = Form(default="auto"),
+    auto_split: bool = Form(default=True),
+    sensitivity: float = Form(default=0.5),
+) -> Dict[str, object]:
+    session_id = f"lit_{uuid.uuid4().hex[:8]}"
+    lit_dir = _deck_dir(session_id)
+    upload_p = lit_dir / f"source_{Path(file.filename or 'paper.pdf').name}"
+    _save_upload_limited(file, upload_p)
+    bundle = extract_literature_bundle(
+        upload_p,
+        lit_dir,
+        discipline=discipline,
+        auto_split=auto_split,
+        sensitivity=sensitivity,
+    )
+    return {
+        "session_id": session_id,
+        "title": bundle["title"],
+        "detected_discipline": bundle["detected_discipline"],
+        "raw_text_preview": bundle["raw_text_preview"],
+        "figures": [_serialize_lit_figure(f) for f in bundle.get("figures", [])],
+    }
+
+
+@app.post("/api/literature/resplit")
+def api_literature_resplit(req: LiteratureResplitRequest) -> Dict[str, object]:
+    decks_root = settings.decks_root.resolve()
+    session_dir = (decks_root / req.session_id).resolve()
+    if decks_root not in session_dir.parents or not session_dir.is_dir():
+        raise HTTPException(status_code=404, detail="Literature session not found")
+    try:
+        updated_fig = resplit_literature_figure(
+            session_dir,
+            figure_id=req.figure_id,
+            mode=req.mode,
+            sensitivity=req.sensitivity,
+            custom_boxes=req.custom_boxes,
+            discipline=req.discipline,
+        )
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return {"figure": _serialize_lit_figure(updated_fig, bust=uuid.uuid4().hex[:6])}
+
+
+@app.post("/api/literature/apply-panel")
+def api_literature_apply_panel(req: LiteratureApplyPanelRequest) -> Dict[str, object]:
+    src = _resolve_artifact_path(req.panel_rel_path)
+    d_dir = _deck_dir(req.deck_id)
+    up_dir = d_dir / "uploads"
+    up_dir.mkdir(parents=True, exist_ok=True)
+    target = up_dir / f"slide_{req.slide_no:02d}_{req.asset_id}_{uuid.uuid4().hex[:6]}.png"
+    shutil.copy2(src, target)
+    asset = FigureAsset(
+        asset_id=req.asset_id,
+        engine=EngineType.uploaded_image,
+        label=req.label,
+        sublabel=req.sublabel,
+        png_path=str(target),
+    )
+    return {
+        "asset": asset.model_dump(),
+        "png_url": _with_cache_bust(_to_artifact_url(str(target)), uuid.uuid4().hex[:6]),
+    }
+
+
+@app.post("/api/literature/build-deck")
+def api_literature_build_deck(req: LiteratureBuildDeckRequest, request: Request) -> Dict[str, object]:
+    decks_root = settings.decks_root.resolve()
+    session_dir = (decks_root / req.session_id).resolve()
+    manifest_p = session_dir / "manifest.json"
+    if decks_root not in session_dir.parents or not manifest_p.is_file():
+        raise HTTPException(status_code=404, detail="Literature session not found")
+    manifest = json.loads(manifest_p.read_text(encoding="utf-8"))
+
+    raw_text = str(manifest.get("raw_text") or "").strip()
+    title = (req.deck_title or "").strip() or str(manifest.get("title") or "文献精读与核心图表汇报")
+    disc_id = req.discipline if req.discipline and req.discipline != "auto" else str(manifest.get("detected_discipline") or "chem_pharma")
+    prof = get_discipline(disc_id)
+    parsed = parse_scientific_text(raw_text, default_title=title)
+
+    deck_id = f"deck_{uuid.uuid4().hex[:8]}"
+    d_dir = _deck_dir(deck_id)
+    up_dir = d_dir / "uploads"
+    up_dir.mkdir(parents=True, exist_ok=True)
+
+    panel_paths: List[Tuple[str, str]] = []
+    for idx, sel in enumerate(req.selected_panels):
+        src = _resolve_artifact_path(sel.panel_rel_path)
+        dst = up_dir / f"lit_{idx + 1:02d}_{uuid.uuid4().hex[:5]}.png"
+        shutil.copy2(src, dst)
+        panel_paths.append((str(dst), sel.caption or sel.tag or f"文献子图 {idx + 1}"))
+
+    if panel_paths:
+        while len(parsed.sections) < min(len(panel_paths), max(2, req.target_slide_count - 2)):
+            idx = len(parsed.sections)
+            cap = panel_paths[idx][1]
+            parsed.sections.append(
+                _finalize_section(
+                    ParsedSection(
+                        heading=f"文献核心图解 {idx + 1}",
+                        content=cap,
+                        paragraphs=[cap],
+                    )
+                )
+            )
+        for idx, (img_p, cap) in enumerate(panel_paths):
+            sec = parsed.sections[idx % len(parsed.sections)]
+            sec.image_paths.append(img_p)
+            if cap and cap not in sec.content:
+                sec.paragraphs.append(cap)
+                sec.content = "\n".join(sec.paragraphs)
+
+    plan_req = PlanRequest(
+        source_text=parsed.raw_text,
+        deck_title=title,
+        author=req.author,
+        affiliation=req.affiliation.strip() or prof.default_affiliation,
+        advisor=req.advisor,
+        date_str=req.date_str,
+        scenario=req.scenario,
+        target_slide_count=req.target_slide_count,
+        palette_id=req.palette_id or prof.default_palette_id,
+        discipline=disc_id,
+        is_proposal=req.is_proposal,
+        design_style=req.design_style,
+        cover_template=req.cover_template,
+        include_dividers=req.include_dividers,
+    )
+    return _run_plan(plan_req, request, parsed_doc=parsed, deck_id=deck_id)
+
+
 @app.get("/api/artifacts/{file_path:path}")
 def api_get_artifact(file_path: str):
     target = (settings.artifacts_root / file_path).resolve()
@@ -849,7 +1095,7 @@ def api_get_artifact(file_path: str):
         raise HTTPException(status_code=403, detail="Forbidden artifact path")
     if not target.exists() or not target.is_file():
         raise HTTPException(status_code=404, detail="Artifact not found")
-    return FileResponse(str(target))
+    return FileResponse(str(target), headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/{full_path:path}")
@@ -867,5 +1113,13 @@ def serve_frontend_spa(full_path: str):
     if full_path:
         candidate = (dist / full_path).resolve()
         if dist in candidate.parents and candidate.is_file():
-            return FileResponse(str(candidate))
-    return FileResponse(str(index_file))
+            cache_hdr = (
+                "public, max-age=31536000, immutable"
+                if full_path.startswith("assets/")
+                else "no-cache, must-revalidate"
+            )
+            return FileResponse(str(candidate), headers={"Cache-Control": cache_hdr})
+    return FileResponse(
+        str(index_file),
+        headers={"Cache-Control": "no-cache, no-store, must-revalidate", "Pragma": "no-cache", "Expires": "0"},
+    )

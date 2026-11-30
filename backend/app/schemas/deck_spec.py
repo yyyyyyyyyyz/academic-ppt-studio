@@ -384,6 +384,8 @@ class SelectOrRefineFigureRequest(BaseModel):
     style_3d_override: Optional[str] = None
     rotation_deg_override: Optional[List[float]] = None
     show_nonpolar_h_override: Optional[bool] = None
+    plot_data_override: Optional[Dict[str, Any]] = None
+    mech_data_override: Optional[Dict[str, Any]] = None
 
 
 class PaletteApplyRequest(BaseModel):

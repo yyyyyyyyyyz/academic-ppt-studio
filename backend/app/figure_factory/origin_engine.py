@@ -765,12 +765,27 @@ def _plot_bio_volcano_plot(fig: plt.Figure, palette: ScientificPalette, data: Di
     ax.axvline(-1.0, color=palette.muted, linestyle="--", linewidth=1.1, zorder=1)
     ax.axhline(1.301, color=palette.muted, linestyle="--", linewidth=1.1, zorder=1)
 
-    genes = list(data.get("genes") or [
-        ("CXCL9", 3.1, 6.0, alert_c),
-        ("GZMB", 2.4, 4.9, alert_c),
-        ("PDCD1", -2.3, 4.7, c1),
-        ("TOX", -2.8, 5.7, c1),
-    ])
+    genes = list(data.get("genes") or [])
+    if not genes:
+        default_coords = [
+            (3.1, 6.0, alert_c),
+            (2.4, 4.9, alert_c),
+            (-2.3, 4.7, c1),
+            (-2.8, 5.7, c1),
+            (1.9, 3.8, alert_c),
+        ]
+        gene_names = data.get("gene_names")
+        if isinstance(gene_names, str):
+            gene_names = [g.strip() for g in gene_names.replace("，", ",").split(",") if g.strip()]
+        if isinstance(gene_names, list) and gene_names:
+            genes = [(str(g)[:14], *default_coords[idx % len(default_coords)]) for idx, g in enumerate(gene_names[:5])]
+        else:
+            genes = [
+                ("CXCL9", 3.1, 6.0, alert_c),
+                ("GZMB", 2.4, 4.9, alert_c),
+                ("PDCD1", -2.3, 4.7, c1),
+                ("TOX", -2.8, 5.7, c1),
+            ]
     for gname, gx, gy, gc in genes[:5]:
         ax.scatter([gx], [gy], s=68, color=gc, edgecolors=palette.ink, linewidths=0.9, zorder=5)
         inward_dx = -0.24 if gx >= 0 else 0.24
@@ -797,7 +812,7 @@ def _plot_clinical_km_survival(fig: plt.Figure, palette: ScientificPalette, data
     """Clinical Medicine: Kaplan-Meier Survival Curve with 95% CI Ribbon & HR annotation."""
     roles = palette.slide_roles()
     c1, alert_c = roles["c1"], roles["alert"]
-    ax = fig.add_axes([0.14, 0.17, 0.80, 0.74])
+    ax = fig.add_axes([0.18, 0.18, 0.76, 0.72])
     _style_origin_axes(ax, palette.ink)
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)

@@ -18,6 +18,7 @@ interface ImportModalProps {
   initialDiscipline?: DisciplineOptionId;
   loading: boolean;
   onClose: () => void;
+  onOpenSplitter?: () => void;
   onPlanText: (payload: {
     source_text: string;
     deck_title?: string;
@@ -109,6 +110,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
   initialDiscipline = "auto",
   loading,
   onClose,
+  onOpenSplitter,
   onPlanText,
   onPlanFile,
 }) => {
@@ -292,7 +294,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
           }}
         >
           <div className="font-serif" style={{ fontSize: 18, fontWeight: 700, color: "var(--ink-primary)" }}>
-            导入 Word / 规划大纲
+            导入文献 / Word · 规划大纲
           </div>
           <button
             type="button"
@@ -528,6 +530,19 @@ export const ImportModal: React.FC<ImportModalProps> = ({
               </div>
 
               <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                {onOpenSplitter && (
+                  <button
+                    type="button"
+                    className="btn-editorial-ghost"
+                    onClick={() => {
+                      onClose();
+                      onOpenSplitter();
+                    }}
+                    style={{ padding: "4px 9px", fontSize: 11.5 }}
+                  >
+                    文献图表分割器
+                  </button>
+                )}
                 <button
                   type="button"
                   className="btn-editorial-ghost"
@@ -543,7 +558,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
                   onClick={() => outlineFileRef.current?.click()}
                   style={{ padding: "5px 11px", fontSize: 11.5 }}
                 >
-                  {outlining ? "正在总结大纲..." : "上传 Word 总结大纲"}
+                  {outlining ? "正在总结大纲..." : "上传文献/Word 提大纲"}
                 </button>
                 <button
                   type="button"
@@ -552,7 +567,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
                   onClick={() => directFileRef.current?.click()}
                   style={{ padding: "4px 10px", fontSize: 11.5, borderColor: previewPrimary, color: previewPrimary }}
                 >
-                  直接导入 Word 生成
+                  直接导入文献/Word
                 </button>
                 <input ref={outlineFileRef} type="file" accept=".docx,.pdf,.txt,.md" hidden onChange={handleOutlineFromFile} />
                 <input ref={directFileRef} type="file" accept=".docx,.pdf,.txt,.md" hidden onChange={handleDirectFileUpload} />

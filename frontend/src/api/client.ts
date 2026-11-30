@@ -8,10 +8,14 @@ import type {
   DesignStyle,
   DisciplineInfo,
   FigureSpec,
+  HealthInfo,
+  LiteratureExtractResult,
+  LiteratureFigure,
   MechModeInfo,
   OriginPresetInfo,
   PaletteInfo,
   ScenarioType,
+  ShowcasePlate,
 } from "../types/deckSpec";
 
 import { buildAiHeaders, loadAiConfig } from "../types/aiConfig";
@@ -152,6 +156,15 @@ export async function fetchArchetypes(): Promise<ArchetypeInfo[]> {
   return data.archetypes;
 }
 
+export async function fetchHealth(): Promise<HealthInfo> {
+  return jsonReq("/api/health", { cache: "no-store" });
+}
+
+export async function fetchShowcasePlates(): Promise<ShowcasePlate[]> {
+  const data = await jsonReq<{ plates: ShowcasePlate[] }>("/api/showcase/plates");
+  return data.plates;
+}
+
 export async function fetchDisciplines(): Promise<{
   disciplines: DisciplineInfo[];
   origin_presets: OriginPresetInfo[];
@@ -281,8 +294,65 @@ export async function selectOrRefineFigure(payload: {
   style_3d_override?: string;
   rotation_deg_override?: number[];
   show_nonpolar_h_override?: boolean;
+  plot_data_override?: Record<string, unknown>;
+  mech_data_override?: Record<string, unknown>;
 }): Promise<{ figure_spec: FigureSpec; asset_urls: Record<string, AssetUrlBundle> }> {
   return jsonReq("/api/figures/select-or-refine", { method: "POST", body: JSON.stringify(payload) });
+}
+
+export async function extractLiterature(formData: FormData): Promise<LiteratureExtractResult> {
+  const res = await fetch("/api/literature/extract", { method: "POST", body: formData });
+  if (!res.ok) {
+    throw new Error(extractApiError(res.status, await res.text()));
+  }
+  return res.json();
+}
+
+export async function resplitLiteratureFigure(payload: {
+  session_id: string;
+  figure_id: string;
+  mode: string;
+  sensitivity?: number;
+  custom_boxes?: number[][];
+  discipline?: string;
+}): Promise<{ figure: LiteratureFigure }> {
+  return jsonReq("/api/literature/resplit", { method: "POST", body: JSON.stringify(payload) });
+}
+
+export async function applyLiteraturePanel(payload: {
+  deck_id: string;
+  slide_no: number;
+  asset_id?: string;
+  panel_rel_path: string;
+  label?: string;
+  sublabel?: string;
+}): Promise<{ asset: Record<string, unknown>; png_url: string }> {
+  return jsonReq("/api/literature/apply-panel", { method: "POST", body: JSON.stringify(payload) });
+}
+
+export async function buildDeckFromLiterature(payload: {
+  session_id: string;
+  selected_panels: Array<{ panel_rel_path: string; caption?: string; tag?: string }>;
+  deck_title?: string;
+  author?: string;
+  affiliation?: string;
+  advisor?: string;
+  date_str?: string;
+  scenario?: ScenarioType;
+  target_slide_count?: number;
+  palette_id?: string;
+  discipline?: string;
+  is_proposal?: boolean;
+  design_style?: DesignStyle;
+  cover_template?: CoverTemplateId;
+  include_dividers?: boolean;
+}): Promise<{
+  deck_spec: DeckSpec;
+  artifact_urls: Record<string, string>;
+  asset_urls: Record<string, AssetUrlBundle>;
+  billing?: BillingReceipt | null;
+}> {
+  return jsonReq("/api/literature/build-deck", { method: "POST", body: JSON.stringify(payload) });
 }
 
 export async function uploadCustomFigure(

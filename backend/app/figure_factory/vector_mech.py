@@ -717,13 +717,13 @@ def _render_cs_system_architecture(
     ax.add_patch(patches.FancyBboxPatch((2.88, 1.40), 1.72, 1.15, boxstyle="round,pad=0.04,rounding_size=0.12", facecolor="#FFFFFF", edgecolor=c2, lw=1.6, zorder=3))
     ax.text(3.74, 1.98, "Context\nTokenizer", ha="center", va="center", fontsize=10.5, fontweight="bold", color=pal.ink, zorder=5)
     ax.add_patch(patches.FancyBboxPatch((4.95, 2.22), 1.95, 1.56, boxstyle="round,pad=0.04,rounding_size=0.14", facecolor=c1, edgecolor="#FFFFFF", lw=1.6, zorder=4))
-    ax.text(5.92, 3.00, str(data.get("fusion_block", "Cross-Modal\nSparse Fusion"))[:24], ha="center", va="center", fontsize=10.5, fontweight="bold", color="#FFFFFF", zorder=5)
+    ax.text(5.92, 3.00, str(data.get("fusion_block", "Cross-Modal\nSparse Fusion"))[:32], ha="center", va="center", fontsize=10.5, fontweight="bold", color="#FFFFFF", zorder=5)
 
     # Output Prediction Head + Loss
     ax.add_patch(patches.FancyBboxPatch((7.48, 2.38), 2.32, 1.24, boxstyle="round,pad=0.04,rounding_size=0.16", facecolor=c1, edgecolor=c1, lw=1.8, zorder=3))
-    ax.text(8.64, 3.00, str(data.get("head", "Prediction Head\nAUROC 0.962"))[:24], ha="center", va="center", fontsize=10.5, fontweight="bold", color="#FFFFFF", zorder=5)
+    ax.text(8.64, 3.00, str(data.get("head", "Prediction Head\nAUROC 0.962"))[:32], ha="center", va="center", fontsize=10.5, fontweight="bold", color="#FFFFFF", zorder=5)
     ax.add_patch(patches.FancyBboxPatch((7.48, 0.85), 2.32, 0.94, boxstyle="round,pad=0.04,rounding_size=0.14", facecolor=roles["alert_tint"], edgecolor=alert_c, lw=1.6, zorder=3))
-    ax.text(8.64, 1.32, str(data.get("loss", "Contrastive +\nFocal Loss"))[:24], ha="center", va="center", fontsize=10.2, fontweight="bold", color=alert_c, zorder=5)
+    ax.text(8.64, 1.32, str(data.get("loss", "Contrastive +\nFocal Loss"))[:32], ha="center", va="center", fontsize=10.2, fontweight="bold", color=alert_c, zorder=5)
 
     for (x0, y0), (x1, y1), col in [
         ((2.28, 4.02), (2.86, 4.02), c1),

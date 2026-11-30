@@ -350,8 +350,39 @@ def parse_document_file(
 ) -> ParsedDocument:
     """Unified entry point for .docx (structured with tables/images), .pdf, .md, and .txt files."""
     p = Path(file_path)
-    if p.suffix.lower() == ".docx":
+    ext = p.suffix.lower()
+    if ext == ".docx":
         return parse_docx_structured(p, image_output_dir=image_output_dir, default_title=default_title)
+    if ext == ".pdf" and image_output_dir is not None:
+        from ..figure_factory.literature_splitter import extract_figures_from_pdf, segment_composite_figure
+
+        raw_dir = Path(image_output_dir)
+        text, raw_figs = extract_figures_from_pdf(p, raw_dir)
+        if not text:
+            text = parse_file_to_text(p)
+        parsed = parse_scientific_text(text, default_title=default_title)
+        panel_paths: List[str] = []
+        for rf in raw_figs[:10]:
+            try:
+                panels = segment_composite_figure(
+                    rf["orig_path"],
+                    raw_dir / "split_panels" / rf["figure_id"],
+                    mode="auto",
+                    sensitivity=0.5,
+                    caption=rf.get("caption", ""),
+                    file_prefix=rf["figure_id"],
+                )
+                for sp in panels[:4]:
+                    panel_paths.append(sp.png_path)
+            except Exception:
+                panel_paths.append(rf["orig_path"])
+        if parsed.sections and panel_paths:
+            for idx, img_p in enumerate(panel_paths):
+                target_sec = parsed.sections[idx % len(parsed.sections)]
+                if len(target_sec.image_paths) < 2:
+                    target_sec.image_paths.append(img_p)
+        return parsed
+
     text = parse_file_to_text(p)
     return parse_scientific_text(text, default_title=default_title)
 

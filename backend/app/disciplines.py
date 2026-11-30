@@ -25,6 +25,14 @@ class DisciplineProfile:
     sample_title: str
     sample_outline: str
     keywords: Tuple[str, ...]
+    en_kicker: str = ""
+    hero_title: str = ""
+    hero_subtitle: str = ""
+    capability_pillars: Tuple[Dict[str, str], ...] = ()
+    primary_engines: Tuple[str, ...] = ("origin_plot", "vector_mech", "lit_split")
+    figure_panel_categories: Tuple[str, ...] = ()
+    layout_labels: Dict[str, str] = None  # type: ignore[assignment]
+    quick_compounds: Tuple[Dict[str, str], ...] = ()
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -41,6 +49,14 @@ class DisciplineProfile:
             "recommended_mech_modes": list(self.recommended_mech_modes),
             "sample_title": self.sample_title,
             "sample_outline": self.sample_outline,
+            "en_kicker": self.en_kicker or self.cover_tagline,
+            "hero_title": self.hero_title or self.name,
+            "hero_subtitle": self.hero_subtitle or self.description,
+            "capability_pillars": [dict(x) for x in self.capability_pillars],
+            "primary_engines": list(self.primary_engines),
+            "figure_panel_categories": list(self.figure_panel_categories),
+            "layout_labels": dict(self.layout_labels or {}),
+            "quick_compounds": [dict(x) for x in self.quick_compounds],
         }
 
 
@@ -113,6 +129,23 @@ SMILES: Cc1nc(Nc2ncc(s2)C(=O)Nc3c(C)cccc3Cl)cc(n1)N4CCN(CCO)CC4
             "构效关系", "抑制剂", "受体拮抗", "分子对接", "成药性", "口服利用度", "抑瘤率",
             "合成路线", "交叉偶联", "催化环化", "对映选择性", "药学院",
         ),
+        en_kicker="MEDICINAL CHEMISTRY · COMPUTATIONAL DRUG DESIGN",
+        hero_title="分子结构与催化机理工作台",
+        hero_subtitle="支持 ChemDraw 2D、PyMOL 3D 构象、Pd 催化循环与 SAR 定量图表，原生可编辑导出 PPTX。",
+        capability_pillars=(
+            {"num": "01", "title": "2D 药效团与 3D 构象", "desc": "固定键长 ACS/Nature 风格与五种 3D 球棍/棒状渲染"},
+            {"num": "02", "title": "文献反应图分割", "desc": "自动裁切 PDF 多面板反应路线与表征谱图"},
+            {"num": "03", "title": "定量构效与原生 PPTX", "desc": "600 DPI 活性谱学图与真 Excel 驱动可编辑组会汇报"},
+        ),
+        primary_engines=("chemdraw_2d", "cylview_3d", "origin_plot", "vector_mech"),
+        figure_panel_categories=("2D 分子/合成路线", "3D 结合构象", "反应机理循环", "IC50/活性定量图", "谱学表征图", "动物药效对比"),
+        layout_labels={"lit_overview_dual_card": "双分子结构对照", "mechanism_3col_flow": "三栏构象推导"},
+        quick_compounds=(
+            {"name": "Osimertinib", "smiles": "COc1cc(N(C)CCN(C)C)c(NC(=O)C=C)cc1Nc2nccc(n2)c3cn(C)c4ccccc34"},
+            {"name": "青蒿素", "smiles": "C[C@@H]1CC[C@H]2[C@@H](C)C(=O)O[C@@H]3O[C@@]4(C)CC[C@@H]1[C@@]23OO4"},
+            {"name": "青霉素 G", "smiles": "CC1(C)S[C@@H]2[C@H](NC(=O)Cc3ccccc3)C(=O)N2[C@H]1C(=O)O"},
+            {"name": "伊马替尼", "smiles": "Cc1ccc(NC(=O)c2ccc(CN3CCN(C)CC3)cc2)cc1Nc4nccc(n4)c5cccnc5"},
+        ),
     ),
     DisciplineId.bio_life.value: DisciplineProfile(
         id=DisciplineId.bio_life,
@@ -179,6 +212,17 @@ SMILES: Cc1nc(Nc2ncc(s2)C(=O)Nc3c(C)cccc3Cl)cc(n1)N4CCN(CCO)CC4
             "表观遗传", "线粒体", "外泌体", "差异表达", "log2fc", "fdr", "火山图",
             "肿瘤免疫", "分子生物学", "细胞生物学", "生命科学",
         ),
+        en_kicker="LIFE SCIENCES · MULTI-OMICS & SIGNALING",
+        hero_title="生命科学与多组学调控工作台",
+        hero_subtitle="内置差异基因火山图、细胞膜-核信号通路矢量图及文献显微荧光自动拆图引擎。",
+        capability_pillars=(
+            {"num": "01", "title": "多组学差异火山图", "desc": "自定义上调/下调关键靶基因与 Log2FC-FDR 阈值"},
+            {"num": "02", "title": "信号转导级联绘制", "desc": "膜受体-激酶级联-转录入核-T 字阻断可编辑图形"},
+            {"num": "03", "title": "荧光/WB 自动拆图", "desc": "暗底荧光显微图与免疫印迹多面板智能切分插入"},
+        ),
+        primary_engines=("origin_plot", "vector_mech", "lit_split"),
+        figure_panel_categories=("差异火山图", "信号通路机理", "显微荧光", "WB/流式分选", "动物表型对比", "定量图表"),
+        layout_labels={"lit_overview_dual_card": "表型双栏对比", "mechanism_3col_flow": "三栏通路解析"},
     ),
     DisciplineId.clinical_med.value: DisciplineProfile(
         id=DisciplineId.clinical_med,
@@ -243,6 +287,17 @@ SMILES: Cc1nc(Nc2ncc(s2)C(=O)Nc3c(C)cccc3Cl)cc(n1)N4CCN(CCO)CC4
             "风险比", "优势比", "log-rank", "亚组分析", "森林图", "流行病学", "患病率", "发病率",
             "循证医学", "不良事件", "医院", "多中心", "临床医学", "公共卫生", "诊断", "预后",
         ),
+        en_kicker="CLINICAL MEDICINE · EVIDENCE-BASED TRIALS",
+        hero_title="临床队列与循证医学汇报台",
+        hero_subtitle="精准生成 Kaplan-Meier 生存曲线、亚组森林图与 CONSORT 入排流程图，严格循证排布。",
+        capability_pillars=(
+            {"num": "01", "title": "KM 生存与置信区间", "desc": "实时修改实验/对照组名称与 HR、Log-rank P 值标注"},
+            {"num": "02", "title": "CONSORT 队列入排", "desc": "筛查-排除-随机分组-ITT 分析标准化临床流程图"},
+            {"num": "03", "title": "亚组森林图与影像拆图", "desc": "多亚组 HR 置信区间及临床病理影像子图裁剪"},
+        ),
+        primary_engines=("origin_plot", "vector_mech", "lit_split"),
+        figure_panel_categories=("KM 生存曲线", "亚组森林图", "CONSORT 流程", "病理/影像", "队列基线表", "疗效对比"),
+        layout_labels={"lit_overview_dual_card": "双队列疗效对照", "mechanism_3col_flow": "三阶诊疗流程"},
     ),
     DisciplineId.materials_energy.value: DisciplineProfile(
         id=DisciplineId.materials_energy,
@@ -307,6 +362,22 @@ SMILES: Cc1nc(Nc2ncc(s2)C(=O)Nc3c(C)cccc3Cl)cc(n1)N4CCN(CCO)CC4
             "exafs", "dft", "第一性原理", "吸附能", "能带", "吉布斯自由能", "tafel", "过电位",
             "法拉第效率", "比容量", "循环伏安", "阻抗", "eis", "mof", "沸石", "纳米",
             "单原子", "合金", "膜分离", "材料科学", "化学工程",
+        ),
+        en_kicker="MATERIALS SCIENCE · CATALYSIS & SPECTROSCOPY",
+        hero_title="先进材料表征与电化学工作台",
+        hero_subtitle="专注 LSV/Tafel 电化学套图、XPS 分峰拟合、DFT 自由能台阶及电镜图谱多面板分割。",
+        capability_pillars=(
+            {"num": "01", "title": "电化学与 XPS 谱学", "desc": "原位分峰拟合、Tafel 斜率与法拉第效率 600 DPI 制图"},
+            {"num": "02", "title": "DFT 能垒与晶体模型", "desc": "反应自由能垒台阶与高能态催化循环路径绘制"},
+            {"num": "03", "title": "TEM/SEM 多面板切分", "desc": "智能拆解电镜形貌、Mapping 与 XRD 组合文献图"},
+        ),
+        primary_engines=("origin_plot", "vector_mech", "chemdraw_2d", "lit_split"),
+        figure_panel_categories=("TEM/SEM 形貌", "XPS/XRD 谱学", "电化学曲线", "DFT 自由能图", "三维晶体界面", "反应机理循环"),
+        layout_labels={"lit_overview_dual_card": "双体系表征对比", "mechanism_3col_flow": "三栏构效解析"},
+        quick_compounds=(
+            {"name": "吡啶氮配位单元", "smiles": "c1ccncc1"},
+            {"name": "对苯二甲酸配体", "smiles": "O=C(O)c1ccc(C(=O)O)cc1"},
+            {"name": "PEDOT 单体", "smiles": "c1csc2OCCOc12"},
         ),
     ),
     DisciplineId.cs_engineering.value: DisciplineProfile(
@@ -373,6 +444,17 @@ SMILES: Cc1nc(Nc2ncc(s2)C(=O)Nc3c(C)cccc3Cl)cc(n1)N4CCN(CCO)CC4
             "auc", "auroc", "roc", "混淆矩阵", "准确率", "召回率", "吞吐量", "延迟", "fps",
             "flops", "显卡", "算力", "联邦学习", "边缘计算", "机器人", "控制系统", "计算机",
         ),
+        en_kicker="COMPUTER SCIENCE · AI ARCHITECTURES & BENCHMARKS",
+        hero_title="计算机与人工智能架构评测台",
+        hero_subtitle="支持模块级系统架构图、渐进消融对比柱图、ROC/混淆矩阵及顶会论文组合图裁切。",
+        capability_pillars=(
+            {"num": "01", "title": "系统与网络架构图", "desc": "编码器-融合块-残差跳连-损失函数全矢量节点"},
+            {"num": "02", "title": "消融与 ROC 混淆矩阵", "desc": "Baseline 至 Full 模型精度递进与 AUROC 对比"},
+            {"num": "03", "title": "顶会定量图自动拆图", "desc": "一键拆切 CVPR/NeurIPS 多模型定性可视化对照图"},
+        ),
+        primary_engines=("origin_plot", "vector_mech", "lit_split"),
+        figure_panel_categories=("模型架构图", "消融对比柱状图", "ROC/混淆矩阵", "实验指标", "架构对比", "定性可视化"),
+        layout_labels={"lit_overview_dual_card": "架构与指标双栏", "mechanism_3col_flow": "三阶流水线设计"},
     ),
     DisciplineId.social_econ.value: DisciplineProfile(
         id=DisciplineId.social_econ,
@@ -438,6 +520,17 @@ SMILES: Cc1nc(Nc2ncc(s2)C(=O)Nc3c(C)cccc3Cl)cc(n1)N4CCN(CCO)CC4
             "公共政策", "教育干预", "课堂实验", "经济学", "管理学", "社会学", "传播学", "法学",
             "心理学", "人文社科", "r2", "显著性",
         ),
+        en_kicker="ECONOMICS & SOCIAL SCIENCES · EMPIRICAL CAUSALITY",
+        hero_title="经管社科实证因果与模型汇报台",
+        hero_subtitle="内置结构方程 SEM 路径模型、DID 动态事件研究系数图、多维雷达画像与文献图裁切。",
+        capability_pillars=(
+            {"num": "01", "title": "SEM 中介调节路径图", "desc": "实时编辑自变量 X、中介 M、调节 W 与固定效应脚注"},
+            {"num": "02", "title": "DID 动态平行趋势图", "desc": "政策冲击前 95% 置信区间零检验与动态处理效应"},
+            {"num": "03", "title": "多维异质性雷达画像", "desc": "原生可编辑雷达图展示分组治理成效与政策弹性"},
+        ),
+        primary_engines=("origin_plot", "vector_mech", "lit_split"),
+        figure_panel_categories=("SEM 路径模型", "DID 系数分布图", "多维雷达画像", "理论框架图", "回归系数表", "定量图表"),
+        layout_labels={"lit_overview_dual_card": "理论与实证双栏", "mechanism_3col_flow": "三阶传导机制"},
     ),
 }
 

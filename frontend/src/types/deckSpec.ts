@@ -8,6 +8,17 @@ export type DisciplineId =
   | "social_econ";
 export type DisciplineOptionId = "auto" | DisciplineId;
 
+export interface DisciplinePillar {
+  num: string;
+  title: string;
+  desc: string;
+}
+
+export interface QuickCompound {
+  name: string;
+  smiles: string;
+}
+
 export interface DisciplineInfo {
   id: DisciplineId;
   name: string;
@@ -22,6 +33,66 @@ export interface DisciplineInfo {
   recommended_mech_modes: string[];
   sample_title: string;
   sample_outline: string;
+  en_kicker?: string;
+  hero_title?: string;
+  hero_subtitle?: string;
+  capability_pillars?: DisciplinePillar[];
+  primary_engines?: string[];
+  figure_panel_categories?: string[];
+  layout_labels?: Record<string, string>;
+  quick_compounds?: QuickCompound[];
+}
+
+export interface HealthInfo {
+  status: string;
+  version: string;
+  build_sha?: string;
+  hosted_ai_enabled?: boolean;
+}
+
+export interface ShowcasePlate {
+  discipline_id: DisciplineId;
+  name: string;
+  short_name: string;
+  monogram: string;
+  palette_id: string;
+  caption: string;
+  preview_url?: string | null;
+}
+
+export interface LiteraturePanel {
+  panel_id: string;
+  label: string;
+  bbox_px: number[];
+  bbox_norm: number[];
+  width: number;
+  height: number;
+  png_path: string;
+  rel_path: string;
+  png_url?: string | null;
+  panel_tag: string;
+}
+
+export interface LiteratureFigure {
+  figure_id: string;
+  page_no: number;
+  caption: string;
+  orig_path: string;
+  orig_rel_path: string;
+  orig_url?: string | null;
+  width: number;
+  height: number;
+  is_composite: boolean;
+  split_mode: string;
+  panels: LiteraturePanel[];
+}
+
+export interface LiteratureExtractResult {
+  session_id: string;
+  title: string;
+  detected_discipline: DisciplineId;
+  raw_text_preview: string;
+  figures: LiteratureFigure[];
 }
 
 export interface OriginPresetInfo {
