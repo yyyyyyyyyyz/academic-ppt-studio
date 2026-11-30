@@ -169,16 +169,20 @@ def test_six_complex_xiaohongshu_layouts_compile_render_and_audit(tmp_path: Path
         assert img.size == (1920, 1080)
 
 
-def test_three_differentiated_20page_template_packs_compile_and_audit(tmp_path: Path) -> None:
+def test_five_differentiated_20page_template_packs_compile_and_audit(tmp_path: Path) -> None:
     packs = list_template_packs()
-    assert len(packs) == 3
+    assert len(packs) == 5
     names = [p.name for p in packs]
     assert any("典藏蓝" in n for n in names)
-    assert any("雅致紫" in n for n in names)
-    assert any("瑞士红" in n for n in names)
+    assert any("菱徽极简白" in n for n in names)
+    assert any("倒梯形顶栏" in n for n in names)
+    assert any("胶囊页签" in n for n in names)
+    assert any("拱顶侧栏" in n for n in names)
 
+    cov_hashes = set()
     toc_hashes = set()
     div_hashes = set()
+    hdr_hashes = set()
     for pack in packs:
         deck = build_template_skeleton_deck(
             pack.id,
@@ -206,13 +210,19 @@ def test_three_differentiated_20page_template_packs_compile_and_audit(tmp_path: 
         assert report.overlap_count == 0
         assert report.out_of_bounds_count == 0
 
+        cov_png = render_slide_preview_png(deck.slides[0], deck, tmp_path / f"{pack.id.value}_cov.png")
         toc_png = render_slide_preview_png(deck.slides[1], deck, tmp_path / f"{pack.id.value}_toc.png")
         div_png = render_slide_preview_png(deck.slides[2], deck, tmp_path / f"{pack.id.value}_div.png")
+        c1_png = render_slide_preview_png(deck.slides[3], deck, tmp_path / f"{pack.id.value}_c1.png")
+        cov_hashes.add(hashlib.md5(cov_png.read_bytes()).hexdigest())
         toc_hashes.add(hashlib.md5(toc_png.read_bytes()).hexdigest())
         div_hashes.add(hashlib.md5(div_png.read_bytes()).hexdigest())
+        hdr_hashes.add(hashlib.md5(c1_png.read_bytes()).hexdigest())
 
-    assert len(toc_hashes) == 3, "Each template suite must produce a distinct TOC architecture"
-    assert len(div_hashes) == 3, "Each template suite must produce a distinct Part Divider architecture"
+    assert len(cov_hashes) == 5, "Each template suite must produce a distinct Cover architecture"
+    assert len(toc_hashes) == 5, "Each template suite must produce a distinct TOC architecture"
+    assert len(div_hashes) == 5, "Each template suite must produce a distinct Part Divider architecture"
+    assert len(hdr_hashes) == 5, "Each template suite must produce distinct Content Header & layout visuals"
 
 
 def test_template_gallery_and_apply_endpoints(tmp_path: Path, monkeypatch) -> None:
@@ -228,12 +238,22 @@ def test_template_gallery_and_apply_endpoints(tmp_path: Path, monkeypatch) -> No
     res_list = client.get("/api/templates")
     assert res_list.status_code == 200
     tpls = res_list.json()["templates"]
-    assert len(tpls) == 3
+    assert len(tpls) == 5
     assert all(t["page_count"] == 20 for t in tpls)
+
+    res_poster = client.post(
+        "/api/templates/poster",
+        json={"template_pack_id": "sidebar_arch_curve"},
+    )
+    assert res_poster.status_code == 200
+    poster_body = res_poster.json()
+    assert len(poster_body["left_thumbs"]) == 8
+    assert len(poster_body["hero_slides"]) == 3
+    assert poster_body["hero_slides"][0]["preview_url"].startswith("/api/artifacts/")
 
     res_prev = client.post(
         "/api/templates/preview-pack",
-        json={"template_pack_id": "modular_defense"},
+        json={"template_pack_id": "journal_2026_tabs"},
     )
     assert res_prev.status_code == 200
     prev_body = res_prev.json()

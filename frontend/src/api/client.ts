@@ -453,6 +453,23 @@ export async function fetchTemplatePacks(): Promise<TemplatePackInfo[]> {
   return res.templates;
 }
 
+export async function fetchTemplatePoster(
+  template_pack_id: TemplatePackId,
+  palette_id?: string,
+  discipline = "chem_pharma",
+): Promise<{
+  template_pack_id: TemplatePackId;
+  palette_id: string;
+  page_count: number;
+  left_thumbs: TemplatePreviewPage[];
+  hero_slides: TemplatePreviewPage[];
+}> {
+  return jsonReq("/api/templates/poster", {
+    method: "POST",
+    body: JSON.stringify({ template_pack_id, palette_id, discipline }),
+  });
+}
+
 export async function previewTemplatePack(
   template_pack_id: TemplatePackId,
   palette_id?: string,

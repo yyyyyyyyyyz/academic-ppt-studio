@@ -1,10 +1,12 @@
-"""Full-Deck Academic PPT Template Packs (v8.0 — 3 Journal-Aligned 20-Page Suites).
+"""Full-Deck Academic PPT Template Packs (v9.0 — 5 PDF-Faithful 20-Page Suites).
 
-Provides 3 strongly differentiated 20-page academic presentation suites strictly adhering
-to the 10 classic journal palettes on a crisp pure-white (#FFFFFF) editorial canvas:
-1. editorial_precision — 开题答辩 · 典藏蓝 (Lancet Blue + Flush-White Top Nav + Split-Panel TOC + Hero Dividers)
-2. modular_defense   — 毕业答辩 · 雅致紫 (Science Indigo + Solid Ribbon Header + 2x2 Floating TOC + Framed Dividers)
-3. executive_minimal — 期刊汇报 · 瑞士红 (NEJM Crimson + Swiss Minimalist Header + 2-Col Index TOC + Asymmetric Dividers)
+Provides 5 strongly differentiated 20-page academic presentation suites modeled
+after the 5 reference academic thesis/grant defense PDFs on crisp #FFFFFF canvases:
+1. editorial_precision — 开题答辩 · 典藏蓝 (Lancet Deep Blue + Top Nav Tabs + Split TOC)
+2. modular_defense   — 硕博答辩 · 菱徽极简白 (Science Indigo + Dual-Diamond Minimal Header + 4-Col Watermark TOC)
+3. executive_minimal — 课题汇报 · 倒梯形顶栏 (NEJM Crimson + Hanging Inverted Trapezoid Tabs + Chevron TOC)
+4. journal_2026_tabs — 顶刊 2026 · 胶囊页签 (Nature Navy/Teal + Soft Capsule Top Nav + 2x2 Framed TOC)
+5. sidebar_arch_curve— 学位汇报 · 拱顶侧栏 (JCO Steel/Amber + Full Left Sidebar + Arch Dome Cover)
 """
 
 from __future__ import annotations
@@ -99,7 +101,7 @@ def _content_blueprint(
             kind="cover",
             section_name="学术汇报封面",
             eyebrow="ACADEMIC DEFENSE",
-            title=f"{pack_title} · 学术汇报整套模板",
+            title=f"{pack_title} · 学术汇报",
             takeaway=pack_subtitle,
         ),
         SkeletonSlotSpec(
@@ -213,52 +215,116 @@ _FOCUS_ZHUSHA: List[Tuple[str, str, str]] = [
 ]
 
 
+_FOCUS_2026_TABS: List[Tuple[str, str, str]] = [
+    ("1.1 课题背景与研究目标", "RESEARCH TARGET", "面向高选择性探测需求，突破传统器件光谱与偏振复用局限"),
+    ("1.2 国内外前沿对比分析", "STATE OF ART", "系统梳理多国前沿进展与核心材料器件演化路线"),
+    ("1.3 核心科学问题分解", "TASK BREAKDOWN", "聚焦样本前处理、信号降噪与系统级增益三大瓶颈"),
+    ("2.1 三维协同设计原则", "DESIGN LOGIC", "构建材料筛选、表面修饰与芯片集成三维协同优化框架"),
+    ("2.2 单片集成制造工艺", "FABRICATION", "离子注入结合快速热处理调控载流子寿命与响应带宽"),
+    ("2.3 多模态定量表征体系", "CHARACTERIZATION", "联合电子调谐、光学增强与双偏振成像建立验证闭环"),
+    ("3.1 五阶段里程碑规划", "GANTT SCHEDULE", "明确基础制备、单元验证、集成联调与临床测试时间表"),
+    ("3.2 关键指标参数矩阵", "METRICS MATRIX", "对比零偏置响应率、灵敏度与稳定性等核心量化指标"),
+    ("3.3 阶段递进跃迁成效", "TRL EVOLUTION", "四级技术成熟度跃升实现探测灵敏度数量级突破"),
+    ("3.4 四维协同创新内核", "RADIAL SYNERGY", "结构、工艺、算法与封装四维协同保障器件高可靠性"),
+    ("4.1 实验装置与系统联调", "SYSTEM DEMO", "集成太赫兹片上光学系统完成高信噪比生物样本检测"),
+    ("4.2 三大核心理论突破", "INNOVATIONS", "在物理机制、器件架构与检测范式层面形成原创成果"),
+    ("4.3 成果推广与转化展望", "OUTLOOK", "具备向片上多通道光谱传感与无标记诊断延伸的应用潜力"),
+]
+
+_FOCUS_SIDEBAR_ARCH: List[Tuple[str, str, str]] = [
+    ("1.1 研究背景与立项依据", "BACKGROUND", "围绕重大前沿科学问题凝练立项紧迫性与工程应用需求"),
+    ("1.2 技术范式优劣势对照", "PARADIGM VS", "双翼对比传统工艺局限与本课题新策略定量综合收益"),
+    ("1.3 领域文献脉络与缺口", "GAP ANALYSIS", "以问题分解树梳理现有方法在信噪比与稳定性上的短板"),
+    ("2.1 总体研究技术路线图", "TECH ROADMAP", "自上而下构建假说提出—筛选优化—表征互证完整闭环"),
+    ("2.2 三维结构协同设计圈", "THREE SECTORS", "从分子/材料设计、表界面调控到系统验证建立三环支撑"),
+    ("2.3 四阶段研究内容递进", "4-STEP TIMELINE", "阶梯式推进关键参数优化并设定清晰阶段考核阈值"),
+    ("3.1 核心合成与表征突破", "SYNTHESIS", "结合高分辨表征曲线与结构图谱验证预期活性位点"),
+    ("3.2 多维性能跃迁对照柱", "BENCHMARK", "定量柱状对照揭示核心指标相对基线提升 3.8 倍"),
+    ("3.3 反应/传输机理实证图", "MECHANISM", "中心机理全景图联动左右六项定量参数证实反应路径"),
+    ("3.4 五年研究进度甘特表", "GANTT MATRIX", "条带式甘特图清晰展示各阶段任务交叉并行与交付节点"),
+    ("4.1 关键难点与解决对策", "SOLUTIONS", "针对性拆解样本处理、算法降噪与系统优化三大对策"),
+    ("4.2 创新点与学术贡献", "CONTRIBUTIONS", "总结方法学创新、原位机理突破与高水平论文发表产出"),
+    ("4.3 研究总结与未来展望", "FUTURE PLAN", "凝练博士/硕士阶段工作全貌并提出下一阶段拓展方向"),
+]
+
 _EDITORIAL_LAYOUTS = [
+    LayoutId.pdf_summary_left2_rightfig,
+    LayoutId.pdf_dual_header_fig_cards,
+    LayoutId.pdf_butterfly_vs,
+    LayoutId.pdf_donut_3sector_right,
+    LayoutId.pdf_banner_dualfig_bottom,
+    LayoutId.pdf_center_fig_dual_wings,
     LayoutId.bento_mosaic_grid,
-    LayoutId.fishbone_cause_matrix,
-    LayoutId.lit_overview_dual_card,
-    LayoutId.funnel_screening_flow,
-    LayoutId.concentric_target_layers,
-    LayoutId.step_ladder_evolution,
-    LayoutId.swimlane_roadmap_grid,
     LayoutId.data_dashboard_table,
-    LayoutId.bg_top_summary_3box,
-    LayoutId.quadrant_2x2_matrix,
-    LayoutId.vs_center_wing,
-    LayoutId.fig_left_3step_chain,
-    LayoutId.tri_column_showcase,
+    LayoutId.pdf_radial_4corner_ring,
+    LayoutId.pdf_tri_column_fig_cards,
+    LayoutId.pdf_gantt_5yr_matrix,
+    LayoutId.pdf_ascending_4step_timeline,
+    LayoutId.pdf_left_hero_fig_right_3stack,
 ]
 
 _MODULAR_LAYOUTS = [
+    LayoutId.pdf_dual_header_fig_cards,
+    LayoutId.pdf_radial_4corner_ring,
+    LayoutId.pdf_ascending_4step_timeline,
+    LayoutId.pdf_summary_left2_rightfig,
+    LayoutId.pdf_gantt_5yr_matrix,
+    LayoutId.pdf_donut_3sector_right,
+    LayoutId.pdf_left_hero_fig_right_3stack,
+    LayoutId.pdf_butterfly_vs,
     LayoutId.funnel_screening_flow,
-    LayoutId.bento_mosaic_grid,
-    LayoutId.step_ladder_evolution,
-    LayoutId.fishbone_cause_matrix,
-    LayoutId.swimlane_roadmap_grid,
-    LayoutId.concentric_target_layers,
-    LayoutId.pain_points_left_arrows,
-    LayoutId.dual_compare_cards,
-    LayoutId.roadmap_layered_matrix,
     LayoutId.data_dashboard_table,
-    LayoutId.mechanism_3col_flow,
-    LayoutId.hub_spoke_radial,
-    LayoutId.tri_column_showcase,
+    LayoutId.pdf_tri_column_fig_cards,
+    LayoutId.pdf_center_fig_dual_wings,
+    LayoutId.pdf_banner_dualfig_bottom,
 ]
 
 _EXECUTIVE_LAYOUTS = [
-    LayoutId.swimlane_roadmap_grid,
-    LayoutId.concentric_target_layers,
-    LayoutId.fishbone_cause_matrix,
-    LayoutId.bento_mosaic_grid,
-    LayoutId.step_ladder_evolution,
-    LayoutId.funnel_screening_flow,
+    LayoutId.pdf_butterfly_vs,
+    LayoutId.pdf_gantt_5yr_matrix,
+    LayoutId.pdf_tri_column_fig_cards,
+    LayoutId.pdf_summary_left2_rightfig,
+    LayoutId.pdf_radial_4corner_ring,
+    LayoutId.pdf_donut_3sector_right,
+    LayoutId.pdf_left_hero_fig_right_3stack,
+    LayoutId.pdf_banner_dualfig_bottom,
+    LayoutId.pdf_ascending_4step_timeline,
+    LayoutId.pdf_dual_header_fig_cards,
+    LayoutId.pdf_center_fig_dual_wings,
     LayoutId.quadrant_2x2_matrix,
-    LayoutId.vs_center_wing,
-    LayoutId.lit_overview_dual_card,
-    LayoutId.dual_compare_cards,
-    LayoutId.timeline_chevron_flow,
     LayoutId.data_dashboard_table,
-    LayoutId.fig_left_3step_chain,
+]
+
+_JOURNAL_2026_LAYOUTS = [
+    LayoutId.pdf_dual_header_fig_cards,
+    LayoutId.pdf_left_hero_fig_right_3stack,
+    LayoutId.pdf_donut_3sector_right,
+    LayoutId.pdf_tri_column_fig_cards,
+    LayoutId.pdf_banner_dualfig_bottom,
+    LayoutId.pdf_summary_left2_rightfig,
+    LayoutId.pdf_gantt_5yr_matrix,
+    LayoutId.data_dashboard_table,
+    LayoutId.pdf_ascending_4step_timeline,
+    LayoutId.pdf_radial_4corner_ring,
+    LayoutId.pdf_center_fig_dual_wings,
+    LayoutId.pdf_butterfly_vs,
+    LayoutId.tri_column_showcase,
+]
+
+_SIDEBAR_ARCH_LAYOUTS = [
+    LayoutId.pdf_summary_left2_rightfig,
+    LayoutId.pdf_butterfly_vs,
+    LayoutId.pdf_left_hero_fig_right_3stack,
+    LayoutId.pdf_dual_header_fig_cards,
+    LayoutId.pdf_donut_3sector_right,
+    LayoutId.pdf_ascending_4step_timeline,
+    LayoutId.pdf_tri_column_fig_cards,
+    LayoutId.pdf_banner_dualfig_bottom,
+    LayoutId.pdf_center_fig_dual_wings,
+    LayoutId.pdf_gantt_5yr_matrix,
+    LayoutId.pdf_radial_4corner_ring,
+    LayoutId.pdf_summary_left2_rightfig,
+    LayoutId.pdf_left_hero_fig_right_3stack,
 ]
 
 
@@ -267,60 +333,100 @@ TEMPLATE_PACKS: Dict[TemplatePackId, TemplatePackProfile] = {
         id=TemplatePackId.editorial_precision,
         name="开题答辩 · 典藏蓝",
         short_title="典藏蓝",
-        subtitle="纯白学术画布 + 顶部反白章节导航 + 柳叶刀深海蓝阶 · 开题/学位答辩首选",
-        description="复刻顶刊与高校学位答辩黄金规范：纯白留白画布配顶部反白章节导航栏、左栏拼贴目录与深海蓝阶，逻辑清晰、沉稳大气。",
+        subtitle="顶部反白章节导航 + 左栏拼贴目录 + 纯白高阶研究版式 · 开题答辩经典",
+        description="复刻标准高校开题答辩规范：纯白留白画布配顶部反白章节导航栏、左栏竖排版目录与深海蓝阶，逻辑清晰、端庄学术。",
         cover_template=CoverTemplateId.hero_band_bottom_bar,
         header_variant="nav_tabs",
         design_style=DesignStyle.defense_modular,
         recommended_palette_id="lancet",
         canvas_bg_hex="#FFFFFF",
-        theme_tags=["顶部章节导航", "纯白学术画布", "开题/学位首选"],
+        theme_tags=["顶部章节导航", "左栏竖排目录", "开题/学位首选"],
         content_layouts=_EDITORIAL_LAYOUTS,
         blueprint=_content_blueprint(
             "开题答辩 · 典藏蓝",
-            "纯白学术画布 + 顶部反白章节导航 + 柳叶刀深海蓝阶",
+            "顶部反白章节导航 + 左栏拼贴目录 + 柳叶刀深海蓝阶",
             _EDITORIAL_LAYOUTS,
             _FOCUS_QINGLAN,
         ),
     ),
     TemplatePackId.modular_defense: TemplatePackProfile(
         id=TemplatePackId.modular_defense,
-        name="毕业答辩 · 雅致紫",
-        short_title="雅致紫",
-        subtitle="悬浮圆角封面 + 实心主题顶栏 + 2×2 卡片目录 · 毕业答辩/国奖竞赛首选",
-        description="高信息密度现代学术规范：纯白画布衬托通栏深色页眉、四分卡片目录与悬浮过渡卡，适配多图定量对比汇报。",
+        name="硕博答辩 · 菱徽极简白",
+        short_title="菱徽极简白",
+        subtitle="双菱角极简顶栏 + 四列水印柱目录 + 悬浮卡片封面 · 现代极简学术风",
+        description="吸收蓝色版式1精华：双菱形几何页眉徽标配全通栏分割线、四列大字水印序号目录与分段式 PART ONE 过渡页，清透利落。",
         cover_template=CoverTemplateId.floating_rounded_hero_card,
-        header_variant="solid_bar",
+        header_variant="diamond_minimal",
         design_style=DesignStyle.defense_modular,
         recommended_palette_id="science",
         canvas_bg_hex="#FFFFFF",
-        theme_tags=["实心主题顶栏", "2×2 卡片目录", "毕业/竞赛首选"],
+        theme_tags=["双菱角页眉", "四列水印目录", "极简答辩首选"],
         content_layouts=_MODULAR_LAYOUTS,
         blueprint=_content_blueprint(
-            "毕业答辩 · 雅致紫",
-            "悬浮圆角封面 + 实心主题顶栏 + 2×2 卡片目录",
+            "硕博答辩 · 菱徽极简白",
+            "双菱角极简顶栏 + 四列水印柱目录 + 悬浮卡片封面",
             _MODULAR_LAYOUTS,
             _FOCUS_YAOSHI,
         ),
     ),
     TemplatePackId.executive_minimal: TemplatePackProfile(
         id=TemplatePackId.executive_minimal,
-        name="期刊汇报 · 瑞士红",
-        short_title="瑞士红",
-        subtitle="瑞士极简留白 + 微型色带页眉 + 双栏大字目录 · 组会/基金评审首选",
-        description="致敬 NEJM 与国际咨询简报极简美学：纯白网格叠加细线页眉、双栏大号序号目录与非对称章节过渡页，信息信噪比极高。",
+        name="课题汇报 · 倒梯形顶栏",
+        short_title="倒梯形顶栏",
+        subtitle="悬垂倒梯形导航 + 箭尾分段目录 + 双框对称封面 · 基金结题/答辩风",
+        description="吸收蓝色版式2精华：顶部细线悬垂实心倒梯形当前章节标签、箭尾条带目录与双细线框标题过渡页，结构感极强。",
         cover_template=CoverTemplateId.top_bottom_bands_framed,
-        header_variant="editorial",
+        header_variant="trapezoid_hang",
         design_style=DesignStyle.consulting_editorial,
         recommended_palette_id="nejm",
         canvas_bg_hex="#FFFFFF",
-        theme_tags=["瑞士极简网格", "双栏序号目录", "组会/基金首选"],
+        theme_tags=["悬垂倒梯形", "箭尾分段目录", "结题/评审首选"],
         content_layouts=_EXECUTIVE_LAYOUTS,
         blueprint=_content_blueprint(
-            "期刊汇报 · 瑞士红",
-            "瑞士极简留白 + 微型色带页眉 + 双栏大字目录",
+            "课题汇报 · 倒梯形顶栏",
+            "悬垂倒梯形导航 + 箭尾分段目录 + 双框对称封面",
             _EXECUTIVE_LAYOUTS,
             _FOCUS_ZHUSHA,
+        ),
+    ),
+    TemplatePackId.journal_2026_tabs: TemplatePackProfile(
+        id=TemplatePackId.journal_2026_tabs,
+        name="顶刊 2026 · 胶囊页签",
+        short_title="胶囊页签",
+        subtitle="2026 扁平胶囊导航 + 2×2 圆角目录 + 浅灰实证卡片 · 高颜科研风",
+        description="吸收蓝色版式4精华：顶栏浅灰通道内嵌实心圆角胶囊页签、2026 大号水印封面与上下双拼虚线框实证页，直接适配论文插图。",
+        cover_template=CoverTemplateId.left_aligned_rounded_panel,
+        header_variant="top_tab_cards",
+        design_style=DesignStyle.defense_modular,
+        recommended_palette_id="viridis",
+        canvas_bg_hex="#FFFFFF",
+        theme_tags=["2026胶囊顶栏", "2×2圆角目录", "论文素材直嵌"],
+        content_layouts=_JOURNAL_2026_LAYOUTS,
+        blueprint=_content_blueprint(
+            "顶刊 2026 · 胶囊页签",
+            "2026 扁平胶囊导航 + 2×2 圆角目录 + 浅灰实证卡片",
+            _JOURNAL_2026_LAYOUTS,
+            _FOCUS_2026_TABS,
+        ),
+    ),
+    TemplatePackId.sidebar_arch_curve: TemplatePackProfile(
+        id=TemplatePackId.sidebar_arch_curve,
+        name="学位汇报 · 拱顶侧栏",
+        short_title="拱顶侧栏",
+        subtitle="全高左侧竖向导航 + 穹顶弧线封面 + 尖峰过渡页 · 博士大论文首选",
+        description="吸收蓝色版式5精华：左侧常驻深色章节侧栏配合自适应右侧内容栅格、穹顶弧形封面与双弧尖峰过渡页，层级感无可替代。",
+        cover_template=CoverTemplateId.chevron_v_cut_banner,
+        header_variant="left_sidebar",
+        design_style=DesignStyle.defense_modular,
+        recommended_palette_id="jco",
+        canvas_bg_hex="#FFFFFF",
+        theme_tags=["左侧常驻导航", "穹顶弧线封面", "博士答辩首选"],
+        content_layouts=_SIDEBAR_ARCH_LAYOUTS,
+        blueprint=_content_blueprint(
+            "学位汇报 · 拱顶侧栏",
+            "全高左侧竖向导航 + 穹顶弧线封面 + 尖峰过渡页",
+            _SIDEBAR_ARCH_LAYOUTS,
+            _FOCUS_SIDEBAR_ARCH,
         ),
     ),
 }
@@ -331,6 +437,8 @@ def list_template_packs() -> List[TemplatePackProfile]:
         TEMPLATE_PACKS[TemplatePackId.editorial_precision],
         TEMPLATE_PACKS[TemplatePackId.modular_defense],
         TEMPLATE_PACKS[TemplatePackId.executive_minimal],
+        TEMPLATE_PACKS[TemplatePackId.journal_2026_tabs],
+        TEMPLATE_PACKS[TemplatePackId.sidebar_arch_curve],
     ]
 
 
@@ -615,7 +723,7 @@ def build_template_skeleton_deck(
             slides.append(sl)
         else:
             lid = slot.layout_id or LayoutId.bento_mosaic_grid
-            fig_box = get_v5_figure_box(lid)
+            fig_box = get_v5_figure_box(lid, pack.header_variant)
             insights = [
                 InsightItem(index=f"{i + 1:02d}", heading=hd, body=bd, highlight=hl)
                 for i, (hd, bd, hl) in enumerate(slot.insights)
@@ -633,7 +741,8 @@ def build_template_skeleton_deck(
                 )
 
             pal_hash = hashlib.md5(f"{pal_id}_{resolved_disc}".encode("utf-8")).hexdigest()[:8]
-            vis_path = cache_root / pal_hash / f"vis_{content_slot_counter:02d}_{lid.value}.png"
+            box_tag = f"{int(round(fig_box.width * 10))}x{int(round(fig_box.height * 10))}"
+            vis_path = cache_root / pal_hash / f"vis_{content_slot_counter:02d}_{lid.value}_{box_tag}.png"
             ph_path, eng_used, arch_used = _render_template_visual_asset(
                 vis_path,
                 pal_id,
@@ -708,7 +817,7 @@ def build_template_skeleton_deck(
     return DeckSpec(
         meta=DeckMeta(
             deck_id=final_deck_id,
-            deck_title=f"{pack.name} · 20页学术汇报标准骨架",
+            deck_title=f"{pack.name} · 学术答辩汇报",
             deck_subtitle=pack.subtitle,
             author="张明（博士生）",
             affiliation=disc_prof.default_affiliation,
@@ -747,7 +856,7 @@ def apply_template_pack_to_deck(deck: DeckSpec, template_pack_id: TemplatePackId
             target_layout = pack.content_layouts[content_idx % len(pack.content_layouts)]
         sl.layout_id = target_layout
         if sl.figure_spec is not None:
-            sl.figure_spec.box_in = get_v5_figure_box(target_layout)
+            sl.figure_spec.box_in = get_v5_figure_box(target_layout, pack.header_variant)
         director._populate_v5_defaults(sl, is_proposal=deck.meta.is_proposal)
         content_idx += 1
 

@@ -166,7 +166,7 @@ def test_five_new_xiaohongshu_layouts_compile_render_and_audit(tmp_path: Path) -
 
 def test_word_outline_skill_lists_all_v5_layouts() -> None:
     skill_text = load_word_outline_skill()
-    assert len(V5_LAYOUT_IDS) == 19
+    assert len(V5_LAYOUT_IDS) == 30
     for lid in V5_LAYOUT_IDS:
         assert lid.value in skill_text, f"Layout {lid.value} missing from word_to_outline_skill.md"
     for role_tok in ("s1", "s2", "s3", "alert"):

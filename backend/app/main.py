@@ -1151,12 +1151,11 @@ def api_list_templates() -> Dict[str, object]:
     return {"templates": packs_out}
 
 
-@app.post("/api/templates/preview-pack")
-def api_templates_preview_pack(req: TemplatePreviewRequest) -> Dict[str, object]:
+def _load_or_build_gallery_deck(req: TemplatePreviewRequest):
     pack = get_template_pack(req.template_pack_id)
     pal_id = (req.palette_id or "").strip() or pack.recommended_palette_id
     safe_pal = re.sub(r"[^A-Za-z0-9_-]", "_", pal_id)[:40]
-    cache_dir = _deck_dir("template_gallery") / f"{pack.id.value}__{safe_pal}__{req.discipline}"
+    cache_dir = _deck_dir("template_gallery") / f"v9_{pack.id.value}__{safe_pal}__{req.discipline}"
     cache_dir.mkdir(parents=True, exist_ok=True)
     deck_json = cache_dir / "deck_spec.json"
 
@@ -1171,25 +1170,51 @@ def api_templates_preview_pack(req: TemplatePreviewRequest) -> Dict[str, object]
             render_placeholders_dir=_deck_dir("template_gallery") / "slot_cache",
         )
         deck_json.write_text(deck.model_dump_json(by_alias=True, indent=2), encoding="utf-8")
+    return pack, pal_id, cache_dir, deck
 
+
+def _render_gallery_page_entry(sl, deck: DeckSpec, cache_dir: Path) -> Dict[str, object]:
+    preview_p = cache_dir / "previews" / f"slide_{sl.slide_no:02d}.png"
+    if not preview_p.is_file():
+        render_slide_preview_png(sl, deck, preview_p)
+    u = _to_artifact_url(str(preview_p)) or ""
+    return {
+        "slide_no": sl.slide_no,
+        "slide_type": sl.slide_type.value,
+        "layout_id": sl.layout_id.value,
+        "title": sl.title,
+        "section_name": sl.section_name,
+        "preview_url": u,
+    }
+
+
+@app.post("/api/templates/poster")
+def api_templates_poster(req: TemplatePreviewRequest) -> Dict[str, object]:
+    """Render the poster showcase slice (8 left thumbnails + 3 large hero slides) on demand."""
+    pack, pal_id, cache_dir, deck = _load_or_build_gallery_deck(req)
+    by_no = {sl.slide_no: sl for sl in deck.slides}
+    left_nums = [2, 3, 5, 6, 8, 12, 16, 20]
+    hero_nums = [1, 4, 9]
+    left_thumbs = [_render_gallery_page_entry(by_no[n], deck, cache_dir) for n in left_nums if n in by_no]
+    hero_slides = [_render_gallery_page_entry(by_no[n], deck, cache_dir) for n in hero_nums if n in by_no]
+    return {
+        "template_pack_id": pack.id.value,
+        "palette_id": pal_id,
+        "page_count": len(deck.slides),
+        "left_thumbs": left_thumbs,
+        "hero_slides": hero_slides,
+    }
+
+
+@app.post("/api/templates/preview-pack")
+def api_templates_preview_pack(req: TemplatePreviewRequest) -> Dict[str, object]:
+    pack, pal_id, cache_dir, deck = _load_or_build_gallery_deck(req)
     artifact_urls: Dict[str, str] = {}
     pages_out: List[Dict[str, object]] = []
     for sl in deck.slides:
-        preview_p = cache_dir / "previews" / f"slide_{sl.slide_no:02d}.png"
-        if not preview_p.is_file():
-            render_slide_preview_png(sl, deck, preview_p)
-        u = _to_artifact_url(str(preview_p)) or ""
-        artifact_urls[f"slide_{sl.slide_no:02d}"] = u
-        pages_out.append(
-            {
-                "slide_no": sl.slide_no,
-                "slide_type": sl.slide_type.value,
-                "layout_id": sl.layout_id.value,
-                "title": sl.title,
-                "section_name": sl.section_name,
-                "preview_url": u,
-            }
-        )
+        entry = _render_gallery_page_entry(sl, deck, cache_dir)
+        artifact_urls[f"slide_{sl.slide_no:02d}"] = str(entry["preview_url"])
+        pages_out.append(entry)
 
     return {
         "template_pack_id": pack.id.value,

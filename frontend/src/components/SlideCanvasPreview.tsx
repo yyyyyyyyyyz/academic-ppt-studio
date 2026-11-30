@@ -3,6 +3,17 @@ import { COVER_TEMPLATE_OPTIONS } from "../types/deckSpec";
 import type { CoverTemplateId, DeckSpec, LayoutId, SlideSpec } from "../types/deckSpec";
 
 const LAYOUT_OPTIONS: Array<{ id: LayoutId; label: string }> = [
+  { id: "pdf_summary_left2_rightfig", label: "PDF · 左二摘要+右图谱" },
+  { id: "pdf_butterfly_vs", label: "PDF · 蝴蝶对撞双翼" },
+  { id: "pdf_dual_header_fig_cards", label: "PDF · 目标栏+双拼实证" },
+  { id: "pdf_donut_3sector_right", label: "PDF · 三环扇区+右图谱" },
+  { id: "pdf_banner_dualfig_bottom", label: "PDF · 顶部要点+三列结论" },
+  { id: "pdf_center_fig_dual_wings", label: "PDF · 中心全景+双翼六卡" },
+  { id: "pdf_radial_4corner_ring", label: "PDF · 四角中心辐射环" },
+  { id: "pdf_tri_column_fig_cards", label: "PDF · 三柱并列展卡" },
+  { id: "pdf_gantt_5yr_matrix", label: "PDF · 五阶段甘特矩阵" },
+  { id: "pdf_ascending_4step_timeline", label: "PDF · 四阶梯递进跃迁" },
+  { id: "pdf_left_hero_fig_right_3stack", label: "PDF · 左主图+右三叠标签" },
   { id: "bento_mosaic_grid", label: "Bento 拼贴全景" },
   { id: "fishbone_cause_matrix", label: "多维因果鱼骨" },
   { id: "concentric_target_layers", label: "三层同心架构" },

@@ -41,6 +41,8 @@ class TemplatePackId(str, Enum):
     editorial_precision = "editorial_precision"
     modular_defense = "modular_defense"
     executive_minimal = "executive_minimal"
+    journal_2026_tabs = "journal_2026_tabs"
+    sidebar_arch_curve = "sidebar_arch_curve"
 
 
 class CoverTemplateId(str, Enum):
@@ -80,6 +82,17 @@ class LayoutId(str, Enum):
     swimlane_roadmap_grid = "swimlane_roadmap_grid"
     fishbone_cause_matrix = "fishbone_cause_matrix"
     concentric_target_layers = "concentric_target_layers"
+    pdf_summary_left2_rightfig = "pdf_summary_left2_rightfig"
+    pdf_butterfly_vs = "pdf_butterfly_vs"
+    pdf_dual_header_fig_cards = "pdf_dual_header_fig_cards"
+    pdf_donut_3sector_right = "pdf_donut_3sector_right"
+    pdf_banner_dualfig_bottom = "pdf_banner_dualfig_bottom"
+    pdf_center_fig_dual_wings = "pdf_center_fig_dual_wings"
+    pdf_radial_4corner_ring = "pdf_radial_4corner_ring"
+    pdf_tri_column_fig_cards = "pdf_tri_column_fig_cards"
+    pdf_gantt_5yr_matrix = "pdf_gantt_5yr_matrix"
+    pdf_ascending_4step_timeline = "pdf_ascending_4step_timeline"
+    pdf_left_hero_fig_right_3stack = "pdf_left_hero_fig_right_3stack"
     closing = "closing"
 
 
@@ -103,6 +116,17 @@ V5_LAYOUT_IDS = frozenset({
     LayoutId.swimlane_roadmap_grid,
     LayoutId.fishbone_cause_matrix,
     LayoutId.concentric_target_layers,
+    LayoutId.pdf_summary_left2_rightfig,
+    LayoutId.pdf_butterfly_vs,
+    LayoutId.pdf_dual_header_fig_cards,
+    LayoutId.pdf_donut_3sector_right,
+    LayoutId.pdf_banner_dualfig_bottom,
+    LayoutId.pdf_center_fig_dual_wings,
+    LayoutId.pdf_radial_4corner_ring,
+    LayoutId.pdf_tri_column_fig_cards,
+    LayoutId.pdf_gantt_5yr_matrix,
+    LayoutId.pdf_ascending_4step_timeline,
+    LayoutId.pdf_left_hero_fig_right_3stack,
 })
 
 
@@ -343,7 +367,15 @@ class SlideSpec(BaseModel):
     pain_points: List[str] = Field(default_factory=list)
     figure_chips: List[str] = Field(default_factory=list)
     figure_bottom_note: Optional[str] = None
-    header_variant: Literal["nav_tabs", "solid_bar", "editorial"] = "nav_tabs"
+    header_variant: Literal[
+        "nav_tabs",
+        "diamond_minimal",
+        "trapezoid_hang",
+        "top_tab_cards",
+        "left_sidebar",
+        "solid_bar",
+        "editorial",
+    ] = "nav_tabs"
 
 
 class DeckSpec(BaseModel):

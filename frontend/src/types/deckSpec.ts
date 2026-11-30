@@ -109,7 +109,12 @@ export interface MechModeInfo {
   group: string;
 }
 export type DesignStyle = "defense_modular" | "consulting_editorial" | "zero_fill_frameless";
-export type TemplatePackId = "editorial_precision" | "modular_defense" | "executive_minimal";
+export type TemplatePackId =
+  | "editorial_precision"
+  | "modular_defense"
+  | "executive_minimal"
+  | "journal_2026_tabs"
+  | "sidebar_arch_curve";
 
 export interface TemplatePackPageMeta {
   slide_no: number;
@@ -126,9 +131,17 @@ export interface TemplatePackInfo {
   subtitle: string;
   description: string;
   cover_template: CoverTemplateId;
-  header_variant: "nav_tabs" | "solid_bar" | "editorial";
+  header_variant:
+    | "nav_tabs"
+    | "diamond_minimal"
+    | "trapezoid_hang"
+    | "top_tab_cards"
+    | "left_sidebar"
+    | "solid_bar"
+    | "editorial";
   design_style: DesignStyle;
   recommended_palette_id: string;
+  signature_colors?: string[];
   theme_tags: string[];
   page_count: number;
   content_layouts: LayoutId[];
@@ -142,6 +155,14 @@ export interface TemplatePreviewPage {
   title: string;
   section_name: string;
   preview_url: string;
+}
+
+export interface TemplatePosterResult {
+  template_pack_id: TemplatePackId;
+  palette_id: string;
+  page_count: number;
+  left_thumbs: TemplatePreviewPage[];
+  hero_slides: TemplatePreviewPage[];
 }
 export type CoverTemplateId =
   | "hero_band_bottom_bar"
@@ -187,6 +208,17 @@ export type LayoutId =
   | "swimlane_roadmap_grid"
   | "fishbone_cause_matrix"
   | "concentric_target_layers"
+  | "pdf_summary_left2_rightfig"
+  | "pdf_butterfly_vs"
+  | "pdf_dual_header_fig_cards"
+  | "pdf_donut_3sector_right"
+  | "pdf_banner_dualfig_bottom"
+  | "pdf_center_fig_dual_wings"
+  | "pdf_radial_4corner_ring"
+  | "pdf_tri_column_fig_cards"
+  | "pdf_gantt_5yr_matrix"
+  | "pdf_ascending_4step_timeline"
+  | "pdf_left_hero_fig_right_3stack"
   | "closing";
 
 export type ArchetypeId =
@@ -364,7 +396,14 @@ export interface SlideSpec {
   toc_items: string[];
   footer_left: string;
   speaker_notes: string;
-  header_variant?: "nav_tabs" | "solid_bar" | "editorial";
+  header_variant?:
+    | "nav_tabs"
+    | "diamond_minimal"
+    | "trapezoid_hang"
+    | "top_tab_cards"
+    | "left_sidebar"
+    | "solid_bar"
+    | "editorial";
   takeaway_badge?: string | null;
   bottom_banner?: Record<string, unknown> | null;
 }

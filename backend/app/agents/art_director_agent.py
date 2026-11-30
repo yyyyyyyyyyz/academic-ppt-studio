@@ -600,7 +600,7 @@ class ArtDirectorAgent:
                 slide.header_variant = "solid_bar"
             else:
                 slide.header_variant = "nav_tabs"
-            box = get_v5_figure_box(slide.layout_id)
+            box = get_v5_figure_box(slide.layout_id, slide.header_variant or "nav_tabs")
             self._populate_v5_defaults(slide, is_proposal=is_proposal)
         else:
             if mech_mode == "roadmap_4stage":
