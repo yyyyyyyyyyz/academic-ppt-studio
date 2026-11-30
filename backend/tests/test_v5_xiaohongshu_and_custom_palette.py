@@ -166,7 +166,7 @@ def test_five_new_xiaohongshu_layouts_compile_render_and_audit(tmp_path: Path) -
 
 def test_word_outline_skill_lists_all_v5_layouts() -> None:
     skill_text = load_word_outline_skill()
-    assert len(V5_LAYOUT_IDS) == 13
+    assert len(V5_LAYOUT_IDS) == 17
     for lid in V5_LAYOUT_IDS:
         assert lid.value in skill_text, f"Layout {lid.value} missing from word_to_outline_skill.md"
     for role_tok in ("s1", "s2", "s3", "alert"):
@@ -174,13 +174,13 @@ def test_word_outline_skill_lists_all_v5_layouts() -> None:
 
 
 def test_palette_slide_roles_multicolor_and_legible() -> None:
-    for pid in list(PALETTES.keys()) + ["custom_1B6B52"]:
+    for pid in list(PALETTES.keys()) + ["custom_1B6B52", "custom_1B6B52_D95F02", "lancet__p2"]:
         pal = get_palette(pid)
         roles = pal.slide_roles()
-        assert len(roles["accents"]) == 4
-        assert len(roles["tints"]) == 4
-        assert len(roles["borders"]) == 4
-        assert len({c.upper() for c in roles["accents"]}) == 4, f"Duplicate accents in {pid}: {roles['accents']}"
+        assert len(roles["accents"]) == 5
+        assert len(roles["tints"]) == 5
+        assert len(roles["borders"]) == 5
+        assert len({c.upper() for c in roles["accents"]}) == 5, f"Duplicate accents in {pid}: {roles['accents']}"
         assert roles["alert"].startswith("#")
         for acc in roles["accents"]:
             r, g, b = (int(acc[i : i + 2], 16) / 255.0 for i in (1, 3, 5))

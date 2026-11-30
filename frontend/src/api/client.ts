@@ -16,6 +16,9 @@ import type {
   PaletteInfo,
   ScenarioType,
   ShowcasePlate,
+  TemplatePackId,
+  TemplatePackInfo,
+  TemplatePreviewPage,
 } from "../types/deckSpec";
 
 import { buildAiHeaders, loadAiConfig } from "../types/aiConfig";
@@ -236,6 +239,7 @@ export async function planDeck(payload: {
   is_proposal: boolean;
   design_style?: DesignStyle;
   cover_template?: CoverTemplateId;
+  template_pack_id?: TemplatePackId;
   include_dividers?: boolean;
 }): Promise<{
   deck_spec: DeckSpec;
@@ -345,6 +349,7 @@ export async function buildDeckFromLiterature(payload: {
   is_proposal?: boolean;
   design_style?: DesignStyle;
   cover_template?: CoverTemplateId;
+  template_pack_id?: TemplatePackId;
   include_dividers?: boolean;
 }): Promise<{
   deck_spec: DeckSpec;
@@ -423,4 +428,58 @@ export async function syncWordToPptx(
     throw new Error(`Word sync failed: ${await res.text()}`);
   }
   return res.json();
+}
+
+export async function fetchTemplatePacks(): Promise<TemplatePackInfo[]> {
+  const res = await jsonReq<{ templates: TemplatePackInfo[] }>("/api/templates");
+  return res.templates;
+}
+
+export async function previewTemplatePack(
+  template_pack_id: TemplatePackId,
+  palette_id?: string,
+  discipline = "chem_pharma",
+): Promise<{
+  template_pack_id: TemplatePackId;
+  palette_id: string;
+  page_count: number;
+  deck_spec: DeckSpec;
+  artifact_urls: Record<string, string>;
+  pages: TemplatePreviewPage[];
+}> {
+  return jsonReq("/api/templates/preview-pack", {
+    method: "POST",
+    body: JSON.stringify({ template_pack_id, palette_id, discipline }),
+  });
+}
+
+export async function loadTemplateSkeleton(
+  template_pack_id: TemplatePackId,
+  palette_id?: string,
+  discipline = "chem_pharma",
+): Promise<{
+  deck_spec: DeckSpec;
+  artifact_urls: Record<string, string>;
+  asset_urls: Record<string, AssetUrlBundle>;
+}> {
+  return jsonReq("/api/templates/skeleton", {
+    method: "POST",
+    body: JSON.stringify({ template_pack_id, palette_id, discipline }),
+  });
+}
+
+export async function applyTemplatePack(
+  deck_spec: DeckSpec,
+  template_pack_id: TemplatePackId,
+  palette_id?: string,
+  rerender_figures = false,
+): Promise<{
+  deck_spec: DeckSpec;
+  artifact_urls: Record<string, string>;
+  asset_urls: Record<string, AssetUrlBundle>;
+}> {
+  return jsonReq("/api/templates/apply", {
+    method: "POST",
+    body: JSON.stringify({ deck_spec, template_pack_id, palette_id, rerender_figures }),
+  });
 }

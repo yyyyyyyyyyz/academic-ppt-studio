@@ -109,6 +109,40 @@ export interface MechModeInfo {
   group: string;
 }
 export type DesignStyle = "defense_modular" | "consulting_editorial" | "zero_fill_frameless";
+export type TemplatePackId = "editorial_precision" | "modular_defense" | "executive_minimal";
+
+export interface TemplatePackPageMeta {
+  slide_no: number;
+  kind: string;
+  title: string;
+  section_name: string;
+  layout_id?: LayoutId | null;
+}
+
+export interface TemplatePackInfo {
+  id: TemplatePackId;
+  name: string;
+  short_title: string;
+  subtitle: string;
+  description: string;
+  cover_template: CoverTemplateId;
+  header_variant: "nav_tabs" | "solid_bar" | "editorial";
+  design_style: DesignStyle;
+  recommended_palette_id: string;
+  theme_tags: string[];
+  page_count: number;
+  content_layouts: LayoutId[];
+  pages: TemplatePackPageMeta[];
+}
+
+export interface TemplatePreviewPage {
+  slide_no: number;
+  slide_type: SlideType;
+  layout_id: LayoutId;
+  title: string;
+  section_name: string;
+  preview_url: string;
+}
 export type CoverTemplateId =
   | "hero_band_bottom_bar"
   | "top_bottom_bands_framed"
@@ -147,6 +181,10 @@ export type LayoutId =
   | "hub_spoke_radial"
   | "dual_compare_cards"
   | "tri_column_showcase"
+  | "bento_mosaic_grid"
+  | "funnel_screening_flow"
+  | "step_ladder_evolution"
+  | "swimlane_roadmap_grid"
   | "closing";
 
 export type ArchetypeId =
@@ -344,6 +382,7 @@ export interface DeckMeta {
   is_proposal: boolean;
   design_style?: DesignStyle;
   cover_template?: CoverTemplateId;
+  template_pack_id?: TemplatePackId;
 }
 
 export interface LockedStandards {
@@ -414,7 +453,27 @@ function mixWithWhite(hexStr: string, factor: number): string {
   return `#${nr.toString(16).padStart(2, "0").toUpperCase()}${ng.toString(16).padStart(2, "0").toUpperCase()}${nb.toString(16).padStart(2, "0").toUpperCase()}`;
 }
 
-export function buildCustomHexRamp(hex: string): string[] {
+export function parsePaletteIdMeta(paletteId: string): {
+  baseId: string;
+  primaryIdx: number;
+  customPrimary?: string;
+  customAlert?: string;
+} {
+  const raw = (paletteId || "lancet").trim();
+  if (raw.toLowerCase().startsWith("custom_")) {
+    const parts = raw.slice(7).split("_").filter(Boolean);
+    const pHex = parts[0] && /^[0-9A-Fa-f]{6}$/.test(parts[0]) ? `#${parts[0].toUpperCase()}` : "#00468B";
+    const aHex = parts[1] && /^[0-9A-Fa-f]{6}$/.test(parts[1]) ? `#${parts[1].toUpperCase()}` : undefined;
+    return { baseId: raw, primaryIdx: 0, customPrimary: pHex, customAlert: aHex };
+  }
+  const m = raw.match(/^(.*)__p([0-4])$/);
+  if (m) {
+    return { baseId: m[1], primaryIdx: Number(m[2]) };
+  }
+  return { baseId: raw, primaryIdx: 0 };
+}
+
+export function buildCustomHexRamp(hex: string, alertHex?: string): string[] {
   const h = normalizeHex6(hex);
   const base = `#${h}`;
   const r = parseInt(h.slice(0, 2), 16);
@@ -424,45 +483,44 @@ export function buildCustomHexRamp(hex: string): string[] {
   const s1 = luma > 0.72
     ? `#${Math.round(r * 0.75).toString(16).padStart(2, "0")}${Math.round(g * 0.75).toString(16).padStart(2, "0")}${Math.round(b * 0.75).toString(16).padStart(2, "0")}`.toUpperCase()
     : base;
+  const s6 = alertHex && /^[0-9A-Fa-f]{6}$/.test(alertHex.replace(/^#/, ""))
+    ? `#${normalizeHex6(alertHex)}`
+    : mixWithWhite(s1, 0.86);
   return [
     s1,
-    mixWithWhite(s1, 0.18),
-    mixWithWhite(s1, 0.38),
-    mixWithWhite(s1, 0.60),
-    mixWithWhite(s1, 0.80),
-    mixWithWhite(s1, 0.92),
+    mixWithWhite(s1, 0.22),
+    mixWithWhite(s1, 0.44),
+    mixWithWhite(s1, 0.68),
+    s6,
   ];
 }
 
 export function resolvePaletteAccent(paletteId: string, palettes: PaletteInfo[]): string {
-  if (paletteId?.toLowerCase().startsWith("custom_")) {
-    const part = paletteId.slice(7).split("_")[0] || "";
-    if (/^[0-9A-Fa-f]{6}$/.test(part)) {
-      return buildCustomHexRamp(part)[0];
-    }
+  const meta = parsePaletteIdMeta(paletteId);
+  if (meta.customPrimary) {
+    return buildCustomHexRamp(meta.customPrimary, meta.customAlert)[0];
   }
-  const found = palettes.find((p) => p.id === paletteId);
-  return found?.tokens?.s1 || "#00468B";
+  const found = palettes.find((p) => p.id === meta.baseId);
+  if (!found) return "#00468B";
+  const seq = found.series?.length ? found.series : [found.tokens?.s1 || "#00468B"];
+  return seq[meta.primaryIdx % seq.length] || found.tokens?.s1 || "#00468B";
 }
 
 export function resolvePaletteTint(paletteId: string, palettes: PaletteInfo[]): string {
-  if (paletteId?.toLowerCase().startsWith("custom_")) {
-    const part = paletteId.slice(7).split("_")[0] || "";
-    if (/^[0-9A-Fa-f]{6}$/.test(part)) {
-      return buildCustomHexRamp(part)[3];
-    }
+  const meta = parsePaletteIdMeta(paletteId);
+  if (meta.customPrimary) {
+    return buildCustomHexRamp(meta.customPrimary, meta.customAlert)[3];
   }
-  const found = palettes.find((p) => p.id === paletteId);
+  const found = palettes.find((p) => p.id === meta.baseId);
   return found?.tokens?.s4 || "#72A6D5";
 }
 
 export function formatPaletteLabel(paletteId: string, palettes: PaletteInfo[]): string {
-  if (paletteId?.toLowerCase().startsWith("custom_")) {
-    const part = paletteId.slice(7).split("_")[0] || "";
-    if (/^[0-9A-Fa-f]{6}$/.test(part)) {
-      return `#${part.toUpperCase()}`;
-    }
+  const meta = parsePaletteIdMeta(paletteId);
+  if (meta.customPrimary) {
+    return meta.customAlert ? `${meta.customPrimary} + ${meta.customAlert}` : meta.customPrimary;
   }
-  const found = palettes.find((p) => p.id === paletteId);
-  return found ? found.name : paletteId;
+  const found = palettes.find((p) => p.id === meta.baseId);
+  if (!found) return paletteId;
+  return meta.primaryIdx > 0 ? `${found.name} · 主色#${meta.primaryIdx + 1}` : found.name;
 }

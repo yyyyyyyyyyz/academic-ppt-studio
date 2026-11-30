@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { RefreshCw, Scissors, Upload } from "lucide-react";
 import type {
   ArchetypeId,
   ArchetypeInfo,
@@ -76,10 +77,11 @@ const VIEW_PRESETS_3D: Array<{ label: string; deg: number[] }> = [
   { label: "翻转", deg: [0, 90, 0] },
 ];
 
+type InspectorTab = "style" | "params" | "replace";
+
 export const FigureWorkbench: React.FC<FigureWorkbenchProps> = ({
   discipline = "chem_pharma",
-  disciplineInfo,
-  accentColor = "var(--nature-crimson)",
+  accentColor = "#00468B",
   slide,
   originPresets,
   mechModes,
@@ -91,6 +93,7 @@ export const FigureWorkbench: React.FC<FigureWorkbenchProps> = ({
   onUploadReplacement,
 }) => {
   const fig: FigureSpec | null | undefined = slide.figure_spec;
+  const [activeTab, setActiveTab] = useState<InspectorTab>("style");
   const [smilesInput, setSmilesInput] = useState("");
   const [bondLen, setBondLen] = useState<number>(28);
   const [paramDraft, setParamDraft] = useState<Record<string, string>>({});
@@ -109,21 +112,24 @@ export const FigureWorkbench: React.FC<FigureWorkbenchProps> = ({
     return (
       <aside
         style={{
-          width: 348,
-          background: "var(--surface-pure)",
-          borderLeft: "1px solid var(--rule-hairline)",
+          width: 336,
+          background: "#FFFFFF",
+          borderLeft: "1px solid #E2E8F0",
           padding: 24,
           display: "flex",
           flexDirection: "column",
           justifyContent: "center",
           alignItems: "center",
-          color: "var(--ink-muted)",
+          color: "#94A3B8",
           textAlign: "center",
           flexShrink: 0,
-          fontSize: 13,
+          fontSize: 12.5,
+          lineHeight: 1.6,
         }}
       >
-        封面 / 目录 / 尾页
+        当前为结构导航页（封面 / 目录 / 过渡 / 尾页）
+        <br />
+        点击左侧内容排版页即可编辑图谱与参数
       </aside>
     );
   }
@@ -141,15 +147,17 @@ export const FigureWorkbench: React.FC<FigureWorkbenchProps> = ({
   const curPreset = primaryAsset?.preset || originPresets.find((p) => p.discipline === discipline)?.id || "nature_grouped_bar";
   const curMechMode = primaryAsset?.mech_mode || mechModes.find((m) => m.discipline === discipline)?.id || "roadmap_4stage";
 
-  const sortedOrigin = [...originPresets].sort((a, b) => Number(b.discipline === discipline) - Number(a.discipline === discipline));
-  const sortedMech = [...mechModes].sort((a, b) => Number(b.discipline === discipline) - Number(a.discipline === discipline));
+  const activeOrigin = originPresets.filter((op) => op.discipline === discipline);
+  const otherOrigin = originPresets.filter((op) => op.discipline !== discipline);
+  const activeMech = mechModes.filter((mm) => mm.discipline === discipline);
+  const otherMech = mechModes.filter((mm) => mm.discipline !== discipline);
 
   const supportsMolecules = discipline === "chem_pharma" || discipline === "materials_energy";
   const mechTabLabel =
     discipline === "bio_life"
       ? "信号通路"
       : discipline === "clinical_med"
-        ? "CONSORT 流程"
+        ? "CONSORT"
         : discipline === "cs_engineering"
           ? "系统架构"
           : discipline === "social_econ"
@@ -212,17 +220,17 @@ export const FigureWorkbench: React.FC<FigureWorkbenchProps> = ({
     if (isMech && curMechMode === "cs_system_architecture") {
       return [
         { key: "input_a", label: "输入流 A", placeholder: "Visual / Spatial Stream X", target: "mech" },
-        { key: "core_title", label: "核心架构标题", placeholder: "Core Sparse Attention Architecture", target: "mech" },
+        { key: "core_title", label: "核心架构标题", placeholder: "Core Sparse Attention", target: "mech" },
         { key: "fusion_block", label: "融合模块", placeholder: "Cross-Modal Sparse Fusion", target: "mech" },
-        { key: "head", label: "输出头与指标", placeholder: "Prediction Head AUROC 0.962", target: "mech" },
+        { key: "head", label: "输出头与指标", placeholder: "AUROC 0.962", target: "mech" },
       ];
     }
     if (isMech && curMechMode === "social_sem_framework") {
       return [
-        { key: "x_var", label: "自变量 (X)", placeholder: "Independent (X) Policy Input", target: "mech" },
-        { key: "m_var", label: "中介变量 (M)", placeholder: "Mediator (M) Info Transparency", target: "mech" },
-        { key: "y_var", label: "因变量 (Y)", placeholder: "Outcome (Y) TFP & Resilience", target: "mech" },
-        { key: "w_var", label: "调节变量 (W)", placeholder: "Moderator (W) Institutional Env.", target: "mech" },
+        { key: "x_var", label: "自变量 (X)", placeholder: "Independent (X)", target: "mech" },
+        { key: "m_var", label: "中介变量 (M)", placeholder: "Mediator (M)", target: "mech" },
+        { key: "y_var", label: "因变量 (Y)", placeholder: "Outcome (Y)", target: "mech" },
+        { key: "w_var", label: "调节变量 (W)", placeholder: "Moderator (W)", target: "mech" },
       ];
     }
     return [];
@@ -249,558 +257,487 @@ export const FigureWorkbench: React.FC<FigureWorkbenchProps> = ({
   return (
     <aside
       style={{
-        width: 356,
-        background: "var(--surface-pure)",
-        borderLeft: "1px solid var(--rule-hairline)",
+        width: 336,
+        background: "#FFFFFF",
+        borderLeft: "1px solid #E2E8F0",
+        borderTop: `2px solid ${accentColor}`,
         display: "flex",
         flexDirection: "column",
         height: "100%",
-        overflowY: "auto",
         flexShrink: 0,
       }}
     >
-      <div
-        style={{
-          padding: "13px 16px",
-          borderBottom: "1px solid var(--rule-strong)",
-          borderTop: `2px solid ${accentColor}`,
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-        }}
-      >
-        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <span
-            style={{
-              width: 8,
-              height: 8,
-              borderRadius: 99,
-              background: accentColor,
-              display: "inline-block",
-            }}
-          />
-          <span className="font-serif" style={{ fontWeight: 700, fontSize: 15.5, color: "var(--ink-primary)" }}>
-            科研配图工作台
-          </span>
+      {/* Inspector Header + 3-Tab Switch */}
+      <div style={{ padding: "12px 14px 10px", borderBottom: "1px solid #E2E8F0", display: "flex", flexDirection: "column", gap: 10, flexShrink: 0 }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <span style={{ width: 8, height: 8, borderRadius: 99, backgroundColor: accentColor }} />
+            <span style={{ fontSize: 13, fontWeight: 700, color: "#0F172A" }}>科研配图检查器</span>
+          </div>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={onRegenerate}
+            className="studio-btn-dark"
+            style={{ height: 28, padding: "0 10px", fontSize: 11.5, backgroundColor: accentColor }}
+          >
+            <RefreshCw size={12} /> 重绘
+          </button>
         </div>
-        <button
-          type="button"
-          className="btn-editorial-primary"
-          disabled={busy}
-          onClick={onRegenerate}
-          style={{ padding: "5px 12px", fontSize: 12, background: accentColor, borderColor: accentColor }}
-        >
-          重绘
-        </button>
+
+        <div className="studio-tab-bar">
+          {[
+            { id: "style" as const, label: "图谱样式" },
+            { id: "params" as const, label: "参数微调" },
+            { id: "replace" as const, label: "替换 / 拆图" },
+          ].map((tb) => (
+            <button
+              key={tb.id}
+              type="button"
+              onClick={() => setActiveTab(tb.id)}
+              className={`studio-tab-btn ${activeTab === tb.id ? "active" : ""}`}
+            >
+              {tb.label}
+            </button>
+          ))}
+        </div>
       </div>
 
-      <div style={{ padding: 15, display: "flex", flexDirection: "column", gap: 14 }}>
-        {/* Transparent Figure Preview */}
-        <div>
+      {/* Tab Body */}
+      <div style={{ flex: 1, overflowY: "auto", padding: 14, display: "flex", flexDirection: "column", gap: 14 }}>
+        {/* Live Preview Box */}
+        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
           <div
             className="alpha-checkerboard"
             style={{
               width: "100%",
-              height: 176,
-              borderRadius: 2,
-              border: "1px solid #D6D2C8",
+              height: 158,
+              borderRadius: 10,
+              border: "1px solid #E2E8F0",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
               overflow: "hidden",
-              padding: 10,
+              padding: 8,
             }}
           >
             {activeUrl ? (
-              <img
-                key={activeUrl}
-                src={activeUrl}
-                alt="Figure preview"
-                style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }}
-              />
+              <img key={activeUrl} src={activeUrl} alt="Figure preview" style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }} />
             ) : (
-              <span style={{ fontSize: 12, color: "var(--ink-muted)" }}>暂无预览</span>
+              <span style={{ fontSize: 12, color: "#94A3B8" }}>暂无配图预览</span>
             )}
           </div>
-
           {(bundle?.cdxml_url || bundle?.svg_url || bundle?.sdf_url || bundle?.csv_url) && (
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
-              {bundle.csv_url && (
-                <a className="btn-editorial-ghost font-mono" style={{ padding: "3px 8px", fontSize: 11, textDecoration: "none" }} href={bundle.csv_url} download>
-                  .csv
-                </a>
-              )}
-              {bundle.cdxml_url && (
-                <a className="btn-editorial-ghost font-mono" style={{ padding: "3px 8px", fontSize: 11, textDecoration: "none" }} href={bundle.cdxml_url} download>
-                  .cdxml
-                </a>
-              )}
-              {bundle.svg_url && (
-                <a className="btn-editorial-ghost font-mono" style={{ padding: "3px 8px", fontSize: 11, textDecoration: "none" }} href={bundle.svg_url} download>
-                  .svg
-                </a>
-              )}
-              {bundle.sdf_url && (
-                <a className="btn-editorial-ghost font-mono" style={{ padding: "3px 8px", fontSize: 11, textDecoration: "none" }} href={bundle.sdf_url} download>
-                  .sdf
-                </a>
-              )}
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+              {bundle.csv_url && <a className="studio-chip font-mono" style={{ textDecoration: "none" }} href={bundle.csv_url} download>.csv</a>}
+              {bundle.cdxml_url && <a className="studio-chip font-mono" style={{ textDecoration: "none" }} href={bundle.cdxml_url} download>.cdxml</a>}
+              {bundle.svg_url && <a className="studio-chip font-mono" style={{ textDecoration: "none" }} href={bundle.svg_url} download>.svg</a>}
+              {bundle.sdf_url && <a className="studio-chip font-mono" style={{ textDecoration: "none" }} href={bundle.sdf_url} download>.sdf</a>}
             </div>
           )}
         </div>
 
-        {/* 4-Modality Figure Engine Switcher */}
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "1fr 1fr",
-            padding: 3,
-            background: "var(--paper-bg)",
-            border: "1px solid #D6D2C8",
-            borderRadius: 3,
-            gap: 3,
-          }}
-        >
-          {modeTabs.map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              disabled={busy}
-              onClick={() =>
-                onRefineOrSwitch({
-                  archetype_override: tab.id,
-                  smiles_override:
-                    tab.id === "A05_chemdraw_halo" || tab.id === "A04_cylview_3d"
-                      ? smilesInput || primaryAsset?.smiles || undefined
-                      : undefined,
-                  ...tab.extra,
-                })
-              }
-              style={{
-                padding: "6px 8px",
-                fontSize: 12,
-                fontWeight: 700,
-                borderRadius: 2,
-                cursor: "pointer",
-                border: "none",
-                background: tab.active ? accentColor : "transparent",
-                color: tab.active ? "#FFFFFF" : "var(--ink-secondary)",
-              }}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
-
-        {/* Origin Quantitative Chart Selector */}
-        {primaryAsset && isChart && (
-          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            <div style={{ fontSize: 12, color: "var(--ink-secondary)", fontWeight: 600 }}>期刊定量图表模板</div>
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6, maxHeight: 260, overflowY: "auto" }}>
-              {sortedOrigin.map((op) => {
-                const selected = curPreset === op.id;
-                const matched = op.discipline === discipline;
-                return (
+        {/* TAB 1: Style & Engine */}
+        {activeTab === "style" && (
+          <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+            <div>
+              <div style={{ fontSize: 11.5, fontWeight: 700, color: "#475569", marginBottom: 6 }}>配图引擎</div>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
+                {modeTabs.map((tab) => (
                   <button
-                    key={op.id}
+                    key={tab.id}
                     type="button"
                     disabled={busy}
-                    onClick={() => onRefineOrSwitch({ asset_id: primaryAsset.asset_id, origin_preset: op.id })}
-                    style={{
-                      textAlign: "left",
-                      padding: "7px 9px",
-                      borderRadius: 2,
-                      cursor: "pointer",
-                      border: selected ? `1.5px solid ${accentColor}` : "1px solid #DCD8CF",
-                      background: selected ? "var(--paper-bg)" : "#FFFFFF",
-                    }}
-                  >
-                    <div style={{ fontSize: 10, color: matched ? accentColor : "var(--ink-muted)", fontWeight: matched ? 700 : 400 }}>
-                      {op.group}{matched ? " · 推荐" : ""}
-                    </div>
-                    <div style={{ fontSize: 12, fontWeight: 700, color: selected ? accentColor : "var(--ink-primary)", marginTop: 2 }}>
-                      {op.label}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        {/* Vector Mechanism / Architecture Selector */}
-        {primaryAsset && isMech && (
-          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            <div style={{ fontSize: 12, color: "var(--ink-secondary)", fontWeight: 600 }}>矢量流程图 / 机理模板</div>
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6, maxHeight: 260, overflowY: "auto" }}>
-              {sortedMech.map((mm) => {
-                const selected = curMechMode === mm.id;
-                const matched = mm.discipline === discipline;
-                return (
-                  <button
-                    key={mm.id}
-                    type="button"
-                    disabled={busy}
-                    onClick={() => onRefineOrSwitch({ asset_id: primaryAsset.asset_id, mech_mode_override: mm.id })}
-                    style={{
-                      textAlign: "left",
-                      padding: "7px 9px",
-                      borderRadius: 2,
-                      cursor: "pointer",
-                      border: selected ? `1.5px solid ${accentColor}` : "1px solid #DCD8CF",
-                      background: selected ? "var(--paper-bg)" : "#FFFFFF",
-                    }}
-                  >
-                    <div style={{ fontSize: 10, color: matched ? accentColor : "var(--ink-muted)", fontWeight: matched ? 700 : 400 }}>
-                      {mm.group}{matched ? " · 推荐" : ""}
-                    </div>
-                    <div style={{ fontSize: 12, fontWeight: 700, color: selected ? accentColor : "var(--ink-primary)", marginTop: 2 }}>
-                      {mm.label}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        {/* Molecule Input (only shown in 2D / 3D molecule modes) */}
-        {(is2D || is3D) && (
-          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-            <span style={{ fontSize: 12, color: "var(--ink-secondary)", fontWeight: 600 }}>药名或 SMILES</span>
-            {disciplineInfo?.quick_compounds && disciplineInfo.quick_compounds.length > 0 && (
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
-                {disciplineInfo.quick_compounds.map((qc) => (
-                  <button
-                    key={qc.name}
-                    type="button"
-                    disabled={busy}
-                    onClick={() => {
-                      setSmilesInput(qc.smiles);
+                    onClick={() =>
                       onRefineOrSwitch({
-                        asset_id: primaryAsset?.asset_id,
-                        smiles_override: qc.smiles,
-                        fixed_bond_length_px: is2D ? bondLen : undefined,
-                      });
-                    }}
+                        archetype_override: tab.id,
+                        smiles_override:
+                          tab.id === "A05_chemdraw_halo" || tab.id === "A04_cylview_3d"
+                            ? smilesInput || primaryAsset?.smiles || undefined
+                            : undefined,
+                        ...tab.extra,
+                      })
+                    }
                     style={{
-                      fontSize: 10.5,
-                      padding: "2px 7px",
-                      borderRadius: 2,
-                      border: "1px solid #DCD8CF",
-                      background: "var(--paper-bg)",
-                      color: "var(--ink-secondary)",
+                      height: 32,
+                      padding: "0 10px",
+                      borderRadius: 8,
+                      border: "none",
+                      fontSize: 12,
+                      fontWeight: 600,
                       cursor: "pointer",
+                      background: tab.active ? accentColor : "#F1F5F9",
+                      color: tab.active ? "#FFFFFF" : "#334155",
                     }}
                   >
-                    {qc.name}
+                    {tab.label}
                   </button>
                 ))}
               </div>
+            </div>
+
+            {primaryAsset && is2D && (
+              <div>
+                <div style={{ fontSize: 11.5, fontWeight: 700, color: "#475569", marginBottom: 6 }}>2D 结构绘制风格</div>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
+                  {CHEM_STYLES_2D.map((cs) => {
+                    const selected = cur2DStyle === cs.id;
+                    return (
+                      <button
+                        key={cs.id}
+                        type="button"
+                        disabled={busy}
+                        onClick={() => onRefineOrSwitch({ asset_id: primaryAsset.asset_id, chem_style_override: cs.id })}
+                        className={`studio-card ${selected ? "active" : ""}`}
+                        style={{ padding: "8px 9px", textAlign: "left", display: "flex", alignItems: "center", gap: 8, cursor: "pointer" }}
+                      >
+                        <span
+                          style={{
+                            width: 14,
+                            height: 22,
+                            borderRadius: 4,
+                            flexShrink: 0,
+                            border: "1px solid rgba(0,0,0,0.08)",
+                            background: `linear-gradient(135deg, ${cs.swatchA} 50%, ${cs.swatchB} 50%)`,
+                          }}
+                        />
+                        <span style={{ minWidth: 0 }}>
+                          <div style={{ fontSize: 10, color: "#94A3B8", lineHeight: 1.1 }}>{cs.group}</div>
+                          <div style={{ fontSize: 11.5, fontWeight: 700, color: "#0F172A", marginTop: 2 }}>{cs.label}</div>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             )}
-            <div style={{ display: "flex", gap: 6 }}>
-              <input
-                className="editorial-input font-mono"
-                placeholder={primaryAsset?.smiles || "Osimertinib / 青蒿素"}
-                value={smilesInput}
-                onChange={(e) => setSmilesInput(e.target.value)}
-                style={{ flex: 1, fontSize: 11.5 }}
-              />
-              <button
-                type="button"
-                className="btn-editorial-navy"
-                disabled={busy}
-                onClick={() =>
-                  onRefineOrSwitch({
-                    asset_id: primaryAsset?.asset_id,
-                    smiles_override: smilesInput || primaryAsset?.smiles || undefined,
-                    fixed_bond_length_px: is2D ? bondLen : undefined,
-                  })
-                }
-                style={{ padding: "6px 12px", fontSize: 12, flexShrink: 0 }}
-              >
-                生成
-              </button>
-            </div>
-          </div>
-        )}
 
-        {/* 2D Visual Swatch Grid */}
-        {primaryAsset && is2D && (
-          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-            <div style={{ fontSize: 12, color: "var(--ink-secondary)", fontWeight: 600 }}>2D 绘制风格</div>
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
-              {CHEM_STYLES_2D.map((cs) => {
-                const selected = cur2DStyle === cs.id;
-                return (
-                  <button
-                    key={cs.id}
-                    type="button"
-                    disabled={busy}
-                    onClick={() =>
-                      onRefineOrSwitch({
-                        asset_id: primaryAsset.asset_id,
-                        chem_style_override: cs.id,
-                      })
-                    }
-                    style={{
-                      textAlign: "left",
-                      padding: "7px 9px",
-                      borderRadius: 2,
-                      cursor: "pointer",
-                      border: selected ? `1.5px solid ${accentColor}` : "1px solid #DCD8CF",
-                      background: selected ? "var(--paper-bg)" : "#FFFFFF",
-                      boxShadow: selected ? "0 2px 8px rgba(0,0,0,0.06)" : "none",
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 8,
-                    }}
-                  >
-                    <span
-                      style={{
-                        width: 14,
-                        height: 24,
-                        borderRadius: 2,
-                        background: `linear-gradient(135deg, ${cs.swatchA} 50%, ${cs.swatchB} 50%)`,
-                        flexShrink: 0,
-                        border: "1px solid rgba(0,0,0,0.08)",
-                      }}
-                    />
-                    <span style={{ minWidth: 0 }}>
-                      <div style={{ fontSize: 10.5, color: "var(--ink-muted)", lineHeight: 1.1 }}>{cs.group}</div>
-                      <div style={{ fontSize: 12, fontWeight: 700, color: selected ? accentColor : "var(--ink-primary)", marginTop: 2 }}>
-                        {cs.label}
-                      </div>
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-            <label style={{ fontSize: 12, paddingTop: 2 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", color: "var(--ink-secondary)", fontWeight: 600 }}>
-                <span>键长</span>
-                <span className="font-mono">{bondLen} px</span>
+            {primaryAsset && is3D && (
+              <div>
+                <div style={{ fontSize: 11.5, fontWeight: 700, color: "#475569", marginBottom: 6 }}>3D 建模材质风格</div>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
+                  {STYLES_3D.map((st) => {
+                    const selected = cur3DStyle === st.id;
+                    return (
+                      <button
+                        key={st.id}
+                        type="button"
+                        disabled={busy}
+                        onClick={() => onRefineOrSwitch({ asset_id: primaryAsset.asset_id, style_3d_override: st.id })}
+                        className={`studio-card ${selected ? "active" : ""}`}
+                        style={{ padding: "8px 9px", textAlign: "left", display: "flex", alignItems: "center", gap: 8, cursor: "pointer" }}
+                      >
+                        <span
+                          style={{
+                            width: 16,
+                            height: 16,
+                            borderRadius: 99,
+                            flexShrink: 0,
+                            border: "1px solid rgba(0,0,0,0.1)",
+                            background: `radial-gradient(circle at 30% 30%, ${st.swatchA}, ${st.swatchB})`,
+                          }}
+                        />
+                        <span style={{ minWidth: 0 }}>
+                          <div style={{ fontSize: 10, color: "#94A3B8", lineHeight: 1.1 }}>{st.group}</div>
+                          <div style={{ fontSize: 11.5, fontWeight: 700, color: "#0F172A", marginTop: 2 }}>{st.label}</div>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-              <input
-                type="range"
-                min={20}
-                max={42}
-                value={bondLen}
-                onChange={(e) => setBondLen(Number(e.target.value))}
-                onMouseUp={() =>
-                  onRefineOrSwitch({
-                    asset_id: primaryAsset.asset_id,
-                    fixed_bond_length_px: bondLen,
-                  })
-                }
-                style={{ width: "100%", marginTop: 4, accentColor }}
-              />
-            </label>
-          </div>
-        )}
+            )}
 
-        {/* 3D Visual Swatch Grid */}
-        {primaryAsset && is3D && (
-          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-            <div style={{ fontSize: 12, color: "var(--ink-secondary)", fontWeight: 600 }}>3D 建模风格</div>
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
-              {STYLES_3D.map((st) => {
-                const selected = cur3DStyle === st.id;
-                return (
-                  <button
-                    key={st.id}
-                    type="button"
-                    disabled={busy}
-                    onClick={() =>
-                      onRefineOrSwitch({
-                        asset_id: primaryAsset.asset_id,
-                        style_3d_override: st.id,
-                      })
-                    }
-                    style={{
-                      textAlign: "left",
-                      padding: "7px 9px",
-                      borderRadius: 2,
-                      cursor: "pointer",
-                      border: selected ? `1.5px solid ${accentColor}` : "1px solid #DCD8CF",
-                      background: selected ? "var(--paper-bg)" : "#FFFFFF",
-                      boxShadow: selected ? "0 2px 8px rgba(0,0,0,0.06)" : "none",
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 8,
-                    }}
-                  >
-                    <span
-                      style={{
-                        width: 14,
-                        height: 24,
-                        borderRadius: 99,
-                        background: `radial-gradient(circle at 35% 30%, #FFFFFF 0%, ${st.swatchA} 45%, ${st.swatchB} 100%)`,
-                        flexShrink: 0,
-                        border: "1px solid rgba(0,0,0,0.08)",
-                      }}
-                    />
-                    <span style={{ minWidth: 0 }}>
-                      <div style={{ fontSize: 10.5, color: "var(--ink-muted)", lineHeight: 1.1 }}>{st.group}</div>
-                      <div style={{ fontSize: 12, fontWeight: 700, color: selected ? accentColor : "var(--ink-primary)", marginTop: 2 }}>
-                        {st.label}
-                      </div>
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div>
-              <div style={{ fontSize: 12, color: "var(--ink-secondary)", fontWeight: 600, marginBottom: 5 }}>视角</div>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 4 }}>
-                {VIEW_PRESETS_3D.map((vp) => {
-                  const active = curRot[0] === vp.deg[0] && curRot[1] === vp.deg[1] && curRot[2] === vp.deg[2];
-                  return (
-                    <button
-                      key={vp.label}
-                      type="button"
-                      disabled={busy}
-                      onClick={() =>
-                        onRefineOrSwitch({
-                          asset_id: primaryAsset.asset_id,
-                          rotation_deg_override: vp.deg,
-                        })
-                      }
-                      style={{
-                        padding: "5px 4px",
-                        fontSize: 11.5,
-                        fontWeight: 600,
-                        borderRadius: 2,
-                        cursor: "pointer",
-                        border: active ? `1px solid ${accentColor}` : "1px solid #D6D2C8",
-                        background: active ? accentColor : "#FFFFFF",
-                        color: active ? "#FFFFFF" : "var(--ink-secondary)",
-                      }}
-                    >
-                      {vp.label}
-                    </button>
-                  );
-                })}
+            {primaryAsset && isChart && (
+              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                <div style={{ fontSize: 11.5, fontWeight: 700, color: "#475569" }}>当前学科定量模板</div>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
+                  {(activeOrigin.length ? activeOrigin : originPresets).map((op) => {
+                    const selected = curPreset === op.id;
+                    return (
+                      <button
+                        key={op.id}
+                        type="button"
+                        disabled={busy}
+                        onClick={() => onRefineOrSwitch({ asset_id: primaryAsset.asset_id, origin_preset: op.id })}
+                        className={`studio-card ${selected ? "active" : ""}`}
+                        style={{ padding: "8px 9px", textAlign: "left", cursor: "pointer" }}
+                      >
+                        <div style={{ fontSize: 10, color: "#94A3B8" }}>{op.group}</div>
+                        <div style={{ fontSize: 11.5, fontWeight: 700, color: "#0F172A", marginTop: 2 }}>{op.label}</div>
+                      </button>
+                    );
+                  })}
+                </div>
+                {otherOrigin.length > 0 && (
+                  <details style={{ borderRadius: 8, border: "1px solid #E2E8F0", background: "#F8FAFC", padding: "7px 10px" }}>
+                    <summary style={{ fontSize: 11, fontWeight: 600, color: "#475569", cursor: "pointer" }}>
+                      展开其他学科定量图 ({otherOrigin.length})
+                    </summary>
+                    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6, marginTop: 8 }}>
+                      {otherOrigin.map((op) => (
+                        <button
+                          key={op.id}
+                          type="button"
+                          disabled={busy}
+                          onClick={() => onRefineOrSwitch({ asset_id: primaryAsset.asset_id, origin_preset: op.id })}
+                          className={`studio-card ${curPreset === op.id ? "active" : ""}`}
+                          style={{ padding: "6px 8px", textAlign: "left", fontSize: 11, fontWeight: 600, color: "#1E293B", cursor: "pointer" }}
+                        >
+                          {op.label}
+                        </button>
+                      ))}
+                    </div>
+                  </details>
+                )}
               </div>
-            </div>
+            )}
 
-            <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: "var(--ink-secondary)", cursor: "pointer" }}>
-              <input
-                type="checkbox"
-                checked={Boolean(primaryAsset.show_nonpolar_h)}
-                disabled={busy}
-                onChange={(e) =>
-                  onRefineOrSwitch({
-                    asset_id: primaryAsset.asset_id,
-                    show_nonpolar_h_override: e.target.checked,
-                  })
-                }
-                style={{ accentColor }}
-              />
-              <span>显示全部氢原子</span>
-            </label>
+            {primaryAsset && isMech && (
+              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                <div style={{ fontSize: 11.5, fontWeight: 700, color: "#475569" }}>当前学科机制 / 路线模板</div>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
+                  {(activeMech.length ? activeMech : mechModes).map((mm) => {
+                    const selected = curMechMode === mm.id;
+                    return (
+                      <button
+                        key={mm.id}
+                        type="button"
+                        disabled={busy}
+                        onClick={() => onRefineOrSwitch({ asset_id: primaryAsset.asset_id, mech_mode_override: mm.id })}
+                        className={`studio-card ${selected ? "active" : ""}`}
+                        style={{ padding: "8px 9px", textAlign: "left", cursor: "pointer" }}
+                      >
+                        <div style={{ fontSize: 10, color: "#94A3B8" }}>{mm.group}</div>
+                        <div style={{ fontSize: 11.5, fontWeight: 700, color: "#0F172A", marginTop: 2 }}>{mm.label}</div>
+                      </button>
+                    );
+                  })}
+                </div>
+                {otherMech.length > 0 && (
+                  <details style={{ borderRadius: 8, border: "1px solid #E2E8F0", background: "#F8FAFC", padding: "7px 10px" }}>
+                    <summary style={{ fontSize: 11, fontWeight: 600, color: "#475569", cursor: "pointer" }}>
+                      展开其他学科路线模板 ({otherMech.length})
+                    </summary>
+                    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6, marginTop: 8 }}>
+                      {otherMech.map((mm) => (
+                        <button
+                          key={mm.id}
+                          type="button"
+                          disabled={busy}
+                          onClick={() => onRefineOrSwitch({ asset_id: primaryAsset.asset_id, mech_mode_override: mm.id })}
+                          className={`studio-card ${curMechMode === mm.id ? "active" : ""}`}
+                          style={{ padding: "6px 8px", textAlign: "left", fontSize: 11, fontWeight: 600, color: "#1E293B", cursor: "pointer" }}
+                        >
+                          {mm.label}
+                        </button>
+                      ))}
+                    </div>
+                  </details>
+                )}
+              </div>
+            )}
           </div>
         )}
 
-        {/* Discipline-Targeted Parameter Micro-Editor */}
-        {primaryAsset && paramFields.length > 0 && (
-          <div
-            style={{
-              padding: 10,
-              background: "var(--paper-bg)",
-              border: "1px solid var(--rule-hairline)",
-              borderRadius: 2,
-              display: "flex",
-              flexDirection: "column",
-              gap: 7,
-            }}
-          >
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <span style={{ fontSize: 11.5, fontWeight: 700, color: "var(--ink-primary)" }}>
-                {disciplineInfo?.short_name || "当前学科"} · 参数微调
-              </span>
-              <button
-                type="button"
-                disabled={busy}
-                className="btn-editorial-primary"
-                onClick={applyParamDraft}
-                style={{ padding: "3px 9px", fontSize: 11, background: accentColor, borderColor: accentColor }}
-              >
-                应用到图
-              </button>
-            </div>
-            {paramFields.map((pf) => {
-              const existingVal = String(
-                (pf.target === "plot" ? primaryAsset.plot_data?.[pf.key] : primaryAsset.mech_data?.[pf.key]) ?? "",
-              );
-              return (
-                <label key={pf.key} style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-                  <span style={{ fontSize: 10.5, color: "var(--ink-muted)", fontWeight: 600 }}>{pf.label}</span>
+        {/* TAB 2: Parameter Fine-Tuning */}
+        {activeTab === "params" && (
+          <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+            {(is2D || is3D) && (
+              <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                <div style={{ fontSize: 11.5, fontWeight: 700, color: "#475569" }}>化合物名称或 SMILES</div>
+                <div style={{ display: "flex", gap: 6 }}>
                   <input
-                    className="editorial-input"
-                    value={paramDraft[pf.key] ?? existingVal}
-                    placeholder={pf.placeholder}
-                    onChange={(e) => setParamDraft((prev) => ({ ...prev, [pf.key]: e.target.value }))}
-                    style={{ fontSize: 11.5, padding: "5px 8px" }}
+                    type="text"
+                    placeholder="如 阿司匹林 / 奈玛特韦 / SMILES"
+                    value={smilesInput}
+                    onChange={(e) => setSmilesInput(e.target.value)}
+                    style={{ flex: 1, height: 32, padding: "0 10px", borderRadius: 8, border: "1px solid #CBD5E1", fontSize: 12 }}
                   />
-                </label>
-              );
-            })}
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() =>
+                      onRefineOrSwitch({
+                        asset_id: primaryAsset?.asset_id,
+                        smiles_override: smilesInput || primaryAsset?.smiles || undefined,
+                        fixed_bond_length_px: is2D ? bondLen : undefined,
+                      })
+                    }
+                    className="studio-btn-dark"
+                  >
+                    生成
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {primaryAsset && is2D && (
+              <label style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11.5, fontWeight: 700, color: "#475569" }}>
+                  <span>化学键长</span>
+                  <span className="font-mono">{bondLen} px</span>
+                </div>
+                <input
+                  type="range"
+                  min={20}
+                  max={42}
+                  value={bondLen}
+                  onChange={(e) => setBondLen(Number(e.target.value))}
+                  onMouseUp={() => onRefineOrSwitch({ asset_id: primaryAsset.asset_id, fixed_bond_length_px: bondLen })}
+                  style={{ width: "100%", accentColor }}
+                />
+              </label>
+            )}
+
+            {primaryAsset && is3D && (
+              <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                <div style={{ fontSize: 11.5, fontWeight: 700, color: "#475569" }}>3D 构象视角预设</div>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 6 }}>
+                  {VIEW_PRESETS_3D.map((vp) => {
+                    const activeView = curRot[0] === vp.deg[0] && curRot[1] === vp.deg[1];
+                    return (
+                      <button
+                        key={vp.label}
+                        type="button"
+                        disabled={busy}
+                        onClick={() => onRefineOrSwitch({ asset_id: primaryAsset.asset_id, rotation_deg_override: vp.deg })}
+                        style={{
+                          height: 30,
+                          borderRadius: 7,
+                          border: activeView ? "1px solid #0F172A" : "1px solid #CBD5E1",
+                          background: activeView ? "#0F172A" : "#FFFFFF",
+                          color: activeView ? "#FFFFFF" : "#334155",
+                          fontSize: 11.5,
+                          fontWeight: 600,
+                          cursor: "pointer",
+                        }}
+                      >
+                        {vp.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {paramFields.length > 0 && (
+              <div style={{ display: "flex", flexDirection: "column", gap: 10, paddingTop: 10, borderTop: "1px solid #F1F5F9" }}>
+                <div style={{ fontSize: 11.5, fontWeight: 700, color: "#475569" }}>图表 / 节点文本参数</div>
+                {paramFields.map((pf) => (
+                  <label key={pf.key} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                    <span style={{ fontSize: 11, color: "#64748B" }}>{pf.label}</span>
+                    <input
+                      type="text"
+                      value={paramDraft[pf.key] ?? ""}
+                      onChange={(e) => setParamDraft((prev) => ({ ...prev, [pf.key]: e.target.value }))}
+                      placeholder={pf.placeholder}
+                      style={{ width: "100%", height: 30, padding: "0 10px", borderRadius: 8, border: "1px solid #CBD5E1", fontSize: 12 }}
+                    />
+                  </label>
+                ))}
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={applyParamDraft}
+                  className="studio-btn-dark"
+                  style={{ width: "100%", backgroundColor: accentColor }}
+                >
+                  更新参数并重绘
+                </button>
+              </div>
+            )}
+
+            {paramFields.length === 0 && !is2D && !is3D && (
+              <div style={{ fontSize: 12, color: "#94A3B8", textAlign: "center", padding: "18px 0" }}>
+                当前图谱已锁定学科最优默认参数
+              </div>
+            )}
           </div>
         )}
 
-        {/* Custom Upload & Literature Splitter */}
-        {primaryAsset && (
-          <div style={{ paddingTop: 8, borderTop: "1px solid #ECEAE3", display: "flex", flexDirection: "column", gap: 6 }}>
+        {/* TAB 3: Replace Image & Literature Splitter */}
+        {activeTab === "replace" && (
+          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            <input
+              ref={uploadRef}
+              type="file"
+              accept="image/*"
+              style={{ display: "none" }}
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f && primaryAsset) onUploadReplacement(f, primaryAsset.asset_id);
+                e.currentTarget.value = "";
+              }}
+            />
+
+            <button
+              type="button"
+              disabled={busy || !primaryAsset}
+              onClick={() => uploadRef.current?.click()}
+              style={{
+                width: "100%",
+                padding: 12,
+                borderRadius: 10,
+                border: "1px dashed #CBD5E1",
+                background: "#F8FAFC",
+                textAlign: "left",
+                display: "flex",
+                alignItems: "center",
+                gap: 12,
+                cursor: "pointer",
+              }}
+            >
+              <div
+                style={{
+                  width: 34,
+                  height: 34,
+                  borderRadius: 8,
+                  background: "#FFFFFF",
+                  border: "1px solid #E2E8F0",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  flexShrink: 0,
+                }}
+              >
+                <Upload size={16} color="#334155" />
+              </div>
+              <div>
+                <div style={{ fontSize: 12, fontWeight: 700, color: "#0F172A" }}>上传替换本页高清图片</div>
+                <div style={{ fontSize: 11, color: "#64748B", marginTop: 2 }}>支持 PNG / JPG，直接嵌入可编辑 PPTX 图框</div>
+              </div>
+            </button>
+
             {onOpenLiteratureSplitter && (
               <button
                 type="button"
                 disabled={busy}
                 onClick={onOpenLiteratureSplitter}
-                style={{
-                  width: "100%",
-                  padding: "7px 12px",
-                  borderRadius: 2,
-                  border: `1px solid ${accentColor}`,
-                  background: "#FFFFFF",
-                  color: accentColor,
-                  fontSize: 12,
-                  fontWeight: 700,
-                  cursor: "pointer",
-                }}
+                className="studio-card"
+                style={{ width: "100%", padding: 12, textAlign: "left", display: "flex", alignItems: "center", gap: 12, cursor: "pointer" }}
               >
-                从 PDF 文献拆切子图并插入本页
+                <div
+                  style={{
+                    width: 34,
+                    height: 34,
+                    borderRadius: 8,
+                    background: "#0F172A",
+                    color: "#FFFFFF",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    flexShrink: 0,
+                  }}
+                >
+                  <Scissors size={16} />
+                </div>
+                <div>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: "#0F172A" }}>从论文 PDF / 原图拆分子图</div>
+                  <div style={{ fontSize: 11, color: "#64748B", marginTop: 2 }}>智能切分多 Panel 文献图并填充至当前插槽</div>
+                </div>
               </button>
             )}
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => uploadRef.current?.click()}
-              style={{
-                width: "100%",
-                padding: "7px 12px",
-                borderRadius: 2,
-                border: "1px dashed #A8A49B",
-                background: "var(--paper-bg)",
-                color: "var(--ink-secondary)",
-                fontSize: 12,
-                fontWeight: 600,
-                cursor: "pointer",
-              }}
-            >
-              上传本地图片替换
-            </button>
-            <input
-              ref={uploadRef}
-              type="file"
-              accept=".png,.jpg,.jpeg,.svg"
-              hidden
-              onChange={(e) => {
-                const f = e.target.files?.[0];
-                if (f) onUploadReplacement(f, primaryAsset.asset_id);
-              }}
-            />
           </div>
         )}
       </div>

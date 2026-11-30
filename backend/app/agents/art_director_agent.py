@@ -22,6 +22,7 @@ from ..schemas.deck_spec import (
     SlideSpec,
     SlideType,
     TableData,
+    TemplatePackId,
     V5_LAYOUT_IDS,
 )
 
@@ -309,6 +310,14 @@ class ArtDirectorAgent:
         if slide.table_data is not None:
             return LayoutId.data_dashboard_table
         txt = f"{slide.section_name} {slide.title} {slide.takeaway}".lower()
+        if any(k in txt for k in ("漏斗", "筛选", "富集", "淘汰", "梯度筛")):
+            return LayoutId.funnel_screening_flow
+        if any(k in txt for k in ("阶梯", "演进", "跃迁", "递进", "升级", "trl")):
+            return LayoutId.step_ladder_evolution
+        if any(k in txt for k in ("泳道", "并行", "排期", "协同", "里程碑", "gantt")):
+            return LayoutId.swimlane_roadmap_grid
+        if any(k in txt for k in ("bento", "全景", "拼贴", "信息板", "综合成果")):
+            return LayoutId.bento_mosaic_grid
         if any(k in txt for k in ("时间", "进度", "流程", "步骤", "阶段", "timeline")):
             return LayoutId.timeline_chevron_flow
         if any(k in txt for k in ("四象限", "象限", "矩阵", "创新", "风险", "策略", "多维")):
@@ -335,8 +344,12 @@ class ArtDirectorAgent:
             return LayoutId.fig_left_3step_chain
 
         rotation = [
+            LayoutId.bento_mosaic_grid,
+            LayoutId.funnel_screening_flow,
             LayoutId.bg_top_summary_3box,
+            LayoutId.step_ladder_evolution,
             LayoutId.dual_compare_cards,
+            LayoutId.swimlane_roadmap_grid,
             LayoutId.hub_spoke_radial,
             LayoutId.timeline_chevron_flow,
             LayoutId.quadrant_2x2_matrix,
@@ -436,6 +449,29 @@ class ArtDirectorAgent:
         elif slide.layout_id == LayoutId.quadrant_2x2_matrix:
             if not slide.left_cards:
                 slide.left_cards = [{"heading": ins.heading, "body": ins.body} for ins in slide.insights[:4]]
+        elif slide.layout_id == LayoutId.bento_mosaic_grid:
+            if not slide.left_cards:
+                slide.left_cards = [{"heading": ins.heading, "body": ins.body, "highlight": ins.highlight} for ins in slide.insights[:4]]
+        elif slide.layout_id == LayoutId.funnel_screening_flow:
+            if not slide.chevron_steps:
+                slide.chevron_steps = [
+                    f"{ins.heading[:12]}|{ins.highlight or '阶段筛选'}"
+                    for ins in slide.insights[:4]
+                ] or ["01 初始筛选|1000+候选", "02 活性富集|120+命中", "03 机制优选|12先导", "04 体内验证|1候选体"]
+            if not slide.left_cards:
+                slide.left_cards = [{"heading": ins.heading, "body": ins.body} for ins in slide.insights[:4]]
+        elif slide.layout_id == LayoutId.step_ladder_evolution:
+            if not slide.chevron_steps:
+                slide.chevron_steps = [
+                    f"STEP {i + 1:02d}|{ins.heading[:10]}"
+                    for i, ins in enumerate(slide.insights[:4])
+                ] or ["STEP 01|基础构建", "STEP 02|性能跃迁", "STEP 03|机理确证", "STEP 04|应用转化"]
+        elif slide.layout_id == LayoutId.swimlane_roadmap_grid:
+            if not slide.strategy_cards:
+                slide.strategy_cards = [
+                    {"badge": f"轨道 {i + 1:02d}", "badge_color": f"s{(i % 3) + 1}", "title": ins.heading, "body": ins.body}
+                    for i, ins in enumerate(slide.insights[:3])
+                ]
         elif slide.layout_id == LayoutId.vs_center_wing:
             if not slide.bottom_banner:
                 slide.bottom_banner = {"mode": "rose_quote", "text": slide.takeaway}
@@ -456,6 +492,7 @@ class ArtDirectorAgent:
         visual_plan: Optional[Dict[str, Any]] = None,
         table_chart_data: Optional[Dict[str, Any]] = None,
         discipline: DisciplineId = DisciplineId.chem_pharma,
+        template_pack_id: Optional[TemplatePackId] = None,
     ) -> SlideSpec:
         if slide.slide_type == SlideType.cover:
             slide.figure_spec = build_default_figure_spec(
@@ -539,8 +576,16 @@ class ArtDirectorAgent:
                     break
             if slide.table_data is not None:
                 chosen_layout = LayoutId.data_dashboard_table
+            pack = None
+            if template_pack_id is not None:
+                from ..templates import get_template_pack
+                pack = get_template_pack(template_pack_id)
+                if chosen_layout is None and pack.content_layouts:
+                    chosen_layout = pack.content_layouts[content_index % len(pack.content_layouts)]
             slide.layout_id = chosen_layout or self._choose_v5_layout(slide, is_proposal=is_proposal, content_index=content_index)
-            if design_style == DesignStyle.consulting_editorial:
+            if pack is not None:
+                slide.header_variant = pack.header_variant
+            elif design_style == DesignStyle.consulting_editorial:
                 slide.header_variant = "editorial"
             elif slide.layout_id in (LayoutId.pain_points_left_arrows, LayoutId.roadmap_layered_matrix, LayoutId.dual_compare_cards):
                 slide.header_variant = "solid_bar"

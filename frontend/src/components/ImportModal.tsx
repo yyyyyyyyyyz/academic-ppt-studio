@@ -9,6 +9,7 @@ import type {
   DisciplineOptionId,
   PaletteInfo,
   ScenarioType,
+  TemplatePackId,
 } from "../types/deckSpec";
 
 interface ImportModalProps {
@@ -16,6 +17,7 @@ interface ImportModalProps {
   palettes: PaletteInfo[];
   disciplines: DisciplineInfo[];
   initialDiscipline?: DisciplineOptionId;
+  initialTemplatePack?: TemplatePackId;
   loading: boolean;
   onClose: () => void;
   onOpenSplitter?: () => void;
@@ -33,10 +35,49 @@ interface ImportModalProps {
     is_proposal: boolean;
     design_style: DesignStyle;
     cover_template: CoverTemplateId;
+    template_pack_id?: TemplatePackId;
     include_dividers: boolean;
   }) => Promise<void>;
   onPlanFile: (formData: FormData) => Promise<void>;
 }
+
+const TEMPLATE_PACK_OPTIONS: Array<{
+  id: TemplatePackId;
+  name: string;
+  badge: string;
+  desc: string;
+  cover: CoverTemplateId;
+  style: DesignStyle;
+  palette: string;
+}> = [
+  {
+    id: "editorial_precision",
+    name: "套系 01 · 顶刊典雅栏式",
+    badge: "答辩/综述",
+    desc: "通栏封面 + 顶部导航栏 + Bento/漏斗/阶梯骨架 + 尾页",
+    cover: "hero_band_bottom_bar",
+    style: "defense_modular",
+    palette: "sci_angew_blue_orange",
+  },
+  {
+    id: "modular_defense",
+    name: "套系 02 · 精工卡片信息流",
+    badge: "开题/中期",
+    desc: "悬浮圆角封面 + 实心主题页眉 + 漏斗/箭头/泳道信息板",
+    cover: "floating_rounded_hero_card",
+    style: "defense_modular",
+    palette: "sci_nanoconfined_xps",
+  },
+  {
+    id: "executive_minimal",
+    name: "套系 03 · 现代极简双带风",
+    badge: "组会/基金",
+    desc: "上下边框封面 + 极简咨询级页眉 + 四象限/双翼对比",
+    cover: "top_bottom_bands_framed",
+    style: "consulting_editorial",
+    palette: "sci_high_entropy_echem",
+  },
+];
 
 interface EditableOutlineCard {
   title: string;
@@ -161,6 +202,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
   palettes,
   disciplines,
   initialDiscipline = "auto",
+  initialTemplatePack = "editorial_precision",
   loading,
   onClose,
   onOpenSplitter,
@@ -179,6 +221,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
   const [paletteId, setPaletteId] = useState<string>("lancet");
   const [customHex, setCustomHex] = useState<string>("#1B5E7A");
   const [designStyle, setDesignStyle] = useState<DesignStyle>("defense_modular");
+  const [templatePackId, setTemplatePackId] = useState<TemplatePackId>(initialTemplatePack);
   const [coverTemplate, setCoverTemplate] = useState<CoverTemplateId>("hero_band_bottom_bar");
   const [isProposal, setIsProposal] = useState<boolean>(false);
   const [includeDividers, setIncludeDividers] = useState<boolean>(true);
@@ -300,6 +343,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
     fd.append("is_proposal", String(isProposal));
     fd.append("design_style", designStyle);
     fd.append("cover_template", coverTemplate);
+    fd.append("template_pack_id", templatePackId);
     fd.append("include_dividers", String(includeDividers));
     await onPlanFile(fd);
   };
@@ -332,6 +376,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
       is_proposal: isProposal,
       design_style: designStyle,
       cover_template: coverTemplate,
+      template_pack_id: templatePackId,
       include_dividers: includeDividers,
     });
   };
@@ -858,34 +903,78 @@ export const ImportModal: React.FC<ImportModalProps> = ({
                   </div>
                 </div>
 
-                {/* Cover Style */}
+                {/* Full-Deck Template Pack Selection (Unified Cover + TOC + Dividers + Content + Closing) */}
                 <div>
-                  <div style={{ fontSize: 12, fontWeight: 600, color: "var(--ink-secondary)", marginBottom: 6 }}>封面样式</div>
-                  <div style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: 8 }}>
-                    {COVER_TEMPLATE_OPTIONS.map((tpl) => {
-                      const selected = coverTemplate === tpl.id;
+                  <div style={{ fontSize: 12, fontWeight: 700, color: "#0F172A", marginBottom: 6, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                    <span>选择整套学术模板（默认统一封面 · 目录 · 过渡页 · 排版 · 尾页）</span>
+                    <span style={{ fontSize: 11, color: "#64748B", fontWeight: 400 }}>3 套全套风格可选</span>
+                  </div>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10 }}>
+                    {TEMPLATE_PACK_OPTIONS.map((pk) => {
+                      const selected = templatePackId === pk.id;
                       return (
                         <button
-                          key={tpl.id}
+                          key={pk.id}
                           type="button"
-                          onClick={() => setCoverTemplate(tpl.id)}
+                          onClick={() => {
+                            setTemplatePackId(pk.id);
+                            setCoverTemplate(pk.cover);
+                            setDesignStyle(pk.style);
+                          }}
+                          className={`studio-card ${selected ? "active" : ""}`}
                           style={{
                             textAlign: "left",
-                            padding: 6,
-                            background: selected ? "#FCFBFA" : "var(--surface-pure)",
-                            border: selected ? `1.5px solid ${previewPrimary}` : "1px solid var(--rule-hairline)",
-                            borderRadius: 2,
+                            padding: 10,
                             cursor: "pointer",
+                            background: selected ? "#FCFBFA" : "#FFFFFF",
                           }}
                         >
-                          <CoverMiniPreview id={tpl.id} color={previewPrimary} tint={previewTint} />
-                          <div style={{ fontSize: 11, fontWeight: 700, color: selected ? previewPrimary : "var(--ink-primary)", marginTop: 4 }}>
-                            {tpl.name}
+                          <CoverMiniPreview id={pk.cover} color={previewPrimary} tint={previewTint} />
+                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6, marginTop: 7 }}>
+                            <span style={{ fontSize: 12, fontWeight: 700, color: selected ? previewPrimary : "#0F172A" }}>
+                              {pk.name}
+                            </span>
+                            <span className="studio-chip" style={{ fontSize: 10 }}>{pk.badge}</span>
+                          </div>
+                          <div style={{ fontSize: 10.5, color: "#64748B", marginTop: 3, lineHeight: 1.4 }}>
+                            {pk.desc}
                           </div>
                         </button>
                       );
                     })}
                   </div>
+
+                  {/* Collapsible Cover Override */}
+                  <details style={{ marginTop: 10, border: "1px solid #E2E8F0", borderRadius: 8, padding: "6px 10px", background: "#F8FAFC" }}>
+                    <summary style={{ fontSize: 11.5, fontWeight: 600, color: "#475569", cursor: "pointer" }}>
+                      高级：单独覆盖封面 / 尾页样式（当前跟随套系：{coverTemplate}）
+                    </summary>
+                    <div style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: 8, marginTop: 8 }}>
+                      {COVER_TEMPLATE_OPTIONS.map((tpl) => {
+                        const selected = coverTemplate === tpl.id;
+                        return (
+                          <button
+                            key={tpl.id}
+                            type="button"
+                            onClick={() => setCoverTemplate(tpl.id)}
+                            style={{
+                              textAlign: "left",
+                              padding: 6,
+                              background: selected ? "#FFFFFF" : "#F8FAFC",
+                              border: selected ? `1.5px solid ${previewPrimary}` : "1px solid #E2E8F0",
+                              borderRadius: 6,
+                              cursor: "pointer",
+                            }}
+                          >
+                            <CoverMiniPreview id={tpl.id} color={previewPrimary} tint={previewTint} />
+                            <div style={{ fontSize: 10.5, fontWeight: 700, color: selected ? previewPrimary : "#0F172A", marginTop: 4 }}>
+                              {tpl.name}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </details>
                 </div>
               </>
             )}

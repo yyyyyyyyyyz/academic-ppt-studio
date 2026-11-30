@@ -64,6 +64,13 @@ from .schemas.deck_spec import (
     PlanRequest,
     ScenarioType,
     SelectOrRefineFigureRequest,
+    TemplatePackId,
+)
+from .templates import (
+    apply_template_pack_to_deck,
+    build_template_skeleton_deck,
+    get_template_pack,
+    list_template_packs,
 )
 
 
@@ -75,7 +82,7 @@ _RAW_ORIGINS = os.environ.get("ALLOWED_ORIGINS", "*").strip()
 _CORS_ORIGINS = ["*"] if not _RAW_ORIGINS or _RAW_ORIGINS == "*" else [o.strip() for o in _RAW_ORIGINS.split(",") if o.strip()]
 MAX_UPLOAD_BYTES = max(1, int(os.environ.get("MAX_UPLOAD_MB", "20"))) * 1024 * 1024
 DECK_TTL_HOURS = float(os.environ.get("DECK_TTL_HOURS", "24"))
-_PROTECTED_DECK_IDS: Set[str] = {"nature_editorial_showcase", "science2021_nirmatrelvir", "discipline_showcase"}
+_PROTECTED_DECK_IDS: Set[str] = {"nature_editorial_showcase", "science2021_nirmatrelvir", "discipline_showcase", "template_gallery"}
 _last_cleanup_ts: float = 0.0
 
 app.add_middleware(
@@ -542,6 +549,7 @@ def _run_plan(
             parsed_doc=parsed_doc,
             include_dividers=req.include_dividers,
             discipline=req.discipline,
+            template_pack_id=req.template_pack_id,
         )
 
         factory = ScientificFigureFactory(settings=req_settings, provider=provider)
@@ -599,6 +607,7 @@ async def api_plan_upload(
     is_proposal: bool = Form(default=False),
     design_style: DesignStyle = Form(default=DesignStyle.defense_modular),
     cover_template: CoverTemplateId = Form(default=CoverTemplateId.hero_band_bottom_bar),
+    template_pack_id: Optional[TemplatePackId] = Form(default=None),
     include_dividers: Optional[bool] = Form(default=None),
 ) -> Dict[str, object]:
     deck_id = f"deck_{uuid.uuid4().hex[:8]}"
@@ -626,6 +635,7 @@ async def api_plan_upload(
         is_proposal=is_proposal,
         design_style=design_style,
         cover_template=cover_template,
+        template_pack_id=template_pack_id,
         include_dividers=include_dividers,
     )
     return _run_plan(req, request, parsed_doc=parsed_doc, deck_id=deck_id)
@@ -948,6 +958,7 @@ class LiteratureBuildDeckRequest(BaseModel):
     is_proposal: bool = False
     design_style: DesignStyle = DesignStyle.defense_modular
     cover_template: CoverTemplateId = CoverTemplateId.hero_band_bottom_bar
+    template_pack_id: Optional[TemplatePackId] = None
     include_dividers: Optional[bool] = None
 
 
@@ -1082,9 +1093,174 @@ def api_literature_build_deck(req: LiteratureBuildDeckRequest, request: Request)
         is_proposal=req.is_proposal,
         design_style=req.design_style,
         cover_template=req.cover_template,
+        template_pack_id=req.template_pack_id,
         include_dividers=req.include_dividers,
     )
     return _run_plan(plan_req, request, parsed_doc=parsed, deck_id=deck_id)
+
+
+class TemplatePreviewRequest(BaseModel):
+    template_pack_id: TemplatePackId = TemplatePackId.editorial_precision
+    palette_id: Optional[str] = None
+    discipline: str = "chem_pharma"
+
+
+class TemplateApplyRequest(BaseModel):
+    deck_spec: DeckSpec
+    template_pack_id: TemplatePackId = TemplatePackId.editorial_precision
+    palette_id: Optional[str] = None
+    rerender_figures: bool = False
+
+
+@app.get("/api/templates")
+def api_list_templates() -> Dict[str, object]:
+    packs_out = []
+    for p in list_template_packs():
+        pages_meta = [
+            {
+                "slide_no": idx + 1,
+                "kind": slot.kind,
+                "title": slot.title,
+                "section_name": slot.section_name,
+                "layout_id": slot.layout_id.value if slot.layout_id else None,
+            }
+            for idx, slot in enumerate(p.blueprint)
+        ]
+        packs_out.append(
+            {
+                "id": p.id.value,
+                "name": p.name,
+                "short_title": p.short_title,
+                "subtitle": p.subtitle,
+                "description": p.description,
+                "cover_template": p.cover_template.value,
+                "header_variant": p.header_variant,
+                "design_style": p.design_style.value,
+                "recommended_palette_id": p.recommended_palette_id,
+                "theme_tags": p.theme_tags,
+                "page_count": len(p.blueprint),
+                "content_layouts": [lid.value for lid in p.content_layouts],
+                "pages": pages_meta,
+            }
+        )
+    return {"templates": packs_out}
+
+
+@app.post("/api/templates/preview-pack")
+def api_templates_preview_pack(req: TemplatePreviewRequest) -> Dict[str, object]:
+    pack = get_template_pack(req.template_pack_id)
+    pal_id = (req.palette_id or "").strip() or pack.recommended_palette_id
+    safe_pal = re.sub(r"[^A-Za-z0-9_-]", "_", pal_id)[:40]
+    cache_dir = _deck_dir("template_gallery") / f"{pack.id.value}__{safe_pal}__{req.discipline}"
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    deck_json = cache_dir / "deck_spec.json"
+
+    if deck_json.is_file():
+        deck = DeckSpec.model_validate_json(deck_json.read_text(encoding="utf-8"))
+    else:
+        deck = build_template_skeleton_deck(
+            pack.id,
+            palette_id=pal_id,
+            discipline=req.discipline,
+            deck_id="template_gallery",
+            render_placeholders_dir=_deck_dir("template_gallery") / "slot_cache",
+        )
+        deck_json.write_text(deck.model_dump_json(by_alias=True, indent=2), encoding="utf-8")
+
+    artifact_urls: Dict[str, str] = {}
+    pages_out: List[Dict[str, object]] = []
+    for sl in deck.slides:
+        preview_p = cache_dir / "previews" / f"slide_{sl.slide_no:02d}.png"
+        if not preview_p.is_file():
+            render_slide_preview_png(sl, deck, preview_p)
+        u = _to_artifact_url(str(preview_p)) or ""
+        artifact_urls[f"slide_{sl.slide_no:02d}"] = u
+        pages_out.append(
+            {
+                "slide_no": sl.slide_no,
+                "slide_type": sl.slide_type.value,
+                "layout_id": sl.layout_id.value,
+                "title": sl.title,
+                "section_name": sl.section_name,
+                "preview_url": u,
+            }
+        )
+
+    return {
+        "template_pack_id": pack.id.value,
+        "palette_id": pal_id,
+        "page_count": len(deck.slides),
+        "deck_spec": deck.model_dump(by_alias=True),
+        "artifact_urls": artifact_urls,
+        "pages": pages_out,
+    }
+
+
+@app.post("/api/templates/skeleton")
+def api_templates_skeleton(req: TemplatePreviewRequest) -> Dict[str, object]:
+    pack = get_template_pack(req.template_pack_id)
+    pal_id = (req.palette_id or "").strip() or pack.recommended_palette_id
+    deck_id = f"deck_tpl_{uuid.uuid4().hex[:8]}"
+    d_dir = _deck_dir(deck_id)
+    deck = build_template_skeleton_deck(
+        pack.id,
+        palette_id=pal_id,
+        discipline=req.discipline,
+        deck_id=deck_id,
+        render_placeholders_dir=d_dir / "slot_cache",
+    )
+    bust = uuid.uuid4().hex[:6]
+    for sl in deck.slides:
+        render_slide_preview_png(sl, deck, d_dir / "previews" / f"slide_{sl.slide_no:02d}.png")
+    (d_dir / "deck_spec.json").write_text(deck.model_dump_json(by_alias=True, indent=2), encoding="utf-8")
+    return {
+        "deck_spec": deck.model_dump(by_alias=True),
+        "artifact_urls": {
+            f"slide_{sl.slide_no:02d}": _with_cache_bust(
+                _to_artifact_url(str(d_dir / "previews" / f"slide_{sl.slide_no:02d}.png")),
+                bust,
+            )
+            for sl in deck.slides
+        },
+        "asset_urls": _collect_asset_urls(deck, cache_tag=bust),
+    }
+
+
+@app.post("/api/templates/apply")
+def api_templates_apply(req: TemplateApplyRequest) -> Dict[str, object]:
+    deck = req.deck_spec
+    apply_template_pack_to_deck(deck, req.template_pack_id)
+    pal_changed = bool(req.palette_id and req.palette_id.strip() and req.palette_id.strip() != deck.meta.palette_id)
+    if req.palette_id and req.palette_id.strip():
+        deck.meta.palette_id = req.palette_id.strip()
+
+    d_dir = _deck_dir(deck.meta.deck_id)
+    factory = ScientificFigureFactory(settings=settings)
+    bust = f"{deck.meta.template_pack_id.value if deck.meta.template_pack_id else 'tpl'}_{uuid.uuid4().hex[:6]}"
+    safe_pid = re.sub(r"[^A-Za-z0-9_-]", "_", deck.meta.palette_id)
+
+    for sl in deck.slides:
+        if (req.rerender_figures or pal_changed) and sl.figure_spec:
+            factory.render_figure_spec(
+                sl.figure_spec,
+                output_dir=d_dir / "figures" / f"slide_{sl.slide_no:02d}_{safe_pid}",
+                palette_id=deck.meta.palette_id,
+                is_proposal=deck.meta.is_proposal,
+            )
+        render_slide_preview_png(sl, deck, d_dir / "previews" / f"slide_{sl.slide_no:02d}.png")
+
+    (d_dir / "deck_spec.json").write_text(deck.model_dump_json(by_alias=True, indent=2), encoding="utf-8")
+    return {
+        "deck_spec": deck.model_dump(by_alias=True),
+        "artifact_urls": {
+            f"slide_{sl.slide_no:02d}": _with_cache_bust(
+                _to_artifact_url(str(d_dir / "previews" / f"slide_{sl.slide_no:02d}.png")),
+                bust,
+            )
+            for sl in deck.slides
+        },
+        "asset_urls": _collect_asset_urls(deck, cache_tag=bust),
+    }
 
 
 @app.get("/api/artifacts/{file_path:path}")

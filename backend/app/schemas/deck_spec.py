@@ -37,6 +37,12 @@ class DesignStyle(str, Enum):
     zero_fill_frameless = "zero_fill_frameless"
 
 
+class TemplatePackId(str, Enum):
+    editorial_precision = "editorial_precision"
+    modular_defense = "modular_defense"
+    executive_minimal = "executive_minimal"
+
+
 class CoverTemplateId(str, Enum):
     hero_band_bottom_bar = "hero_band_bottom_bar"
     top_bottom_bands_framed = "top_bottom_bands_framed"
@@ -68,6 +74,10 @@ class LayoutId(str, Enum):
     hub_spoke_radial = "hub_spoke_radial"
     dual_compare_cards = "dual_compare_cards"
     tri_column_showcase = "tri_column_showcase"
+    bento_mosaic_grid = "bento_mosaic_grid"
+    funnel_screening_flow = "funnel_screening_flow"
+    step_ladder_evolution = "step_ladder_evolution"
+    swimlane_roadmap_grid = "swimlane_roadmap_grid"
     closing = "closing"
 
 
@@ -85,6 +95,10 @@ V5_LAYOUT_IDS = frozenset({
     LayoutId.hub_spoke_radial,
     LayoutId.dual_compare_cards,
     LayoutId.tri_column_showcase,
+    LayoutId.bento_mosaic_grid,
+    LayoutId.funnel_screening_flow,
+    LayoutId.step_ladder_evolution,
+    LayoutId.swimlane_roadmap_grid,
 })
 
 
@@ -148,6 +162,7 @@ class DeckMeta(BaseModel):
     is_proposal: bool = False
     design_style: DesignStyle = DesignStyle.zero_fill_frameless
     cover_template: Optional[CoverTemplateId] = None
+    template_pack_id: TemplatePackId = TemplatePackId.editorial_precision
 
 
 class FigureBoxIn(BaseModel):
@@ -352,6 +367,7 @@ class PlanRequest(BaseModel):
     is_proposal: bool = False
     design_style: DesignStyle = DesignStyle.defense_modular
     cover_template: CoverTemplateId = CoverTemplateId.hero_band_bottom_bar
+    template_pack_id: Optional[TemplatePackId] = None
     include_dividers: Optional[bool] = None
 
 

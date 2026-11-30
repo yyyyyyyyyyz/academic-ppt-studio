@@ -28,7 +28,7 @@ from ..builder.xml_utils import parse_markup_segments
 from ..disciplines import get_discipline
 from ..figure_factory.palettes import ScientificPalette, blend_with_white, get_palette, hex_to_rgb
 from ..figure_factory.vector_mech import compute_external_bitangents
-from ..schemas.deck_spec import DeckSpec, FigureBoxIn, InsightItem, LayoutId, SlideSpec, V5_LAYOUT_IDS
+from ..schemas.deck_spec import DeckSpec, FigureBoxIn, InsightItem, KpiItem, LayoutId, SlideSpec, V5_LAYOUT_IDS
 from .font_resolver import resolve_pil_font
 
 
@@ -1320,6 +1320,195 @@ def render_v5_slide_preview(
             if show_l3:
                 _draw_text_box(draw, 9.18, ky + 0.10, 3.48, 0.42, str(rr.get("title", ""))[:16], size_pt=16.5, bold=True, color_hex=col, ea_font=ea_f, latin_font=lat_f)
                 _draw_text_box(draw, 9.18, ky + 0.54, 3.48, 0.48, str(rr.get("body", ""))[:20], size_pt=14.0, color_hex=pal.ink, ea_font=ea_f, latin_font=lat_f)
+
+    elif spec.layout_id == LayoutId.bento_mosaic_grid:
+        c4 = roles.get("c4", accents[3 % len(accents)])
+        if show_l2:
+            _draw_elevated_box(canvas, 0.40, 1.50, 7.60, 3.04, fill_hex="#FFFFFF", border_hex=c1, border_px=2, dashed=True, radius=0.06)
+            draw = ImageDraw.Draw(canvas)
+        _draw_chamfered_header_tab(canvas, draw, 2.40, 1.35, 3.60, 0.30, "核心实验与图谱总览", fill_hex=c1, ea_font=ea_f, latin_font=lat_f, show_l2=show_l2, show_l3=show_l3)
+        _composite_figure_assets(canvas, draw, spec, pal, fig_box, show_l1, show_l2, show_l3, ea_font=ea_f, latin_font=lat_f)
+        kpis = spec.kpis[:2] or [
+            KpiItem(value=spec.insights[0].highlight or "关键聚焦", label=spec.insights[0].heading[:12] if spec.insights else "核心发现", color_token="s1"),
+            KpiItem(value=spec.insights[-1].highlight or "定量互证", label=spec.insights[-1].heading[:12] if spec.insights else "性能跃升", color_token="s2"),
+        ]
+        for idx, kp in enumerate(kpis[:2]):
+            ky = 1.50 + idx * 1.60
+            k_col = c2 if idx == 0 else c3
+            t_idx = 1 if idx == 0 else 2
+            if show_l2:
+                _draw_elevated_box(canvas, 8.18, ky, 4.75, 1.44, fill_hex=tints[t_idx], border_hex=borders[t_idx], border_px=1, radius=0.07)
+                draw = ImageDraw.Draw(canvas)
+                draw.rectangle([_px(8.26), _px(ky + 0.14), _px(8.34), _px(ky + 1.30)], fill=hex_to_rgb(k_col))
+            if show_l3:
+                _draw_text_box(draw, 8.48, ky + 0.16, 4.26, 0.56, str(kp.value)[:16], size_pt=22.0, bold=True, color_hex=k_col, ea_font=ea_f, latin_font=lat_f)
+                _draw_text_box(draw, 8.48, ky + 0.78, 4.26, 0.48, str(kp.label)[:20], size_pt=14.5, bold=True, color_hex=pal.ink, ea_font=ea_f, latin_font=lat_f)
+        mod_colors = [c1, c4, alert_c]
+        mod_tints = [tints[0], tints[3], roles["alert_tint"]]
+        bento_items = list(spec.insights[:3]) or [InsightItem(index="01", heading="科学发现", body=spec.takeaway)]
+        defaults = [
+            InsightItem(index="01", heading="机制锚点", body="揭示核心调控位点与构效作用路径。"),
+            InsightItem(index="02", heading="多维表征", body="通过定量指标与交叉对照相互印证。"),
+            InsightItem(index="03", heading="转化优势", body="兼顾高选择性与稳定可重复的工艺表现。"),
+        ]
+        while len(bento_items) < 3:
+            bento_items.append(defaults[len(bento_items)])
+        for idx, ins in enumerate(bento_items[:3]):
+            bx = 0.40 + idx * 4.24
+            col = mod_colors[idx]
+            if show_l2:
+                _draw_elevated_box(canvas, bx, 4.72, 4.05, 1.38, fill_hex="#FFFFFF", border_hex="#D6E0EC", border_px=1, radius=0.06)
+                draw = ImageDraw.Draw(canvas)
+                draw.rectangle([_px(bx + 0.02), _px(4.74), _px(bx + 4.03), _px(4.81)], fill=hex_to_rgb(col))
+                _draw_rounded_box(draw, bx + 0.14, 4.90, 0.42, 0.28, fill_hex=mod_tints[idx], border_hex=col, border_px=1, radius=0.20)
+            if show_l3:
+                _draw_text_box(draw, bx + 0.14, 4.90, 0.42, 0.28, f"0{idx + 1}", size_pt=14.0, bold=True, color_hex=col, align="center", ea_font=ea_f, latin_font=lat_f)
+                _draw_text_box(draw, bx + 0.64, 4.86, 3.28, 0.36, ins.heading[:14], size_pt=14.5, bold=True, color_hex=col, ea_font=ea_f, latin_font=lat_f)
+                _draw_text_box(draw, bx + 0.14, 5.26, 3.76, 0.78, ins.body[:42], size_pt=14.0, color_hex=pal.ink, valign="top", line_spacing=1.08, ea_font=ea_f, latin_font=lat_f)
+
+    elif spec.layout_id == LayoutId.funnel_screening_flow:
+        c4 = roles.get("c4", accents[3 % len(accents)])
+        if show_l2:
+            _draw_elevated_box(canvas, 0.40, 1.50, 5.96, 4.62, fill_hex="#FFFFFF", border_hex=borders[0], border_px=1, radius=0.06)
+            draw = ImageDraw.Draw(canvas)
+            _draw_rounded_box(draw, 0.40, 1.50, 5.96, 0.42, fill_hex=c1, border_hex=None, radius=0.06)
+        if show_l3:
+            _draw_text_box(draw, 0.54, 1.52, 5.68, 0.38, "多层级递进筛选与收敛", size_pt=14.5, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
+        funnel_items = [{"heading": i.heading, "body": i.body} for i in spec.insights[:4]]
+        defaults = [
+            {"heading": "01 初始筛选", "body": "全域库筛查与高通量初评"},
+            {"heading": "02 约束过滤", "body": "成药性/质量控制条件收紧"},
+            {"heading": "03 机制聚焦", "body": "关键构效或亚组特性验证"},
+            {"heading": "04 最优锁定", "body": "高选择性先导核心确立"},
+        ]
+        while len(funnel_items) < 4:
+            funnel_items.append(defaults[len(funnel_items)])
+        tier_cols = [c1, c2, c3, alert_c]
+        widths = [5.68, 5.26, 4.84, 4.42]
+        for idx in range(4):
+            fw = widths[idx]
+            fx = 3.38 - fw * 0.5
+            fy = 2.08 + idx * 0.98
+            fcol = tier_cols[idx]
+            item = funnel_items[idx]
+            if show_l2:
+                _draw_rounded_box(draw, fx, fy, fw, 0.80, fill_hex=fcol, border_hex=None, radius=0.14)
+                if idx < 3:
+                    cy_tri = fy + 0.88
+                    draw.polygon(
+                        [(_px(3.26), _px(cy_tri - 0.04)), (_px(3.50), _px(cy_tri - 0.04)), (_px(3.38), _px(cy_tri + 0.07))],
+                        fill=hex_to_rgb(tier_cols[idx + 1]),
+                    )
+            if show_l3:
+                _draw_text_box(draw, fx + 0.14, fy + 0.06, fw - 0.28, 0.34, str(item["heading"])[:16], size_pt=14.5, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
+                _draw_text_box(draw, fx + 0.14, fy + 0.40, fw - 0.28, 0.34, str(item["body"])[:18], size_pt=14.0, color_hex="#F8FAFC", align="center", ea_font=ea_f, latin_font=lat_f)
+        if show_l2:
+            _draw_elevated_box(canvas, 6.54, 1.50, 6.39, 4.62, fill_hex="#FFFFFF", border_hex="#D6E0EC", border_px=1, radius=0.06)
+            draw = ImageDraw.Draw(canvas)
+            _draw_rounded_box(draw, 6.68, 1.84, 6.11, 2.92, fill_hex="#FFFFFF", border_hex=c2, border_px=2, dashed=True, radius=0.05)
+        _draw_chamfered_header_tab(canvas, draw, 8.33, 1.35, 2.80, 0.30, "筛选验证图谱", fill_hex=c2, ea_font=ea_f, latin_font=lat_f, show_l2=show_l2, show_l3=show_l3)
+        _composite_figure_assets(canvas, draw, spec, pal, fig_box, show_l1, show_l2, show_l3, ea_font=ea_f, latin_font=lat_f)
+        r_pills = [
+            {"title": spec.kpis[0].value if spec.kpis else "收敛锁定", "body": spec.kpis[0].label if spec.kpis else "高效精选"},
+            {"title": spec.kpis[1].value if len(spec.kpis) > 1 else "最优验证", "body": spec.kpis[1].label if len(spec.kpis) > 1 else "稳健可控"},
+        ]
+        for idx, (px, pw, pcol, ptint) in enumerate([(6.68, 2.96, c1, tints[0]), (9.82, 2.97, c4, tints[3])]):
+            if show_l2:
+                _draw_rounded_box(draw, px, 4.92, pw, 1.04, fill_hex=ptint, border_hex="#D6E0EC", border_px=1, radius=0.06)
+                draw.rectangle([_px(px + 0.06), _px(5.02), _px(px + 0.12), _px(5.86)], fill=hex_to_rgb(pcol))
+            if show_l3:
+                _draw_text_box(draw, px + 0.18, 4.98, pw - 0.28, 0.42, str(r_pills[idx]["title"])[:14], size_pt=16.5, bold=True, color_hex=pcol, ea_font=ea_f, latin_font=lat_f)
+                _draw_text_box(draw, px + 0.18, 5.42, pw - 0.28, 0.44, str(r_pills[idx]["body"])[:18], size_pt=14.0, color_hex=pal.ink, ea_font=ea_f, latin_font=lat_f)
+
+    elif spec.layout_id == LayoutId.step_ladder_evolution:
+        step_items = [{"heading": i.heading, "body": i.body} for i in spec.insights[:4]]
+        defaults = [
+            {"heading": "基准基线确立", "body": "构建基础对比参照体系"},
+            {"heading": "核心机制改进", "body": "引入关键创新组件或策略"},
+            {"heading": "协同优化跃升", "body": "多维性能指标获得明显突破"},
+            {"heading": "最终成果验证", "body": "达成最优稳定输出与推广价值"},
+        ]
+        while len(step_items) < 4:
+            step_items.append(defaults[len(step_items)])
+        for idx in range(4):
+            cx = 0.40 + idx * 0.62
+            cy = 5.02 - idx * 1.12
+            col = accents[idx % len(accents)]
+            if show_l2:
+                _draw_elevated_box(canvas, cx, cy, 5.04, 1.00, fill_hex="#FFFFFF", border_hex=borders[idx % len(borders)], border_px=1, radius=0.06)
+                draw = ImageDraw.Draw(canvas)
+                _draw_rounded_box(draw, cx, cy, 0.66, 1.00, fill_hex=col, border_hex=None, radius=0.06)
+            if show_l3:
+                _draw_text_box(draw, cx, cy, 0.66, 1.00, f"0{idx + 1}", size_pt=16.0, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
+                _draw_text_box(draw, cx + 0.78, cy + 0.08, 4.14, 0.36, str(step_items[idx]["heading"])[:16], size_pt=14.5, bold=True, color_hex=col, ea_font=ea_f, latin_font=lat_f)
+                _draw_text_box(draw, cx + 0.78, cy + 0.46, 4.14, 0.46, str(step_items[idx]["body"])[:24], size_pt=14.0, color_hex=pal.ink, valign="top", line_spacing=1.06, ea_font=ea_f, latin_font=lat_f)
+        if show_l2:
+            _draw_dashed_line(draw, _px(5.66), _px(5.66), _px(7.36), _px(2.26), hex_to_rgb(alert_c), width=3)
+            _draw_elevated_box(canvas, 7.52, 1.50, 5.41, 4.62, fill_hex="#FFFFFF", border_hex="#D6E0EC", border_px=1, radius=0.06)
+            draw = ImageDraw.Draw(canvas)
+            _draw_rounded_box(draw, 7.64, 1.88, 5.17, 2.98, fill_hex="#FFFFFF", border_hex=c1, border_px=2, dashed=True, radius=0.05)
+        _draw_chamfered_header_tab(canvas, draw, 8.82, 1.35, 2.80, 0.30, "演进对比实证", fill_hex=c1, ea_font=ea_f, latin_font=lat_f, show_l2=show_l2, show_l3=show_l3)
+        _composite_figure_assets(canvas, draw, spec, pal, fig_box, show_l1, show_l2, show_l3, ea_font=ea_f, latin_font=lat_f)
+        pk_val = spec.kpis[0].value if spec.kpis else "阶梯跃升"
+        pk_lbl = spec.kpis[0].label if spec.kpis else (spec.takeaway[:24] or "最优性能收敛")
+        if show_l2:
+            _draw_rounded_box(draw, 7.64, 5.00, 5.17, 0.96, fill_hex=roles["alert_tint"], border_hex=roles["alert_border"], border_px=1, radius=0.06)
+            draw.rectangle([_px(7.72), _px(5.10), _px(7.80), _px(5.86)], fill=hex_to_rgb(alert_c))
+        if show_l3:
+            _draw_text_box(draw, 7.90, 5.06, 4.78, 0.40, str(pk_val)[:20], size_pt=16.5, bold=True, color_hex=alert_c, ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 7.90, 5.48, 4.78, 0.40, str(pk_lbl)[:28], size_pt=14.0, color_hex=pal.ink, ea_font=ea_f, latin_font=lat_f)
+
+    elif spec.layout_id == LayoutId.swimlane_roadmap_grid:
+        c4 = roles.get("c4", accents[3 % len(accents)])
+        lane_titles = ["基础层", "核心层", "验证层"]
+        raw_ins = list(spec.insights[:3]) or [InsightItem(index="01", heading="方法主线", body=spec.takeaway)]
+        defaults = [
+            ("背景立题", "梳理领域关键边界条件", "方案构筑", "制定多维对照与实验参数"),
+            ("核心调控", "阐明底层作用路径机理", "关键表征", "联动图谱与定量测试互证"),
+            ("综合评测", "对比主流基线提升幅度", "推广应用", "形成标准化结论与优化建议"),
+        ]
+        for idx in range(3):
+            ly = 1.50 + idx * 1.58
+            col = accents[idx % len(accents)]
+            if show_l2:
+                _draw_elevated_box(canvas, 0.40, ly, 1.32, 1.44, fill_hex=col, border_hex=None, border_px=0, radius=0.06)
+                _draw_rounded_box(draw, 1.78, ly, 6.44, 1.44, fill_hex=tints[idx % len(tints)], border_hex=borders[idx % len(borders)], border_px=1, radius=0.06)
+            if show_l3:
+                _draw_text_box(draw, 0.44, ly, 1.24, 1.44, lane_titles[idx], size_pt=15.0, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
+            h1, b1, h2, b2 = defaults[idx]
+            if idx < len(raw_ins):
+                h1 = raw_ins[idx].heading[:12] or h1
+                b1 = raw_ins[idx].body[:22] or b1
+            if idx == 0 and spec.right_chain:
+                h2 = str(spec.right_chain[0].get("title", h2))[:12]
+                b2 = str(spec.right_chain[0].get("body", b2))[:22]
+            elif idx == 1 and len(spec.right_chain) > 1:
+                h2 = str(spec.right_chain[1].get("title", h2))[:12]
+                b2 = str(spec.right_chain[1].get("body", b2))[:22]
+            for s_idx, (sx, sh, sb) in enumerate([(1.92, h1, b1), (5.20, h2, b2)]):
+                if show_l2:
+                    _draw_elevated_box(canvas, sx, ly + 0.14, 2.88, 1.16, fill_hex="#FFFFFF", border_hex="#D6E0EC", border_px=1, radius=0.06)
+                    draw = ImageDraw.Draw(canvas)
+                    draw.rectangle([_px(sx + 0.04), _px(ly + 0.16), _px(sx + 2.84), _px(ly + 0.20)], fill=hex_to_rgb(col if s_idx == 0 else accents[(idx + 1) % len(accents)]))
+                if show_l3:
+                    _draw_text_box(draw, sx + 0.12, ly + 0.24, 2.64, 0.34, sh, size_pt=14.5, bold=True, color_hex=col, ea_font=ea_f, latin_font=lat_f)
+                    _draw_text_box(draw, sx + 0.12, ly + 0.60, 2.64, 0.62, sb, size_pt=14.0, color_hex=pal.ink, valign="top", line_spacing=1.06, ea_font=ea_f, latin_font=lat_f)
+            if show_l2:
+                _draw_right_arrow_shape(draw, 4.84, ly + 0.72, 0.30, 0.14, col)
+        if show_l2:
+            _draw_elevated_box(canvas, 8.40, 1.50, 4.53, 4.62, fill_hex="#FFFFFF", border_hex="#D6E0EC", border_px=1, radius=0.06)
+            draw = ImageDraw.Draw(canvas)
+            _draw_rounded_box(draw, 8.52, 1.88, 4.29, 2.98, fill_hex="#FFFFFF", border_hex=c4, border_px=2, dashed=True, radius=0.05)
+        _draw_chamfered_header_tab(canvas, draw, 9.26, 1.35, 2.80, 0.30, "架构与路线示意", fill_hex=c4, ea_font=ea_f, latin_font=lat_f, show_l2=show_l2, show_l3=show_l3)
+        _composite_figure_assets(canvas, draw, spec, pal, fig_box, show_l1, show_l2, show_l3, ea_font=ea_f, latin_font=lat_f)
+        kp_v = spec.kpis[0].value if spec.kpis else "三轨协同"
+        kp_l = spec.kpis[0].label if spec.kpis else "全流程技术闭环"
+        if show_l2:
+            _draw_rounded_box(draw, 8.52, 5.00, 4.29, 0.96, fill_hex=tints[3], border_hex=borders[3], border_px=1, radius=0.06)
+            draw.rectangle([_px(8.56), _px(5.02), _px(12.77), _px(5.07)], fill=hex_to_rgb(alert_c))
+        if show_l3:
+            _draw_text_box(draw, 8.66, 5.10, 4.01, 0.38, str(kp_v)[:18], size_pt=16.0, bold=True, color_hex=alert_c, align="center", ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 8.66, 5.50, 4.01, 0.38, str(kp_l)[:22], size_pt=14.0, color_hex=pal.ink, align="center", ea_font=ea_f, latin_font=lat_f)
 
     # 3. Elevated Pure-White Bottom Banner + Footer
     banner = spec.bottom_banner or {}

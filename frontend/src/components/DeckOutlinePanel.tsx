@@ -1,4 +1,5 @@
 import React from "react";
+import { Plus, Trash2 } from "lucide-react";
 import type { SlideSpec } from "../types/deckSpec";
 
 interface DeckOutlinePanelProps {
@@ -14,7 +15,7 @@ interface DeckOutlinePanelProps {
 export const DeckOutlinePanel: React.FC<DeckOutlinePanelProps> = ({
   slides,
   selectedSlideNo,
-  accentColor = "var(--nature-crimson)",
+  accentColor = "#00468B",
   onSelectSlide,
   onAddContentSlide,
   onAddDividerSlide,
@@ -23,58 +24,38 @@ export const DeckOutlinePanel: React.FC<DeckOutlinePanelProps> = ({
   return (
     <aside
       style={{
-        width: 256,
-        background: "var(--surface-pure)",
-        borderRight: "1px solid var(--rule-hairline)",
+        width: 248,
+        background: "#FFFFFF",
+        borderRight: "1px solid #E2E8F0",
+        borderTop: `2px solid ${accentColor}`,
         display: "flex",
         flexDirection: "column",
         height: "100%",
-        overflow: "hidden",
         flexShrink: 0,
       }}
     >
+      {/* Clean Header */}
       <div
         style={{
-          padding: "12px 14px",
-          borderBottom: "1px solid var(--rule-strong)",
-          borderTop: `2px solid ${accentColor}`,
+          height: 44,
+          padding: "0 14px",
+          borderBottom: "1px solid #E2E8F0",
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
-          gap: 6,
+          flexShrink: 0,
         }}
       >
-        <div style={{ display: "flex", alignItems: "baseline", gap: 5 }}>
-          <span className="font-serif" style={{ fontWeight: 700, fontSize: 15, color: "var(--ink-primary)" }}>
-            页面
+        <div style={{ display: "flex", alignItems: "baseline", gap: 6 }}>
+          <span style={{ fontSize: 12.5, fontWeight: 700, color: "#0F172A" }}>幻灯片大纲</span>
+          <span className="font-mono" style={{ fontSize: 11, color: "#94A3B8" }}>
+            ({slides.length} 页)
           </span>
-          <span className="font-mono" style={{ fontSize: 11, color: "var(--ink-muted)" }}>
-            ({slides.length})
-          </span>
-        </div>
-        <div style={{ display: "flex", gap: 4 }}>
-          {onAddDividerSlide && (
-            <button
-              type="button"
-              className="btn-editorial-ghost"
-              onClick={onAddDividerSlide}
-              style={{ padding: "3px 7px", fontSize: 11 }}
-            >
-              + 过渡
-            </button>
-          )}
-          <button
-            type="button"
-            className="btn-editorial-ghost"
-            onClick={onAddContentSlide}
-            style={{ padding: "3px 7px", fontSize: 11 }}
-          >
-            + 正文
-          </button>
         </div>
       </div>
 
-      <div style={{ flex: 1, overflowY: "auto" }}>
+      {/* Scrollable Slide List */}
+      <div style={{ flex: 1, overflowY: "auto", padding: 8, display: "flex", flexDirection: "column", gap: 4 }}>
         {slides.map((sl) => {
           const active = sl.slide_no === selectedSlideNo;
           const fig = sl.figure_spec;
@@ -94,7 +75,7 @@ export const DeckOutlinePanel: React.FC<DeckOutlinePanelProps> = ({
                         : fig?.assets?.[0]?.engine === "origin_plot"
                           ? "图表"
                           : fig?.assets?.[0]?.engine === "vector_mech"
-                            ? "机制"
+                            ? "排版"
                             : fig?.assets?.[0]?.engine === "uploaded_image"
                               ? "文献图"
                               : "正文";
@@ -104,66 +85,58 @@ export const DeckOutlinePanel: React.FC<DeckOutlinePanelProps> = ({
               key={sl.slide_no}
               onClick={() => onSelectSlide(sl.slide_no)}
               style={{
-                padding: "11px 14px 11px 12px",
+                borderRadius: 8,
+                padding: "8px 10px",
                 cursor: "pointer",
-                borderBottom: "1px solid #ECEAE3",
-                borderLeft: active ? `3px solid ${accentColor}` : "3px solid transparent",
-                background: active ? "var(--paper-bg)" : "var(--surface-pure)",
+                border: active ? "1px solid #CBD5E1" : "1px solid transparent",
+                borderLeft: active ? `3px solid ${accentColor}` : "1px solid transparent",
+                background: active ? "#F8FAFC" : "#FFFFFF",
+                boxShadow: active ? "0 1px 2px rgba(15, 23, 42, 0.05)" : "none",
               }}
             >
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, marginBottom: 4 }}>
                 <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                  <span
-                    className="font-mono"
-                    style={{
-                      fontSize: 10.5,
-                      fontWeight: 700,
-                      color: active ? accentColor : "var(--ink-muted)",
-                    }}
-                  >
+                  <span className="font-mono" style={{ fontSize: 10.5, fontWeight: 700, color: active ? accentColor : "#94A3B8" }}>
                     #{String(sl.slide_no).padStart(2, "0")}
                   </span>
                   <span
                     style={{
+                      padding: "1px 6px",
+                      borderRadius: 4,
                       fontSize: 10,
                       fontWeight: 600,
-                      padding: "1px 5px",
-                      borderRadius: 2,
                       background: active ? accentColor : "#F1F5F9",
-                      color: active ? "#FFFFFF" : "var(--ink-secondary)",
+                      color: active ? "#FFFFFF" : "#475569",
                     }}
                   >
                     {kindLabel}
                   </span>
                 </span>
+
                 {(sl.slide_type === "content" || sl.slide_type === "part_divider") && slides.length > 3 && (
                   <button
                     type="button"
+                    title="删除当前页"
                     onClick={(e) => {
                       e.stopPropagation();
                       onDeleteSlide(sl.slide_no);
                     }}
-                    style={{
-                      border: "none",
-                      background: "transparent",
-                      cursor: "pointer",
-                      padding: 2,
-                      fontSize: 11,
-                      color: "var(--ink-muted)",
-                    }}
+                    style={{ border: "none", background: "transparent", cursor: "pointer", padding: 2, color: "#94A3B8" }}
                   >
-                    删除
+                    <Trash2 size={12} />
                   </button>
                 )}
               </div>
 
               <div
-                className="font-serif"
                 style={{
-                  fontSize: 13,
-                  fontWeight: active ? 700 : 600,
-                  color: "var(--ink-primary)",
+                  fontSize: 12,
+                  fontWeight: active ? 700 : 500,
+                  color: active ? "#0F172A" : "#334155",
                   lineHeight: 1.35,
+                  whiteSpace: "nowrap",
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
                 }}
               >
                 {sl.title || sl.section_name}
@@ -171,6 +144,28 @@ export const DeckOutlinePanel: React.FC<DeckOutlinePanelProps> = ({
             </div>
           );
         })}
+      </div>
+
+      {/* Compact Sticky Bottom Footer */}
+      <div
+        style={{
+          padding: 10,
+          borderTop: "1px solid #E2E8F0",
+          background: "#F8FAFC",
+          display: "flex",
+          alignItems: "center",
+          gap: 8,
+          flexShrink: 0,
+        }}
+      >
+        {onAddDividerSlide && (
+          <button type="button" onClick={onAddDividerSlide} className="studio-btn-ghost" style={{ flex: 1, height: 30, fontSize: 11.5 }}>
+            <Plus size={13} /> 过渡页
+          </button>
+        )}
+        <button type="button" onClick={onAddContentSlide} className="studio-btn-dark" style={{ flex: 1, height: 30, fontSize: 11.5 }}>
+          <Plus size={13} /> 正文页
+        </button>
       </div>
     </aside>
   );

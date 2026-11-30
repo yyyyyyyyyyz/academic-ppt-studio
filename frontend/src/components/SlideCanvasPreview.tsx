@@ -3,6 +3,10 @@ import { COVER_TEMPLATE_OPTIONS } from "../types/deckSpec";
 import type { CoverTemplateId, DeckSpec, LayoutId, SlideSpec } from "../types/deckSpec";
 
 const LAYOUT_OPTIONS: Array<{ id: LayoutId; label: string }> = [
+  { id: "bento_mosaic_grid", label: "Bento 拼贴全景" },
+  { id: "funnel_screening_flow", label: "四级漏斗筛选" },
+  { id: "step_ladder_evolution", label: "四阶梯递进演化" },
+  { id: "swimlane_roadmap_grid", label: "三泳道并行路线" },
   { id: "lit_overview_dual_card", label: "双分子卡片" },
   { id: "mechanism_3col_flow", label: "三栏构象" },
   { id: "data_dashboard_table", label: "数据看板" },
@@ -99,11 +103,12 @@ export const SlideCanvasPreview: React.FC<SlideCanvasPreviewProps> = ({
           alignItems: "center",
           justifyContent: "space-between",
           gap: 10,
-          padding: "9px 14px",
-          background: "var(--surface-pure)",
-          borderRadius: 2,
-          border: "1px solid var(--rule-hairline)",
+          padding: "8px 12px",
+          background: "#FFFFFF",
+          borderRadius: 12,
+          border: "1px solid #E2E8F0",
           borderTop: `2px solid ${accentColor}`,
+          boxShadow: "0 1px 2px rgba(15, 23, 42, 0.04)",
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", fontSize: 12 }}>

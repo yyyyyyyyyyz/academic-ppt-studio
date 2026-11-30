@@ -93,41 +93,44 @@ class ScientificPalette:
         }
 
     def slide_roles(self) -> Dict[str, Any]:
-        """Return contrast-safe multi-color semantic accents (c1..c4, alert, tints, borders) for all layouts."""
-        c1 = _ensure_legible_accent(self.s1, max_luma=0.58)
+        """Return 5 contrast-safe semantic accents (c1..c5, alert, tints, borders) for multi-color layouts."""
+        c1 = _ensure_legible_accent(self.s1, max_luma=0.56)
         alert_c = _ensure_legible_accent(self.alert, max_luma=0.56)
 
         picked: List[str] = [c1]
-        candidates = [self.s2, self.s3, self.s4, *self.series, self.alert]
+        candidates = [self.s2, self.s3, self.s4, self.s5, *self.series, self.alert]
         for raw_c in candidates:
             if not raw_c or _hex_luma(raw_c) > 0.88:
                 continue
-            cand = _ensure_legible_accent(raw_c, max_luma=0.58)
-            if all(_rgb_dist(cand, ex) >= 42.0 for ex in picked):
+            cand = _ensure_legible_accent(raw_c, max_luma=0.56)
+            if all(_rgb_dist(cand, ex) >= 34.0 for ex in picked):
                 picked.append(cand)
-            if len(picked) >= 4:
+            if len(picked) >= 5:
                 break
 
         fallbacks = [
             _ensure_legible_accent(self.s2, max_luma=0.56),
             alert_c,
             _ensure_legible_accent(self.s3, max_luma=0.56),
+            _ensure_legible_accent(self.s4, max_luma=0.56),
             darken_hex(c1, 0.24),
+            "#334155",
         ]
         for fb in fallbacks:
-            if len(picked) >= 4:
+            if len(picked) >= 5:
                 break
             if fb not in picked:
                 picked.append(fb)
-        while len(picked) < 4:
+        while len(picked) < 5:
             picked.append(c1)
 
-        accents = picked[:4]
+        accents = picked[:5]
         return {
             "c1": accents[0],
             "c2": accents[1],
             "c3": accents[2],
             "c4": accents[3],
+            "c5": accents[4],
             "alert": alert_c,
             "accents": accents,
             "tints": [blend_with_white(c, 0.90) for c in accents],
@@ -445,34 +448,47 @@ DEFAULT_PALETTE_ID = "lancet"
 _HEX6_PAT = re.compile(r"^[0-9A-Fa-f]{6}$")
 
 
+_SWATCH_ROT_PAT = re.compile(r"^([a-z0-9_]+)__p([0-4])$")
+
+
 def build_custom_palette(hex_primary: str, hex_alert: Optional[str] = None) -> ScientificPalette:
-    """Build a harmonious 6-step academic tonal palette from any user-chosen HEX color."""
+    """Build a harmonious 6-step academic palette from user Primary HEX and optional Accent HEX."""
     clean = (hex_primary or "").strip().lstrip("#")
     h1 = clean.upper() if _HEX6_PAT.match(clean) else "00468B"
     raw_hex = f"#{h1}"
     r, g, b = hex_to_rgb(raw_hex)
     luma = (0.299 * r + 0.587 * g + 0.114 * b) / 255.0
     s1 = darken_hex(raw_hex, 0.25) if luma > 0.72 else raw_hex
-    s2 = blend_with_white(s1, 0.18)
-    s3 = blend_with_white(s1, 0.38)
-    s4 = blend_with_white(s1, 0.60)
-    s5 = blend_with_white(s1, 0.80)
-    s6 = blend_with_white(s1, 0.92)
 
     clean_alert = (hex_alert or "").strip().lstrip("#")
     if clean_alert and _HEX6_PAT.match(clean_alert):
         h2 = clean_alert.upper()
-        alert = f"#{h2}"
+        accent_raw = f"#{h2}"
+        s2 = _ensure_legible_accent(accent_raw, max_luma=0.58)
+        s3 = blend_with_white(s1, 0.28)
+        s4 = blend_with_white(s2, 0.28)
+        s5 = darken_hex(s1, 0.22) if luma < 0.65 else "#334155"
+        s6 = blend_with_white(s1, 0.92)
+        alert = s2
         pid = f"custom_{h1}_{h2}"
+        name = f"自定义 · #{h1} + #{h2}"
+        desc = f"基于主色 #{h1} 与点缀色 #{h2} 构建的双色科研配色方案"
     else:
+        s2 = blend_with_white(s1, 0.18)
+        s3 = blend_with_white(s1, 0.38)
+        s4 = blend_with_white(s1, 0.60)
+        s5 = blend_with_white(s1, 0.80)
+        s6 = blend_with_white(s1, 0.92)
         alert = "#00468B" if (r > 160 and r > b + 40) else "#B91C1C"
         pid = f"custom_{h1}"
+        name = f"自定义 · #{h1}"
+        desc = f"基于主色 #{h1} 自动生成的 6 阶单色学术渐变配色方案"
 
     return ScientificPalette(
         id=pid,
-        name=f"自定义 · #{h1}",
+        name=name,
         category="Custom",
-        description=f"基于主色 #{h1} 自动生成的 6 阶单色学术渐变配色方案",
+        description=desc,
         series=[s1, s2, s3, s4, s5, s6],
         s1=s1,
         s2=s2,
@@ -485,11 +501,46 @@ def build_custom_palette(hex_primary: str, hex_alert: Optional[str] = None) -> S
     )
 
 
+def rotate_palette_primary(pal: ScientificPalette, primary_idx: int) -> ScientificPalette:
+    """Promote the idx-th swatch of a palette as primary s1 while keeping remaining swatches as accents."""
+    swatches = [hx for hx in (pal.series[:5] or [pal.s1, pal.s2, pal.s3, pal.s4, pal.s5]) if hx]
+    idx = max(0, min(len(swatches) - 1, int(primary_idx)))
+    chosen_raw = swatches[idx]
+    new_s1 = _ensure_legible_accent(chosen_raw, max_luma=0.58)
+    others = [sw for i, sw in enumerate(swatches) if i != idx]
+    new_series = [new_s1, *others]
+    while len(new_series) < 5:
+        new_series.append(pal.s5)
+    new_s6 = blend_with_white(new_s1, 0.92)
+    new_series = new_series[:5] + [new_s6]
+    return ScientificPalette(
+        id=f"{pal.id}__p{idx}",
+        name=f"{pal.name.split('（')[0]} · 色{idx + 1}",
+        category=pal.category,
+        description=pal.description,
+        series=new_series,
+        s1=new_s1,
+        s2=new_series[1],
+        s3=new_series[2],
+        s4=new_series[3],
+        s5=new_series[4],
+        s6=new_s6,
+        ink=pal.ink,
+        muted=pal.muted,
+        line=pal.line,
+        alert=pal.alert if _rgb_dist(pal.alert, new_s1) >= 35.0 else pal.s1,
+        material_prompt_terms=pal.material_prompt_terms,
+    )
+
+
 def get_palette(palette_id: str | None = None) -> ScientificPalette:
     raw = (palette_id or DEFAULT_PALETTE_ID).strip()
     pid = raw.lower()
     if pid in PALETTES:
         return PALETTES[pid]
+    rot_m = _SWATCH_ROT_PAT.match(pid)
+    if rot_m and rot_m.group(1) in PALETTES:
+        return rotate_palette_primary(PALETTES[rot_m.group(1)], int(rot_m.group(2)))
     if pid.startswith("custom_"):
         parts = [p for p in raw[7:].split("_") if p]
         if parts and _HEX6_PAT.match(parts[0]):

@@ -21,6 +21,7 @@ from ..schemas.deck_spec import (
     SlideSpec,
     SlideType,
     TableData,
+    TemplatePackId,
 )
 from .art_director_agent import ArtDirectorAgent
 from .doc_parser import (
@@ -398,7 +399,16 @@ class PlannerAgent:
         parsed_doc: Optional[ParsedDocument] = None,
         include_dividers: Optional[bool] = None,
         discipline: str = "auto",
+        template_pack_id: Optional[TemplatePackId] = None,
     ) -> DeckSpec:
+        resolved_pack_id: Optional[TemplatePackId] = template_pack_id
+        if template_pack_id is not None:
+            from ..templates import get_template_pack
+            _pack = get_template_pack(template_pack_id)
+            resolved_pack_id = _pack.id
+            design_style = _pack.design_style
+            if cover_template is None:
+                cover_template = _pack.cover_template
         doc = parsed_doc or parse_scientific_text(source_text, default_title=deck_title or "学术研究与定量分析工作汇报")
         final_title = deck_title.strip() if deck_title and deck_title.strip() else doc.title
         proposal_flag = doc.is_proposal_hint if is_proposal is None else is_proposal
@@ -593,6 +603,7 @@ class PlannerAgent:
                         visual_plan=visual_plan,
                         table_chart_data=table_chart_data,
                         discipline=resolved_disc,
+                        template_pack_id=resolved_pack_id,
                     )
                 )
 
@@ -637,6 +648,7 @@ class PlannerAgent:
                 is_proposal=proposal_flag,
                 design_style=design_style,
                 cover_template=resolved_cover,
+                template_pack_id=resolved_pack_id or TemplatePackId.editorial_precision,
             ),
             slides=slides,
         )

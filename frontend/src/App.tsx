@@ -39,6 +39,7 @@ import type {
   ScenarioType,
   ShowcasePlate,
   SlideSpec,
+  TemplatePackId,
 } from "./types/deckSpec";
 import { DeckOutlinePanel } from "./components/DeckOutlinePanel";
 import { SlideCanvasPreview } from "./components/SlideCanvasPreview";
@@ -48,6 +49,7 @@ import { LiteratureSplitterModal } from "./components/LiteratureSplitterModal";
 import { PaletteSelector } from "./components/PaletteSelector";
 import { ExportPanel } from "./components/ExportPanel";
 import { ModelSettingsModal } from "./components/ModelSettingsModal";
+import { TemplateGalleryModal } from "./components/TemplateGalleryModal";
 import { isCloudAiActive, isHostedAiActive, loadAiConfig, saveAiConfig } from "./types/aiConfig";
 import type { AiConfig } from "./types/aiConfig";
 
@@ -196,6 +198,7 @@ export function App() {
 
   const [importOpen, setImportOpen] = useState(false);
   const [splitterOpen, setSplitterOpen] = useState(false);
+  const [templateGalleryOpen, setTemplateGalleryOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [modelSettingsOpen, setModelSettingsOpen] = useState(false);
@@ -293,6 +296,7 @@ export function App() {
     is_proposal: boolean;
     design_style: DesignStyle;
     cover_template?: CoverTemplateId;
+    template_pack_id?: TemplatePackId;
     include_dividers?: boolean;
   }) => {
     setBusy(true);
@@ -591,6 +595,39 @@ export function App() {
     }
   };
 
+  const handleSkeletonLoaded = (res: {
+    deck_spec: DeckSpec;
+    artifact_urls: Record<string, string>;
+    asset_urls: Record<string, AssetUrlBundle>;
+  }) => {
+    const ts = Date.now();
+    const bustedPreviews: Record<string, string> = {};
+    for (const [k, u] of Object.entries(res.artifact_urls || {})) {
+      bustedPreviews[k] = appendCacheBust(u, ts);
+    }
+    setDeck(res.deck_spec);
+    setPreviewUrls(bustedPreviews);
+    setAssetUrls(bustAssetBundleMap(res.asset_urls || {}, ts));
+    setSelectedSlideNo(res.deck_spec.slides[0]?.slide_no || 1);
+    setBuildResult(null);
+  };
+
+  const handlePackApplied = (res: {
+    deck_spec: DeckSpec;
+    artifact_urls: Record<string, string>;
+    asset_urls: Record<string, AssetUrlBundle>;
+  }) => {
+    const ts = Date.now();
+    const bustedPreviews: Record<string, string> = {};
+    for (const [k, u] of Object.entries(res.artifact_urls || {})) {
+      bustedPreviews[k] = appendCacheBust(u, ts);
+    }
+    setDeck(res.deck_spec);
+    setPreviewUrls(bustedPreviews);
+    setAssetUrls(bustAssetBundleMap(res.asset_urls || {}, ts));
+    setBuildResult(null);
+  };
+
   const handleBuildPptx = async () => {
     if (!deck) return;
     setBusy(true);
@@ -707,20 +744,22 @@ export function App() {
       {/* Tier 1: Theme Accent Masthead Rule */}
       <div style={{ height: 3, background: activeAccent, flexShrink: 0, transition: "background-color 180ms ease" }} />
 
-      {/* Tier 2: Quiet Museum-White Masthead */}
+      {/* Tier 2: Figma / Pitch / Linear Grouped 3-Zone Header */}
       <header
         style={{
-          height: 60,
-          padding: "0 28px",
-          background: "var(--surface-pure)",
-          borderBottom: "1px solid var(--rule-hairline)",
+          height: 54,
+          padding: "0 20px",
+          background: "#FFFFFF",
+          borderBottom: "1px solid #E2E8F0",
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
+          gap: 12,
           flexShrink: 0,
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: 16, minWidth: 0 }}>
+        {/* Left Zone: Brand + Active Deck Identity */}
+        <div style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 0, flex: "1 1 0%" }}>
           <button
             type="button"
             onClick={() => setDeck(null)}
@@ -731,22 +770,23 @@ export function App() {
               cursor: "pointer",
               display: "inline-flex",
               alignItems: "baseline",
-              gap: 6,
+              gap: 5,
+              flexShrink: 0,
             }}
             title="返回工作台首页"
           >
-            <span className="font-serif" style={{ fontSize: 22, fontWeight: 700, color: "var(--ink-primary)", letterSpacing: "-0.02em" }}>
+            <span className="font-serif" style={{ fontSize: 19, fontWeight: 700, color: "#0F172A", letterSpacing: "-0.02em" }}>
               Academic
             </span>
-            <span className="font-serif" style={{ fontSize: 22, fontWeight: 600, fontStyle: "italic", color: activeAccent }}>
+            <span className="font-serif" style={{ fontSize: 19, fontWeight: 600, fontStyle: "italic", color: activeAccent }}>
               Studio
             </span>
           </button>
 
-          <span style={{ width: 1, height: 20, background: "var(--rule-hairline)" }} />
+          <span style={{ width: 1, height: 18, background: "#E2E8F0", flexShrink: 0 }} />
 
           {deck ? (
-            <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
               {deckDiscInfo && (
                 <span
                   className="font-mono"
@@ -754,10 +794,10 @@ export function App() {
                     fontSize: 10.5,
                     fontWeight: 700,
                     padding: "2px 7px",
-                    borderRadius: 2,
+                    borderRadius: 6,
                     border: `1px solid ${activeAccent}`,
                     color: activeAccent,
-                    background: "var(--paper-bg)",
+                    background: "#F8FAFC",
                     flexShrink: 0,
                   }}
                 >
@@ -765,51 +805,73 @@ export function App() {
                 </span>
               )}
               <span
-                className="font-serif"
                 style={{
-                  fontSize: 15,
+                  fontSize: 13.5,
                   fontWeight: 600,
-                  color: "var(--ink-primary)",
+                  color: "#0F172A",
                   overflow: "hidden",
                   textOverflow: "ellipsis",
                   whiteSpace: "nowrap",
-                  maxWidth: 420,
+                  maxWidth: 300,
                 }}
               >
                 {deck.meta.deck_title}
               </span>
             </div>
           ) : (
-            <span style={{ fontSize: 12.5, color: "var(--ink-muted)", letterSpacing: "0.02em" }}>
-              多学科科研汇报台
+            <span style={{ fontSize: 12, color: "#64748B", whiteSpace: "nowrap" }}>
+              多学科科研答辩工作台
             </span>
           )}
         </div>
 
-        <div style={{ display: "flex", alignItems: "center", gap: 9, flexShrink: 0 }}>
-          {deck && (
-            <button type="button" className="btn-editorial-ghost" onClick={() => setDeck(null)}>
-              首页
-            </button>
-          )}
-          <button type="button" className="btn-editorial-ghost" onClick={() => setSplitterOpen(true)}>
-            文献拆图
+        {/* Center Zone: Unified Segmented Pill Bar */}
+        <div className="studio-pill-group" style={{ flexShrink: 0 }}>
+          <button
+            type="button"
+            onClick={() => setTemplateGalleryOpen(true)}
+            className={`studio-pill-btn ${templateGalleryOpen ? "active" : ""}`}
+          >
+            <span>整套模板</span>
+            <span className="studio-chip" style={{ padding: "1px 5px", fontSize: 10 }}>3×20页</span>
           </button>
-          <button type="button" className="btn-editorial-ghost" onClick={() => setModelSettingsOpen(true)}>
+          <button
+            type="button"
+            onClick={() => (deck ? setPaletteOpen(true) : setTemplateGalleryOpen(true))}
+            className={`studio-pill-btn ${paletteOpen ? "active" : ""}`}
+          >
+            <span
+              style={{
+                width: 9,
+                height: 9,
+                borderRadius: 99,
+                background: activeAccent,
+                display: "inline-block",
+              }}
+            />
+            <span>
+              {deck ? formatPaletteLabel(deck.meta.palette_id, palettes) : "5 色配色"}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setModelSettingsOpen(true)}
+            className={`studio-pill-btn ${modelSettingsOpen ? "active" : ""}`}
+          >
             <span>AI 模型</span>
             <span
               className="font-mono"
               style={{
-                fontSize: 10.5,
-                padding: "1px 6px",
-                background: isCloudAiActive(aiConfig) ? "#EBF5F0" : "var(--paper-bg)",
-                color: isCloudAiActive(aiConfig) ? "var(--audit-sage)" : "var(--ink-muted)",
-                border: `1px solid ${isCloudAiActive(aiConfig) ? "#B7DEC9" : "var(--rule-hairline)"}`,
+                fontSize: 10,
+                padding: "1px 5px",
+                borderRadius: 4,
+                background: isCloudAiActive(aiConfig) ? "#EBF5F0" : "#E2E8F0",
+                color: isCloudAiActive(aiConfig) ? "var(--audit-sage)" : "#475569",
               }}
             >
               {isHostedAiActive(aiConfig)
                 ? hostedCredits !== null
-                  ? `Pro · ${hostedCredits}`
+                  ? `Pro·${hostedCredits}`
                   : "Pro"
                 : isCloudAiActive(aiConfig)
                   ? aiConfig.model || aiConfig.provider
@@ -818,41 +880,40 @@ export function App() {
           </button>
           <button
             type="button"
-            className={deck ? "btn-editorial-ghost" : "btn-editorial-primary"}
-            style={!deck ? { background: activeAccent, borderColor: activeAccent } : undefined}
+            onClick={() => setSplitterOpen(true)}
+            className={`studio-pill-btn ${splitterOpen ? "active" : ""}`}
+          >
+            文献拆图
+          </button>
+        </div>
+
+        {/* Right Zone: Import / Export Actions */}
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 8, flex: "1 1 0%", flexShrink: 0 }}>
+          {deck && (
+            <button type="button" className="studio-btn-ghost" onClick={() => setDeck(null)}>
+              首页
+            </button>
+          )}
+          <button
+            type="button"
+            className={deck ? "studio-btn-ghost" : "studio-btn-dark"}
+            style={!deck ? { background: activeAccent } : undefined}
             onClick={() => {
               setLandingDiscipline(deck?.meta.discipline || activeLandingDisc);
               setImportOpen(true);
             }}
           >
-            新建 / 导入
+            {deck ? "新建 / 导入" : "导入文稿生成"}
           </button>
           {deck && (
-            <>
-              <button type="button" className="btn-editorial-ghost" onClick={() => setPaletteOpen(true)}>
-                <span
-                  style={{
-                    width: 10,
-                    height: 10,
-                    borderRadius: 2,
-                    background: activeAccent,
-                    display: "inline-block",
-                  }}
-                />
-                <span>配色</span>
-                <span className="font-mono" style={{ fontSize: 11, color: activeAccent, fontWeight: 700 }}>
-                  {formatPaletteLabel(deck.meta.palette_id, palettes)}
-                </span>
-              </button>
-              <button
-                type="button"
-                className="btn-editorial-primary"
-                onClick={() => setExportOpen(true)}
-                style={{ background: activeAccent, borderColor: activeAccent }}
-              >
-                导出 PPTX
-              </button>
-            </>
+            <button
+              type="button"
+              className="studio-btn-dark"
+              onClick={() => setExportOpen(true)}
+              style={{ background: activeAccent }}
+            >
+              导出 PPTX
+            </button>
           )}
         </div>
       </header>
@@ -1047,7 +1108,7 @@ export function App() {
                   {activeLandingInfo?.hero_subtitle || activeLandingInfo?.description}
                 </p>
 
-                <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginBottom: 32 }}>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginBottom: 28 }}>
                   <button
                     type="button"
                     className="btn-editorial-primary"
@@ -1058,6 +1119,14 @@ export function App() {
                     }}
                   >
                     导入文献 / Word
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-editorial-ghost"
+                    style={{ padding: "11px 16px", fontSize: 13, borderColor: "#0F172A", color: "#0F172A", fontWeight: 600 }}
+                    onClick={() => setTemplateGalleryOpen(true)}
+                  >
+                    浏览 3 套 20 页模板
                   </button>
                   <button
                     type="button"
@@ -1319,6 +1388,17 @@ export function App() {
           setAiConfig(cfg);
           setModelSettingsOpen(false);
         }}
+      />
+
+      <TemplateGalleryModal
+        open={templateGalleryOpen}
+        onClose={() => setTemplateGalleryOpen(false)}
+        palettes={palettes}
+        activeDeck={deck}
+        currentPaletteId={deck?.meta.palette_id || activeLandingInfo?.default_palette_id || "sci_angew_blue_orange"}
+        discipline={deck?.meta.discipline || activeLandingDisc}
+        onSkeletonLoaded={handleSkeletonLoaded}
+        onPackApplied={handlePackApplied}
       />
 
       {deck && (
