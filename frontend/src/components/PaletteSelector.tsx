@@ -6,6 +6,7 @@ interface PaletteSelectorProps {
   open: boolean;
   palettes: PaletteInfo[];
   activePaletteId: string;
+  recommendedPaletteId?: string;
   busy: boolean;
   onClose: () => void;
   onApplyPalette: (paletteId: string) => Promise<void>;
@@ -15,12 +16,14 @@ export const PaletteSelector: React.FC<PaletteSelectorProps> = ({
   open,
   palettes,
   activePaletteId,
+  recommendedPaletteId,
   busy,
   onClose,
   onApplyPalette,
 }) => {
   const [customHex, setCustomHex] = useState<string>("#1B5E7A");
   const [hexInput, setHexInput] = useState<string>("#1B5E7A");
+  const [catFilter, setCatFilter] = useState<string>("all");
 
   useEffect(() => {
     if (activePaletteId.toLowerCase().startsWith("custom_")) {
@@ -171,6 +174,39 @@ export const PaletteSelector: React.FC<PaletteSelectorProps> = ({
             </div>
           </div>
 
+          {/* Category Filter + Recommended Highlight */}
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
+            <div style={{ display: "inline-flex", border: "1px solid #D5D1C8", borderRadius: 2, overflow: "hidden" }}>
+              {[
+                { id: "all", label: `全部 (${palettes.length})` },
+                { id: "classic", label: "顶刊经典" },
+                { id: "sci", label: "科研专题" },
+              ].map((cf, idx) => {
+                const on = catFilter === cf.id;
+                return (
+                  <button
+                    key={cf.id}
+                    type="button"
+                    onClick={() => setCatFilter(cf.id)}
+                    style={{
+                      fontSize: 11.5,
+                      padding: "4px 10px",
+                      border: "none",
+                      borderLeft: idx > 0 ? "1px solid #D5D1C8" : "none",
+                      background: on ? topBorderColor : "#FFFFFF",
+                      color: on ? "#FFFFFF" : "var(--ink-secondary)",
+                      fontWeight: on ? 700 : 500,
+                      cursor: "pointer",
+                    }}
+                  >
+                    {cf.label}
+                  </button>
+                );
+              })}
+            </div>
+            <span style={{ fontSize: 11.5, color: "var(--ink-muted)" }}>点击色卡实时重绘全套文字与图表</span>
+          </div>
+
           {/* 15 Unified Journal Presets */}
           <div
             style={{
@@ -179,8 +215,16 @@ export const PaletteSelector: React.FC<PaletteSelectorProps> = ({
               gap: 12,
             }}
           >
-            {palettes.map((pal) => {
+            {[...palettes]
+              .filter((p) => {
+                if (catFilter === "classic") return !p.id.startsWith("sci_");
+                if (catFilter === "sci") return p.id.startsWith("sci_");
+                return true;
+              })
+              .sort((a, b) => Number(b.id === recommendedPaletteId) - Number(a.id === recommendedPaletteId))
+              .map((pal) => {
               const isSelected = pal.id === activePaletteId;
+              const isRec = pal.id === recommendedPaletteId;
               return (
                 <div
                   key={pal.id}
@@ -201,25 +245,41 @@ export const PaletteSelector: React.FC<PaletteSelectorProps> = ({
                   </div>
 
                   <div style={{ padding: "10px 12px", display: "flex", flexDirection: "column", gap: 6 }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}>
                       <span className="font-serif" style={{ fontSize: 14, fontWeight: 700, color: pal.tokens.s1 }}>
                         {pal.name}
                       </span>
-                      {isSelected && (
-                        <span
-                          className="font-mono"
-                          style={{
-                            fontSize: 10.5,
-                            fontWeight: 700,
-                            color: "#FFFFFF",
-                            background: pal.tokens.s1,
-                            padding: "1px 6px",
-                            borderRadius: 2,
-                          }}
-                        >
-                          当前
-                        </span>
-                      )}
+                      <div style={{ display: "flex", gap: 4, alignItems: "center" }}>
+                        {isRec && !isSelected && (
+                          <span
+                            style={{
+                              fontSize: 10,
+                              fontWeight: 600,
+                              color: pal.tokens.s1,
+                              border: `1px solid ${pal.tokens.s1}`,
+                              padding: "0px 5px",
+                              borderRadius: 2,
+                            }}
+                          >
+                            推荐
+                          </span>
+                        )}
+                        {isSelected && (
+                          <span
+                            className="font-mono"
+                            style={{
+                              fontSize: 10.5,
+                              fontWeight: 700,
+                              color: "#FFFFFF",
+                              background: pal.tokens.s1,
+                              padding: "1px 6px",
+                              borderRadius: 2,
+                            }}
+                          >
+                            当前
+                          </span>
+                        )}
+                      </div>
                     </div>
                     <div style={{ display: "flex", gap: 5, alignItems: "center" }}>
                       {pal.series.slice(0, 5).map((hx) => (

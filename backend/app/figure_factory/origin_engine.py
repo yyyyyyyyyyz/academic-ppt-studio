@@ -263,27 +263,38 @@ def _plot_paired_gain_bar(fig: plt.Figure, palette: ScientificPalette, data: Dic
 
 
 def _plot_electrochem_suite(fig: plt.Figure, palette: ScientificPalette, data: Dict[str, Any]) -> None:
-    fig.subplots_adjust(left=0.13, right=0.96, top=0.91, bottom=0.13, wspace=0.36, hspace=0.58)
     axes = fig.subplots(2, 2)
+    compact = fig.get_figheight() < 3.2
+    fig.subplots_adjust(
+        left=0.16 if compact else 0.13,
+        right=0.97,
+        top=0.88 if compact else 0.90,
+        bottom=0.16 if compact else 0.13,
+        wspace=0.46 if compact else 0.36,
+        hspace=0.78 if compact else 0.62,
+    )
     titles = ["(a) LSV Polarization", "(b) Overpotential", "(c) Tafel Kinetics", "(d) Stability"]
+    fs_t = 10.5 if compact else 13.0
+    fs_l = 9.5 if compact else 12.5
+    fs_k = 8.5 if compact else 11.5
+    t_pad = 4 if compact else 6
 
     for ax in axes.flat:
         _style_origin_axes(ax, palette.ink)
+        ax.tick_params(axis="both", labelsize=fs_k)
 
     # Panel a: LSV
     ax = axes[0, 0]
     v = np.linspace(1.20, 1.68, 80)
-    j_cat = 1.5 * np.exp((v - 1.38) * 16.5)
-    j_ref = 1.2 * np.exp((v - 1.48) * 12.0)
-    j_cat = np.clip(j_cat, 0, 120)
-    j_ref = np.clip(j_ref, 0, 120)
+    j_cat = np.clip(1.5 * np.exp((v - 1.38) * 16.5), 0, 120)
+    j_ref = np.clip(1.2 * np.exp((v - 1.48) * 12.0), 0, 120)
     ax.plot(v, j_cat, color=palette.s1, lw=2.3)
     ax.plot(v, j_ref, color=palette.muted, lw=1.8, ls="--")
-    ax.text(1.52, 92, "Cat-1", color=palette.s1, fontsize=14.0, fontweight="bold", ha="right")
-    ax.text(1.66, 26, "Ref", color=palette.muted, fontsize=14.0, ha="right")
-    ax.set_xlabel("$E$ (V vs. RHE)", fontsize=14.0)
-    ax.set_ylabel("$j$ (mA cm$^{-2}$)", fontsize=14.0)
-    ax.set_title(titles[0], loc="left", fontsize=14.0, fontweight="bold", color=palette.ink, pad=6)
+    ax.text(1.52, 92, "Cat-1", color=palette.s1, fontsize=fs_l, fontweight="bold", ha="right")
+    ax.text(1.66, 26, "Ref", color=palette.muted, fontsize=fs_l, ha="right")
+    ax.set_xlabel("$E$ (V vs. RHE)", fontsize=fs_l)
+    ax.set_ylabel("$j$ (mA cm$^{-2}$)", fontsize=fs_l)
+    ax.set_title(titles[0], loc="left", fontsize=fs_t, fontweight="bold", color=palette.ink, pad=t_pad)
 
     # Panel b: Overpotential bar
     ax = axes[0, 1]
@@ -292,24 +303,24 @@ def _plot_electrochem_suite(fig: plt.Figure, palette: ScientificPalette, data: D
     cols = [palette.s1, palette.s3, palette.muted]
     bars = ax.bar(names, vals, width=0.52, color=cols, edgecolor=palette.ink, linewidth=0.8)
     for b, val in zip(bars, vals):
-        ax.text(b.get_x() + b.get_width() / 2, val + 12, f"{val}", ha="center", va="bottom", fontsize=14.0, fontweight="bold", color=palette.ink)
+        ax.text(b.get_x() + b.get_width() / 2, val + 12, f"{val}", ha="center", va="bottom", fontsize=fs_l, fontweight="bold", color=palette.ink)
     ax.set_ylim(0, 495)
-    ax.set_ylabel(r"$\eta_{10}$ (mV)", fontsize=14.0)
-    ax.set_title(titles[1], loc="left", fontsize=14.0, fontweight="bold", color=palette.ink, pad=6)
+    ax.set_ylabel(r"$\eta_{10}$ (mV)", fontsize=fs_l)
+    ax.set_title(titles[1], loc="left", fontsize=fs_t, fontweight="bold", color=palette.ink, pad=t_pad)
 
     # Panel c: Tafel
     ax = axes[1, 0]
     logj = np.linspace(0.2, 1.8, 20)
     eta_cat = 195 + 48 * logj
     eta_ref = 245 + 82 * logj
-    ax.plot(logj, eta_cat, color=palette.s1, lw=2.2, marker="o", markersize=5.0, markevery=4)
-    ax.plot(logj, eta_ref, color=palette.muted, lw=1.8, ls="--", marker="s", markersize=5.0, markerfacecolor="#FFFFFF", markevery=4)
-    ax.text(0.95, 222, "48 mV dec$^{-1}$", color=palette.s1, fontsize=14.0, fontweight="bold")
-    ax.text(0.45, 360, "82 mV dec$^{-1}$", color=palette.muted, fontsize=14.0)
+    ax.plot(logj, eta_cat, color=palette.s1, lw=2.2, marker="o", markersize=4.5 if compact else 5.0, markevery=4)
+    ax.plot(logj, eta_ref, color=palette.muted, lw=1.8, ls="--", marker="s", markersize=4.5 if compact else 5.0, markerfacecolor="#FFFFFF", markevery=4)
+    ax.text(0.95, 222, "48 mV dec$^{-1}$", color=palette.s1, fontsize=fs_k, fontweight="bold")
+    ax.text(0.45, 360, "82 mV dec$^{-1}$", color=palette.muted, fontsize=fs_k)
     ax.set_ylim(175, 425)
-    ax.set_xlabel("log $|j|$", fontsize=14.0)
-    ax.set_ylabel(r"$\eta$ (mV)", fontsize=14.0)
-    ax.set_title(titles[2], loc="left", fontsize=14.0, fontweight="bold", color=palette.ink, pad=6)
+    ax.set_xlabel("log $|j|$", fontsize=fs_l)
+    ax.set_ylabel(r"$\eta$ (mV)", fontsize=fs_l)
+    ax.set_title(titles[2], loc="left", fontsize=fs_t, fontweight="bold", color=palette.ink, pad=t_pad)
 
     # Panel d: Stability with 100% dashed line
     ax = axes[1, 1]
@@ -319,12 +330,12 @@ def _plot_electrochem_suite(fig: plt.Figure, palette: ScientificPalette, data: D
     ax.axhline(100.0, color=palette.line, lw=1.3, ls="--")
     ax.plot(hrs, ret_cat, color=palette.s1, lw=2.3)
     ax.plot(hrs, ret_ref, color=palette.alert, lw=1.8, ls=":")
-    ax.text(46, 94.5, "98.1%", color=palette.s1, fontsize=14.0, fontweight="bold", ha="right")
-    ax.text(46, 85.2, "79.8%", color=palette.alert, fontsize=14.0, fontweight="bold", ha="right")
+    ax.text(46, 94.5, "98.1%", color=palette.s1, fontsize=fs_l, fontweight="bold", ha="right")
+    ax.text(46, 85.2, "79.8%", color=palette.alert, fontsize=fs_l, fontweight="bold", ha="right")
     ax.set_ylim(74, 106)
-    ax.set_xlabel("Time (h)", fontsize=14.0)
-    ax.set_ylabel("Retention (%)", fontsize=14.0)
-    ax.set_title(titles[3], loc="left", fontsize=14.0, fontweight="bold", color=palette.ink, pad=6)
+    ax.set_xlabel("Time (h)", fontsize=fs_l)
+    ax.set_ylabel("Retention (%)", fontsize=fs_l)
+    ax.set_title(titles[3], loc="left", fontsize=fs_t, fontweight="bold", color=palette.ink, pad=t_pad)
 
 
 def _plot_xps_deconv(fig: plt.Figure, palette: ScientificPalette, data: Dict[str, Any]) -> None:

@@ -5,6 +5,7 @@ import type { AuditReport, DeckSpec } from "../types/deckSpec";
 interface ExportPanelProps {
   open: boolean;
   deck: DeckSpec;
+  accentColor?: string;
   buildResult: {
     pptx_url: string;
     deck_spec_url: string;
@@ -21,6 +22,7 @@ interface ExportPanelProps {
 export const ExportPanel: React.FC<ExportPanelProps> = ({
   open,
   deck,
+  accentColor = "var(--nature-crimson)",
   buildResult,
   syncedUrl,
   busy,
@@ -63,7 +65,7 @@ export const ExportPanel: React.FC<ExportPanelProps> = ({
           background: "var(--surface-pure)",
           borderRadius: 2,
           border: "1px solid #D6D2C8",
-          borderTop: "3px solid var(--nature-crimson)",
+          borderTop: `3px solid ${accentColor}`,
           boxShadow: "0 24px 60px rgba(23, 23, 23, 0.22)",
           overflow: "hidden",
         }}
@@ -79,11 +81,11 @@ export const ExportPanel: React.FC<ExportPanelProps> = ({
           }}
         >
           <div>
-            <div className="kicker" style={{ color: "var(--nature-crimson)", marginBottom: 3 }}>
-              PRE-PRESS AUDIT & DELIVERY
+            <div className="kicker" style={{ color: accentColor, marginBottom: 3 }}>
+              PRE-PRESS AUDIT & EXPORT
             </div>
-            <div className="font-serif" style={{ fontSize: 19, fontWeight: 700, color: "var(--ink-primary)" }}>
-              原生编译、合规审计与交付 (.pptx / JSON / Word Sync)
+            <div className="font-serif" style={{ fontSize: 18.5, fontWeight: 700, color: "var(--ink-primary)" }}>
+              原生可编辑 .pptx 导出与质检
             </div>
           </div>
           <button
@@ -102,12 +104,12 @@ export const ExportPanel: React.FC<ExportPanelProps> = ({
               className="btn-editorial-primary"
               disabled={busy}
               onClick={onBuildPptx}
-              style={{ flex: 1, padding: "11px 18px" }}
+              style={{ flex: 1, padding: "11px 18px", background: accentColor, borderColor: accentColor }}
             >
-              {busy ? "正在编译并执行 audit_pptx..." : "编译 100% 原生可编辑 .pptx + 执行合规审计"}
+              {busy ? "正在编译并执行质检..." : "编译原生 .pptx 并执行合规质检"}
             </button>
             <button type="button" className="btn-editorial-ghost" onClick={downloadDeckJson}>
-              <FileJson size={14} /> 下载 DeckSpec JSON
+              <FileJson size={14} /> DeckSpec JSON
             </button>
           </div>
 

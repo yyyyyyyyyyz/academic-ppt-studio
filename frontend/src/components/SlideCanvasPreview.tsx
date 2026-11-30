@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { COVER_TEMPLATE_OPTIONS } from "../types/deckSpec";
 import type { CoverTemplateId, DeckSpec, LayoutId, SlideSpec } from "../types/deckSpec";
 
@@ -30,6 +30,7 @@ const FONT_PRESETS = [
 interface SlideCanvasPreviewProps {
   deck: DeckSpec;
   slide: SlideSpec;
+  totalSlides?: number;
   previewUrl?: string;
   accentColor?: string;
   layoutLabels?: Record<string, string>;
@@ -38,11 +39,14 @@ interface SlideCanvasPreviewProps {
   onUpdateSlide: (updated: SlideSpec) => void;
   onUpdateFonts?: (ea: string, latin: string) => void;
   onUpdateCoverTemplate?: (tpl: CoverTemplateId) => void;
+  onPrevSlide?: () => void;
+  onNextSlide?: () => void;
 }
 
 export const SlideCanvasPreview: React.FC<SlideCanvasPreviewProps> = ({
   deck,
   slide,
+  totalSlides,
   previewUrl,
   accentColor = "var(--rule-strong)",
   layoutLabels,
@@ -51,9 +55,23 @@ export const SlideCanvasPreview: React.FC<SlideCanvasPreviewProps> = ({
   onUpdateSlide,
   onUpdateFonts,
   onUpdateCoverTemplate,
+  onPrevSlide,
+  onNextSlide,
 }) => {
   const [showNotes, setShowNotes] = useState(false);
   const [zoomOpen, setZoomOpen] = useState(false);
+  const [actualSize, setActualSize] = useState(false);
+
+  useEffect(() => {
+    if (!zoomOpen) return;
+    const onKey = (ev: KeyboardEvent) => {
+      if (ev.key === "Escape") setZoomOpen(false);
+      else if (ev.key === "ArrowLeft") onPrevSlide?.();
+      else if (ev.key === "ArrowRight") onNextSlide?.();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [zoomOpen, onPrevSlide, onNextSlide]);
   const curLatin = deck.locked_standards?.fonts?.latin || "Arial";
   const curEa = deck.locked_standards?.fonts?.ea || "微软雅黑";
   const curFontId = FONT_PRESETS.find((f) => f.latin === curLatin && f.ea === curEa)?.id || "arial_msyh";
@@ -139,6 +157,33 @@ export const SlideCanvasPreview: React.FC<SlideCanvasPreviewProps> = ({
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          {onPrevSlide && onNextSlide && (
+            <div style={{ display: "inline-flex", alignItems: "center", border: "1px solid #D5D1C8", borderRadius: 2, overflow: "hidden" }}>
+              <button
+                type="button"
+                className="btn-editorial-ghost"
+                disabled={slide.slide_no <= 1}
+                onClick={onPrevSlide}
+                style={{ border: "none", padding: "4px 8px", fontSize: 11.5 }}
+                title="上一页"
+              >
+                ←
+              </button>
+              <span className="font-mono" style={{ padding: "0 7px", fontSize: 11, color: "var(--ink-secondary)" }}>
+                {slide.slide_no}/{totalSlides || deck.slides.length}
+              </span>
+              <button
+                type="button"
+                className="btn-editorial-ghost"
+                disabled={slide.slide_no >= (totalSlides || deck.slides.length)}
+                onClick={onNextSlide}
+                style={{ border: "none", borderLeft: "1px solid #D5D1C8", padding: "4px 8px", fontSize: 11.5 }}
+                title="下一页"
+              >
+                →
+              </button>
+            </div>
+          )}
           {previewUrl && (
             <button
               type="button"
@@ -275,29 +320,57 @@ export const SlideCanvasPreview: React.FC<SlideCanvasPreviewProps> = ({
           style={{
             position: "fixed",
             inset: 0,
-            background: "rgba(15, 23, 42, 0.85)",
+            background: "rgba(15, 23, 42, 0.88)",
             zIndex: 80,
             display: "flex",
             flexDirection: "column",
             alignItems: "center",
             justifyContent: "center",
-            padding: 24,
-            cursor: "zoom-out",
+            padding: 20,
+            overflow: "auto",
           }}
         >
+          <div
+            onClick={(ev) => ev.stopPropagation()}
+            style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}
+          >
+            <button
+              type="button"
+              className="btn-editorial-ghost"
+              onClick={() => setActualSize((v) => !v)}
+              style={{ padding: "4px 10px", fontSize: 11.5 }}
+            >
+              {actualSize ? "适配窗口" : "100% 原始清晰度"}
+            </button>
+            {onPrevSlide && onNextSlide && (
+              <>
+                <button type="button" className="btn-editorial-ghost" disabled={slide.slide_no <= 1} onClick={onPrevSlide} style={{ padding: "4px 10px", fontSize: 11.5 }}>
+                  ← 上一页
+                </button>
+                <button type="button" className="btn-editorial-ghost" disabled={slide.slide_no >= (totalSlides || deck.slides.length)} onClick={onNextSlide} style={{ padding: "4px 10px", fontSize: 11.5 }}>
+                  下一页 →
+                </button>
+              </>
+            )}
+            <button type="button" className="btn-editorial-ghost" onClick={() => setZoomOpen(false)} style={{ padding: "4px 10px", fontSize: 11.5 }}>
+              关闭 (Esc)
+            </button>
+          </div>
           <img
+            onClick={(ev) => ev.stopPropagation()}
             src={previewUrl}
             alt={`Slide ${slide.slide_no} HD`}
             style={{
-              maxWidth: "94vw",
-              maxHeight: "88vh",
+              maxWidth: actualSize ? "none" : "94vw",
+              maxHeight: actualSize ? "none" : "84vh",
+              width: actualSize ? 1280 : undefined,
               objectFit: "contain",
               background: "#FFFFFF",
               boxShadow: "0 24px 64px rgba(0, 0, 0, 0.55)",
             }}
           />
-          <div className="font-mono" style={{ color: "#E2E8F0", fontSize: 12, marginTop: 10 }}>
-            1920 × 1080 FULL HD · 点击任意空白处关闭
+          <div className="font-mono" style={{ color: "#CBD5E1", fontSize: 11.5, marginTop: 10 }}>
+            1920 × 1080 FULL HD · # {slide.slide_no}/{totalSlides || deck.slides.length}
           </div>
         </div>
       )}

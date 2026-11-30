@@ -1177,22 +1177,31 @@ def render_v5_slide_preview(
             draw = ImageDraw.Draw(canvas)
         _draw_chamfered_header_tab(canvas, draw, 9.14, 1.35, 3.00, 0.30, pl["quad_right"], fill_hex=c1, ea_font=ea_f, latin_font=lat_f, show_l2=show_l2, show_l3=show_l3)
         _composite_figure_assets(canvas, draw, spec, pal, fig_box, show_l1, show_l2, show_l3, ea_font=ea_f, latin_font=lat_f)
-        kpis = spec.kpis[:2] or [
+        raw_kpis = list(spec.kpis[:2]) or [
             {"value": spec.insights[0].highlight or "关键聚焦", "label": spec.insights[0].heading[:10] if spec.insights else "核心指标", "color_token": "s1"},
             {"value": spec.insights[-1].highlight or "定量验证", "label": spec.insights[-1].heading[:10] if spec.insights else "研究优势", "color_token": "s2"},
         ]
+        kpis = []
+        seen_k = set()
+        for kp in raw_kpis:
+            val = str(kp.value if hasattr(kp, "value") else kp["value"])
+            lbl = str(kp.label if hasattr(kp, "label") else kp["label"])
+            if (val, lbl) not in seen_k:
+                seen_k.add((val, lbl))
+                kpis.append(kp)
         for idx, kp in enumerate(kpis[:2]):
             val = kp.value if hasattr(kp, "value") else kp["value"]
             lbl = kp.label if hasattr(kp, "label") else kp["label"]
             ctok = kp.color_token if hasattr(kp, "color_token") else kp.get("color_token", "s1")
             k_col = alert_c if ctok == "alert" else accents[idx % 4]
+            kw = 4.31 if len(kpis) == 1 else 2.08
             kx = 8.48 + idx * 2.23
             if show_l2:
-                _draw_rounded_box(draw, kx, 4.92, 2.08, 1.08, fill_hex=tints[idx % 4], border_hex="#D6E0EC", border_px=1, radius=0.08)
-                draw.rectangle([_px(kx + 0.04), _px(4.94), _px(kx + 2.04), _px(4.99)], fill=hex_to_rgb(k_col))
+                _draw_rounded_box(draw, kx, 4.92, kw, 1.08, fill_hex=tints[idx % 4], border_hex="#D6E0EC", border_px=1, radius=0.08)
+                draw.rectangle([_px(kx + 0.04), _px(4.94), _px(kx + kw - 0.04), _px(4.99)], fill=hex_to_rgb(k_col))
             if show_l3:
-                _draw_text_box(draw, kx + 0.08, 5.02, 1.92, 0.44, str(val)[:14], size_pt=17.0, bold=True, color_hex=k_col, align="center", ea_font=ea_f, latin_font=lat_f)
-                _draw_text_box(draw, kx + 0.08, 5.48, 1.92, 0.44, str(lbl)[:14], size_pt=14.0, color_hex=pal.ink, align="center", ea_font=ea_f, latin_font=lat_f)
+                _draw_text_box(draw, kx + 0.08, 5.02, kw - 0.16, 0.44, str(val)[:16], size_pt=17.0, bold=True, color_hex=k_col, align="center", ea_font=ea_f, latin_font=lat_f)
+                _draw_text_box(draw, kx + 0.08, 5.48, kw - 0.16, 0.44, str(lbl)[:16], size_pt=14.0, color_hex=pal.ink, align="center", ea_font=ea_f, latin_font=lat_f)
 
     elif spec.layout_id == LayoutId.hub_spoke_radial:
         if show_l2:
@@ -1222,52 +1231,53 @@ def render_v5_slide_preview(
 
     elif spec.layout_id == LayoutId.dual_compare_cards:
         if show_l2:
-            _draw_elevated_box(canvas, 0.40, 1.46, 12.53, 0.56, fill_hex=tints[0], border_hex="#D6E0EC", border_px=1, radius=0.08)
+            _draw_elevated_box(canvas, 0.40, 1.50, 5.82, 4.62, fill_hex="#FFFFFF", border_hex=roles["alert_border"], border_px=1, radius=0.06)
             draw = ImageDraw.Draw(canvas)
-            draw.rectangle([_px(0.48), _px(1.54), _px(0.56), _px(1.94)], fill=hex_to_rgb(c1))
+            _draw_rounded_box(draw, 0.40, 1.50, 5.82, 0.42, fill_hex=alert_c, border_hex=None, radius=0.06)
         if show_l3:
-            _draw_text_box(draw, 0.66, 1.48, 12.14, 0.52, spec.takeaway or spec.title, size_pt=14.0, bold=True, color_hex=pal.ink, ea_font=ea_f, latin_font=lat_f)
-
-        if show_l2:
-            _draw_elevated_box(canvas, 0.40, 2.18, 5.82, 3.94, fill_hex="#FFFFFF", border_hex=roles["alert_border"], border_px=1, radius=0.06)
-            draw = ImageDraw.Draw(canvas)
-            _draw_rounded_box(draw, 0.40, 2.18, 5.82, 0.42, fill_hex=alert_c, border_hex=None, radius=0.06)
-        if show_l3:
-            _draw_text_box(draw, 0.52, 2.20, 5.58, 0.38, "现有方案与研究瓶颈", size_pt=14.5, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 0.52, 1.52, 5.58, 0.38, "现有方案与研究瓶颈", size_pt=14.5, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
 
         l_cards = spec.left_cards or [{"heading": i.heading, "body": i.body} for i in spec.insights[:3]]
         for idx, lc in enumerate(l_cards[:3]):
-            sy = 2.72 + idx * 1.10
+            sy = 2.04 + idx * 1.32
             if show_l2:
-                _draw_rounded_box(draw, 0.56, sy, 5.50, 0.98, fill_hex=roles["alert_tint"], border_hex="#E2E8F0", border_px=1, radius=0.06)
+                _draw_rounded_box(draw, 0.56, sy, 5.50, 1.20, fill_hex=roles["alert_tint"], border_hex="#E2E8F0", border_px=1, radius=0.06)
                 draw.ellipse([_px(0.68), _px(sy + 0.12), _px(0.98), _px(sy + 0.42)], fill=hex_to_rgb(alert_c))
             if show_l3:
                 _draw_text_box(draw, 0.68, sy + 0.12, 0.30, 0.30, f"0{idx + 1}", size_pt=14.0, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
                 _draw_text_box(draw, 1.06, sy + 0.10, 4.86, 0.34, lc.get("heading", ""), size_pt=14.5, bold=True, color_hex=alert_c, ea_font=ea_f, latin_font=lat_f)
-                _draw_text_box(draw, 0.68, sy + 0.46, 5.24, 0.46, lc.get("body", ""), size_pt=14.0, color_hex=pal.ink, valign="top", line_spacing=1.05, ea_font=ea_f, latin_font=lat_f)
+                _draw_text_box(draw, 0.68, sy + 0.48, 5.24, 0.64, lc.get("body", ""), size_pt=14.0, color_hex=pal.ink, valign="top", line_spacing=1.08, ea_font=ea_f, latin_font=lat_f)
 
         if show_l2:
-            draw.line([_px(6.22), _px(4.16), _px(6.35), _px(4.16)], fill=hex_to_rgb(alert_c), width=3)
-            draw.line([_px(6.98), _px(4.16), _px(7.11), _px(4.16)], fill=hex_to_rgb(c1), width=3)
-            draw.ellipse([_px(6.345), _px(3.84), _px(6.985), _px(4.48)], fill=hex_to_rgb(c2), outline=(255, 255, 255), width=3)
-            _draw_elevated_box(canvas, 7.11, 2.18, 5.82, 3.94, fill_hex="#FFFFFF", border_hex=borders[0], border_px=2, radius=0.06)
+            draw.line([_px(6.22), _px(3.82), _px(6.35), _px(3.82)], fill=hex_to_rgb(alert_c), width=3)
+            draw.line([_px(6.98), _px(3.82), _px(7.11), _px(3.82)], fill=hex_to_rgb(c1), width=3)
+            draw.ellipse([_px(6.345), _px(3.50), _px(6.985), _px(4.14)], fill=hex_to_rgb(c2), outline=(255, 255, 255), width=3)
+            _draw_elevated_box(canvas, 7.11, 1.50, 5.82, 4.62, fill_hex="#FFFFFF", border_hex=borders[0], border_px=2, radius=0.06)
             draw = ImageDraw.Draw(canvas)
-            _draw_rounded_box(draw, 7.11, 2.18, 5.82, 0.42, fill_hex=c1, border_hex=None, radius=0.06)
-            _draw_rounded_box(draw, 7.27, 2.74, 5.50, 2.28, fill_hex="#FFFFFF", border_hex="#E2E8F0", border_px=1, radius=0.05)
+            _draw_rounded_box(draw, 7.11, 1.50, 5.82, 0.42, fill_hex=c1, border_hex=None, radius=0.06)
+            _draw_rounded_box(draw, 7.27, 2.04, 5.50, 2.94, fill_hex="#FFFFFF", border_hex="#E2E8F0", border_px=1, radius=0.05)
         if show_l3:
-            _draw_text_box(draw, 6.345, 3.84, 0.64, 0.64, "VS", size_pt=16.0, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
-            _draw_text_box(draw, 7.23, 2.20, 5.58, 0.38, "本研究突破与实证验证", size_pt=14.5, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 6.345, 3.50, 0.64, 0.64, "VS", size_pt=16.0, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 7.23, 1.52, 5.58, 0.38, "本研究突破与实证验证", size_pt=14.5, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
         _composite_figure_assets(canvas, draw, spec, pal, fig_box, show_l1, show_l2, show_l3, ea_font=ea_f, latin_font=lat_f)
-        r_cards = spec.right_chain or [{"title": k.value, "body": k.label} for k in spec.kpis[:2]] or [{"title": spec.insights[-1].highlight or "关键突破", "body": spec.insights[-1].heading if spec.insights else "选择性提升"}]
+        raw_r_cards = spec.right_chain or [{"title": k.value, "body": k.label} for k in spec.kpis[:2]] or [{"title": "方法突破", "body": spec.title[:16] or "关键性能显著跃升"}]
+        r_cards = []
+        seen_rc = set()
+        for rc in raw_r_cards:
+            sig = (str(rc.get("title", "")), str(rc.get("body", "")))
+            if sig not in seen_rc:
+                seen_rc.add(sig)
+                r_cards.append(rc)
         for idx, rc in enumerate(r_cards[:2]):
+            rw = 5.50 if len(r_cards) == 1 else 2.66
             rx = 7.27 + idx * 2.84
             rc_col = c2 if idx == 0 else c3
             if show_l2:
-                _draw_rounded_box(draw, rx, 5.12, 2.66, 0.88, fill_hex=tints[idx + 1], border_hex="#D6E0EC", border_px=1, radius=0.06)
-                draw.rectangle([_px(rx + 0.06), _px(5.20), _px(rx + 0.12), _px(5.92)], fill=hex_to_rgb(rc_col))
+                _draw_rounded_box(draw, rx, 5.10, rw, 0.88, fill_hex=tints[idx + 1], border_hex="#D6E0EC", border_px=1, radius=0.06)
+                draw.rectangle([_px(rx + 0.06), _px(5.18), _px(rx + 0.12), _px(5.90)], fill=hex_to_rgb(rc_col))
             if show_l3:
-                _draw_text_box(draw, rx + 0.18, 5.16, 2.38, 0.38, str(rc.get("title", ""))[:14], size_pt=15.5, bold=True, color_hex=rc_col, ea_font=ea_f, latin_font=lat_f)
-                _draw_text_box(draw, rx + 0.18, 5.54, 2.38, 0.38, str(rc.get("body", ""))[:18], size_pt=14.0, color_hex=pal.ink, ea_font=ea_f, latin_font=lat_f)
+                _draw_text_box(draw, rx + 0.18, 5.14, rw - 0.28, 0.38, str(rc.get("title", ""))[:18], size_pt=15.5, bold=True, color_hex=rc_col, ea_font=ea_f, latin_font=lat_f)
+                _draw_text_box(draw, rx + 0.18, 5.52, rw - 0.28, 0.38, str(rc.get("body", ""))[:24], size_pt=14.0, color_hex=pal.ink, ea_font=ea_f, latin_font=lat_f)
 
     elif spec.layout_id == LayoutId.tri_column_showcase:
         top_cards = spec.insights[:3] or [InsightItem(index="01", heading="核心创新", body=spec.takeaway)]
@@ -1344,7 +1354,11 @@ def render_v5_slide_preview(
             _draw_rounded_box(draw, 0.48, y + 0.07, 1.44, h - 0.14, fill_hex=badge_c, border_hex=None, radius=0.18)
         if show_l3:
             _draw_text_box(draw, 0.48, y + 0.07, 1.44, h - 0.14, banner.get("badge", "核心总结"), size_pt=14.0, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
-            _draw_text_box(draw, 2.08, y, 10.72, h, banner.get("text", spec.takeaway), size_pt=14.0, bold=True, color_hex=pal.ink, ea_font=ea_f, latin_font=lat_f)
+            b_text = (banner.get("text") or "").strip()
+            if not b_text or b_text == (spec.takeaway or "").strip():
+                alt = next((ins.body for ins in reversed(spec.insights) if ins.body and ins.body.strip() != (spec.takeaway or "").strip()), "")
+                b_text = alt or (f"核心结论：{spec.title}" if (spec.takeaway or "").strip() else spec.title)
+            _draw_text_box(draw, 2.08, y, 10.72, h, b_text, size_pt=14.0, bold=True, color_hex=pal.ink, ea_font=ea_f, latin_font=lat_f)
 
     if show_l3:
         aff_foot = deck.meta.affiliation

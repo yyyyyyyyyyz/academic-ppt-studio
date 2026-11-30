@@ -77,13 +77,13 @@ const FALLBACK_DISCIPLINES: DisciplineInfo[] = [
     recommended_mech_modes: ["molecular_3d_pathway", "pd_coupling_cycle", "dual_cycle", "roadmap_4stage"],
     sample_title: "EGFR 抑制剂先导化合物研究汇报",
     sample_outline: "",
-    en_kicker: "MEDICINAL CHEMISTRY · COMPUTATIONAL DRUG DESIGN",
+    en_kicker: "MEDICINAL CHEMISTRY · DRUG DESIGN",
     hero_title: "分子结构与催化机理工作台",
-    hero_subtitle: "支持 ChemDraw 2D、PyMOL 3D 构象、Pd 催化循环与 SAR 定量图表，原生可编辑导出 PPTX。",
+    hero_subtitle: "2D/3D 分子结构、Pd 催化循环与 SAR 定量图谱。",
     capability_pillars: [
-      { num: "01", title: "2D 药效团与 3D 构象", desc: "固定键长 ACS/Nature 风格与五种 3D 球棍/棒状渲染" },
-      { num: "02", title: "文献反应图分割", desc: "自动裁切 PDF 多面板反应路线与表征谱图" },
-      { num: "03", title: "定量构效与原生 PPTX", desc: "600 DPI 活性谱学图与真 Excel 驱动可编辑组会汇报" },
+      { num: "01", title: "2D 药效团与 3D 构象", desc: "ChemDraw 与 5 种 3D 渲染" },
+      { num: "02", title: "文献反应图分割", desc: "PDF 多面板反应图一键裁切" },
+      { num: "03", title: "定量构效导出 PPTX", desc: "600 DPI 谱学图与真 Excel" },
     ],
   },
   {
@@ -100,9 +100,9 @@ const FALLBACK_DISCIPLINES: DisciplineInfo[] = [
     recommended_mech_modes: ["bio_signaling_pathway", "roadmap_4stage"],
     sample_title: "肿瘤微环境关键免疫检查点调控机制",
     sample_outline: "",
-    en_kicker: "LIFE SCIENCES · MULTI-OMICS & SIGNALING",
+    en_kicker: "LIFE SCIENCES · MULTI-OMICS",
     hero_title: "生命科学与多组学调控工作台",
-    hero_subtitle: "内置差异基因火山图、细胞膜-核信号通路矢量图及文献显微荧光自动拆图引擎。",
+    hero_subtitle: "差异火山图、信号通路图及显微荧光自动拆图。",
   },
   {
     id: "clinical_med",
@@ -118,9 +118,9 @@ const FALLBACK_DISCIPLINES: DisciplineInfo[] = [
     recommended_mech_modes: ["clinical_consort_flow", "roadmap_4stage"],
     sample_title: "多中心前瞻性联合治疗临床队列研究",
     sample_outline: "",
-    en_kicker: "CLINICAL MEDICINE · EVIDENCE-BASED TRIALS",
+    en_kicker: "CLINICAL MEDICINE · TRIALS",
     hero_title: "临床队列与循证医学汇报台",
-    hero_subtitle: "精准生成 Kaplan-Meier 生存曲线、亚组森林图与 CONSORT 入排流程图，严格循证排布。",
+    hero_subtitle: "KM 生存曲线、亚组森林图与 CONSORT 队列流程图。",
   },
   {
     id: "materials_energy",
@@ -136,9 +136,9 @@ const FALLBACK_DISCIPLINES: DisciplineInfo[] = [
     recommended_mech_modes: ["delta_g_concept", "pd_coupling_cycle"],
     sample_title: "限域单原子双活性位点电催化二氧化碳还原",
     sample_outline: "",
-    en_kicker: "MATERIALS SCIENCE · CATALYSIS & SPECTROSCOPY",
+    en_kicker: "MATERIALS · CATALYSIS & DFT",
     hero_title: "先进材料表征与电化学工作台",
-    hero_subtitle: "专注 LSV/Tafel 电化学套图、XPS 分峰拟合、DFT 自由能台阶及电镜图谱多面板分割。",
+    hero_subtitle: "LSV/Tafel 套图、XPS 分峰、DFT 能垒及电镜拆图。",
   },
   {
     id: "cs_engineering",
@@ -154,9 +154,9 @@ const FALLBACK_DISCIPLINES: DisciplineInfo[] = [
     recommended_mech_modes: ["cs_system_architecture", "roadmap_4stage"],
     sample_title: "面向长尾场景的多模态稀疏注意力感知架构",
     sample_outline: "",
-    en_kicker: "COMPUTER SCIENCE · AI ARCHITECTURES & BENCHMARKS",
+    en_kicker: "COMPUTER SCIENCE · AI SYSTEMS",
     hero_title: "计算机与人工智能架构评测台",
-    hero_subtitle: "支持模块级系统架构图、渐进消融对比柱图、ROC/混淆矩阵及顶会论文组合图裁切。",
+    hero_subtitle: "网络架构图、消融对比、ROC 混淆矩阵及顶会拆图。",
   },
   {
     id: "social_econ",
@@ -172,9 +172,9 @@ const FALLBACK_DISCIPLINES: DisciplineInfo[] = [
     recommended_mech_modes: ["social_sem_framework", "gap_quadrant"],
     sample_title: "数字化转型对制造业全要素生产率的因果效应评估",
     sample_outline: "",
-    en_kicker: "ECONOMICS & SOCIAL SCIENCES · EMPIRICAL CAUSALITY",
+    en_kicker: "ECONOMICS & SOCIAL SCIENCES",
     hero_title: "经管社科实证因果与模型汇报台",
-    hero_subtitle: "内置结构方程 SEM 路径模型、DID 动态事件研究系数图、多维雷达画像与文献图裁切。",
+    hero_subtitle: "SEM 路径模型、DID 动态系数图与异质性雷达画像。",
   },
 ];
 
@@ -204,6 +204,16 @@ export function App() {
   const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [plateLoadFailed, setPlateLoadFailed] = useState<boolean>(false);
+  const [landingZoomOpen, setLandingZoomOpen] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (!landingZoomOpen) return;
+    const onKey = (ev: KeyboardEvent) => {
+      if (ev.key === "Escape") setLandingZoomOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [landingZoomOpen]);
 
   const [buildResult, setBuildResult] = useState<{
     pptx_url: string;
@@ -771,7 +781,7 @@ export function App() {
             </div>
           ) : (
             <span style={{ fontSize: 12.5, color: "var(--ink-muted)", letterSpacing: "0.02em" }}>
-              全学科科研汇报与文献可视化出版台
+              多学科科研汇报台
             </span>
           )}
         </div>
@@ -887,6 +897,7 @@ export function App() {
           <SlideCanvasPreview
             deck={deck}
             slide={currentSlide}
+            totalSlides={deck.slides.length}
             previewUrl={previewUrls[previewKey]}
             accentColor={activeAccent}
             layoutLabels={deckDiscInfo?.layout_labels}
@@ -895,6 +906,8 @@ export function App() {
             onUpdateSlide={handleUpdateSlide}
             onUpdateFonts={handleUpdateFonts}
             onUpdateCoverTemplate={handleUpdateCoverTemplate}
+            onPrevSlide={() => setSelectedSlideNo((n) => Math.max(1, n - 1))}
+            onNextSlide={() => setSelectedSlideNo((n) => Math.min(deck.slides.length, n + 1))}
           />
           <FigureWorkbench
             deckId={deck.meta.deck_id}
@@ -1104,16 +1117,19 @@ export function App() {
                 </div>
               </div>
 
-              {/* Right Column: Museum-Matted 16:9 Live Discipline Specimen */}
+              {/* Right Column: Museum-Matted 16:9 Live Discipline Specimen (Click to Zoom) */}
               <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                 <div
+                  onClick={() => activePlate?.preview_url && !plateLoadFailed && setLandingZoomOpen(true)}
+                  title={activePlate?.preview_url ? "点击高清全屏查看样张" : undefined}
                   style={{
                     background: "var(--surface-pure)",
                     border: "1px solid var(--rule-hairline)",
                     borderTop: `2px solid ${landingAccent}`,
                     borderRadius: 2,
-                    padding: 14,
+                    padding: 12,
                     boxShadow: "0 20px 48px rgba(20, 22, 25, 0.07)",
+                    cursor: activePlate?.preview_url && !plateLoadFailed ? "zoom-in" : "default",
                   }}
                 >
                   <div
@@ -1138,7 +1154,7 @@ export function App() {
                       />
                     ) : (
                       <div style={{ textAlign: "center", padding: 28, color: "var(--ink-muted)", fontSize: 13 }}>
-                        点击左侧“载入本学科示例”即刻体验 {activeLandingInfo?.name} 全套学术幻灯片
+                        点击左侧“载入本学科示例”查看 {activeLandingInfo?.name} 示例幻灯片
                       </div>
                     )}
                   </div>
@@ -1153,18 +1169,30 @@ export function App() {
                     padding: "4px 2px",
                     fontSize: 11.5,
                     color: "var(--ink-muted)",
+                    gap: 8,
                   }}
                 >
-                  <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: "72%" }}>
+                  <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flex: 1 }}>
                     <strong style={{ color: "var(--ink-primary)", fontWeight: 600 }}>
-                      {activeLandingInfo?.short_name} Specimen
+                      {activeLandingInfo?.short_name}
                     </strong>
                     {" · "}
                     {activePlate?.caption || activeLandingInfo?.sample_title}
                   </span>
-                  <span className="font-mono" style={{ fontSize: 10.5, color: landingAccent }}>
-                    {formatPaletteLabel(activeLandingInfo?.default_palette_id || "lancet", palettes)}
-                  </span>
+                  <div style={{ display: "inline-flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+                    {activePlate?.preview_url && !plateLoadFailed && (
+                      <button
+                        type="button"
+                        onClick={() => setLandingZoomOpen(true)}
+                        style={{ border: "none", background: "transparent", color: landingAccent, fontSize: 11, fontWeight: 600, cursor: "pointer", padding: 0 }}
+                      >
+                        高清放大 ↗
+                      </button>
+                    )}
+                    <span className="font-mono" style={{ fontSize: 10.5, color: landingAccent }}>
+                      {formatPaletteLabel(activeLandingInfo?.default_palette_id || "lancet", palettes)}
+                    </span>
+                  </div>
                 </div>
               </div>
             </div>
@@ -1181,13 +1209,78 @@ export function App() {
                 color: "var(--ink-muted)",
               }}
             >
-              <span>6 大学科专属图谱引擎 · 15 套顶刊标准配色 · 原生可编辑向量 PPTX</span>
+              <span>6 大学科 · 15 套顶刊配色 · 原生可编辑 PPTX</span>
               <span className="font-mono" style={{ fontSize: 11 }}>
                 Academic Studio v{healthInfo?.version || "5.2.0"} · {healthInfo?.build_sha || "local"}
               </span>
             </footer>
           </div>
         </main>
+      )}
+
+      {/* Landing Specimen 1:1 HD Lightbox */}
+      {landingZoomOpen && activePlate?.preview_url && (
+        <div
+          onClick={() => setLandingZoomOpen(false)}
+          style={{
+            position: "fixed",
+            inset: 0,
+            background: "rgba(15, 23, 42, 0.88)",
+            zIndex: 80,
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: 20,
+          }}
+        >
+          <img
+            onClick={(ev) => ev.stopPropagation()}
+            src={activePlate.preview_url}
+            alt={activePlate.caption}
+            style={{
+              maxWidth: "94vw",
+              maxHeight: "84vh",
+              objectFit: "contain",
+              background: "#FFFFFF",
+              boxShadow: "0 24px 64px rgba(0, 0, 0, 0.55)",
+            }}
+          />
+          <div style={{ display: "flex", alignItems: "center", gap: 14, marginTop: 12 }} onClick={(ev) => ev.stopPropagation()}>
+            <button
+              type="button"
+              className="btn-editorial-ghost"
+              style={{ padding: "4px 12px", fontSize: 12 }}
+              onClick={() => {
+                const idx = disciplines.findIndex((d) => d.id === activeLandingDisc);
+                if (idx >= 0 && disciplines.length > 0) {
+                  setActiveLandingDisc(disciplines[(idx - 1 + disciplines.length) % disciplines.length].id);
+                }
+              }}
+            >
+              ← 上一学科
+            </button>
+            <span className="font-mono" style={{ color: "#E2E8F0", fontSize: 12 }}>
+              {activeLandingInfo?.short_name} · 1920×1080
+            </span>
+            <button
+              type="button"
+              className="btn-editorial-ghost"
+              style={{ padding: "4px 12px", fontSize: 12 }}
+              onClick={() => {
+                const idx = disciplines.findIndex((d) => d.id === activeLandingDisc);
+                if (idx >= 0 && disciplines.length > 0) {
+                  setActiveLandingDisc(disciplines[(idx + 1) % disciplines.length].id);
+                }
+              }}
+            >
+              下一学科 →
+            </button>
+            <button type="button" className="btn-editorial-ghost" style={{ padding: "4px 12px", fontSize: 12 }} onClick={() => setLandingZoomOpen(false)}>
+              关闭 (Esc)
+            </button>
+          </div>
+        </div>
       )}
 
       <ImportModal
@@ -1218,6 +1311,7 @@ export function App() {
       <ModelSettingsModal
         open={modelSettingsOpen}
         initialConfig={aiConfig}
+        accentColor={activeAccent}
         onClose={() => setModelSettingsOpen(false)}
         onCreditsUpdated={setHostedCredits}
         onSaved={(cfg) => {
@@ -1233,6 +1327,7 @@ export function App() {
             open={paletteOpen}
             palettes={palettes}
             activePaletteId={deck.meta.palette_id}
+            recommendedPaletteId={deckDiscInfo?.default_palette_id}
             busy={busy}
             onClose={() => setPaletteOpen(false)}
             onApplyPalette={handleApplyPalette}
@@ -1240,6 +1335,7 @@ export function App() {
           <ExportPanel
             open={exportOpen}
             deck={deck}
+            accentColor={activeAccent}
             buildResult={buildResult}
             syncedUrl={syncedUrl}
             busy={busy}

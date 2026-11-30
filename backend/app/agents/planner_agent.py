@@ -63,29 +63,78 @@ def _split_clean_sentences(sec: ParsedSection) -> List[str]:
 
 
 def _derive_heading_from_sentence(sentence: str, fallback_idx: int) -> str:
-    """Extract a concise 4–12 char Chinese/English heading directly from the sentence."""
+    """Extract a concise heading directly from the sentence without chopping an English word in half."""
     stripped = _LEAD_FILLER_PAT.sub("", sentence.strip())
     chunks = _HEADING_BREAK_PAT.split(stripped, maxsplit=1)
     head = chunks[0].strip() if chunks else stripped
     if len(head) > 13:
-        head = head[:12].rstrip("的与和及 ")
+        cut = 13
+        while cut < min(len(head), 18) and head[cut - 1].isascii() and head[cut - 1].isalnum() and head[cut].isascii() and head[cut].isalnum():
+            cut += 1
+        head = head[:cut].rstrip("的与和及 ")
     if len(head) < 3:
         head = f"要点 {fallback_idx:02d}"
     return head
 
 
+def _clean_nav_tab_label(heading: str, idx: int) -> str:
+    """Produce a short top-nav label that fits comfortably without mid-word English truncation."""
+    raw = (heading or "").strip()
+    raw = re.sub(r"^(?:\d+[.、\s]+|[一二三四五六七八九十]+[、.\s]+|第[一二三四五六七八九十\d]+[章节部分]\s*)", "", raw).strip()
+    if not raw:
+        return f"章节 {idx + 1}"
+    if "·" in raw:
+        raw = raw.split("·", 1)[0].strip()
+    if "：" in raw:
+        raw = raw.split("：", 1)[0].strip()
+    # Clean connectors like "与" when shortened
+    tokens = [t for t in re.split(r"(?:\s+|与|及)", raw) if t]
+    if len(tokens) >= 2 and any(t.isascii() for t in tokens):
+        # Preserve intact English technical token (e.g. CONSORT, XPS, DFT, ROC, SEM, DID)
+        if tokens[0].isascii() and len(tokens[0]) <= 10:
+            second = tokens[1][:2] if not tokens[1].isascii() else ""
+            cand = f"{tokens[0]} {second}".strip() if second else tokens[0]
+            if len(cand) <= 10:
+                return cand
+        if len(tokens[0]) <= 4 and tokens[1].isascii() and len(tokens[1]) <= 8:
+            return f"{tokens[0]} {tokens[1]}"
+
+    budget = 0.0
+    out_chars: List[str] = []
+    i = 0
+    while i < len(raw):
+        ch = raw[i]
+        if ch.isascii() and ch.isalnum():
+            j = i
+            while j < len(raw) and raw[j].isascii() and (raw[j].isalnum() or raw[j] in "-/+"):
+                j += 1
+            word = raw[i:j]
+            w_cost = len(word) * 0.56
+            if out_chars and budget + w_cost > 7.2:
+                break
+            out_chars.append(word)
+            budget += w_cost
+            i = j
+        else:
+            c_cost = 0.45 if ch.isspace() else 1.0
+            if budget + c_cost > 6.5:
+                break
+            out_chars.append(ch)
+            budget += c_cost
+            i += 1
+    res = "".join(out_chars).strip(" 的与和及·：-")
+    return res or raw[:6]
+
+
 def _derive_highlight_from_sentence(sentence: str, metrics: List[Tuple[str, str]]) -> Optional[str]:
-    """Pick a high-signal numeric metric or concise clause directly present in the sentence."""
+    """Pick a high-signal numeric metric directly present in the sentence (never raw plain words)."""
     for val, _ in metrics:
         if val and val in sentence:
             return val[:12]
-    m_num = re.search(r"(-?\d+(?:\.\d+)?\s*(?:%|倍|nM|μM|h|mol%|ppm|kcal/mol|mg/kg|ns))", sentence)
+    m_num = re.search(r"(-?\d+(?:\.\d+)?\s*(?:%|个百分点|倍|nM|μM|uM|h|mol%|ppm|kcal/mol|mg/kg|ms|FPS|月|例))", sentence)
     if m_num:
         return m_num.group(1).strip()[:12]
-    m_eng = re.search(r"([A-Za-z][A-Za-z0-9\-/]{2,11})", sentence)
-    if m_eng:
-        return m_eng.group(1)
-    return sentence[:8] if len(sentence) >= 6 else None
+    return None
 
 
 def _truncate_clean(text: str, max_len: int) -> str:
@@ -117,15 +166,28 @@ def _build_deterministic_slide_fields(
     if takeaway and not takeaway.endswith(("。", "…", ".", "!", "？")):
         takeaway += "。"
 
-    # 2. KPIs strictly from extracted numbers in this section (never fabricate)
+    # 2. KPIs strictly from extracted numbers in this section (deduplicated, never fabricate)
     kpis: List[KpiItem] = []
+    seen_kpi: set[Tuple[str, str]] = set()
     kpi_tokens = ("s1", "s2", "alert")
-    for idx, (val, lbl) in enumerate(metrics[:3]):
-        kpis.append(KpiItem(value=val, label=lbl, color_token=kpi_tokens[idx % len(kpi_tokens)]))
+    for idx, (val, lbl) in enumerate(metrics):
+        sig = (val.strip(), lbl.strip())
+        if sig in seen_kpi:
+            continue
+        seen_kpi.add(sig)
+        kpis.append(KpiItem(value=val, label=lbl, color_token=kpi_tokens[len(kpis) % len(kpi_tokens)]))
+        if len(kpis) >= 3:
+            break
 
-    # 3. Insights strictly from real sentences of this section
+    # 3. Insights strictly from real sentences of this section (avoid verbatim clone of takeaway on single sentence)
     insights: List[InsightItem] = []
-    for i, sent in enumerate(sentences[:3]):
+    source_sents = list(sentences[:3])
+    if len(source_sents) == 1 and ("，" in source_sents[0] or "；" in source_sents[0]):
+        clauses = [c.strip(" ，；。") for c in re.split(r"[，；]+", source_sents[0]) if len(c.strip()) >= 6]
+        if len(clauses) >= 2:
+            source_sents = clauses[:3]
+
+    for i, sent in enumerate(source_sents):
         heading = _derive_heading_from_sentence(sent, i + 1)
         body = _truncate_clean(sent, 44)
         if not body.endswith(("。", "…", ".")):
@@ -144,8 +206,8 @@ def _build_deterministic_slide_fields(
             InsightItem(
                 index="01",
                 heading=clean_title[:12] or f"板块 {c_idx + 1:02d}",
-                body=takeaway or f"围绕{clean_title}开展系统分析与表征验证。",
-                highlight=clean_title[:8] if clean_title else None,
+                body=f"围绕{clean_title}开展系统实验设计与定量验证。",
+                highlight=metrics[0][0] if metrics else None,
             )
         )
 
@@ -544,7 +606,7 @@ class PlannerAgent:
         ]
         content_slides = [sl for sl in slides if sl.slide_type == SlideType.content]
         if content_slides:
-            nav_tabs = [f"{sl.section_name[:8]}|{_en_subs[idx % len(_en_subs)]}" for idx, sl in enumerate(content_slides[:5])]
+            nav_tabs = [f"{_clean_nav_tab_label(sl.section_name, idx)}|{_en_subs[idx % len(_en_subs)]}" for idx, sl in enumerate(content_slides[:5])]
             for c_pos, sl in enumerate(content_slides):
                 sl.nav_sections = nav_tabs
                 sl.active_nav_idx = min(c_pos, len(nav_tabs) - 1)

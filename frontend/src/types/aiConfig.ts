@@ -14,28 +14,21 @@ export interface AiPreset {
   name: string;
   badge: string;
   description: string;
+  category: "local" | "byok" | "hosted";
   provider: AiProviderMode;
   baseUrl: string;
   model: string;
+  recommendedModels?: string[];
   keyPlaceholder: string;
 }
 
 export const AI_PRESETS: AiPreset[] = [
   {
-    id: "hosted",
-    name: "官方 Pro",
-    badge: "兑换码",
-    description: "输入兑换码免配置直连",
-    provider: "hosted",
-    baseUrl: "",
-    model: "官方 Pro",
-    keyPlaceholder: "PRO-XXXX-XXXX",
-  },
-  {
     id: "local",
-    name: "本地引擎",
-    badge: "免费",
-    description: "离线解析 Word 与 2D/3D",
+    name: "免费本地引擎",
+    badge: "离线可用",
+    description: "零配置解析 Word/PDF、表格与 6 学科图谱",
+    category: "local",
     provider: "local",
     baseUrl: "",
     model: "",
@@ -44,42 +37,85 @@ export const AI_PRESETS: AiPreset[] = [
   {
     id: "deepseek",
     name: "DeepSeek",
-    badge: "自带 Key",
-    description: "deepseek-chat",
+    badge: "推理推荐",
+    description: "深度学术大纲提炼与架构规划",
+    category: "byok",
     provider: "openai",
     baseUrl: "https://api.deepseek.com/v1",
     model: "deepseek-chat",
+    recommendedModels: ["deepseek-chat", "deepseek-reasoner"],
     keyPlaceholder: "sk-...",
   },
   {
     id: "qwen",
     name: "通义千问",
     badge: "国内直连",
-    description: "qwen-plus",
+    description: "阿里云百炼兼容模式",
+    category: "byok",
     provider: "openai",
     baseUrl: "https://dashscope.aliyuncs.com/compatible-mode/v1",
     model: "qwen-plus",
+    recommendedModels: ["qwen-plus", "qwen-max", "qwen-turbo"],
+    keyPlaceholder: "sk-...",
+  },
+  {
+    id: "zhipu",
+    name: "智谱 GLM",
+    badge: "中文长文",
+    description: "智谱开放平台标准接口",
+    category: "byok",
+    provider: "openai",
+    baseUrl: "https://open.bigmodel.cn/api/paas/v4",
+    model: "glm-4-plus",
+    recommendedModels: ["glm-4-plus", "glm-4-flash"],
+    keyPlaceholder: "API Key",
+  },
+  {
+    id: "kimi",
+    name: "Kimi / Moonshot",
+    badge: "长文献",
+    description: "适合长篇 PDF / Word 全文精读",
+    category: "byok",
+    provider: "openai",
+    baseUrl: "https://api.moonshot.cn/v1",
+    model: "moonshot-v1-32k",
+    recommendedModels: ["moonshot-v1-32k", "moonshot-v1-8k"],
     keyPlaceholder: "sk-...",
   },
   {
     id: "gemini",
-    name: "Gemini",
+    name: "Google Gemini",
     badge: "多模态",
-    description: "gemini-2.5-flash",
+    description: "原生图文与论文结构理解",
+    category: "byok",
     provider: "gemini",
     baseUrl: "",
     model: "gemini-2.5-flash",
+    recommendedModels: ["gemini-2.5-flash", "gemini-2.5-pro"],
     keyPlaceholder: "AIza...",
   },
   {
     id: "openai",
-    name: "OpenAI 兼容",
-    badge: "自定义",
-    description: "任意 Base URL",
+    name: "OpenAI / 自定义",
+    badge: "兼容接口",
+    description: "OpenAI / 任意第三方中转站",
+    category: "byok",
     provider: "openai",
     baseUrl: "https://api.openai.com/v1",
     model: "gpt-4o-mini",
+    recommendedModels: ["gpt-4o-mini", "gpt-4o", "claude-sonnet-4-5"],
     keyPlaceholder: "sk-...",
+  },
+  {
+    id: "hosted",
+    name: "官方 Pro 托管",
+    badge: "兑换码",
+    description: "输入站长兑换码即开即用",
+    category: "hosted",
+    provider: "hosted",
+    baseUrl: "",
+    model: "官方 Pro",
+    keyPlaceholder: "PRO-XXXX-XXXX",
   },
 ];
 

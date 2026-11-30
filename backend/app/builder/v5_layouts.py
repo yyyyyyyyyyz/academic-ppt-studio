@@ -80,7 +80,7 @@ def get_v5_figure_box(layout_id: LayoutId) -> FigureBoxIn:
         LayoutId.timeline_chevron_flow: FigureBoxIn(left=0.54, top=2.56, width=6.54, height=3.42),
         LayoutId.quadrant_2x2_matrix: FigureBoxIn(left=8.48, top=1.86, width=4.31, height=2.92),
         LayoutId.hub_spoke_radial: FigureBoxIn(left=1.50, top=2.48, width=2.68, height=2.64),
-        LayoutId.dual_compare_cards: FigureBoxIn(left=7.27, top=2.82, width=5.50, height=2.16),
+        LayoutId.dual_compare_cards: FigureBoxIn(left=7.35, top=2.12, width=5.34, height=2.78),
         LayoutId.tri_column_showcase: FigureBoxIn(left=0.56, top=3.62, width=7.90, height=2.36),
     }
     return mapping.get(layout_id, FigureBoxIn(left=0.46, top=1.68, width=7.75, height=4.42))
@@ -529,7 +529,11 @@ def add_v5_bottom_banner(slide, spec: SlideSpec, deck: DeckSpec, pal: Scientific
         badge = banner.get("badge", "核心总结")
         add_rounded_box(slide, 0.48, y + 0.07, 1.44, h - 0.14, fill_hex=badge_c, border_hex=None, radius=0.18)
         add_box_text(slide, 0.48, y + 0.07, 1.44, h - 0.14, badge, size_pt=14.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, ea_font=ea_f, latin_font=lat_f)
-        add_box_text(slide, 2.08, y, 10.72, h, banner.get("text", spec.takeaway), size_pt=14.0, bold=True, color_hex=pal.ink, align=PP_ALIGN.LEFT, ea_font=ea_f, latin_font=lat_f)
+        b_text = (banner.get("text") or "").strip()
+        if not b_text or b_text == (spec.takeaway or "").strip():
+            alt = next((ins.body for ins in reversed(spec.insights) if ins.body and ins.body.strip() != (spec.takeaway or "").strip()), "")
+            b_text = alt or (f"核心结论：{spec.title}" if (spec.takeaway or "").strip() else spec.title)
+        add_box_text(slide, 2.08, y, 10.72, h, b_text, size_pt=14.0, bold=True, color_hex=pal.ink, align=PP_ALIGN.LEFT, ea_font=ea_f, latin_font=lat_f)
 
     # Subtle bottom rule + citation + page counter footer (11.0 pt)
     disc_f = get_discipline(getattr(deck.meta, "discipline", None))
@@ -1152,20 +1156,30 @@ def _build_quadrant_2x2_matrix(slide, spec: SlideSpec, deck: DeckSpec, pal: Scie
     if spec.figure_spec:
         figure_renderer(slide, spec.figure_spec, pal, override_box=get_v5_figure_box(LayoutId.quadrant_2x2_matrix), ea_font=ea_f, latin_font=lat_f)
 
-    kpis = spec.kpis[:2] or [
+    raw_kpis = list(spec.kpis[:2]) or [
         {"value": spec.insights[0].highlight or "关键聚焦", "label": spec.insights[0].heading[:10] if spec.insights else "核心指标", "color_token": "s1"},
         {"value": spec.insights[-1].highlight or "定量验证", "label": spec.insights[-1].heading[:10] if spec.insights else "研究优势", "color_token": "s2"},
     ]
+    kpis: list = []
+    seen_k: set[Tuple[str, str]] = set()
+    for kp in raw_kpis:
+        val = str(kp.value if hasattr(kp, "value") else kp["value"])
+        lbl = str(kp.label if hasattr(kp, "label") else kp["label"])
+        if (val, lbl) not in seen_k:
+            seen_k.add((val, lbl))
+            kpis.append(kp)
+
     for idx, kp in enumerate(kpis[:2]):
         val = kp.value if hasattr(kp, "value") else kp["value"]
         lbl = kp.label if hasattr(kp, "label") else kp["label"]
         ctok = kp.color_token if hasattr(kp, "color_token") else kp.get("color_token", "s1")
         k_col = roles["alert"] if ctok == "alert" else accents[idx % 4]
+        kw = 4.31 if len(kpis) == 1 else 2.08
         kx = 8.48 + idx * 2.23
-        add_rounded_box(slide, kx, 4.92, 2.08, 1.08, fill_hex=tints[idx % 4], border_hex="#D6E0EC", border_pt=0.75, radius=0.08)
-        add_rect(slide, kx + 0.04, 4.94, 2.00, 0.05, fill_hex=k_col)
-        add_box_text(slide, kx + 0.08, 5.02, 1.92, 0.44, str(val)[:14], size_pt=17.0, bold=True, color_hex=k_col, align=PP_ALIGN.CENTER, ea_font=ea_f, latin_font=lat_f)
-        add_box_text(slide, kx + 0.08, 5.48, 1.92, 0.44, str(lbl)[:14], size_pt=14.0, color_hex=pal.ink, align=PP_ALIGN.CENTER, ea_font=ea_f, latin_font=lat_f)
+        add_rounded_box(slide, kx, 4.92, kw, 1.08, fill_hex=tints[idx % 4], border_hex="#D6E0EC", border_pt=0.75, radius=0.08)
+        add_rect(slide, kx + 0.04, 4.94, kw - 0.08, 0.05, fill_hex=k_col)
+        add_box_text(slide, kx + 0.08, 5.02, kw - 0.16, 0.44, str(val)[:16], size_pt=17.0, bold=True, color_hex=k_col, align=PP_ALIGN.CENTER, ea_font=ea_f, latin_font=lat_f)
+        add_box_text(slide, kx + 0.08, 5.48, kw - 0.16, 0.44, str(lbl)[:16], size_pt=14.0, color_hex=pal.ink, align=PP_ALIGN.CENTER, ea_font=ea_f, latin_font=lat_f)
 
 
 def _build_hub_spoke_radial(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificPalette, figure_renderer: Callable) -> None:
@@ -1221,57 +1235,63 @@ def _build_dual_compare_cards(slide, spec: SlideSpec, deck: DeckSpec, pal: Scien
     ea_f, lat_f = _fonts(deck)
     roles = pal.slide_roles()
     c1, c2, c3, alert_c = roles["c1"], roles["c2"], roles["c3"], roles["alert"]
-    add_rounded_box(slide, 0.40, 1.46, 12.53, 0.56, fill_hex=roles["tints"][0], border_hex="#D6E0EC", border_pt=0.75, radius=0.08, shadow=True)
-    add_rect(slide, 0.48, 1.54, 0.08, 0.40, fill_hex=c1)
-    add_box_text(slide, 0.66, 1.48, 12.14, 0.52, spec.takeaway or spec.title, size_pt=14.0, bold=True, color_hex=pal.ink, ea_font=ea_f, latin_font=lat_f)
 
     # Left Column: Conventional / Bottlenecks (alert accent)
-    add_rounded_box(slide, 0.40, 2.18, 5.82, 3.94, fill_hex="#FFFFFF", border_hex=roles["alert_border"], border_pt=0.85, radius=0.06, shadow=True)
-    add_rounded_box(slide, 0.40, 2.18, 5.82, 0.42, fill_hex=alert_c, border_hex=None, radius=0.06)
-    add_box_text(slide, 0.52, 2.20, 5.58, 0.38, "现有方案与研究瓶颈", size_pt=14.5, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, ea_font=ea_f, latin_font=lat_f)
+    add_rounded_box(slide, 0.40, 1.50, 5.82, 4.62, fill_hex="#FFFFFF", border_hex=roles["alert_border"], border_pt=0.85, radius=0.06, shadow=True)
+    add_rounded_box(slide, 0.40, 1.50, 5.82, 0.42, fill_hex=alert_c, border_hex=None, radius=0.06)
+    add_box_text(slide, 0.52, 1.52, 5.58, 0.38, "现有方案与研究瓶颈", size_pt=14.5, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, ea_font=ea_f, latin_font=lat_f)
 
     l_cards = spec.left_cards or [{"heading": i.heading, "body": i.body} for i in spec.insights[:3]]
     for idx, lc in enumerate(l_cards[:3]):
-        sy = 2.72 + idx * 1.10
-        add_rounded_box(slide, 0.56, sy, 5.50, 0.98, fill_hex=roles["alert_tint"], border_hex="#E2E8F0", border_pt=0.75, radius=0.06)
+        sy = 2.04 + idx * 1.32
+        add_rounded_box(slide, 0.56, sy, 5.50, 1.20, fill_hex=roles["alert_tint"], border_hex="#E2E8F0", border_pt=0.75, radius=0.06)
         nc = slide.shapes.add_shape(MSO_SHAPE.OVAL, Inches(0.68), Inches(sy + 0.12), Inches(0.30), Inches(0.30))
         nc.fill.solid()
         nc.fill.fore_color.rgb = _rgb(alert_c)
         nc.line.fill.background()
         add_box_text(slide, 0.68, sy + 0.12, 0.30, 0.30, f"0{idx + 1}", size_pt=14.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, ea_font=ea_f, latin_font=lat_f)
         add_box_text(slide, 1.06, sy + 0.10, 4.86, 0.34, lc.get("heading", ""), size_pt=14.5, bold=True, color_hex=alert_c, ea_font=ea_f, latin_font=lat_f)
-        add_box_text(slide, 0.68, sy + 0.46, 5.24, 0.46, lc.get("body", ""), size_pt=14.0, color_hex=pal.ink, line_spacing=1.05, anchor=MSO_ANCHOR.TOP, ea_font=ea_f, latin_font=lat_f)
+        add_box_text(slide, 0.68, sy + 0.48, 5.24, 0.64, lc.get("body", ""), size_pt=14.0, color_hex=pal.ink, line_spacing=1.08, anchor=MSO_ANCHOR.TOP, ea_font=ea_f, latin_font=lat_f)
 
     # Center VS Badge + Connectors
-    add_line(slide, 6.22, 4.16, 6.35, 4.16, color_hex=alert_c, width_pt=2.0)
-    add_line(slide, 6.98, 4.16, 7.11, 4.16, color_hex=c1, width_pt=2.0)
-    vs_circle = slide.shapes.add_shape(MSO_SHAPE.OVAL, Inches(6.345), Inches(3.84), Inches(0.64), Inches(0.64))
+    add_line(slide, 6.22, 3.82, 6.35, 3.82, color_hex=alert_c, width_pt=2.0)
+    add_line(slide, 6.98, 3.82, 7.11, 3.82, color_hex=c1, width_pt=2.0)
+    vs_circle = slide.shapes.add_shape(MSO_SHAPE.OVAL, Inches(6.345), Inches(3.50), Inches(0.64), Inches(0.64))
     vs_circle.fill.solid()
     vs_circle.fill.fore_color.rgb = _rgb(c2)
     vs_circle.line.color.rgb = _rgb("#FFFFFF")
     vs_circle.line.width = Pt(2.0)
     apply_soft_card_shadow(vs_circle)
-    add_box_text(slide, 6.345, 3.84, 0.64, 0.64, "VS", size_pt=16.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, ea_font=ea_f, latin_font=lat_f)
+    add_box_text(slide, 6.345, 3.50, 0.64, 0.64, "VS", size_pt=16.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, ea_font=ea_f, latin_font=lat_f)
 
     # Right Column: Our Innovation + Figure + Quantitative Strips
-    add_rounded_box(slide, 7.11, 2.18, 5.82, 3.94, fill_hex="#FFFFFF", border_hex=roles["borders"][0], border_pt=0.95, radius=0.06, shadow=True)
-    add_rounded_box(slide, 7.11, 2.18, 5.82, 0.42, fill_hex=c1, border_hex=None, radius=0.06)
-    add_box_text(slide, 7.23, 2.20, 5.58, 0.38, "本研究突破与实证验证", size_pt=14.5, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, ea_font=ea_f, latin_font=lat_f)
-    add_rounded_box(slide, 7.27, 2.74, 5.50, 2.28, fill_hex="#FFFFFF", border_hex="#E2E8F0", border_pt=0.75, radius=0.05)
+    add_rounded_box(slide, 7.11, 1.50, 5.82, 4.62, fill_hex="#FFFFFF", border_hex=roles["borders"][0], border_pt=0.95, radius=0.06, shadow=True)
+    add_rounded_box(slide, 7.11, 1.50, 5.82, 0.42, fill_hex=c1, border_hex=None, radius=0.06)
+    add_box_text(slide, 7.23, 1.52, 5.58, 0.38, "本研究突破与实证验证", size_pt=14.5, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, ea_font=ea_f, latin_font=lat_f)
+    add_rounded_box(slide, 7.27, 2.04, 5.50, 2.94, fill_hex="#FFFFFF", border_hex="#E2E8F0", border_pt=0.75, radius=0.05)
 
     if spec.figure_spec:
         figure_renderer(slide, spec.figure_spec, pal, override_box=get_v5_figure_box(LayoutId.dual_compare_cards), ea_font=ea_f, latin_font=lat_f)
 
-    r_cards = spec.right_chain or [{"title": k.value, "body": k.label} for k in spec.kpis[:2]] or [
-        {"title": spec.insights[-1].highlight or "关键突破", "body": spec.insights[-1].heading if spec.insights else "选择性提升"}
+    raw_r_cards = spec.right_chain or [{"title": k.value, "body": k.label} for k in spec.kpis[:2]] or [
+        {"title": "方法突破", "body": spec.title[:16] or "关键性能显著跃升"}
     ]
+    r_cards: list = []
+    seen_rc: set[Tuple[str, str]] = set()
+    for rc in raw_r_cards:
+        sig = (str(rc.get("title", "")), str(rc.get("body", "")))
+        if sig not in seen_rc:
+            seen_rc.add(sig)
+            r_cards.append(rc)
+
     for idx, rc in enumerate(r_cards[:2]):
+        rw = 5.50 if len(r_cards) == 1 else 2.66
         rx = 7.27 + idx * 2.84
         rc_col = c2 if idx == 0 else c3
-        add_rounded_box(slide, rx, 5.12, 2.66, 0.88, fill_hex=roles["tints"][idx + 1], border_hex="#D6E0EC", border_pt=0.75, radius=0.06)
-        add_rect(slide, rx + 0.06, 5.20, 0.06, 0.72, fill_hex=rc_col)
-        add_box_text(slide, rx + 0.18, 5.16, 2.38, 0.38, str(rc.get("title", ""))[:14], size_pt=15.5, bold=True, color_hex=rc_col, ea_font=ea_f, latin_font=lat_f)
-        add_box_text(slide, rx + 0.18, 5.54, 2.38, 0.38, str(rc.get("body", ""))[:18], size_pt=14.0, color_hex=pal.ink, ea_font=ea_f, latin_font=lat_f)
+        add_rounded_box(slide, rx, 5.10, rw, 0.88, fill_hex=roles["tints"][idx + 1], border_hex="#D6E0EC", border_pt=0.75, radius=0.06)
+        add_rect(slide, rx + 0.06, 5.18, 0.06, 0.72, fill_hex=rc_col)
+        add_box_text(slide, rx + 0.18, 5.14, rw - 0.28, 0.38, str(rc.get("title", ""))[:18], size_pt=15.5, bold=True, color_hex=rc_col, ea_font=ea_f, latin_font=lat_f)
+        add_box_text(slide, rx + 0.18, 5.52, rw - 0.28, 0.38, str(rc.get("body", ""))[:24], size_pt=14.0, color_hex=pal.ink, ea_font=ea_f, latin_font=lat_f)
 
 
 def _build_tri_column_showcase(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificPalette, figure_renderer: Callable) -> None:

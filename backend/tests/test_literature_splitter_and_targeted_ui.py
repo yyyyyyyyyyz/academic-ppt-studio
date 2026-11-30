@@ -318,3 +318,39 @@ def test_discipline_targeted_parameter_overrides_in_refine(tmp_path: Path, monke
     assert ref_plot.status_code == 200
     rp_spec = ref_plot.json()["figure_spec"]
     assert rp_spec["assets"][0]["plot_data"]["gene_names"] == "IFNG, CCL5, LAG3, HAVCR2"
+
+
+def test_nav_tab_integrity_and_layout_dedup(tmp_path: Path) -> None:
+    from app.agents.planner_agent import PlannerAgent, _clean_nav_tab_label, _derive_heading_from_sentence
+    from app.builder.ppt_core import compile_deck_to_pptx
+    from app.disciplines import get_discipline
+    from app.figure_factory.factory import ScientificFigureFactory
+
+    assert "CONSORT" in _clean_nav_tab_label("2. CONSORT 队列设计与入组流程", 1)
+    assert "XPS" in _clean_nav_tab_label("3. 原位 XPS 与结构表征", 2)
+    assert "DFT" in _clean_nav_tab_label("4. DFT 自由能台阶与机理结论", 3)
+    assert "ROC" in _clean_nav_tab_label("4. ROC 判别与混淆矩阵验证", 3)
+
+    h = _derive_heading_from_sentence("传统 Transformer 全局注意力复杂度随序列呈平方增长", 1)
+    assert "Transformer" in h or not h.endswith("Transform")
+
+    planner = PlannerAgent()
+    factory = ScientificFigureFactory()
+    for did in ("clinical_med", "materials_energy", "cs_engineering"):
+        prof = get_discipline(did)
+        deck = planner.plan_deck(
+            source_text=prof.sample_outline,
+            deck_title=prof.sample_title,
+            target_slide_count=7,
+            palette_id=prof.default_palette_id,
+            discipline=did,
+            is_proposal=False,
+        )
+        for sl in deck.slides:
+            if sl.figure_spec:
+                factory.render_figure_spec(sl.figure_spec, output_dir=tmp_path / did / f"s{sl.slide_no}", palette_id=deck.meta.palette_id)
+        pptx_p = compile_deck_to_pptx(deck, tmp_path / f"{did}_dedup.pptx")
+        rep = audit_pptx(pptx_p, deck)
+        assert rep.passed, f"{did} audit violations: {rep.violations}"
+        assert rep.overlap_count == 0
+        assert rep.out_of_bounds_count == 0
