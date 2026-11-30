@@ -5,9 +5,12 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from ..disciplines import get_discipline, resolve_discipline
 from ..figure_factory.chem_grounding import extract_compounds_from_text, resolve_compound_smiles
+from ..figure_factory.origin_engine import PRESET_DISPATCH
+from ..figure_factory.vector_mech import MECH_MODE_CATALOG
 from ..providers.llm_image_provider import ModelProvider
-from ..schemas.deck_spec import LayoutId, ScenarioType, V5_LAYOUT_IDS
+from ..schemas.deck_spec import DisciplineId, LayoutId, ScenarioType, V5_LAYOUT_IDS
 from .doc_parser import ParsedDocument, clean_prose_without_smiles
 
 _SKILL_PATH = Path(__file__).resolve().parents[1] / "skills" / "word_to_outline_skill.md"
@@ -27,6 +30,8 @@ _ALLOWED_3D_STYLES = {
     "stick_clean",
     "spacefill_cpk",
 }
+_ALLOWED_ORIGIN_PRESETS = set(PRESET_DISPATCH.keys())
+_ALLOWED_MECH_MODES = {m["id"] for m in MECH_MODE_CATALOG}
 _VALID_LAYOUT_IDS = {lid.value for lid in V5_LAYOUT_IDS}
 
 
@@ -40,17 +45,19 @@ def load_word_outline_skill() -> str:
     except OSError:
         pass
     return (
-        "你是药物化学科研 PPT 大纲架构师。请忠实提炼原文逻辑与真实数据，"
-        "严格输出 JSON: {\"title\", \"summary\", \"slides\": [{\"section_name\", \"title\", "
+        "你是全学科科研 PPT 大纲架构师（覆盖药学化学、生命科学、临床医学、材料能源、计算机AI与经管社科）。"
+        "请忠实提炼原文逻辑与真实数据，严格输出 JSON: {\"title\", \"summary\", \"slides\": [{\"section_name\", \"title\", "
         "\"takeaway\", \"bullets\", \"kpis\", \"compound_name\", \"smiles\", "
-        "\"visual_mode\": \"2d\"|\"3d\", \"visual_style\", \"layout_id\"}]}。"
+        "\"visual_mode\": \"2d\"|\"3d\"|\"chart\"|\"diagram\", \"visual_style\", \"layout_id\"}]}。"
     )
 
 
 def _format_outline_markdown(title: str, slides: List[Dict[str, Any]]) -> str:
     lines: List[str] = [f"# {title.strip() or '学术研究汇报'}"]
+    mode_labels = {"3d": "3D", "2d": "2D", "chart": "图表", "diagram": "架构图"}
     for idx, sl in enumerate(slides, start=1):
-        mode_tag = "3D" if str(sl.get("visual_mode", "")).lower() == "3d" else "2D"
+        vm = str(sl.get("visual_mode", "")).strip().lower()
+        mode_tag = mode_labels.get(vm, "可视化")
         sl_title = str(sl.get("title") or sl.get("section_name") or f"第 {idx} 部分").strip()
         lines.append(f"## {idx}. {sl_title}（{mode_tag}）")
         takeaway = str(sl.get("takeaway") or "").strip()
@@ -78,10 +85,12 @@ class OutlineAgent:
         num_content: int,
         scenario: ScenarioType,
         is_proposal: bool,
+        discipline: DisciplineId = DisciplineId.chem_pharma,
     ) -> Optional[Dict[str, Any]]:
         if self.provider.active_text_backend() == "local":
             return None
 
+        disc_prof = get_discipline(discipline)
         skill_doc = load_word_outline_skill()
         table_summaries: List[str] = []
         for idx, sec in enumerate(doc.sections):
@@ -96,6 +105,8 @@ class OutlineAgent:
 
         sys_prompt = (
             f"{skill_doc}\n\n"
+            f"当前识别/选定学科：{disc_prof.name}（{disc_prof.id.value}）。\n"
+            f"推荐图表 preset：{', '.join(disc_prof.recommended_origin_presets)}；推荐流程图/机理 mode：{', '.join(disc_prof.recommended_mech_modes)}。\n"
             f"本次任务要求：生成 EXACTLY {num_content} 个内容页条目（slides 数组长度必须为 {num_content}）。"
         )
         if is_proposal:
@@ -119,22 +130,38 @@ class OutlineAgent:
         for idx, raw in enumerate(res["slides"][:num_content]):
             if not isinstance(raw, dict):
                 continue
-            v_mode = "3d" if str(raw.get("visual_mode") or "").strip().lower() == "3d" else "2d"
+            v_mode_raw = str(raw.get("visual_mode") or "").strip().lower()
+            if v_mode_raw in ("2d", "3d", "chart", "diagram"):
+                v_mode = v_mode_raw
+            else:
+                v_mode = "2d" if discipline == DisciplineId.chem_pharma else ("diagram" if is_proposal or idx % 2 == 0 else "chart")
+            if is_proposal and v_mode == "chart":
+                v_mode = "diagram"
+
             v_style = str(raw.get("visual_style") or "").strip()
             if v_mode == "3d" and v_style not in _ALLOWED_3D_STYLES:
                 v_style = "ball_stick"
-            if v_mode == "2d" and v_style not in _ALLOWED_2D_STYLES:
+            elif v_mode == "2d" and v_style not in _ALLOWED_2D_STYLES:
                 v_style = "acs1996"
+            elif v_mode == "chart" and v_style not in _ALLOWED_ORIGIN_PRESETS:
+                presets = disc_prof.recommended_origin_presets or ["nature_grouped_bar"]
+                v_style = presets[idx % len(presets)]
+            elif v_mode == "diagram" and v_style not in _ALLOWED_MECH_MODES:
+                modes = disc_prof.recommended_mech_modes or ["roadmap_4stage"]
+                v_style = modes[idx % len(modes)]
+
             lid = str(raw.get("layout_id") or "").strip()
             if lid not in _VALID_LAYOUT_IDS:
                 lid = LayoutId.lit_overview_dual_card.value
 
             comp_name = str(raw.get("compound_name") or "").strip()
             smi_raw = str(raw.get("smiles") or "").strip()
-            resolved_smi = (
-                resolve_compound_smiles(smi_raw or comp_name, allow_pubchem=True)
-                or (doc.detected_smiles[idx % len(doc.detected_smiles)] if doc.detected_smiles else "")
-            )
+            resolved_smi = ""
+            if v_mode in ("2d", "3d") or smi_raw or comp_name:
+                resolved_smi = (
+                    resolve_compound_smiles(smi_raw or comp_name, allow_pubchem=True)
+                    or (doc.detected_smiles[idx % len(doc.detected_smiles)] if doc.detected_smiles and v_mode in ("2d", "3d") else "")
+                )
             norm_slides.append(
                 {
                     "section_name": str(raw.get("section_name") or raw.get("title") or f"章节 {idx + 1}")[:18],
@@ -166,9 +193,11 @@ class OutlineAgent:
         doc: ParsedDocument,
         num_content: int,
         is_proposal: bool,
+        discipline: DisciplineId = DisciplineId.chem_pharma,
     ) -> Dict[str, Any]:
         from .planner_agent import _build_deterministic_slide_fields, _expand_sections_to_count
 
+        disc_prof = get_discipline(discipline)
         expanded = _expand_sections_to_count(doc.sections, num_content)
         styles_2d = ["acs1996", "shaded_scaffold", "nature_burgundy", "reactive_spot"]
         styles_3d = ["ball_stick", "pymol_neon_green", "metallic_studio", "stick_clean"]
@@ -190,15 +219,28 @@ class OutlineAgent:
             sec = expanded[idx] if idx < len(expanded) else doc.sections[idx % max(1, len(doc.sections))]
             takeaway, kpis, insights, table_data = _build_deterministic_slide_fields(sec, idx)
             txt_hint = f"{sec.heading} {takeaway}".lower()
-            is_3d = any(k in txt_hint for k in ("3d", "立体", "构象", "对接", "口袋", "球棍", "结合")) or (idx % 2 == 1)
-            v_mode = "3d" if is_3d else "2d"
-            v_style = styles_3d[idx % len(styles_3d)] if is_3d else styles_2d[idx % len(styles_2d)]
 
-            smi = (
-                sec.smiles[0]
-                if sec.smiles
-                else (doc.detected_smiles[idx % len(doc.detected_smiles)] if doc.detected_smiles else "")
-            )
+            if discipline == DisciplineId.chem_pharma or sec.smiles:
+                is_3d = any(k in txt_hint for k in ("3d", "立体", "构象", "对接", "口袋", "球棍", "结合")) or (idx % 2 == 1)
+                v_mode = "3d" if is_3d else "2d"
+                v_style = styles_3d[idx % len(styles_3d)] if is_3d else styles_2d[idx % len(styles_2d)]
+                smi = (
+                    sec.smiles[0]
+                    if sec.smiles
+                    else (doc.detected_smiles[idx % len(doc.detected_smiles)] if doc.detected_smiles else "")
+                )
+            else:
+                use_diagram = is_proposal or (idx % 2 == 0 and table_data is None)
+                if use_diagram:
+                    v_mode = "diagram"
+                    modes = disc_prof.recommended_mech_modes or ["roadmap_4stage"]
+                    v_style = modes[(idx // 2) % len(modes)]
+                else:
+                    v_mode = "chart"
+                    presets = disc_prof.recommended_origin_presets or ["nature_grouped_bar"]
+                    v_style = presets[(idx // 2) % len(presets)]
+                smi = ""
+
             clean_title = clean_prose_without_smiles(sec.heading)[:22] or f"研究板块 {idx + 1:02d}"
             lid = LayoutId.data_dashboard_table.value if table_data is not None else layouts[idx % len(layouts)]
 
@@ -219,7 +261,7 @@ class OutlineAgent:
 
         return {
             "title": doc.title[:36],
-            "summary": f"已解析 {len(doc.sections)} 个原始章节，生成 {len(slides)} 页结构化汇报大纲。",
+            "summary": f"[{disc_prof.short_name}] 已解析 {len(doc.sections)} 个原始章节，生成 {len(slides)} 页结构化汇报大纲。",
             "slides": slides,
         }
 
@@ -229,18 +271,32 @@ class OutlineAgent:
         target_slide_count: int = 8,
         scenario: ScenarioType = ScenarioType.defense,
         is_proposal: Optional[bool] = None,
+        discipline: str = "auto",
     ) -> Dict[str, Any]:
         proposal_flag = doc.is_proposal_hint if is_proposal is None else is_proposal
+        resolved_disc = resolve_discipline(discipline, text=doc.raw_text, title=doc.title, detected_smiles=doc.detected_smiles)
+        disc_prof = get_discipline(resolved_disc)
         n_total = max(3, min(40, int(target_slide_count)))
         num_content = max(1, n_total - (2 if n_total <= 3 else 3))
 
-        llm_res = self._build_llm_outline(doc, num_content=num_content, scenario=scenario, is_proposal=proposal_flag)
+        llm_res = self._build_llm_outline(
+            doc,
+            num_content=num_content,
+            scenario=scenario,
+            is_proposal=proposal_flag,
+            discipline=resolved_disc,
+        )
         if llm_res is not None:
             engine_used = self.provider.active_text_backend()
             core = llm_res
         else:
             engine_used = "local"
-            core = self._build_local_outline(doc, num_content=num_content, is_proposal=proposal_flag)
+            core = self._build_local_outline(
+                doc,
+                num_content=num_content,
+                is_proposal=proposal_flag,
+                discipline=resolved_disc,
+            )
 
         slides = core["slides"]
         title = core["title"]
@@ -251,8 +307,10 @@ class OutlineAgent:
         return {
             "title": title,
             "summary": core["summary"],
+            "discipline": resolved_disc.value,
+            "discipline_name": disc_prof.name,
             "engine_used": engine_used,
-            "skill_name": "word-to-ppt-outline/v2",
+            "skill_name": "word-to-ppt-outline/v3",
             "slide_count": n_total,
             "content_slide_count": len(slides),
             "detected_compounds": [{"name": lbl, "smiles": smi} for lbl, smi in compounds[:12]],

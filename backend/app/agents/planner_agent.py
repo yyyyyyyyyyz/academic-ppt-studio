@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from typing import Any, Dict, List, Optional, Tuple
 
+from ..disciplines import get_discipline, resolve_discipline
 from ..figure_factory.chem_grounding import extract_compounds_from_text, resolve_compound_smiles
 from ..providers.llm_image_provider import ModelProvider
 from ..schemas.deck_spec import (
@@ -12,6 +13,7 @@ from ..schemas.deck_spec import (
     DeckMeta,
     DeckSpec,
     DesignStyle,
+    DisciplineId,
     InsightItem,
     KpiItem,
     LayoutId,
@@ -256,10 +258,12 @@ class PlannerAgent:
         num_content: int,
         scenario: ScenarioType,
         is_proposal: bool,
+        discipline: DisciplineId = DisciplineId.chem_pharma,
     ) -> Optional[List[Dict[str, Any]]]:
         if self.provider.active_text_backend() == "local":
             return None
 
+        disc_prof = get_discipline(discipline)
         table_summaries: List[str] = []
         for idx, sec in enumerate(doc.sections):
             for tbl in sec.tables[:2]:
@@ -273,17 +277,20 @@ class PlannerAgent:
 
         skill_guidance = load_word_outline_skill()
         layout_enum_str = "|".join(f'"{lid.value}"' for lid in sorted(V5_LAYOUT_IDS, key=lambda x: x.value))
+        presets_str = "|".join(disc_prof.recommended_origin_presets or ["nature_grouped_bar"])
+        mechs_str = "|".join(disc_prof.recommended_mech_modes or ["roadmap_4stage"])
         sys_p = (
             f"{skill_guidance}\n\n"
+            f"Active Discipline: {disc_prof.name} ({disc_prof.id.value}) — {disc_prof.description}.\n"
             "Now map the manuscript into strict SlideSpec JSON with layout choice AND visual drawing instructions per slide:\n"
             '{"slides": [{"section_name": str, "eyebrow": str, '
             f'"layout_id": {layout_enum_str}, '
             '"title": str (<=22 chars), "takeaway": str (<=40 chars, 1 sentence), '
             '"kpis": [{"value": str, "label": str, "color_token": "s1"|"s2"|"s3"|"alert"}], '
             '"insights": [{"index": "01", "heading": str, "body": str (<=30 chars), "highlight": str (2-10 chars)}], '
-            '"visual_plan": {"mode": "chemdraw_2d"|"pymol_3d"|"origin_real_data"|"mechanism_3d_pathway"|"blender_3d_ai"|"vector_mech", '
+            '"visual_plan": {"mode": "origin_real_data"|"vector_mech"|"chemdraw_2d"|"pymol_3d"|"mechanism_3d_pathway"|"blender_3d_ai", '
+            f'"origin_preset": "{presets_str}", "mech_mode": "{mechs_str}", '
             '"compound_name": str, "smiles": str, "chem_style": "nature_burgundy"|"shaded_scaffold"|"jacs_terracotta"|"reactive_spot"|"minimal_mono"|"acs1996", '
-            '"origin_preset": "nature_grouped_bar"|"nature_step_drop_zoom"|"nature_horizontal_ranked"|"kinetics_spline"|"dft_energy_profile", '
             '"chart_data": {"categories": [str], "series": [{"name": str, "values": [float]}], "ylabel": str, "p_value": str}, '
             '"pathway_spec": {"title_top": str, "blocked_label": str, "sub_box_label": str, "nodes": [{"smiles": str, "label": str}], "step_labels": [str]}, '
             '"scene_description": str}, '
@@ -328,10 +335,17 @@ class PlannerAgent:
         date_str: str = "",
         parsed_doc: Optional[ParsedDocument] = None,
         include_dividers: Optional[bool] = None,
+        discipline: str = "auto",
     ) -> DeckSpec:
-        doc = parsed_doc or parse_scientific_text(source_text, default_title=deck_title or "绿色催化与分子精准合成研究汇报")
+        doc = parsed_doc or parse_scientific_text(source_text, default_title=deck_title or "学术研究与定量分析工作汇报")
         final_title = deck_title.strip() if deck_title and deck_title.strip() else doc.title
         proposal_flag = doc.is_proposal_hint if is_proposal is None else is_proposal
+        resolved_disc = resolve_discipline(discipline, text=doc.raw_text, title=final_title, detected_smiles=doc.detected_smiles)
+        disc_prof = get_discipline(resolved_disc)
+        canon_topics = disc_prof.panel_labels.get("canonical_topics") or _CANONICAL_TOPICS
+        final_affiliation = affiliation.strip() if affiliation else ""
+        if not final_affiliation or final_affiliation == "School of Pharmaceutical Sciences":
+            final_affiliation = disc_prof.default_affiliation
 
         include_toc = (design_style != DesignStyle.zero_fill_frameless) or (target_slide_count >= 11)
         seq = self._compute_structure_plan(
@@ -341,7 +355,7 @@ class PlannerAgent:
         )
         num_content = sum(1 for item in seq if item == "content")
 
-        llm_slides = self._try_llm_content_outline(doc, num_content, scenario, proposal_flag)
+        llm_slides = self._try_llm_content_outline(doc, num_content, scenario, proposal_flag, discipline=resolved_disc)
         planned_sections = _expand_sections_to_count(doc.sections, num_content) if not llm_slides else doc.sections
 
         slides: List[SlideSpec] = []
@@ -352,7 +366,7 @@ class PlannerAgent:
             if idx < len(doc.sections):
                 toc_titles.append(doc.sections[idx].heading)
             else:
-                toc_titles.append(_CANONICAL_TOPICS[idx][0])
+                toc_titles.append(canon_topics[idx % len(canon_topics)][0])
 
         part_names = [sec.heading[:16] for sec in doc.sections[:4]] or ["研究背景与立题依据", "研究方案与技术路线", "机理与核心进展", "总结与未来规划"]
 
@@ -393,15 +407,15 @@ class PlannerAgent:
                 p_title = part_names[p_idx % len(part_names)]
                 p_subs = [
                     "Background, Literature Gap, and Research Significance",
-                    "Experimental Strategy, Synthetic Route, and Workflow",
-                    "Catalytic Mechanism, Characterization, and Quantitative Results",
+                    "Research Design, Methodology, and Experimental Workflow",
+                    "Mechanism, Characterization, and Quantitative Results",
                     "Conclusions, Innovation Highlights, and Future Outlook",
                 ]
                 p_chips = [
                     ["选题背景", "科学痛点", "立题依据"],
-                    ["总体设计", "合成路线", "表征方案"],
-                    ["催化机理", "定量互证", "结构解析"],
-                    ["核心结论", "创新亮点", "转化前景"],
+                    ["总体设计", "研究方法", "技术方案"],
+                    ["核心机制", "定量互证", "实证结果"],
+                    ["核心结论", "创新亮点", "未来展望"],
                 ]
                 slides.append(
                     SlideSpec(
@@ -473,13 +487,13 @@ class PlannerAgent:
                         sec_table = TableData(headers=[h[:18] for h in tbl.headers[:5]], rows=[[c[:22] for c in r[:5]] for r in tbl.rows[:6]])
                 elif sec is not None:
                     sec_name = sec.heading
-                    canon_eye = _CANONICAL_TOPICS[c_idx % len(_CANONICAL_TOPICS)][1]
+                    canon_eye = canon_topics[c_idx % len(canon_topics)][1]
                     eyebrow = f"SECTION {c_idx + 1:02d} · {canon_eye}"
                     title = sec_name[:26]
                     takeaway, kpis, insights, sec_table = _build_deterministic_slide_fields(sec, c_idx)
                     notes = clean_prose_without_smiles(sec.content) or f"详细讲解{title}。"
                 else:
-                    canon_title, canon_eye, canon_take = _CANONICAL_TOPICS[c_idx % len(_CANONICAL_TOPICS)]
+                    canon_title, canon_eye, canon_take = canon_topics[c_idx % len(canon_topics)]
                     sec_name = canon_title
                     eyebrow = f"SECTION {c_idx + 1:02d} · {canon_eye}"
                     title = canon_title
@@ -516,11 +530,12 @@ class PlannerAgent:
                         section_images=sec_images,
                         visual_plan=visual_plan,
                         table_chart_data=table_chart_data,
+                        discipline=resolved_disc,
                     )
                 )
 
         # Populate consistent bilingual nav_sections and TOC items across v5.0 slides
-        _en_subs = [
+        _en_subs = disc_prof.panel_labels.get("en_subs") or [
             "Background & Rationale",
             "Research Design & Flow",
             "Mechanism & Conformation",
@@ -550,12 +565,13 @@ class PlannerAgent:
                 deck_title=final_title,
                 deck_subtitle=f"{scenario.value.replace('_', ' ').title()} · 顶刊美编级原子可编辑学术汇报",
                 author=author,
-                affiliation=affiliation,
+                affiliation=final_affiliation,
                 advisor=advisor,
                 date_str=date_str,
                 scenario=scenario,
                 target_slide_count=len(slides),
                 palette_id=palette_id,
+                discipline=resolved_disc,
                 is_proposal=proposal_flag,
                 design_style=design_style,
                 cover_template=resolved_cover,

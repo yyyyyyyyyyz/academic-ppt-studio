@@ -3,16 +3,22 @@ import type {
   ArchetypeId,
   ArchetypeInfo,
   AssetUrlBundle,
+  DisciplineId,
   FigureSpec,
+  MechModeInfo,
+  OriginPresetInfo,
   SlideSpec,
 } from "../types/deckSpec";
 
 interface FigureWorkbenchProps {
   deckId: string;
   paletteId: string;
+  discipline?: DisciplineId;
   accentColor?: string;
   slide: SlideSpec;
   archetypes: ArchetypeInfo[];
+  originPresets: OriginPresetInfo[];
+  mechModes: MechModeInfo[];
   assetUrls: Record<string, AssetUrlBundle>;
   busy: boolean;
   onRegenerate: () => Promise<void>;
@@ -67,8 +73,11 @@ const VIEW_PRESETS_3D: Array<{ label: string; deg: number[] }> = [
 ];
 
 export const FigureWorkbench: React.FC<FigureWorkbenchProps> = ({
+  discipline = "chem_pharma",
   accentColor = "var(--nature-crimson)",
   slide,
+  originPresets,
+  mechModes,
   assetUrls,
   busy,
   onRegenerate,
@@ -116,9 +125,31 @@ export const FigureWorkbench: React.FC<FigureWorkbenchProps> = ({
   const activeUrl = bundle?.png_url;
   const is2D = primaryAsset?.engine === "chemdraw_rdkit";
   const is3D = primaryAsset?.engine === "cylview_3d";
+  const isChart = primaryAsset?.engine === "origin_plot";
+  const isMech = primaryAsset?.engine === "vector_mech";
   const curRot = primaryAsset?.rotation_deg || [0, 0, 0];
   const cur2DStyle = primaryAsset?.chem_style || "acs1996";
   const cur3DStyle = primaryAsset?.style_3d || "ball_stick";
+  const curPreset = primaryAsset?.preset || originPresets.find((p) => p.discipline === discipline)?.id || "nature_grouped_bar";
+  const curMechMode = primaryAsset?.mech_mode || mechModes.find((m) => m.discipline === discipline)?.id || "roadmap_4stage";
+
+  const sortedOrigin = [...originPresets].sort((a, b) => Number(b.discipline === discipline) - Number(a.discipline === discipline));
+  const sortedMech = [...mechModes].sort((a, b) => Number(b.discipline === discipline) - Number(a.discipline === discipline));
+
+  const modeTabs: Array<{ id: ArchetypeId; label: string; active: boolean; extra?: Record<string, string> }> =
+    discipline === "chem_pharma"
+      ? [
+          { id: "A05_chemdraw_halo", label: "2D 结构", active: is2D },
+          { id: "A04_cylview_3d", label: "3D 构象", active: is3D },
+          { id: "A06_origin_suite", label: "定量图表", active: isChart, extra: { origin_preset: curPreset } },
+          { id: "A10_vector_cycle", label: "机理/架构", active: isMech, extra: { mech_mode_override: curMechMode } },
+        ]
+      : [
+          { id: "A06_origin_suite", label: "定量图表", active: isChart, extra: { origin_preset: curPreset } },
+          { id: "A10_vector_cycle", label: "架构/机制", active: isMech, extra: { mech_mode_override: curMechMode } },
+          { id: "A05_chemdraw_halo", label: "2D 分子", active: is2D },
+          { id: "A04_cylview_3d", label: "3D 分子", active: is3D },
+        ];
 
   return (
     <aside
@@ -154,7 +185,7 @@ export const FigureWorkbench: React.FC<FigureWorkbenchProps> = ({
             }}
           />
           <span className="font-serif" style={{ fontWeight: 700, fontSize: 15.5, color: "var(--ink-primary)" }}>
-            分子结构工作台
+            科研配图工作台
           </span>
         </div>
         <button
@@ -189,7 +220,7 @@ export const FigureWorkbench: React.FC<FigureWorkbenchProps> = ({
               <img
                 key={activeUrl}
                 src={activeUrl}
-                alt="Structure preview"
+                alt="Figure preview"
                 style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }}
               />
             ) : (
@@ -197,8 +228,13 @@ export const FigureWorkbench: React.FC<FigureWorkbenchProps> = ({
             )}
           </div>
 
-          {(bundle?.cdxml_url || bundle?.svg_url || bundle?.sdf_url) && (
+          {(bundle?.cdxml_url || bundle?.svg_url || bundle?.sdf_url || bundle?.csv_url) && (
             <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
+              {bundle.csv_url && (
+                <a className="btn-editorial-ghost font-mono" style={{ padding: "3px 8px", fontSize: 11, textDecoration: "none" }} href={bundle.csv_url} download>
+                  .csv
+                </a>
+              )}
               {bundle.cdxml_url && (
                 <a className="btn-editorial-ghost font-mono" style={{ padding: "3px 8px", fontSize: 11, textDecoration: "none" }} href={bundle.cdxml_url} download>
                   .cdxml
@@ -218,7 +254,7 @@ export const FigureWorkbench: React.FC<FigureWorkbenchProps> = ({
           )}
         </div>
 
-        {/* 2D / 3D Switch */}
+        {/* 4-Modality Figure Engine Switcher */}
         <div
           style={{
             display: "grid",
@@ -230,80 +266,139 @@ export const FigureWorkbench: React.FC<FigureWorkbenchProps> = ({
             gap: 3,
           }}
         >
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() =>
-              onRefineOrSwitch({
-                archetype_override: "A05_chemdraw_halo",
-                smiles_override: smilesInput || primaryAsset?.smiles || undefined,
-              })
-            }
-            style={{
-              padding: "7px 8px",
-              fontSize: 12.5,
-              fontWeight: 700,
-              borderRadius: 2,
-              cursor: "pointer",
-              border: "none",
-              background: is2D ? accentColor : "transparent",
-              color: is2D ? "#FFFFFF" : "var(--ink-secondary)",
-            }}
-          >
-            2D ChemDraw
-          </button>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() =>
-              onRefineOrSwitch({
-                archetype_override: "A04_cylview_3d",
-                smiles_override: smilesInput || primaryAsset?.smiles || undefined,
-              })
-            }
-            style={{
-              padding: "7px 8px",
-              fontSize: 12.5,
-              fontWeight: 700,
-              borderRadius: 2,
-              cursor: "pointer",
-              border: "none",
-              background: is3D ? accentColor : "transparent",
-              color: is3D ? "#FFFFFF" : "var(--ink-secondary)",
-            }}
-          >
-            3D 建模构象
-          </button>
-        </div>
-
-        {/* Molecule Input */}
-        <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
-          <span style={{ fontSize: 12, color: "var(--ink-secondary)", fontWeight: 600 }}>药名或 SMILES</span>
-          <div style={{ display: "flex", gap: 6 }}>
-            <input
-              className="editorial-input font-mono"
-              placeholder={primaryAsset?.smiles || "Osimertinib / 青蒿素"}
-              value={smilesInput}
-              onChange={(e) => setSmilesInput(e.target.value)}
-              style={{ flex: 1, fontSize: 11.5 }}
-            />
+          {modeTabs.map((tab) => (
             <button
+              key={tab.id}
               type="button"
-              className="btn-editorial-navy"
               disabled={busy}
               onClick={() =>
                 onRefineOrSwitch({
-                  asset_id: primaryAsset?.asset_id,
-                  smiles_override: smilesInput || primaryAsset?.smiles || undefined,
-                  fixed_bond_length_px: is2D ? bondLen : undefined,
+                  archetype_override: tab.id,
+                  smiles_override:
+                    tab.id === "A05_chemdraw_halo" || tab.id === "A04_cylview_3d"
+                      ? smilesInput || primaryAsset?.smiles || undefined
+                      : undefined,
+                  ...tab.extra,
                 })
               }
-              style={{ padding: "6px 12px", fontSize: 12, flexShrink: 0 }}
+              style={{
+                padding: "6px 8px",
+                fontSize: 12,
+                fontWeight: 700,
+                borderRadius: 2,
+                cursor: "pointer",
+                border: "none",
+                background: tab.active ? accentColor : "transparent",
+                color: tab.active ? "#FFFFFF" : "var(--ink-secondary)",
+              }}
             >
-              生成
+              {tab.label}
             </button>
-          </div>
+          ))}
         </div>
+
+        {/* Origin Quantitative Chart Selector */}
+        {primaryAsset && isChart && (
+          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            <div style={{ fontSize: 12, color: "var(--ink-secondary)", fontWeight: 600 }}>期刊定量图表模板</div>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6, maxHeight: 260, overflowY: "auto" }}>
+              {sortedOrigin.map((op) => {
+                const selected = curPreset === op.id;
+                const matched = op.discipline === discipline;
+                return (
+                  <button
+                    key={op.id}
+                    type="button"
+                    disabled={busy}
+                    onClick={() => onRefineOrSwitch({ asset_id: primaryAsset.asset_id, origin_preset: op.id })}
+                    style={{
+                      textAlign: "left",
+                      padding: "7px 9px",
+                      borderRadius: 2,
+                      cursor: "pointer",
+                      border: selected ? `1.5px solid ${accentColor}` : "1px solid #DCD8CF",
+                      background: selected ? "var(--paper-bg)" : "#FFFFFF",
+                    }}
+                  >
+                    <div style={{ fontSize: 10, color: matched ? accentColor : "var(--ink-muted)", fontWeight: matched ? 700 : 400 }}>
+                      {op.group}{matched ? " · 推荐" : ""}
+                    </div>
+                    <div style={{ fontSize: 12, fontWeight: 700, color: selected ? accentColor : "var(--ink-primary)", marginTop: 2 }}>
+                      {op.label}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* Vector Mechanism / Architecture Selector */}
+        {primaryAsset && isMech && (
+          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            <div style={{ fontSize: 12, color: "var(--ink-secondary)", fontWeight: 600 }}>矢量流程图 / 机理模板</div>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6, maxHeight: 260, overflowY: "auto" }}>
+              {sortedMech.map((mm) => {
+                const selected = curMechMode === mm.id;
+                const matched = mm.discipline === discipline;
+                return (
+                  <button
+                    key={mm.id}
+                    type="button"
+                    disabled={busy}
+                    onClick={() => onRefineOrSwitch({ asset_id: primaryAsset.asset_id, mech_mode_override: mm.id })}
+                    style={{
+                      textAlign: "left",
+                      padding: "7px 9px",
+                      borderRadius: 2,
+                      cursor: "pointer",
+                      border: selected ? `1.5px solid ${accentColor}` : "1px solid #DCD8CF",
+                      background: selected ? "var(--paper-bg)" : "#FFFFFF",
+                    }}
+                  >
+                    <div style={{ fontSize: 10, color: matched ? accentColor : "var(--ink-muted)", fontWeight: matched ? 700 : 400 }}>
+                      {mm.group}{matched ? " · 推荐" : ""}
+                    </div>
+                    <div style={{ fontSize: 12, fontWeight: 700, color: selected ? accentColor : "var(--ink-primary)", marginTop: 2 }}>
+                      {mm.label}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* Molecule Input (only shown in 2D / 3D molecule modes) */}
+        {(is2D || is3D) && (
+          <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
+            <span style={{ fontSize: 12, color: "var(--ink-secondary)", fontWeight: 600 }}>药名或 SMILES</span>
+            <div style={{ display: "flex", gap: 6 }}>
+              <input
+                className="editorial-input font-mono"
+                placeholder={primaryAsset?.smiles || "Osimertinib / 青蒿素"}
+                value={smilesInput}
+                onChange={(e) => setSmilesInput(e.target.value)}
+                style={{ flex: 1, fontSize: 11.5 }}
+              />
+              <button
+                type="button"
+                className="btn-editorial-navy"
+                disabled={busy}
+                onClick={() =>
+                  onRefineOrSwitch({
+                    asset_id: primaryAsset?.asset_id,
+                    smiles_override: smilesInput || primaryAsset?.smiles || undefined,
+                    fixed_bond_length_px: is2D ? bondLen : undefined,
+                  })
+                }
+                style={{ padding: "6px 12px", fontSize: 12, flexShrink: 0 }}
+              >
+                生成
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* 2D Visual Swatch Grid */}
         {primaryAsset && is2D && (

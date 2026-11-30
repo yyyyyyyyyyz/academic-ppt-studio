@@ -19,6 +19,7 @@ from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
 from pptx.oxml.ns import qn
 from pptx.util import Inches, Pt
 
+from ..disciplines import get_discipline
 from ..figure_factory.palettes import ScientificPalette, blend_with_white, hex_to_rgb
 from ..schemas.deck_spec import DeckSpec, FigureBoxIn, InsightItem, LayoutId, SlideSpec
 from .xml_utils import (
@@ -49,11 +50,12 @@ def _fonts(deck: DeckSpec) -> Tuple[str, str]:
     return fonts.get("ea", "微软雅黑"), fonts.get("latin", "Arial")
 
 
-def _split_bilingual(raw: str, idx: int) -> Tuple[str, str]:
+def _split_bilingual(raw: str, idx: int, en_subs: Optional[Sequence[str]] = None) -> Tuple[str, str]:
     if "|" in raw:
         cn, en = raw.split("|", 1)
         return cn.strip(), en.strip()
-    return raw.strip(), _DEFAULT_EN_SUBS[idx % len(_DEFAULT_EN_SUBS)]
+    subs = list(en_subs) if en_subs else _DEFAULT_EN_SUBS
+    return raw.strip(), subs[idx % len(subs)]
 
 
 def _clean_section_heading(spec: SlideSpec) -> str:
@@ -399,6 +401,8 @@ def add_v5_header(
 ) -> float:
     """Render reference-grade deep-navy cutout header bar + Row 2 vector chevrons & elevated white takeaway card."""
     ea_f, lat_f = _fonts(deck)
+    disc = get_discipline(getattr(deck.meta, "discipline", None))
+    disc_mono = disc.monogram
     variant = spec.header_variant or "nav_tabs"
 
     if variant == "editorial":
@@ -429,9 +433,9 @@ def add_v5_header(
     hex_in.line.color.rgb = _rgb("#FFFFFF")
     hex_in.line.width = Pt(0.9)
     hex_in.name = "L2_nav_crest_inner"
-    add_box_text(slide, 0.24, 0.10, 0.50, 0.50, "Rx", size_pt=10.5, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, name="L3_nav_crest", ea_font=ea_f, latin_font=lat_f)
+    add_box_text(slide, 0.24, 0.10, 0.50, 0.50, disc_mono, size_pt=9.2 if len(disc_mono) >= 3 else 10.5, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, name="L3_nav_crest", ea_font=ea_f, latin_font=lat_f)
 
-    tabs_raw = (spec.nav_sections or [s.section_name for s in deck.slides if s.section_name] or ["01 背景演进", "02 构象机理", "03 药代转化"])[:6]
+    tabs_raw = (spec.nav_sections or [s.section_name for s in deck.slides if s.section_name] or ["01 研究背景", "02 核心机制", "03 定量成果"])[:6]
     nav_start_x = 0.96
     nav_total_w = 12.08
     tab_w = nav_total_w / max(len(tabs_raw), 1)
@@ -439,7 +443,7 @@ def add_v5_header(
 
     for t_i, raw_tab in enumerate(tabs_raw):
         tx = nav_start_x + t_i * tab_w
-        cn_lbl, en_lbl = _split_bilingual(raw_tab, t_i)
+        cn_lbl, en_lbl = _split_bilingual(raw_tab, t_i, en_subs=disc.panel_labels.get("en_subs"))
         if t_i == active_idx:
             trap = slide.shapes.add_shape(
                 MSO_SHAPE.TRAPEZOID,
@@ -528,8 +532,12 @@ def add_v5_bottom_banner(slide, spec: SlideSpec, deck: DeckSpec, pal: Scientific
         add_box_text(slide, 2.08, y, 10.72, h, banner.get("text", spec.takeaway), size_pt=14.0, bold=True, color_hex=pal.ink, align=PP_ALIGN.LEFT, ea_font=ea_f, latin_font=lat_f)
 
     # Subtle bottom rule + citation + page counter footer (11.0 pt)
+    disc_f = get_discipline(getattr(deck.meta, "discipline", None))
+    aff_foot = deck.meta.affiliation
+    if not aff_foot or aff_foot in ("School of Pharmaceutical Sciences", "药学院计算与合成实验室"):
+        aff_foot = disc_f.default_affiliation
     add_box_text(slide, 0.40, 6.90, 9.20, 0.32, spec.footer_left, size_pt=11.0, bold=False, color_hex="#64748B", name="L3_footer_left", ea_font=ea_f, latin_font=lat_f)
-    add_box_text(slide, 9.80, 6.90, 3.13, 0.32, f"{deck.meta.affiliation} · {spec.slide_no:02d}/{total:02d}", size_pt=11.0, bold=False, color_hex="#64748B", align=PP_ALIGN.RIGHT, name="L3_footer_right", ea_font=ea_f, latin_font=lat_f)
+    add_box_text(slide, 9.80, 6.90, 3.13, 0.32, f"{aff_foot} · {spec.slide_no:02d}/{total:02d}", size_pt=11.0, bold=False, color_hex="#64748B", align=PP_ALIGN.RIGHT, name="L3_footer_right", ea_font=ea_f, latin_font=lat_f)
 
 
 # ---------------------------------------------------------------------------
@@ -538,11 +546,13 @@ def add_v5_bottom_banner(slide, spec: SlideSpec, deck: DeckSpec, pal: Scientific
 
 def _build_lit_overview_dual_card(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificPalette, figure_renderer: Callable) -> None:
     ea_f, lat_f = _fonts(deck)
+    disc = get_discipline(getattr(deck.meta, "discipline", None))
+    pl = disc.panel_labels
     roles = pal.slide_roles()
     accents, tints = roles["accents"], roles["tints"]
     add_rounded_box(slide, 0.40, 1.48, 8.44, 4.64, fill_hex="#FFFFFF", border_hex=pal.s3, border_pt=1.0, dashed=True, radius=0.05, name="L2_left_dashed_box")
 
-    panel_title = (spec.figure_bottom_note or "药物化学结构演进与构效关系").split("|")[0]
+    panel_title = (spec.figure_bottom_note or pl["lit_overview"]).split("|")[0]
     add_chamfered_header_tab(slide, 1.72, 1.35, 5.80, 0.30, panel_title, fill_hex=roles["c1"], ea_font=ea_f, latin_font=lat_f, name="L2_fig_pill")
 
     assets_n = len(spec.figure_spec.assets) if spec.figure_spec else 0
@@ -602,12 +612,13 @@ def _build_lit_overview_dual_card(slide, spec: SlideSpec, deck: DeckSpec, pal: S
 def _build_mechanism_3col_flow(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificPalette, figure_renderer: Callable) -> None:
     """3 clean elevated pure-white columns connected by multi-color semantic accents & leader callouts."""
     ea_f, lat_f = _fonts(deck)
+    disc = get_discipline(getattr(deck.meta, "discipline", None))
     roles = pal.slide_roles()
     accents, tints = roles["accents"], roles["tints"]
 
     # Left Column
     add_rounded_box(slide, 0.40, 1.54, 3.25, 4.58, fill_hex="#FFFFFF", border_hex="#D6E0EC", border_pt=0.75, radius=0.06, shadow=True)
-    add_chamfered_header_tab(slide, 0.88, 1.39, 2.30, 0.30, "关键药效团解析", fill_hex=roles["c1"], ea_font=ea_f, latin_font=lat_f)
+    add_chamfered_header_tab(slide, 0.88, 1.39, 2.30, 0.30, disc.panel_labels["mech_left"], fill_hex=roles["c1"], ea_font=ea_f, latin_font=lat_f)
 
     l_cards = spec.left_cards or [{"heading": i.heading, "body": i.body} for i in spec.insights[:3]]
     for idx, lc in enumerate(l_cards[:3]):
@@ -800,9 +811,11 @@ def _build_bg_top_summary_3box(slide, spec: SlideSpec, deck: DeckSpec, pal: Scie
         if idx < cols_n - 1:
             add_line(slide, lx + col_w, 1.62, lx + col_w, 2.30, color_hex="#CBD5E1", width_pt=0.8)
 
+    disc = get_discipline(getattr(deck.meta, "discipline", None))
+    pl = disc.panel_labels
     boxes = [
         (0.40, 3.82, spec.left_cards[0].get("heading", "01 核心痛点") if spec.left_cards else "01 核心痛点", alert_c),
-        (4.50, 4.30, "02 分子设计与机理", c1),
+        (4.50, 4.30, pl["bg_mid"], c1),
         (9.08, 3.85, spec.right_chain[0].get("title", "03 预期突破") if spec.right_chain else "03 预期突破", c2),
     ]
     for bx, bw, btitle, tab_c in boxes:
@@ -839,8 +852,15 @@ def _build_bg_top_summary_3box(slide, spec: SlideSpec, deck: DeckSpec, pal: Scie
     if spec.figure_spec:
         figure_renderer(slide, spec.figure_spec, pal, override_box=get_v5_figure_box(LayoutId.bg_top_summary_3box), ea_font=ea_f, latin_font=lat_f)
         eng = spec.figure_spec.assets[0].engine.value if spec.figure_spec.assets else ""
-        tag_l = "3D 空间构象" if eng == "cylview_3d" else "2D 化学结构"
-        tag_r = f"{spec.kpis[0].label}: {spec.kpis[0].value}"[:18] if spec.kpis else "核心药效骨架"
+        tag_map = {
+            "cylview_3d": "3D 空间构象",
+            "chemdraw_rdkit": "2D 化学结构",
+            "origin_plot": "期刊定量图表",
+            "vector_mech": "架构与机理图",
+            "uploaded_image": "实测研究插图",
+        }
+        tag_l = tag_map.get(eng, "核心研究图谱")
+        tag_r = f"{spec.kpis[0].label}: {spec.kpis[0].value}"[:18] if spec.kpis else pl["bg_tag_r"]
         add_rounded_box(slide, 4.64, 5.64, 1.88, 0.34, fill_hex=tints[0], border_hex=pal.s4, border_pt=0.75, radius=0.28)
         add_box_text(slide, 4.66, 5.64, 1.84, 0.34, tag_l, size_pt=14.0, bold=True, color_hex=c1, align=PP_ALIGN.CENTER, ea_font=ea_f, latin_font=lat_f)
         add_rounded_box(slide, 6.62, 5.64, 2.04, 0.34, fill_hex=tints[1], border_hex=pal.s4, border_pt=0.75, radius=0.28)
@@ -1098,16 +1118,18 @@ def _build_timeline_chevron_flow(slide, spec: SlideSpec, deck: DeckSpec, pal: Sc
 
 def _build_quadrant_2x2_matrix(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificPalette, figure_renderer: Callable) -> None:
     ea_f, lat_f = _fonts(deck)
+    disc = get_discipline(getattr(deck.meta, "discipline", None))
+    pl = disc.panel_labels
     roles = pal.slide_roles()
     accents, borders, tints = roles["accents"], roles["borders"], roles["tints"]
     cards = (spec.left_cards[:4] if len(spec.left_cards) >= 4 else [
         {"heading": ins.heading, "body": ins.body} for ins in spec.insights[:4]
     ])
     defaults = [
-        {"heading": "科学假说与立题", "body": spec.takeaway[:36] or "聚焦关键科学痛点与分子切入点。"},
-        {"heading": "先导结构优化", "body": "精准调控药效团取代基与理化性质平衡。"},
-        {"heading": "作用机制与互证", "body": "结合动力学与结构表征验证结合模式。"},
-        {"heading": "定量性能评估", "body": "系统评测活性、选择性与成药性窗口。"},
+        {"heading": "科学假说与立题", "body": spec.takeaway[:36] or "聚焦关键科学痛点与研究切入点。"},
+        pl["quad_fallback_2"],
+        {"heading": "作用机制与互证", "body": "结合实证分析与多维表征验证核心假设。"},
+        {"heading": "定量性能评估", "body": "系统评测核心性能、显著性与稳健边界。"},
     ]
     while len(cards) < 4:
         cards.append(defaults[len(cards)])
@@ -1126,7 +1148,7 @@ def _build_quadrant_2x2_matrix(slide, spec: SlideSpec, deck: DeckSpec, pal: Scie
         add_box_text(slide, cx + 0.14, cy + 0.48, 3.50, 1.64, cd.get("body", ""), size_pt=14.0, color_hex=pal.ink, line_spacing=1.12, anchor=MSO_ANCHOR.TOP, ea_font=ea_f, latin_font=lat_f)
 
     add_rounded_box(slide, 8.34, 1.48, 4.59, 4.64, fill_hex="#FFFFFF", border_hex=pal.s3, border_pt=1.0, dashed=True, radius=0.05, shadow=True)
-    add_chamfered_header_tab(slide, 9.14, 1.35, 3.00, 0.30, "代表分子与定量指标", fill_hex=roles["c1"], ea_font=ea_f, latin_font=lat_f)
+    add_chamfered_header_tab(slide, 9.14, 1.35, 3.00, 0.30, pl["quad_right"], fill_hex=roles["c1"], ea_font=ea_f, latin_font=lat_f)
     if spec.figure_spec:
         figure_renderer(slide, spec.figure_spec, pal, override_box=get_v5_figure_box(LayoutId.quadrant_2x2_matrix), ea_font=ea_f, latin_font=lat_f)
 
@@ -1234,7 +1256,7 @@ def _build_dual_compare_cards(slide, spec: SlideSpec, deck: DeckSpec, pal: Scien
     # Right Column: Our Innovation + Figure + Quantitative Strips
     add_rounded_box(slide, 7.11, 2.18, 5.82, 3.94, fill_hex="#FFFFFF", border_hex=roles["borders"][0], border_pt=0.95, radius=0.06, shadow=True)
     add_rounded_box(slide, 7.11, 2.18, 5.82, 0.42, fill_hex=c1, border_hex=None, radius=0.06)
-    add_box_text(slide, 7.23, 2.20, 5.58, 0.38, "本研究突破与分子验证", size_pt=14.5, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, ea_font=ea_f, latin_font=lat_f)
+    add_box_text(slide, 7.23, 2.20, 5.58, 0.38, "本研究突破与实证验证", size_pt=14.5, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, ea_font=ea_f, latin_font=lat_f)
     add_rounded_box(slide, 7.27, 2.74, 5.50, 2.28, fill_hex="#FFFFFF", border_hex="#E2E8F0", border_pt=0.75, radius=0.05)
 
     if spec.figure_spec:
@@ -1254,13 +1276,16 @@ def _build_dual_compare_cards(slide, spec: SlideSpec, deck: DeckSpec, pal: Scien
 
 def _build_tri_column_showcase(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificPalette, figure_renderer: Callable) -> None:
     ea_f, lat_f = _fonts(deck)
+    disc = get_discipline(getattr(deck.meta, "discipline", None))
+    pl = disc.panel_labels
     roles = pal.slide_roles()
     accents, tints = roles["accents"], roles["tints"]
     top_cards = spec.insights[:3] or [InsightItem(index="01", heading="核心创新", body=spec.takeaway)]
+    tri_h1, tri_b1 = pl["tri_fallback_1"]
     defaults = [
-        InsightItem(index="01", heading="理性设计与构筑", body="面向关键靶点口袋精确构建先导骨架。"),
-        InsightItem(index="02", heading="表征与机制阐明", body="多维光谱与构象分析互证作用机制。"),
-        InsightItem(index="03", heading="定量性能突破", body="显著提升活性、选择性与成药性窗口。"),
+        InsightItem(index="01", heading=tri_h1, body=tri_b1),
+        InsightItem(index="02", heading="表征与机制阐明", body="多维定量分析与可视化图谱互证核心机制。"),
+        InsightItem(index="03", heading="定量性能突破", body="显著提升核心性能、鲁棒性与实际转化价值。"),
     ]
     while len(top_cards) < 3:
         top_cards.append(defaults[len(top_cards)])
@@ -1284,7 +1309,7 @@ def _build_tri_column_showcase(slide, spec: SlideSpec, deck: DeckSpec, pal: Scie
             ch.line.fill.background()
 
     add_rounded_box(slide, 0.40, 3.34, 8.22, 2.78, fill_hex="#FFFFFF", border_hex=pal.s3, border_pt=1.0, dashed=True, radius=0.05, shadow=True)
-    add_chamfered_header_tab(slide, 2.71, 3.21, 3.60, 0.30, "分子结构与机制示意", fill_hex=roles["c1"], ea_font=ea_f, latin_font=lat_f)
+    add_chamfered_header_tab(slide, 2.71, 3.21, 3.60, 0.30, "核心图谱与机理示意", fill_hex=roles["c1"], ea_font=ea_f, latin_font=lat_f)
     if spec.figure_spec:
         figure_renderer(slide, spec.figure_spec, pal, override_box=get_v5_figure_box(LayoutId.tri_column_showcase), ea_font=ea_f, latin_font=lat_f)
 

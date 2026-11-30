@@ -14,6 +14,15 @@ class ScenarioType(str, Enum):
     literature_review = "literature_review"
 
 
+class DisciplineId(str, Enum):
+    chem_pharma = "chem_pharma"
+    bio_life = "bio_life"
+    clinical_med = "clinical_med"
+    materials_energy = "materials_energy"
+    cs_engineering = "cs_engineering"
+    social_econ = "social_econ"
+
+
 class SlideType(str, Enum):
     cover = "cover"
     toc = "toc"
@@ -135,6 +144,7 @@ class DeckMeta(BaseModel):
     scenario: ScenarioType = ScenarioType.defense
     target_slide_count: int = Field(default=10, ge=3, le=45)
     palette_id: str = "lancet"
+    discipline: DisciplineId = DisciplineId.chem_pharma
     is_proposal: bool = False
     design_style: DesignStyle = DesignStyle.zero_fill_frameless
     cover_template: Optional[CoverTemplateId] = None
@@ -338,6 +348,7 @@ class PlanRequest(BaseModel):
     scenario: ScenarioType = ScenarioType.defense
     target_slide_count: int = Field(default=10, ge=3, le=40)
     palette_id: str = "lancet"
+    discipline: str = "auto"
     is_proposal: bool = False
     design_style: DesignStyle = DesignStyle.defense_modular
     cover_template: CoverTemplateId = CoverTemplateId.hero_band_bottom_bar

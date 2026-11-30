@@ -6,11 +6,13 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from ..builder.v5_layouts import get_v5_figure_box
+from ..disciplines import get_discipline
 from ..figure_factory.chem_grounding import resolve_compound_smiles
 from ..providers.llm_image_provider import ModelProvider
 from ..schemas.deck_spec import (
     ArchetypeId,
     DesignStyle,
+    DisciplineId,
     EngineType,
     FigureAsset,
     FigureBoxIn,
@@ -237,8 +239,64 @@ class ArtDirectorAgent:
     def __init__(self, provider: Optional[ModelProvider] = None) -> None:
         self.provider = provider or ModelProvider()
 
-    def _choose_archetype_and_preset(self, slide: SlideSpec, is_proposal: bool, content_index: int) -> tuple[ArchetypeId, Optional[str], Optional[str]]:
+    def _choose_archetype_and_preset(
+        self,
+        slide: SlideSpec,
+        is_proposal: bool,
+        content_index: int,
+        discipline: DisciplineId = DisciplineId.chem_pharma,
+        has_smiles: bool = False,
+    ) -> tuple[ArchetypeId, Optional[str], Optional[str]]:
         txt = f"{slide.section_name} {slide.title} {slide.takeaway}".lower()
+        disc = get_discipline(discipline)
+
+        if discipline != DisciplineId.chem_pharma and not has_smiles:
+            if any(k in txt for k in ("3d", "立体构象", "cylview")):
+                return (ArchetypeId.A04, None, None)
+            if any(k in txt for k in ("chemdraw", "smiles")):
+                return (ArchetypeId.A05, None, None)
+
+            if is_proposal:
+                modes = disc.recommended_mech_modes or ["roadmap_4stage", "gap_quadrant"]
+                return (ArchetypeId.A10, None, modes[content_index % len(modes)])
+
+            if any(k in txt for k in ("火山", "volcano", "差异基因", "转录组", "deg")):
+                return (ArchetypeId.A06, "bio_volcano_plot", None)
+            if any(k in txt for k in ("生存", "kaplan", "km", "mpfs", "mos", "预后")):
+                return (ArchetypeId.A06, "clinical_km_survival", None)
+            if any(k in txt for k in ("森林", "forest", "亚组", "hr")):
+                return (ArchetypeId.A06, "clinical_forest_plot", None)
+            if any(k in txt for k in ("消融", "ablation", "sota", "f1", "map", "准确率")):
+                return (ArchetypeId.A06, "cs_ablation_bar", None)
+            if any(k in txt for k in ("roc", "auroc", "auc")):
+                return (ArchetypeId.A06, "cs_roc_curve", None)
+            if any(k in txt for k in ("混淆", "confusion", "误判")):
+                return (ArchetypeId.A06, "cs_confusion_matrix", None)
+            if any(k in txt for k in ("xps", "分峰")):
+                return (ArchetypeId.A06, "xps_deconv", None)
+            if any(k in txt for k in ("电化学", "tafel", "lsv", "过电位", "法拉第", "比容量")):
+                return (ArchetypeId.A06, "electrochem_suite", None)
+            if any(k in txt for k in ("dft", "自由能", "能垒")):
+                return (ArchetypeId.A06, "dft_energy_profile", None)
+            if any(k in txt for k in ("平行趋势", "did", "回归系数", "beta", "动态效应")):
+                return (ArchetypeId.A06, "social_coef_plot", None)
+            if any(k in txt for k in ("雷达", "radar", "异质性", "画像")):
+                return (ArchetypeId.A06, "social_radar_profile", None)
+
+            if any(k in txt for k in ("通路", "信号", "cascade", "signal", "受体", "磷酸化")):
+                return (ArchetypeId.A10, None, "bio_signaling_pathway")
+            if any(k in txt for k in ("consort", "入组", "入排", "队列", "临床设计")):
+                return (ArchetypeId.A10, None, "clinical_consort_flow")
+            if any(k in txt for k in ("sem", "中介", "调节", "理论框架", "假说", "传导", "因果")):
+                return (ArchetypeId.A10, None, "social_sem_framework")
+            if any(k in txt for k in ("网络架构", "系统架构", "pipeline", "attention", "transformer", "融合模块", "编码")):
+                return (ArchetypeId.A10, None, "cs_system_architecture")
+
+            if content_index % 2 == 0:
+                modes = disc.recommended_mech_modes or ["roadmap_4stage"]
+                return (ArchetypeId.A10, None, modes[(content_index // 2) % len(modes)])
+            presets = disc.recommended_origin_presets or ["nature_grouped_bar"]
+            return (ArchetypeId.A06, presets[(content_index // 2) % len(presets)], None)
 
         if any(k in txt for k in ("3d", "立体", "构象", "对接", "口袋", "球棍", "建模", "cylview")):
             return (ArchetypeId.A04, None, None)
@@ -365,7 +423,7 @@ class ArtDirectorAgent:
             if not slide.chevron_steps:
                 slide.chevron_steps = [
                     f"{i + 1:02d} {ins.heading[:10]}" for i, ins in enumerate(slide.insights[:4])
-                ] or ["01 问题提出", "02 分子设计", "03 机理验证", "04 定量突破"]
+                ] or ["01 核心痛点", "02 方法设计", "03 机理阐明", "04 定量突破"]
             if not slide.bottom_banner:
                 slide.bottom_banner = {"mode": "solid_bar", "badge": "阶段", "text": slide.takeaway}
         elif slide.layout_id == LayoutId.dual_compare_cards:
@@ -397,6 +455,7 @@ class ArtDirectorAgent:
         section_images: Optional[List[str]] = None,
         visual_plan: Optional[Dict[str, Any]] = None,
         table_chart_data: Optional[Dict[str, Any]] = None,
+        discipline: DisciplineId = DisciplineId.chem_pharma,
     ) -> SlideSpec:
         if slide.slide_type == SlideType.cover:
             slide.figure_spec = build_default_figure_spec(
@@ -414,15 +473,22 @@ class ArtDirectorAgent:
             return slide
 
         vp = visual_plan or {}
-        arch, preset, mech_mode = self._choose_archetype_and_preset(slide, is_proposal=is_proposal, content_index=content_index)
-
         vp_smiles = str(vp.get("smiles") or vp.get("compound_name") or "").strip()
+        has_smiles = bool(vp_smiles or section_smiles)
+        arch, preset, mech_mode = self._choose_archetype_and_preset(
+            slide,
+            is_proposal=is_proposal,
+            content_index=content_index,
+            discipline=discipline,
+            has_smiles=has_smiles,
+        )
+
         smiles: Optional[str] = None
         if vp_smiles:
             smiles = resolve_compound_smiles(vp_smiles) or (section_smiles[0] if section_smiles else None)
         elif section_smiles:
             smiles = section_smiles[0]
-        elif detected_smiles:
+        elif detected_smiles and discipline == DisciplineId.chem_pharma:
             smiles = detected_smiles[content_index % len(detected_smiles)]
 
         vp_mode = str(vp.get("mode") or "").strip().lower()
@@ -440,9 +506,15 @@ class ArtDirectorAgent:
             mech_mode = "molecular_3d_pathway"
             if isinstance(vp.get("pathway_spec"), dict):
                 custom_mech_data = dict(vp["pathway_spec"])
+        elif vp_mode == "vector_mech":
+            arch = ArchetypeId.A10
+            if vp.get("mech_mode"):
+                mech_mode = str(vp["mech_mode"])
+            if isinstance(vp.get("mech_data"), dict):
+                custom_mech_data = dict(vp["mech_data"])
         elif vp_mode == "origin_real_data" and not is_proposal:
             arch = ArchetypeId.A06
-            preset = str(vp.get("origin_preset") or "nature_grouped_bar")
+            preset = str(vp.get("origin_preset") or preset or "nature_grouped_bar")
             if isinstance(vp.get("chart_data"), dict) and (vp["chart_data"].get("categories") or vp["chart_data"].get("labels")):
                 custom_plot_data = dict(vp["chart_data"])
         elif vp_mode == "blender_3d_ai":

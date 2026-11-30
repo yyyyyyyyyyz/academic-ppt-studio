@@ -4,6 +4,7 @@ import {
   buildPptx,
   checkAccessCode,
   fetchArchetypes,
+  fetchDisciplines,
   fetchPalettes,
   planDeck,
   planDeckFromFile,
@@ -22,6 +23,10 @@ import type {
   CoverTemplateId,
   DeckSpec,
   DesignStyle,
+  DisciplineInfo,
+  DisciplineOptionId,
+  MechModeInfo,
+  OriginPresetInfo,
   PaletteInfo,
   ScenarioType,
   SlideSpec,
@@ -77,6 +82,10 @@ const CURATED_PLATES = [
 export function App() {
   const [palettes, setPalettes] = useState<PaletteInfo[]>([]);
   const [archetypes, setArchetypes] = useState<ArchetypeInfo[]>([]);
+  const [disciplines, setDisciplines] = useState<DisciplineInfo[]>([]);
+  const [originPresets, setOriginPresets] = useState<OriginPresetInfo[]>([]);
+  const [mechModes, setMechModes] = useState<MechModeInfo[]>([]);
+  const [landingDiscipline, setLandingDiscipline] = useState<DisciplineOptionId>("auto");
   const [deck, setDeck] = useState<DeckSpec | null>(null);
   const [selectedSlideNo, setSelectedSlideNo] = useState<number>(1);
   const [previewUrls, setPreviewUrls] = useState<Record<string, string>>({});
@@ -104,10 +113,13 @@ export function App() {
   const [syncedUrl, setSyncedUrl] = useState<string | null>(null);
 
   useEffect(() => {
-    Promise.all([fetchPalettes(), fetchArchetypes()])
-      .then(([pals, archs]) => {
+    Promise.all([fetchPalettes(), fetchArchetypes(), fetchDisciplines()])
+      .then(([pals, archs, discRes]) => {
         setPalettes(pals);
         setArchetypes(archs);
+        setDisciplines(discRes.disciplines || []);
+        setOriginPresets(discRes.origin_presets || []);
+        setMechModes(discRes.mech_modes || []);
       })
       .catch((err) => setErrorMsg(String(err)));
   }, []);
@@ -162,6 +174,7 @@ export function App() {
     scenario: ScenarioType;
     target_slide_count: number;
     palette_id: string;
+    discipline?: string;
     is_proposal: boolean;
     design_style: DesignStyle;
     cover_template?: CoverTemplateId;
@@ -661,9 +674,12 @@ export function App() {
           <FigureWorkbench
             deckId={deck.meta.deck_id}
             paletteId={deck.meta.palette_id}
+            discipline={deck.meta.discipline}
             accentColor={activeAccent}
             slide={currentSlide}
             archetypes={archetypes}
+            originPresets={originPresets}
+            mechModes={mechModes}
             assetUrls={assetUrls}
             busy={busy}
             onRegenerate={handleRegenerateFigure}
@@ -687,7 +703,7 @@ export function App() {
                   className="kicker"
                   style={{ color: "var(--nature-crimson)", marginBottom: 10, letterSpacing: "0.08em" }}
                 >
-                  药物化学 · 科研汇报工作台
+                  全学科顶刊 · 科研汇报工作台
                 </div>
                 <h1
                   className="font-serif"
@@ -699,7 +715,7 @@ export function App() {
                     color: "var(--ink-primary)",
                   }}
                 >
-                  学术汇报与分子结构排版台
+                  多学科科研汇报与可视化排版台
                 </h1>
 
                 <p
@@ -711,25 +727,41 @@ export function App() {
                     maxWidth: 460,
                   }}
                 >
-                  导入 Word 自动提炼汇报大纲，定制多种 2D / 3D 分子结构式并一键导出全原生可编辑 PPT。
+                  导入 Word 自动提炼大纲，匹配各学科顶刊图表、矢量架构与分子结构，一键导出全原生可编辑 PPT。
                 </p>
 
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 22 }}>
-                  {["封面", "目录", "章节过渡", "可视化排版", "尾页"].map((st, idx) => (
-                    <span
-                      key={st}
+                  {(disciplines.length > 0
+                    ? disciplines
+                    : [
+                        { id: "chem_pharma", short_name: "药学化学" },
+                        { id: "bio_life", short_name: "生物医药" },
+                        { id: "clinical_med", short_name: "临床公卫" },
+                        { id: "materials_energy", short_name: "材料化工" },
+                        { id: "cs_engineering", short_name: "计算机AI" },
+                        { id: "social_econ", short_name: "经管社科" },
+                      ]
+                  ).map((d, idx) => (
+                    <button
+                      key={d.id}
+                      type="button"
+                      onClick={() => {
+                        setLandingDiscipline(d.id as DisciplineOptionId);
+                        setImportOpen(true);
+                      }}
                       style={{
                         fontSize: 11.5,
                         fontWeight: 600,
-                        padding: "3px 9px",
+                        padding: "4px 10px",
                         borderRadius: 2,
                         background: "var(--surface-pure)",
                         border: "1px solid #DCD8CF",
-                        color: idx === 2 ? "var(--oxford-navy)" : "var(--ink-secondary)",
+                        color: idx === 0 ? "var(--nature-crimson)" : "var(--ink-secondary)",
+                        cursor: "pointer",
                       }}
                     >
-                      {st}
-                    </span>
+                      {d.short_name}
+                    </button>
                   ))}
                 </div>
 
@@ -738,7 +770,10 @@ export function App() {
                     type="button"
                     className="btn-editorial-primary"
                     style={{ padding: "11px 22px", fontSize: 13.5 }}
-                    onClick={() => setImportOpen(true)}
+                    onClick={() => {
+                      setLandingDiscipline("auto");
+                      setImportOpen(true);
+                    }}
                   >
                     新建 / 导入 Word
                   </button>
@@ -775,7 +810,7 @@ export function App() {
                       02
                     </div>
                     <div style={{ fontSize: 12.5, fontWeight: 700, color: "var(--ink-primary)", marginTop: 3 }}>
-                      2D / 3D 结构式
+                      学科图表与结构
                     </div>
                   </div>
                   <div style={{ borderLeft: "1px solid var(--rule-hairline)", paddingLeft: 16 }}>
@@ -877,6 +912,8 @@ export function App() {
       <ImportModal
         open={importOpen}
         palettes={palettes}
+        disciplines={disciplines}
+        initialDiscipline={landingDiscipline}
         loading={busy}
         onClose={() => setImportOpen(false)}
         onPlanText={handlePlanText}

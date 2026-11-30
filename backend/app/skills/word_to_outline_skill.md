@@ -1,28 +1,22 @@
-# Skill: Word 论文 / 开题报告转学术 PPT 大纲与高级排版规划引擎 (`word-to-ppt-outline/v2`)
+# Skill: Word 论文 / 开题报告转学术 PPT 大纲与高级排版规划引擎 (`word-to-ppt-outline/v3`)
 
-> 模型无关（Model-Agnostic）底层核心规范：无论底层切换为本地零幻觉引擎、DeepSeek、Qwen、Gemini、OpenAI 或 Hosted Pro，均须严格遵循本 Skill 将科研文稿转化为 **小红书 / 顶刊答辩级多维信息图版式 + 2D/3D 分子可视化** 的结构化 JSON 大纲。
+> 全学科 · 模型无关（Model-Agnostic）底层核心规范：无论底层切换为本地零幻觉引擎、DeepSeek、Qwen、Gemini、OpenAI 或 Hosted Pro，均须严格遵循本 Skill 将科研文稿转化为 **顶刊答辩级多维信息图版式 + 学科专属 600 DPI 图表 / 矢量机理架构图 / 2D·3D 分子可视化** 的结构化 JSON 大纲。
 
-## 一、大纲叙事结构规范（按场景自适应）
+## 一、六大学科自适应路由体系（`discipline`）
 
-1. **学位答辩 / 中期考核（`defense` / `midterm`）**：
-   - 第 1 部分：**研究背景与科学痛点**（临床/工艺瓶颈、耐药问题、现有手段局限）
-   - 第 2 部分：**分子设计与研究方案**（先导骨架、药效团改造逻辑、研究路线与实验设计）
-   - 第 3 部分：**核心结果与机制验证**（活性/选择性/PK/收率对照、3D 结合构象或反应机理）
-   - 第 4 部分：**创新总结与后续规划**（核心突破点凝练、风险/策略矩阵与未来计划）
-2. **组会汇报（`group_meeting`）**：
-   - 聚焦近期实验目标 → 结构改造或条件筛选 → 实测数据对比 → 问题分析与下周计划。
-3. **文献综述（`literature_review`）**：
-   - 按领域演进 → 代表性先导骨架对比 → 构效关系与结合模式 → 领域空白与启示组织。
-4. **开题报告安全门禁（`is_proposal = true` 时强制执行）**：
-   - **严禁虚构**尚未测得的 `IC50`、收率、药代参数或动物实验结论；重点提炼立题依据、科学假说、拟合成路线及可验证指标。
+1. **`chem_pharma`（药学与化学 · `Rx`）**：聚焦药物设计、SAR、先导优化、2D ChemDraw / 3D PBR 球棍构象、催化合成路线。
+2. **`bio_life`（生命科学与基础医学 · `Bio`）**：聚焦单细胞/多组学、CRISPR 敲除、细胞信号通路（`bio_signaling_pathway`）、差异火山图（`bio_volcano_plot`）。
+3. **`clinical_med`（临床医学与公共卫生 · `MD`）**：聚焦多中心 RCT、CONSORT 入排流程（`clinical_consort_flow`）、KM 生存曲线（`clinical_km_survival`）、亚组森林图（`clinical_forest_plot`）。
+4. **`materials_energy`（材料、能源与化工 · `Mat`）**：聚焦电催化 LSV/Tafel（`electrochem_suite`）、XPS 分峰（`xps_deconv`）、DFT 自由能垒（`dft_energy_profile` / `dft_slab_bader_link`）。
+5. **`cs_engineering`（计算机、AI 与工科 · `AI`）**：聚焦系统模块架构（`cs_system_architecture`）、消融实验柱图（`cs_ablation_bar`）、ROC 曲线（`cs_roc_curve`）、混淆矩阵（`cs_confusion_matrix`）。
+6. **`social_econ`（经管、人文社科与教育 · `SS`）**：聚焦结构方程与中介调节路径（`social_sem_framework`）、DID 平行趋势系数图（`social_coef_plot`）、六维雷达画像（`social_radar_profile`）。
+7. **开题报告安全门禁（`is_proposal = true` 时强制执行）**：**严禁虚构**尚未测得的实验数值、生存率或性能曲线，自动切至 `diagram`（研究方案/路线/假设框架）呈现。
 
 ## 二、文本凝练与信息图表化原则
 
-- **零幻觉数据**：所有数值、化合物代号（如 `Osimertinib`、`YJ-402`）必须严格源自原文段落或提取出的 Word 表格，禁止编造指标。
+- **零幻觉数据**：所有数值、样本量、模型指标、化合物代号必须严格源自原文段落或提取出的 Word 表格，禁止编造数据。
 - **拒绝整段照抄**：将 Word 段落拆解为“结论先行句 + 结构化卡片/时间轴/对比组/指标卡”，绝不整段文字平铺直叙。
-- **短标题原则**：每页 `title` 控制在 18 个汉字以内，表达“结论或核心主题”而非泛泛的“研究内容”。
-- **一句话结论**：`takeaway` 控制在 38 个汉字以内，必须完整陈述该页核心结论。
-- **要点精简**：`bullets` / `insights` 放 2–4 条高信息密度短句（每条 ≤ 26 字），实验细节写入 `speaker_notes`。
+- **短标题与精简要点**：每页 `title` ≤ 18 字、`takeaway` ≤ 38 字、`bullets`/`insights` 2–4 条 ≤ 26 字；禁止使用生僻 Unicode 上下标符号（请使用 ASCII `R2`、`CD8+` 等）。
 
 ## 三、小红书 / 顶刊答辩信息图版式库（13 种 `layout_id` 语义路由表）
 
@@ -30,21 +24,21 @@
 
 | `layout_id` | 版式视觉骨架 | 最适用学术汇报内容 |
 | :--- | :--- | :--- |
-| `bg_top_summary_3box` | 顶部目标横幅 + 三框左痛点中结构右突破 | **研究背景与立题依据**（宏观背景 + 核心切入） |
-| `pain_points_left_arrows` | 左侧箭头痛点列表 + 右侧分子对照窗 | **临床/工艺痛点拆解**（既有手段局限性分析） |
+| `bg_top_summary_3box` | 顶部目标横幅 + 三框左痛点中图谱右突破 | **研究背景与立题依据**（宏观背景 + 核心切入） |
+| `pain_points_left_arrows` | 左侧箭头痛点列表 + 右侧对照视窗 | **科学/临床/工程痛点拆解**（既有方案局限性分析） |
 | `dual_compare_cards` | 顶部总结带 + 左右双栏 + 居中 `VS` 圆标对比 | **国内外现状 / 传统方法 vs 本研究突破** |
 | `tri_column_showcase` | 顶部三栏递进立柱 `01/02/03` + 下方宽幅大图与指标 | **三大研究亮点 / 理论与实践意义 / 多模块成果** |
-| `lit_overview_dual_card` | 左侧双分子演进对比框 + 右侧文献档案指标卡 | **文献综述 / 先导骨架演进与 SAR 对比** |
+| `lit_overview_dual_card` | 左侧核心图谱框 + 右侧文献档案指标卡 | **文献综述 / 方法演进与多维度对比** |
 | `hub_spoke_radial` | 左侧三层同心圆环焦点 + 虚线连接右侧三阶要点 | **总体研究思路 / 核心体系构建 / 课题总览** |
-| `quadrant_2x2_matrix` | 左侧 2×2 四象限策略矩阵 + 右侧分子与核心 KPI | **四维创新点 / 风险评估 / 多靶点协同策略** |
+| `quadrant_2x2_matrix` | 左侧 2×2 四象限策略矩阵 + 右侧主图与核心 KPI | **四维创新点 / 风险评估 / 多机制协同策略** |
 | `timeline_chevron_flow` | 顶部四阶递进箭头时间轴 + 左大图右里程碑卡 | **研究进度 / 实验流程步骤 / 阶段推进计划** |
 | `roadmap_layered_matrix` | 三层分阶横向矩阵（目标/路线/指标）+ 右闭环链 | **开题技术路线图 / 多阶段研究方案总览** |
-| `mechanism_3col_flow` | 三栏联动：左药效团 + 中虚线 3D 构象 + 右优势链 | **作用机制 / 3D 结合口袋 / 催化循环阐述** |
-| `fig_left_3step_chain` | 左侧大图展示区 + 右侧三阶递进链式解读 | **关键表征结果 / 逐步机制验证与总结** |
+| `mechanism_3col_flow` | 三栏联动：左核心要素 + 中虚线主图 + 右优势链 | **作用机制 / 架构交互 / 通路级联阐述** |
+| `fig_left_3step_chain` | 左侧大图展示区 + 右侧三阶递进链式解读 | **关键实证结果 / 逐步机制验证与总结** |
 | `vs_center_wing` | 中央聚焦框 + 左右双翼对称指标对撞与引线 | **正反对照 / 关键参数前后优化幅度对比** |
-| `data_dashboard_table` | 左 3 大 KPI 瓷砖 + 横向指标对比条 + 右三线表与策略卡 | **实测药代/活性/收率定量数据与 Word 表格** |
+| `data_dashboard_table` | 左 3 大 KPI 瓷砖 + 横向指标对比条 + 右三线表与策略卡 | **定量实验数据、回归结果与 Word 表格汇总** |
 
-## 四、多色语义配色与 2D / 3D 分子结构式精确选择规则
+## 四、多色语义配色与四模态科研配图精确选择规则
 
 ### 1. 多色语义配色规范（全模型底层默认生效）
 每一套内置配色与自定义配色均包含多组高对比色阶，底层布局引擎按语义自动分配：
@@ -52,19 +46,17 @@
 - **第二配合色（`s2`）**：二三级标题切角标签、递进阶段步骤（`02`）、对比中轴 `VS` 圆标与次要指标卡。
 - **第三层级色（`s3`）**：多栏对比（三栏/四象限/流程轴 `03` 阶段）、右侧优势链条及次级战略解析徽标。
 - **警示与对照强调色（`alert`）**：科研痛点、传统方案局限栏（`VS` 左侧）、关键突破数值（`kpis` 中的高光指标）及正文核心短语高亮。
-- 在输出 JSON `kpis` 时，可显式指定 `"color_token": "s1"|"s2"|"s3"|"alert"` 以配合多维对比可视化。
+- 在输出 JSON `kpis` 时，可显式指定 `"color_token": "s1"|"s2"|"s3"|"alert"`。
 
-### 2. 2D / 3D 分子结构式精确选择规则
-每一页内容均需从原文提取的化合物或 SMILES 中选出 1 个代表分子并匹配渲染风格：
-- **2D 结构式（`visual_mode: "2d"`）**：背景对照药物、先导骨架优化、取代基修饰、构效关系（SAR）、反应产物对比。
-  - `visual_style`：`acs1996`（标准黑线 · 杂原子着色）、`minimal_mono`（纯黑极简 · 全黑线稿）、`nature_burgundy`（期刊单色 · 绛红手绘）、`jacs_terracotta`（期刊单色 · 砖红印刷）、`shaded_scaffold`（重点标注 · 环骨架填色）、`reactive_spot`（重点标注 · 反应位点蓝斑）
-- **3D 结构式（`visual_mode: "3d"`）**：立体构象、靶点口袋结合、非共价相互作用、刚性骨架空间取向、分子对接。
-  - `visual_style`：`ball_stick`（球棍模型 · 经典灰碳）、`pymol_neon_green`（球棍模型 · PyMOL 亮绿）、`metallic_studio`（球棍模型 · 高光金属）、`stick_clean`（棒状模型 · 纯化学键）、`spacefill_cpk`（空间填充 · 范德华球）
+### 2. 四模态视觉配图规则（`visual_mode` + `visual_style`）
+- **定量期刊图表（`visual_mode: "chart"`）**：实测性能、组学/生存/回归/消融结果，匹配对应 `origin_preset`（`bio_volcano_plot` / `clinical_km_survival` / `clinical_forest_plot` / `electrochem_suite` / `xps_deconv` / `dft_energy_profile` / `cs_ablation_bar` / `cs_roc_curve` / `cs_confusion_matrix` / `social_coef_plot` / `social_radar_profile` / `nature_grouped_bar` 等）。
+- **原生矢量机理与架构图（`visual_mode: "diagram"`）**：机制假说、入排流程、系统架构或理论模型，匹配 `mech_mode`（`bio_signaling_pathway` / `clinical_consort_flow` / `cs_system_architecture` / `social_sem_framework` / `roadmap_4stage` / `gap_quadrant` / `sunburst_pathway` / `pd_coupling_cycle`）。
+- **2D 化学结构式（`visual_mode: "2d"`）**：仅药化/有机分子页面启用，`acs1996` / `minimal_mono` / `nature_burgundy` / `jacs_terracotta` / `shaded_scaffold` / `reactive_spot`。
+- **3D 分子构象（`visual_mode: "3d"`）**：仅三维构象与靶点结合页面启用，`ball_stick` / `pymol_neon_green` / `metallic_studio` / `stick_clean` / `spacefill_cpk`。
 
 ## 五、严格 JSON 输出契约
 
-仅输出合法 JSON（不要 Markdown 代码块外多余解释）：
-
+仅输出合法 JSON：
 ```json
 {
   "title": "汇报总标题（<=24字）",
@@ -75,11 +67,11 @@
       "title": "单页主标题（<=18字）",
       "takeaway": "一句话核心结论（<=38字）",
       "bullets": ["核心要点1（<=26字）", "核心要点2（<=26字）"],
-      "kpis": [{"value": "1.8 nM", "label": "C797S IC50"}],
-      "compound_name": "代表药物或化合物名称（无则留空）",
-      "smiles": "已知 SMILES（若无则留空）",
-      "visual_mode": "2d",
-      "visual_style": "acs1996",
+      "kpis": [{"value": "94.6%", "label": "Accuracy", "color_token": "s1"}],
+      "compound_name": "",
+      "smiles": "",
+      "visual_mode": "diagram",
+      "visual_style": "cs_system_architecture",
       "layout_id": "dual_compare_cards"
     }
   ]

@@ -47,13 +47,15 @@ _SMILES_STRIP_PAT = re.compile(
 )
 
 _NAMED_METRIC_PAT = re.compile(
-    r"(?<![A-Za-z0-9])(IC50|EC50|Ki|Kd|t1/2|cLogP|LogP|TPSA|ΔG(?:_bind)?|AUC(?:\([^)]+\))?|TGI|PMI|HPLC|F)"
-    r"\s*[=≈:：为达]\s*(-?\d+(?:\.\d+)?(?:\s*(?:nM|μM|uM|mM|pM|kcal/mol|kJ/mol|ng·h/mL|%|h|min|Å²|mg/kg|mol%|ppm|倍))?)",
+    r"(?<![A-Za-z0-9])(IC50|EC50|Ki|Kd|t1/2|cLogP|LogP|TPSA|ΔG(?:_bind)?|AUC(?:\([^)]+\))?|AUROC|TGI|PMI|HPLC|F"
+    r"|Accuracy|F1-Score|F1|mAP(?:@50)?|BLEU|ROUGE|FPS|FLOPs|Latency|Log2FC|FDR|mPFS|mOS|ORR|HR|OR|Tafel|FE|TOF|R2|R\^2|beta)"
+    r"\s*[=≈:：为达<>]\s*(-?\d+(?:\.\d+)?(?:\s*(?:nM|μM|uM|mM|pM|kcal/mol|kJ/mol|eV|ng·h/mL|%|h|min|月|ms|FPS|mV/dec|Å²|mg/kg|mol%|ppm|倍))?)",
     flags=re.IGNORECASE,
 )
 _CN_METRIC_PAT = re.compile(
-    r"(选择性(?:倍数|高达)?|抑瘤率|分离收率|收率|口服生物利用度|半衰期|相对分子量|分子量|结合自由能|纯度|降低|提升|金属残留)"
-    r"[^，。；\n]{0,10}?(?:达|为|至|约|高达|=|:|：|<|>)?\s*(-?\d+(?:\.\d+)?\s*(?:%|倍|mol%|ppm|h|min|nm|nM|kcal/mol))",
+    r"(选择性(?:倍数|高达)?|抑瘤率|分离收率|收率|口服生物利用度|半衰期|相对分子量|分子量|结合自由能|纯度|降低|提升|金属残留"
+    r"|准确率|召回率|推理延迟|显存占用|中位无进展生存期|总生存期|法拉第效率|过电位|比容量|回归系数|中介效应|样本量)"
+    r"[^，。；\n]{0,10}?(?:达|为|至|约|高达|=|:|：|<|>)?\s*(-?\d+(?:\.\d+)?\s*(?:%|个百分点|倍|mol%|ppm|h|min|ms|FPS|mV/dec|mAh/g|eV|nm|nM|kcal/mol|月|例|家))",
 )
 
 
@@ -95,6 +97,23 @@ def extract_section_metrics(text: str, limit: int = 4) -> List[Tuple[str, str]]:
             "tpsa": "极性面积 TPSA",
             "pmi": "过程质量 PMI",
             "auc": "暴露量 AUC",
+            "auroc": "AUROC",
+            "accuracy": "Accuracy",
+            "f1-score": "F1-Score",
+            "f1": "F1-Score",
+            "map": "mAP",
+            "latency": "推理延迟",
+            "fps": "推理帧率",
+            "log2fc": "Log2FC",
+            "fdr": "FDR 显著性",
+            "mpfs": "mPFS",
+            "mos": "mOS",
+            "hr": "风险比 HR",
+            "tafel": "Tafel 斜率",
+            "fe": "法拉第效率",
+            "r2": "拟合度 R2",
+            "r^2": "拟合度 R2",
+            "beta": "回归系数 beta",
         }
         norm_key = key.lower().split("(")[0]
         label = label_map.get(norm_key, key)
@@ -151,7 +170,7 @@ def extract_chart_data_from_table(table: ParsedTable, heading: str = "") -> Opti
                 col_vals.append(float(m.group(1)))
                 valid_nums += 1
                 if not unit_hint:
-                    u_m = re.search(r"(nM|μM|%|h|倍|mg/kg|kcal/mol)", cell)
+                    u_m = re.search(r"(nM|μM|%|h|ms|FPS|eV|mV/dec|倍|mg/kg|kcal/mol|月)", cell)
                     if u_m:
                         unit_hint = u_m.group(1)
             else:

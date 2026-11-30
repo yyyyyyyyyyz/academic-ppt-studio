@@ -25,6 +25,7 @@ from ..builder.v5_layouts import (
     split_card_head_body,
 )
 from ..builder.xml_utils import parse_markup_segments
+from ..disciplines import get_discipline
 from ..figure_factory.palettes import ScientificPalette, blend_with_white, get_palette, hex_to_rgb
 from ..figure_factory.vector_mech import compute_external_bitangents
 from ..schemas.deck_spec import DeckSpec, FigureBoxIn, InsightItem, LayoutId, SlideSpec, V5_LAYOUT_IDS
@@ -503,6 +504,8 @@ def render_v5_toc_preview(
 ) -> Path:
     """Render the split-panel 目录 slide at 1920x1080 matching v5_layouts.py 1-to-1."""
     pal = get_palette(deck.meta.palette_id)
+    disc = get_discipline(getattr(deck.meta, "discipline", None))
+    pl = disc.panel_labels
     roles = pal.slide_roles()
     accents = roles["accents"]
     fonts = deck.locked_standards.fonts or {}
@@ -586,6 +589,8 @@ def render_v5_slide_preview(
         return None
 
     pal = get_palette(deck.meta.palette_id)
+    disc = get_discipline(getattr(deck.meta, "discipline", None))
+    pl = disc.panel_labels
     roles = pal.slide_roles()
     accents, tints, borders = roles["accents"], roles["tints"], roles["borders"]
     c1, c2, c3, alert_c = roles["c1"], roles["c2"], roles["c3"], roles["alert"]
@@ -619,14 +624,14 @@ def render_v5_slide_preview(
             hym = (hy0 + hy1) // 2
             draw.line([(hx0 + hdx, hy0), (hx1 - hdx, hy0), (hx1, hym), (hx1 - hdx, hy1), (hx0 + hdx, hy1), (hx0, hym), (hx0 + hdx, hy0)], fill=(255, 255, 255), width=2)
         if show_l3:
-            _draw_text_box(draw, 0.24, 0.10, 0.50, 0.50, "Rx", size_pt=10.5, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 0.24, 0.10, 0.50, 0.50, disc.monogram, size_pt=9.2 if len(disc.monogram) >= 3 else 10.5, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
 
-        tabs_raw = (spec.nav_sections or [s.section_name for s in deck.slides if s.section_name] or ["01 背景演进", "02 构象机理", "03 药代转化"])[:6]
+        tabs_raw = (spec.nav_sections or [s.section_name for s in deck.slides if s.section_name] or ["01 研究背景", "02 核心机制", "03 定量成果"])[:6]
         tab_w = 12.08 / max(len(tabs_raw), 1)
         active_idx = max(0, min(spec.active_nav_idx, len(tabs_raw) - 1))
         for t_i, raw_tab in enumerate(tabs_raw):
             tx = 0.96 + t_i * tab_w
-            cn_lbl, en_lbl = _split_bilingual(raw_tab, t_i)
+            cn_lbl, en_lbl = _split_bilingual(raw_tab, t_i, en_subs=pl.get("en_subs"))
             if t_i == active_idx:
                 if show_l2:
                     _draw_trapezoid_cutout(draw, tx + 0.04, 0.06, tab_w - 0.08, 0.66, fill_hex="#FFFFFF", slope=0.055)
@@ -658,7 +663,7 @@ def render_v5_slide_preview(
     if spec.layout_id == LayoutId.lit_overview_dual_card:
         if show_l2:
             _draw_rounded_box(draw, 0.40, 1.48, 8.44, 4.64, fill_hex="#FFFFFF", border_hex=pal.s3, border_px=2, dashed=True, radius=0.05)
-        p_title_box = (spec.figure_bottom_note or "药物化学结构演进与构效关系").split("|")[0]
+        p_title_box = (spec.figure_bottom_note or pl["lit_overview"]).split("|")[0]
         _draw_chamfered_header_tab(canvas, draw, 1.72, 1.35, 5.80, 0.30, p_title_box, fill_hex=c1, ea_font=ea_f, latin_font=lat_f, show_l2=show_l2, show_l3=show_l3)
         assets_n = len(spec.figure_spec.assets) if spec.figure_spec else 0
         if show_l2:
@@ -726,7 +731,7 @@ def render_v5_slide_preview(
             draw = ImageDraw.Draw(canvas)
             _draw_right_arrow_shape(draw, 3.71, 3.82, 0.18, 0.24, c1)
             _draw_right_arrow_shape(draw, 9.45, 3.82, 0.18, 0.24, c3)
-        _draw_chamfered_header_tab(canvas, draw, 0.88, 1.39, 2.30, 0.30, "关键药效团解析", fill_hex=c1, ea_font=ea_f, latin_font=lat_f, show_l2=show_l2, show_l3=show_l3)
+        _draw_chamfered_header_tab(canvas, draw, 0.88, 1.39, 2.30, 0.30, pl["mech_left"], fill_hex=c1, ea_font=ea_f, latin_font=lat_f, show_l2=show_l2, show_l3=show_l3)
         _draw_chamfered_header_tab(canvas, draw, 5.02, 1.36, 3.30, 0.30, "三维构象与口袋结合模式", fill_hex=c2, ea_font=ea_f, latin_font=lat_f, show_l2=show_l2, show_l3=show_l3)
         _draw_chamfered_header_tab(canvas, draw, 10.17, 1.39, 2.30, 0.30, "关键结构优势", fill_hex=c3, ea_font=ea_f, latin_font=lat_f, show_l2=show_l2, show_l3=show_l3)
 
@@ -889,7 +894,7 @@ def render_v5_slide_preview(
 
         boxes = [
             (0.40, 3.82, spec.left_cards[0].get("heading", "01 核心痛点") if spec.left_cards else "01 核心痛点", alert_c),
-            (4.50, 4.30, "02 分子设计与机理", c1),
+            (4.50, 4.30, pl["bg_mid"], c1),
             (9.08, 3.85, spec.right_chain[0].get("title", "03 预期突破") if spec.right_chain else "03 预期突破", c2),
         ]
         for bx, bw, bt, tab_c in boxes:
@@ -925,8 +930,15 @@ def render_v5_slide_preview(
         _composite_figure_assets(canvas, draw, spec, pal, fig_box, show_l1, show_l2, show_l3, ea_font=ea_f, latin_font=lat_f)
         if spec.figure_spec:
             eng = spec.figure_spec.assets[0].engine.value if spec.figure_spec.assets else ""
-            tag_l = "3D 空间构象" if eng == "cylview_3d" else "2D 化学结构"
-            tag_r = f"{spec.kpis[0].label}: {spec.kpis[0].value}"[:18] if spec.kpis else "核心药效骨架"
+            tag_map = {
+                "cylview_3d": "3D 空间构象",
+                "chemdraw_rdkit": "2D 化学结构",
+                "origin_plot": "期刊定量图表",
+                "vector_mech": "架构与机理图",
+                "uploaded_image": "实测研究插图",
+            }
+            tag_l = tag_map.get(eng, "核心研究图谱")
+            tag_r = f"{spec.kpis[0].label}: {spec.kpis[0].value}"[:18] if spec.kpis else pl["bg_tag_r"]
             if show_l2:
                 _draw_rounded_box(draw, 4.64, 5.64, 1.88, 0.34, fill_hex=tints[0], border_hex=pal.s4, border_px=1, radius=0.28)
                 _draw_rounded_box(draw, 6.62, 5.64, 2.04, 0.34, fill_hex=tints[1], border_hex=pal.s4, border_px=1, radius=0.28)
@@ -1140,10 +1152,10 @@ def render_v5_slide_preview(
     elif spec.layout_id == LayoutId.quadrant_2x2_matrix:
         cards = spec.left_cards[:4] if len(spec.left_cards) >= 4 else [{"heading": ins.heading, "body": ins.body} for ins in spec.insights[:4]]
         defaults = [
-            {"heading": "科学假说与立题", "body": spec.takeaway[:36] or "聚焦关键科学痛点与分子切入点。"},
-            {"heading": "先导结构优化", "body": "精准调控药效团取代基与理化性质平衡。"},
-            {"heading": "作用机制与互证", "body": "结合动力学与结构表征验证结合模式。"},
-            {"heading": "定量性能评估", "body": "系统评测活性、选择性与成药性窗口。"},
+            {"heading": "科学假说与立题", "body": spec.takeaway[:36] or "聚焦关键科学痛点与研究切入点。"},
+            pl["quad_fallback_2"],
+            {"heading": "作用机制与互证", "body": "结合实证分析与多维表征验证核心假设。"},
+            {"heading": "定量性能评估", "body": "系统评测核心性能、显著性与稳健边界。"},
         ]
         while len(cards) < 4:
             cards.append(defaults[len(cards)])
@@ -1163,7 +1175,7 @@ def render_v5_slide_preview(
         if show_l2:
             _draw_elevated_box(canvas, 8.34, 1.48, 4.59, 4.64, fill_hex="#FFFFFF", border_hex=pal.s3, border_px=2, dashed=True, radius=0.05)
             draw = ImageDraw.Draw(canvas)
-        _draw_chamfered_header_tab(canvas, draw, 9.14, 1.35, 3.00, 0.30, "代表分子与定量指标", fill_hex=c1, ea_font=ea_f, latin_font=lat_f, show_l2=show_l2, show_l3=show_l3)
+        _draw_chamfered_header_tab(canvas, draw, 9.14, 1.35, 3.00, 0.30, pl["quad_right"], fill_hex=c1, ea_font=ea_f, latin_font=lat_f, show_l2=show_l2, show_l3=show_l3)
         _composite_figure_assets(canvas, draw, spec, pal, fig_box, show_l1, show_l2, show_l3, ea_font=ea_f, latin_font=lat_f)
         kpis = spec.kpis[:2] or [
             {"value": spec.insights[0].highlight or "关键聚焦", "label": spec.insights[0].heading[:10] if spec.insights else "核心指标", "color_token": "s1"},
@@ -1244,7 +1256,7 @@ def render_v5_slide_preview(
             _draw_rounded_box(draw, 7.27, 2.74, 5.50, 2.28, fill_hex="#FFFFFF", border_hex="#E2E8F0", border_px=1, radius=0.05)
         if show_l3:
             _draw_text_box(draw, 6.345, 3.84, 0.64, 0.64, "VS", size_pt=16.0, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
-            _draw_text_box(draw, 7.23, 2.20, 5.58, 0.38, "本研究突破与分子验证", size_pt=14.5, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 7.23, 2.20, 5.58, 0.38, "本研究突破与实证验证", size_pt=14.5, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
         _composite_figure_assets(canvas, draw, spec, pal, fig_box, show_l1, show_l2, show_l3, ea_font=ea_f, latin_font=lat_f)
         r_cards = spec.right_chain or [{"title": k.value, "body": k.label} for k in spec.kpis[:2]] or [{"title": spec.insights[-1].highlight or "关键突破", "body": spec.insights[-1].heading if spec.insights else "选择性提升"}]
         for idx, rc in enumerate(r_cards[:2]):
@@ -1259,10 +1271,11 @@ def render_v5_slide_preview(
 
     elif spec.layout_id == LayoutId.tri_column_showcase:
         top_cards = spec.insights[:3] or [InsightItem(index="01", heading="核心创新", body=spec.takeaway)]
+        tri_h1, tri_b1 = pl["tri_fallback_1"]
         defaults = [
-            InsightItem(index="01", heading="理性设计与构筑", body="面向关键靶点口袋精确构建先导骨架。"),
-            InsightItem(index="02", heading="表征与机制阐明", body="多维光谱与构象分析互证作用机制。"),
-            InsightItem(index="03", heading="定量性能突破", body="显著提升活性、选择性与成药性窗口。"),
+            InsightItem(index="01", heading=tri_h1, body=tri_b1),
+            InsightItem(index="02", heading="表征与机制阐明", body="多维定量分析与可视化图谱互证核心机制。"),
+            InsightItem(index="03", heading="定量性能突破", body="显著提升核心性能、鲁棒性与实际转化价值。"),
         ]
         while len(top_cards) < 3:
             top_cards.append(defaults[len(top_cards)])
@@ -1284,7 +1297,7 @@ def render_v5_slide_preview(
             _draw_elevated_box(canvas, 0.40, 3.34, 8.22, 2.78, fill_hex="#FFFFFF", border_hex=pal.s3, border_px=2, dashed=True, radius=0.05)
             _draw_elevated_box(canvas, 8.82, 3.34, 4.11, 2.78, fill_hex="#FFFFFF", border_hex="#D6E0EC", border_px=1, radius=0.06)
             draw = ImageDraw.Draw(canvas)
-        _draw_chamfered_header_tab(canvas, draw, 2.71, 3.21, 3.60, 0.30, "分子结构与机制示意", fill_hex=c1, ea_font=ea_f, latin_font=lat_f, show_l2=show_l2, show_l3=show_l3)
+        _draw_chamfered_header_tab(canvas, draw, 2.71, 3.21, 3.60, 0.30, "核心图谱与机理示意", fill_hex=c1, ea_font=ea_f, latin_font=lat_f, show_l2=show_l2, show_l3=show_l3)
         _composite_figure_assets(canvas, draw, spec, pal, fig_box, show_l1, show_l2, show_l3, ea_font=ea_f, latin_font=lat_f)
         _draw_chamfered_header_tab(canvas, draw, 9.58, 3.21, 2.60, 0.30, "核心结论与指标", fill_hex=c2, ea_font=ea_f, latin_font=lat_f, show_l2=show_l2, show_l3=show_l3)
         right_rows = [{"title": k.value, "body": k.label} for k in spec.kpis[:2]] if spec.kpis else [{"title": ins.highlight or ins.heading[:10], "body": ins.heading[:14]} for ins in spec.insights[:2]]
@@ -1334,8 +1347,11 @@ def render_v5_slide_preview(
             _draw_text_box(draw, 2.08, y, 10.72, h, banner.get("text", spec.takeaway), size_pt=14.0, bold=True, color_hex=pal.ink, ea_font=ea_f, latin_font=lat_f)
 
     if show_l3:
+        aff_foot = deck.meta.affiliation
+        if not aff_foot or aff_foot in ("School of Pharmaceutical Sciences", "药学院计算与合成实验室"):
+            aff_foot = disc.default_affiliation
         _draw_text_box(draw, 0.40, 6.90, 9.20, 0.32, spec.footer_left, size_pt=11.0, color_hex="#64748B", ea_font=ea_f, latin_font=lat_f)
-        _draw_text_box(draw, 9.80, 6.90, 3.13, 0.32, f"{deck.meta.affiliation} · {spec.slide_no:02d}/{total:02d}", size_pt=11.0, color_hex="#64748B", align="right", ea_font=ea_f, latin_font=lat_f)
+        _draw_text_box(draw, 9.80, 6.90, 3.13, 0.32, f"{aff_foot} · {spec.slide_no:02d}/{total:02d}", size_pt=11.0, color_hex="#64748B", align="right", ea_font=ea_f, latin_font=lat_f)
 
     out_p = Path(output_png)
     out_p.parent.mkdir(parents=True, exist_ok=True)

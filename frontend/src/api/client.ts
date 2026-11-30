@@ -6,7 +6,10 @@ import type {
   CoverTemplateId,
   DeckSpec,
   DesignStyle,
+  DisciplineInfo,
   FigureSpec,
+  MechModeInfo,
+  OriginPresetInfo,
   PaletteInfo,
   ScenarioType,
 } from "../types/deckSpec";
@@ -149,6 +152,14 @@ export async function fetchArchetypes(): Promise<ArchetypeInfo[]> {
   return data.archetypes;
 }
 
+export async function fetchDisciplines(): Promise<{
+  disciplines: DisciplineInfo[];
+  origin_presets: OriginPresetInfo[];
+  mech_modes: MechModeInfo[];
+}> {
+  return jsonReq("/api/disciplines");
+}
+
 export interface OutlineSlideItem {
   section_name: string;
   title: string;
@@ -157,7 +168,7 @@ export interface OutlineSlideItem {
   kpis: Array<{ value: string; label: string }>;
   compound_name?: string;
   smiles?: string;
-  visual_mode: "2d" | "3d";
+  visual_mode: "2d" | "3d" | "chart" | "diagram";
   visual_style: string;
   layout_id: string;
 }
@@ -165,6 +176,8 @@ export interface OutlineSlideItem {
 export interface WordOutlineResult {
   title: string;
   summary: string;
+  discipline?: string;
+  discipline_name?: string;
   engine_used: string;
   skill_name: string;
   slide_count: number;
@@ -206,6 +219,7 @@ export async function planDeck(payload: {
   scenario: ScenarioType;
   target_slide_count: number;
   palette_id: string;
+  discipline?: string;
   is_proposal: boolean;
   design_style?: DesignStyle;
   cover_template?: CoverTemplateId;

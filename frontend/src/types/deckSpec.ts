@@ -1,4 +1,42 @@
 export type ScenarioType = "defense" | "midterm" | "group_meeting" | "literature_review";
+export type DisciplineId =
+  | "chem_pharma"
+  | "bio_life"
+  | "clinical_med"
+  | "materials_energy"
+  | "cs_engineering"
+  | "social_econ";
+export type DisciplineOptionId = "auto" | DisciplineId;
+
+export interface DisciplineInfo {
+  id: DisciplineId;
+  name: string;
+  short_name: string;
+  monogram: string;
+  description: string;
+  default_affiliation: string;
+  cover_tagline: string;
+  default_palette_id: string;
+  supports_molecules: boolean;
+  recommended_origin_presets: string[];
+  recommended_mech_modes: string[];
+  sample_title: string;
+  sample_outline: string;
+}
+
+export interface OriginPresetInfo {
+  id: string;
+  label: string;
+  discipline: DisciplineId;
+  group: string;
+}
+
+export interface MechModeInfo {
+  id: string;
+  label: string;
+  discipline: DisciplineId;
+  group: string;
+}
 export type DesignStyle = "defense_modular" | "consulting_editorial" | "zero_fill_frameless";
 export type CoverTemplateId =
   | "hero_band_bottom_bar"
@@ -231,6 +269,7 @@ export interface DeckMeta {
   scenario: ScenarioType;
   target_slide_count: number;
   palette_id: string;
+  discipline?: DisciplineId;
   is_proposal: boolean;
   design_style?: DesignStyle;
   cover_template?: CoverTemplateId;

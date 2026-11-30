@@ -265,13 +265,19 @@ def _style_chart_origin_xml(
         bind_chart_txpr(ax._element, latin_font=latin_font, ea_font=ea_font, size_pt=14.0, color_hex=pal.ink)
 
     if ylabel and hasattr(chart, "value_axis"):
-        chart.value_axis.has_title = True
-        p = chart.value_axis.axis_title.text_frame.paragraphs[0]
-        populate_paragraph(p, ylabel, size_pt=14.0, bold=True, color_hex=pal.ink, ea_font=ea_font, latin_font=latin_font, align=PP_ALIGN.CENTER, line_spacing=1.1)
+        try:
+            chart.value_axis.has_title = True
+            p = chart.value_axis.axis_title.text_frame.paragraphs[0]
+            populate_paragraph(p, ylabel, size_pt=14.0, bold=True, color_hex=pal.ink, ea_font=ea_font, latin_font=latin_font, align=PP_ALIGN.CENTER, line_spacing=1.1)
+        except Exception:
+            pass
     if xlabel and hasattr(chart, "category_axis"):
-        chart.category_axis.has_title = True
-        p = chart.category_axis.axis_title.text_frame.paragraphs[0]
-        populate_paragraph(p, xlabel, size_pt=14.0, bold=True, color_hex=pal.ink, ea_font=ea_font, latin_font=latin_font, align=PP_ALIGN.CENTER, line_spacing=1.1)
+        try:
+            chart.category_axis.has_title = True
+            p = chart.category_axis.axis_title.text_frame.paragraphs[0]
+            populate_paragraph(p, xlabel, size_pt=14.0, bold=True, color_hex=pal.ink, ea_font=ea_font, latin_font=latin_font, align=PP_ALIGN.CENTER, line_spacing=1.1)
+        except Exception:
+            pass
 
 
 def add_native_origin_chart(
@@ -453,6 +459,181 @@ def add_native_origin_chart(
         plot.series[1].format.line.color.rgb = _rgb(pal.s1)
         plot.series[1].format.line.width = Pt(2.8)
         _style_chart_origin_xml(chart, pal, latin_font=latin_font, ea_font=ea_font, has_legend=True, ylabel="Delta G (eV)")
+        return
+
+    roles = pal.slide_roles()
+
+    if preset == "cs_ablation_bar":
+        categories = list(data.get("categories") or ["Accuracy", "F1-Score", "mAP@50"])
+        series = list(data.get("series") or [
+            {"name": "Baseline", "values": [81.2, 79.5, 76.4]},
+            {"name": "+Sparse Attn", "values": [86.8, 85.1, 82.9]},
+            {"name": "+Cross-Modal", "values": [90.4, 88.9, 87.2]},
+            {"name": "Ours (Full)", "values": [94.6, 92.8, 91.5]},
+        ])
+        cd = CategoryChartData()
+        cd.categories = [str(c)[:16] for c in categories]
+        for idx, ser in enumerate(series[:4]):
+            cd.add_series(str(ser.get("name", f"M{idx+1}"))[:18], [float(v) for v in (ser.get("values") or [])[:len(categories)]])
+        shp = slide.shapes.add_chart(XL_CHART_TYPE.COLUMN_CLUSTERED, Inches(left_in), Inches(top_in), Inches(width_in), Inches(height_in), cd)
+        shp.name = f"L1_{asset.asset_id}_chart"
+        chart = shp.chart
+        plot = chart.plots[0]
+        plot.gap_width = 75
+        plot.has_data_labels = True
+        plot.data_labels.position = XL_LABEL_POSITION.OUTSIDE_END
+        plot.data_labels.font.name = latin_font
+        plot.data_labels.font.size = Pt(14.0)
+        dlbls_el = plot._element.find(qn("c:dLbls"))
+        if dlbls_el is not None:
+            bind_chart_txpr(dlbls_el, latin_font=latin_font, ea_font=ea_font, size_pt=14.0, bold=True, color_hex=pal.ink)
+        bar_cols = [roles["c3"], roles["c2"], roles["c1"], roles["alert"]]
+        for idx, ser in enumerate(plot.series):
+            ser.format.fill.solid()
+            ser.format.fill.fore_color.rgb = _rgb(bar_cols[idx % 4])
+            ser.format.line.fill.background()
+        _style_chart_origin_xml(chart, pal, latin_font=latin_font, ea_font=ea_font, has_legend=True, ylabel=str(data.get("ylabel", "Benchmark Score (%)")), modern_bar_style=True)
+        return
+
+    if preset == "bio_volcano_plot":
+        rng = np.random.default_rng(42)
+        lfc = np.asarray(data.get("log2fc", rng.normal(0.0, 1.35, 90)), dtype=float)
+        fdr = np.asarray(data.get("neg_log10_fdr", np.clip(np.abs(lfc) * 1.45 + rng.exponential(0.85, len(lfc)), 0.05, 8.2)), dtype=float)
+        up = (lfc >= 1.0) & (fdr >= 1.301)
+        dn = (lfc <= -1.0) & (fdr >= 1.301)
+        ns = ~(up | dn)
+        xy = XyChartData()
+        for lbl, mask in (("Up-regulated", up), ("Down-regulated", dn), ("NS", ns)):
+            ser = xy.add_series(lbl)
+            xs_m, ys_m = lfc[mask], fdr[mask]
+            if len(xs_m) == 0:
+                ser.add_data_point(0.0, 0.2)
+            for vx, vy in zip(xs_m[:40], ys_m[:40]):
+                ser.add_data_point(float(vx), float(vy))
+        shp = slide.shapes.add_chart(XL_CHART_TYPE.XY_SCATTER, Inches(left_in), Inches(top_in), Inches(width_in), Inches(height_in), xy)
+        shp.name = f"L1_{asset.asset_id}_chart"
+        chart = shp.chart
+        for idx, col_h in enumerate((roles["alert"], roles["c1"], "#94A3B8")):
+            if idx < len(chart.plots[0].series):
+                s0 = chart.plots[0].series[idx]
+                s0.marker.size = 7
+                s0.marker.format.fill.solid()
+                s0.marker.format.fill.fore_color.rgb = _rgb(col_h)
+                s0.marker.format.line.fill.background()
+        _style_chart_origin_xml(chart, pal, latin_font=latin_font, ea_font=ea_font, has_legend=True, xlabel=str(data.get("xlabel", "log2 (Fold Change)")), ylabel=str(data.get("ylabel", "-log10 (FDR)")))
+        return
+
+    if preset in ("clinical_km_survival", "cs_roc_curve", "social_coef_plot"):
+        xy = XyChartData()
+        if preset == "clinical_km_survival":
+            t = list(data.get("time") or [0, 3, 6, 9, 12, 15, 18, 21, 24, 27, 30, 36])
+            s_exp = list(data.get("exp_surv") or [1.0, 0.96, 0.91, 0.86, 0.81, 0.76, 0.72, 0.67, 0.63, 0.59, 0.56, 0.52])
+            s_ctl = list(data.get("ctl_surv") or [1.0, 0.90, 0.80, 0.71, 0.62, 0.54, 0.46, 0.40, 0.35, 0.30, 0.27, 0.23])
+            for lbl, ys in ((str(data.get("exp_label", "Experimental")), s_exp), (str(data.get("ctl_label", "Control")), s_ctl)):
+                s = xy.add_series(lbl)
+                for vx, vy in zip(t, ys):
+                    s.add_data_point(float(vx), float(vy))
+            xl, yl = str(data.get("xlabel", "Time (Months)")), str(data.get("ylabel", "Survival Probability"))
+            line_cols = [roles["c1"], roles["alert"]]
+        elif preset == "cs_roc_curve":
+            fpr = np.linspace(0.0, 1.0, 21)
+            for lbl, pw in zip(data.get("labels") or ["Ours (0.962)", "Transformer (0.914)", "Baseline (0.878)"], data.get("exponents") or [0.06, 0.14, 0.24]):
+                s = xy.add_series(str(lbl)[:18])
+                for vx in fpr:
+                    s.add_data_point(float(vx), float(vx ** float(pw)) if vx > 0 else 0.0)
+            xl, yl = "False Positive Rate", "True Positive Rate"
+            line_cols = [roles["alert"], roles["c1"], roles["c2"]]
+        else:
+            coefs = list(data.get("coefs") or [-0.012, 0.008, 0.0, 0.068, 0.118, 0.142, 0.165, 0.179])
+            s = xy.add_series("Treatment Effect (beta)")
+            for idx, cv in enumerate(coefs):
+                s.add_data_point(float(idx - 3), float(cv))
+            xl, yl = str(data.get("xlabel", "Event Time")), str(data.get("ylabel", "Coefficient (beta)"))
+            line_cols = [roles["c1"]]
+        shp = slide.shapes.add_chart(XL_CHART_TYPE.XY_SCATTER_LINES, Inches(left_in), Inches(top_in), Inches(width_in), Inches(height_in), xy)
+        shp.name = f"L1_{asset.asset_id}_chart"
+        chart = shp.chart
+        for idx, ser in enumerate(chart.plots[0].series):
+            ser.format.line.color.rgb = _rgb(line_cols[idx % len(line_cols)])
+            ser.format.line.width = Pt(2.6 if idx == 0 else 2.0)
+        _style_chart_origin_xml(chart, pal, latin_font=latin_font, ea_font=ea_font, has_legend=True, ylabel=yl, xlabel=xl)
+        return
+
+    if preset == "social_radar_profile":
+        dims = list(data.get("dimensions") or ["TFP Gain", "Innovation", "Resilience", "ESG", "Efficiency", "Equity"])
+        cd = CategoryChartData()
+        cd.categories = [str(d)[:14] for d in dims]
+        series = list(data.get("series") or [
+            {"name": "Pilot Region", "values": [88, 92, 85, 89, 91, 86]},
+            {"name": "Benchmark", "values": [70, 74, 72, 68, 75, 71]},
+        ])
+        for idx, ser in enumerate(series[:3]):
+            cd.add_series(str(ser.get("name", f"S{idx+1}"))[:16], [float(v) for v in (ser.get("values") or [])[:len(dims)]])
+        shp = slide.shapes.add_chart(XL_CHART_TYPE.RADAR_FILLED, Inches(left_in), Inches(top_in), Inches(width_in), Inches(height_in), cd)
+        shp.name = f"L1_{asset.asset_id}_chart"
+        chart = shp.chart
+        r_cols = [roles["c1"], roles["c2"], roles["alert"]]
+        for idx, ser in enumerate(chart.plots[0].series):
+            ser.format.fill.solid()
+            ser.format.fill.fore_color.rgb = _rgb(blend_with_white(r_cols[idx % 3], 0.45))
+            ser.format.line.color.rgb = _rgb(r_cols[idx % 3])
+            ser.format.line.width = Pt(2.0)
+        _style_chart_origin_xml(chart, pal, latin_font=latin_font, ea_font=ea_font, has_legend=True)
+        return
+
+    if preset in ("clinical_forest_plot", "cs_confusion_matrix"):
+        grp = slide.shapes.add_group_shape()
+        grp.name = f"L1_{asset.asset_id}_chart"
+        _set_group_bounds(grp, left_in, top_in, width_in, height_in)
+        gs = grp.shapes
+        if preset == "clinical_forest_plot":
+            subgroups = list(data.get("subgroups") or ["Overall (n=420)", "Age >= 65 yrs", "Stage III-IV", "Biomarker (+)"])
+            hrs = list(data.get("hrs") or [0.58, 0.62, 0.54, 0.46])
+            lows = list(data.get("lows") or [0.44, 0.45, 0.39, 0.31])
+            highs = list(data.get("highs") or [0.76, 0.85, 0.74, 0.68])
+            lbl_w = min(2.05, width_in * 0.34)
+            hr_w = min(1.85, width_in * 0.30)
+            plot_l = left_in + lbl_w + 0.08
+            plot_w = max(1.0, width_in - lbl_w - hr_w - 0.16)
+            hdr_h = 0.34
+            _add_group_textbox(gs, left_in + 0.02, top_in + 0.02, lbl_w, hdr_h, "Subgroup", size_pt=14.0, bold=True, color_hex=pal.ink, align=PP_ALIGN.LEFT, ea_font=ea_font, latin_font=latin_font)
+            _add_group_textbox(gs, plot_l + plot_w + 0.06, top_in + 0.02, hr_w, hdr_h, "HR (95% CI)", size_pt=14.0, bold=True, color_hex=roles["c1"], align=PP_ALIGN.LEFT, ea_font=ea_font, latin_font=latin_font)
+            body_h = max(1.2, height_in - hdr_h - 0.12)
+            row_h = body_h / max(len(subgroups[:4]), 1)
+            def _map_x(val: float) -> float:
+                frac = max(0.05, min(0.95, (val - 0.15) / 1.15))
+                return plot_l + frac * plot_w
+            _add_group_line(gs, _map_x(1.0), top_in + hdr_h + 0.04, _map_x(1.0), top_in + height_in - 0.06, pal.muted, width_pt=1.3, dashed=True)
+            for idx, (sg, hr, lo, hi) in enumerate(zip(subgroups[:4], hrs[:4], lows[:4], highs[:4])):
+                ry = top_in + hdr_h + 0.06 + idx * row_h
+                cy_r = ry + row_h * 0.5
+                col_r = roles["alert"] if idx == 0 else roles["c1"]
+                _add_group_textbox(gs, left_in + 0.02, ry, lbl_w, row_h * 0.92, str(sg)[:16], size_pt=14.0, bold=(idx == 0), color_hex=pal.ink, align=PP_ALIGN.LEFT, ea_font=ea_font, latin_font=latin_font)
+                _add_group_line(gs, _map_x(lo), cy_r, _map_x(hi), cy_r, col_r, width_pt=2.0)
+                sq = gs.add_shape(MSO_SHAPE.RECTANGLE, Inches(_map_x(hr) - 0.08), Inches(cy_r - 0.08), Inches(0.16), Inches(0.16))
+                sq.fill.solid(); sq.fill.fore_color.rgb = _rgb(col_r); sq.line.fill.background()
+                _add_group_textbox(gs, plot_l + plot_w + 0.06, ry, hr_w, row_h * 0.92, f"{hr:.2f} ({lo:.2f}-{hi:.2f})", size_pt=14.0, bold=(idx == 0), color_hex=col_r, align=PP_ALIGN.LEFT, ea_font=ea_font, latin_font=latin_font)
+        else:
+            classes = list(data.get("classes") or ["Normal", "Def-A", "Def-B", "Drift"])[:4]
+            mat = list(data.get("matrix") or [[0.95, 0.03, 0.01, 0.01], [0.02, 0.93, 0.04, 0.01], [0.01, 0.04, 0.92, 0.03], [0.02, 0.02, 0.04, 0.92]])
+            n_c = len(classes)
+            pad_l = min(1.15, width_in * 0.22)
+            hdr_h = 0.34
+            cw = max(0.5, (width_in - pad_l - 0.06) / n_c)
+            ch = max(0.35, (height_in - hdr_h - 0.06) / n_c)
+            for j, cname in enumerate(classes):
+                _add_group_textbox(gs, left_in + pad_l + j * cw, top_in + 0.02, cw, hdr_h, str(cname)[:8], size_pt=14.0, bold=True, color_hex=pal.ink, ea_font=ea_font, latin_font=latin_font)
+            for i in range(n_c):
+                ry = top_in + hdr_h + 0.04 + i * ch
+                _add_group_textbox(gs, left_in + 0.02, ry, pad_l - 0.06, ch, str(classes[i])[:8], size_pt=14.0, bold=True, color_hex=pal.ink, align=PP_ALIGN.RIGHT, ea_font=ea_font, latin_font=latin_font)
+                for j in range(n_c):
+                    v = float(mat[i][j])
+                    cx_c = left_in + pad_l + j * cw
+                    cell = gs.add_shape(MSO_SHAPE.RECTANGLE, Inches(cx_c + 0.02), Inches(ry + 0.02), Inches(cw - 0.04), Inches(ch - 0.04))
+                    cell.fill.solid()
+                    cell.fill.fore_color.rgb = _rgb(roles["c1"] if v >= 0.55 else blend_with_white(roles["c1"], max(0.25, 0.92 - v * 0.6)))
+                    cell.line.color.rgb = _rgb("#FFFFFF"); cell.line.width = Pt(1.0)
+                    _add_group_textbox(gs, cx_c + 0.02, ry + 0.02, cw - 0.04, ch - 0.04, f"{v * 100:.0f}%", size_pt=14.0, bold=(v >= 0.55), color_hex="#FFFFFF" if v >= 0.55 else pal.ink, ea_font=ea_font, latin_font=latin_font)
         return
 
     # Default: kinetics_spline / electrochem_suite / xps_deconv -> Native XY smooth line chart
@@ -1204,6 +1385,115 @@ def add_native_vector_mech_group(
         _add_group_textbox(gs, cx - rad - 1.24, cy - rad - 0.26, 1.24, 0.34, "Ar–NHR 产物", size_pt=14.0, bold=True, color_hex=pal.s1, ea_font=ea_font, latin_font=latin_font)
 
         _add_group_textbox(gs, cx - 1.35, top_in + height_in - 0.42, 2.70, 0.34, "R–NH2 + Base → Base·HX", size_pt=14.0, bold=True, color_hex=pal.ink, ea_font=ea_font, latin_font=latin_font)
+        return
+
+    if mode == "bio_signaling_pathway":
+        roles = pal.slide_roles()
+        c1, c2, c3, alert_c = roles["c1"], roles["c2"], roles["c3"], roles["alert"]
+        tints = roles["tints"]
+        # Membrane bar + receptor
+        mem_x = left_in + width_in * 0.16
+        _add_card(mem_x, top_in + 0.08, 0.32, height_in - 0.16, fill=tints[0], border=c1, radius=0.06)
+        _add_card(left_in + 0.04, top_in + height_in * 0.34, width_in * 0.12, height_in * 0.32, fill=tints[1], border=c2, radius=0.14)
+        _add_group_textbox(gs, left_in + 0.06, top_in + height_in * 0.36, width_in * 0.12 - 0.04, height_in * 0.28, str(data.get("ligand", "Ligand"))[:12], size_pt=14.0, bold=True, color_hex=c2, ea_font=ea_font, latin_font=latin_font)
+        _add_card(mem_x - 0.08, top_in + height_in * 0.28, 0.48, height_in * 0.44, fill=c1, border="#FFFFFF", radius=0.14)
+        _add_group_textbox(gs, mem_x - 0.08, top_in + height_in * 0.32, 0.48, height_in * 0.36, "RTK", size_pt=14.0, bold=True, color_hex="#FFFFFF", ea_font=ea_font, latin_font=latin_font)
+        # Kinase nodes & inhibitor T-bar
+        k_x = left_in + width_in * 0.28
+        k_w = max(1.2, width_in * 0.22)
+        _add_card(k_x, top_in + 0.14, k_w, height_in * 0.34, fill=tints[1], border=c2, radius=0.14)
+        _add_group_textbox(gs, k_x + 0.04, top_in + 0.18, k_w - 0.08, height_in * 0.28, str(data.get("kinase_1", "JAK / RAS"))[:16], size_pt=14.0, bold=True, color_hex=pal.ink, ea_font=ea_font, latin_font=latin_font)
+        _add_card(k_x, top_in + height_in * 0.62, k_w, height_in * 0.30, fill=roles["alert_tint"], border=alert_c, radius=0.14)
+        _add_group_textbox(gs, k_x + 0.04, top_in + height_in * 0.64, k_w - 0.08, height_in * 0.26, str(data.get("inhibitor", "Blockade"))[:14], size_pt=14.0, bold=True, color_hex=alert_c, ea_font=ea_font, latin_font=latin_font)
+        _add_group_line(gs, k_x + k_w * 0.5, top_in + height_in * 0.60, k_x + k_w * 0.5, top_in + height_in * 0.50, alert_c, width_pt=2.0)
+        # Downstream & Nucleus
+        d_x = left_in + width_in * 0.54
+        d_w = max(1.1, width_in * 0.19)
+        _add_card(d_x, top_in + height_in * 0.30, d_w, height_in * 0.38, fill=tints[2], border=c3, radius=0.14)
+        _add_group_textbox(gs, d_x + 0.04, top_in + height_in * 0.34, d_w - 0.08, height_in * 0.30, str(data.get("kinase_2", "STAT3"))[:16], size_pt=14.0, bold=True, color_hex=pal.ink, ea_font=ea_font, latin_font=latin_font)
+        n_x = left_in + width_in * 0.77
+        n_w = max(1.1, width_in * 0.21)
+        _add_card(n_x, top_in + 0.08, n_w, height_in - 0.16, fill=tints[0], border=c1, radius=0.16)
+        _add_group_textbox(gs, n_x + 0.04, top_in + 0.14, n_w - 0.08, 0.32, "Nucleus", size_pt=14.0, bold=True, color_hex=c1, ea_font=ea_font, latin_font=latin_font)
+        _add_card(n_x + 0.08, top_in + height_in * 0.36, n_w - 0.16, height_in * 0.42, fill=c1, border=None, radius=0.12)
+        _add_group_textbox(gs, n_x + 0.10, top_in + height_in * 0.38, n_w - 0.20, height_in * 0.38, str(data.get("target_gene", "Target Gene"))[:16], size_pt=14.0, bold=True, color_hex="#FFFFFF", ea_font=ea_font, latin_font=latin_font)
+        _add_group_line(gs, mem_x + 0.40, top_in + height_in * 0.38, k_x - 0.04, top_in + height_in * 0.31, c2, width_pt=2.0, arrow_end=True)
+        _add_group_line(gs, k_x + k_w + 0.02, top_in + height_in * 0.34, d_x - 0.04, top_in + height_in * 0.48, c3, width_pt=2.0, arrow_end=True)
+        _add_group_line(gs, d_x + d_w + 0.02, top_in + height_in * 0.50, n_x + 0.06, top_in + height_in * 0.54, c1, width_pt=2.0, arrow_end=True)
+        return
+
+    if mode == "clinical_consort_flow":
+        roles = pal.slide_roles()
+        c1, c2, c3, alert_c = roles["c1"], roles["c2"], roles["c3"], roles["alert"]
+        tints = roles["tints"]
+        cw_top = min(3.4, width_in * 0.48)
+        row_h = max(0.48, (height_in - 0.42) / 4.0)
+        cx_mid = left_in + width_in * 0.40
+        _add_card(cx_mid - cw_top * 0.5, top_in + 0.04, cw_top, row_h, fill=c1, border=None, radius=0.14)
+        _add_group_textbox(gs, cx_mid - cw_top * 0.48, top_in + 0.06, cw_top * 0.96, row_h - 0.04, str(data.get("assessed", "Assessed (n=560)"))[:24], size_pt=14.0, bold=True, color_hex="#FFFFFF", ea_font=ea_font, latin_font=latin_font)
+        r_exc_x = cx_mid + cw_top * 0.5 + 0.28
+        r_exc_w = max(1.2, left_in + width_in - r_exc_x - 0.04)
+        y_rand = top_in + row_h + 0.16
+        _add_card(r_exc_x, y_rand - 0.06, r_exc_w, row_h + 0.08, fill=roles["alert_tint"], border=alert_c, radius=0.14)
+        _add_group_textbox(gs, r_exc_x + 0.04, y_rand - 0.04, r_exc_w - 0.08, row_h + 0.04, str(data.get("excluded", "Excluded (n=140)"))[:20], size_pt=14.0, bold=True, color_hex=alert_c, ea_font=ea_font, latin_font=latin_font)
+        _add_card(cx_mid - cw_top * 0.5, y_rand, cw_top, row_h, fill=c2, border=None, radius=0.14)
+        _add_group_textbox(gs, cx_mid - cw_top * 0.48, y_rand + 0.02, cw_top * 0.96, row_h - 0.04, str(data.get("randomized", "Randomized (n=420)"))[:24], size_pt=14.0, bold=True, color_hex="#FFFFFF", ea_font=ea_font, latin_font=latin_font)
+        y_arm = y_rand + row_h + 0.14
+        arm_w = max(1.3, (width_in - 0.30) * 0.46)
+        _add_card(left_in + 0.06, y_arm, arm_w, row_h, fill=tints[0], border=c1, radius=0.14)
+        _add_group_textbox(gs, left_in + 0.10, y_arm + 0.02, arm_w - 0.08, row_h - 0.04, str(data.get("arm_a", "Intervention (n=210)"))[:22], size_pt=14.0, bold=True, color_hex=pal.ink, ea_font=ea_font, latin_font=latin_font)
+        _add_card(left_in + width_in - arm_w - 0.06, y_arm, arm_w, row_h, fill=tints[1], border=c2, radius=0.14)
+        _add_group_textbox(gs, left_in + width_in - arm_w - 0.02, y_arm + 0.02, arm_w - 0.08, row_h - 0.04, str(data.get("arm_b", "Control Arm (n=210)"))[:22], size_pt=14.0, bold=True, color_hex=pal.ink, ea_font=ea_font, latin_font=latin_font)
+        y_end = y_arm + row_h + 0.14
+        end_w = max(2.2, width_in * 0.72)
+        _add_card(left_in + (width_in - end_w) * 0.5, y_end, end_w, row_h, fill=tints[2], border=c3, radius=0.14)
+        _add_group_textbox(gs, left_in + (width_in - end_w) * 0.5 + 0.06, y_end + 0.02, end_w - 0.12, row_h - 0.04, str(data.get("analysis", "Primary Survival Endpoint (ITT)"))[:30], size_pt=14.0, bold=True, color_hex=c3, ea_font=ea_font, latin_font=latin_font)
+        return
+
+    if mode == "cs_system_architecture":
+        roles = pal.slide_roles()
+        c1, c2, c3, alert_c = roles["c1"], roles["c2"], roles["c3"], roles["alert"]
+        tints = roles["tints"]
+        in_w = max(1.1, width_in * 0.21)
+        mid_x = left_in + in_w + 0.22
+        mid_w = max(1.8, width_in * 0.44)
+        out_x = mid_x + mid_w + 0.22
+        out_w = max(1.1, left_in + width_in - out_x - 0.04)
+        _add_card(left_in + 0.04, top_in + 0.12, in_w, height_in * 0.36, fill=tints[0], border=c1, radius=0.14)
+        _add_group_textbox(gs, left_in + 0.08, top_in + 0.16, in_w - 0.08, height_in * 0.28, str(data.get("input_a", "Visual Input"))[:18], size_pt=14.0, bold=True, color_hex=c1, ea_font=ea_font, latin_font=latin_font)
+        _add_card(left_in + 0.04, top_in + height_in * 0.54, in_w, height_in * 0.36, fill=tints[1], border=c2, radius=0.14)
+        _add_group_textbox(gs, left_in + 0.08, top_in + height_in * 0.58, in_w - 0.08, height_in * 0.28, str(data.get("input_b", "Context Token"))[:18], size_pt=14.0, bold=True, color_hex=c2, ea_font=ea_font, latin_font=latin_font)
+        _add_card(mid_x, top_in + 0.08, mid_w, height_in - 0.16, fill=tints[2], border=c3, radius=0.14)
+        _add_group_textbox(gs, mid_x + 0.08, top_in + 0.12, mid_w - 0.16, 0.34, str(data.get("core_title", "Sparse Fusion Core"))[:22], size_pt=14.0, bold=True, color_hex=c3, ea_font=ea_font, latin_font=latin_font)
+        _add_card(mid_x + 0.14, top_in + height_in * 0.32, mid_w - 0.28, height_in * 0.48, fill=c1, border=None, radius=0.14)
+        _add_group_textbox(gs, mid_x + 0.18, top_in + height_in * 0.36, mid_w - 0.36, height_in * 0.40, str(data.get("fusion_block", "Cross-Modal Attn"))[:20], size_pt=14.0, bold=True, color_hex="#FFFFFF", ea_font=ea_font, latin_font=latin_font)
+        _add_card(out_x, top_in + height_in * 0.14, out_w, height_in * 0.38, fill=c1, border=None, radius=0.14)
+        _add_group_textbox(gs, out_x + 0.04, top_in + height_in * 0.18, out_w - 0.08, height_in * 0.30, str(data.get("head", "Task Head"))[:16], size_pt=14.0, bold=True, color_hex="#FFFFFF", ea_font=ea_font, latin_font=latin_font)
+        _add_card(out_x, top_in + height_in * 0.58, out_w, height_in * 0.32, fill=roles["alert_tint"], border=alert_c, radius=0.14)
+        _add_group_textbox(gs, out_x + 0.04, top_in + height_in * 0.60, out_w - 0.08, height_in * 0.28, str(data.get("loss", "LossFn"))[:16], size_pt=14.0, bold=True, color_hex=alert_c, ea_font=ea_font, latin_font=latin_font)
+        _add_group_line(gs, left_in + in_w + 0.06, top_in + height_in * 0.30, mid_x + 0.12, top_in + height_in * 0.48, c1, width_pt=2.0, arrow_end=True)
+        _add_group_line(gs, left_in + in_w + 0.06, top_in + height_in * 0.72, mid_x + 0.12, top_in + height_in * 0.64, c2, width_pt=2.0, arrow_end=True)
+        _add_group_line(gs, mid_x + mid_w - 0.12, top_in + height_in * 0.46, out_x - 0.04, top_in + height_in * 0.33, c1, width_pt=2.0, arrow_end=True)
+        return
+
+    if mode == "social_sem_framework":
+        roles = pal.slide_roles()
+        c1, c2, c3, alert_c = roles["c1"], roles["c2"], roles["c3"], roles["alert"]
+        tints = roles["tints"]
+        bw = max(1.4, width_in * 0.28)
+        bh = max(0.64, height_in * 0.26)
+        _add_card(left_in + 0.08, top_in + height_in * 0.58, bw, bh, fill=tints[0], border=c1, radius=0.14)
+        _add_group_textbox(gs, left_in + 0.12, top_in + height_in * 0.60, bw - 0.08, bh - 0.04, str(data.get("x_var", "X: Policy Input"))[:20], size_pt=14.0, bold=True, color_hex=pal.ink, ea_font=ea_font, latin_font=latin_font)
+        _add_card(left_in + (width_in - bw) * 0.5, top_in + 0.08, bw, bh, fill=tints[1], border=c2, radius=0.14)
+        _add_group_textbox(gs, left_in + (width_in - bw) * 0.5 + 0.04, top_in + 0.10, bw - 0.08, bh - 0.04, str(data.get("m_var", "M: Mediator"))[:20], size_pt=14.0, bold=True, color_hex=pal.ink, ea_font=ea_font, latin_font=latin_font)
+        _add_card(left_in + width_in - bw - 0.08, top_in + height_in * 0.58, bw, bh, fill=tints[2], border=c3, radius=0.14)
+        _add_group_textbox(gs, left_in + width_in - bw - 0.04, top_in + height_in * 0.60, bw - 0.08, bh - 0.04, str(data.get("y_var", "Y: Outcome"))[:20], size_pt=14.0, bold=True, color_hex=pal.ink, ea_font=ea_font, latin_font=latin_font)
+        _add_card(left_in + width_in - bw - 0.08, top_in + 0.08, bw, bh * 0.86, fill=roles["alert_tint"], border=alert_c, radius=0.14)
+        _add_group_textbox(gs, left_in + width_in - bw - 0.04, top_in + 0.10, bw - 0.08, bh * 0.80, str(data.get("w_var", "W: Moderator"))[:20], size_pt=14.0, bold=True, color_hex=alert_c, ea_font=ea_font, latin_font=latin_font)
+        _add_group_line(gs, left_in + bw * 0.6, top_in + height_in * 0.56, left_in + width_in * 0.42, top_in + bh + 0.10, c1, width_pt=2.0, arrow_end=True)
+        _add_group_line(gs, left_in + width_in * 0.58, top_in + bh + 0.10, left_in + width_in - bw * 0.6, top_in + height_in * 0.56, c2, width_pt=2.0, arrow_end=True)
+        _add_group_line(gs, left_in + bw + 0.10, top_in + height_in * 0.58 + bh * 0.5, left_in + width_in - bw - 0.10, top_in + height_in * 0.58 + bh * 0.5, c3, width_pt=2.0, dashed=True, arrow_end=True)
+        _add_group_textbox(gs, left_in + bw + 0.14, top_in + height_in * 0.58 + bh * 0.5 + 0.04, max(1.0, width_in - 2 * bw - 0.28), 0.32, "H3 Direct (+)", size_pt=14.0, bold=True, color_hex=c3, ea_font=ea_font, latin_font=latin_font)
         return
 
     # Default: dual_cycle or delta_g_concept native vector loops

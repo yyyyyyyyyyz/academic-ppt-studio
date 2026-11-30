@@ -8,6 +8,7 @@ from typing import Optional, Sequence
 from PIL import Image, ImageDraw
 
 from ..builder.v5_covers import _PART_WORDS, _SCENARIO_LABELS, _closing_fields, _cover_meta_fields, _parse_part_number
+from ..disciplines import get_discipline
 from ..figure_factory.palettes import ScientificPalette, blend_with_white, darken_hex, get_palette, hex_to_rgb
 from ..schemas.deck_spec import CoverTemplateId, DeckSpec, DesignStyle, SlideSpec
 from .v5_renderer import (
@@ -46,6 +47,7 @@ def _draw_crest(
             width=2,
         )
     if show_l3:
+        mono_scale = 17.0 if len(monogram) >= 3 else 20.0
         _draw_text_box(
             draw,
             cx_in - r,
@@ -53,7 +55,7 @@ def _draw_crest(
             size_in,
             size_in,
             monogram,
-            size_pt=max(9.5, size_in * 20.0),
+            size_pt=max(9.2, size_in * mono_scale),
             bold=True,
             color_hex=stroke_hex,
             align="center",
@@ -94,6 +96,7 @@ def render_v5_cover_preview(
         tpl = CoverTemplateId.hero_band_bottom_bar
 
     pal: ScientificPalette = get_palette(deck.meta.palette_id)
+    disc = get_discipline(getattr(deck.meta, "discipline", None))
     fonts = deck.locked_standards.fonts or {}
     ea_f = fonts.get("ea", "微软雅黑")
     lat_f = fonts.get("latin", "Arial")
@@ -116,7 +119,7 @@ def render_v5_cover_preview(
             _draw_hexagon_outline(canvas, 9.75, 0.42, 1.48, 1.32, alpha=34)
             draw = ImageDraw.Draw(canvas)
             _draw_dashed_line(draw, _px(2.20), _px(3.60), _px(11.13), _px(3.60), hex_to_rgb(blend_with_white(pal.s4, 0.40)), width=2)
-        _draw_crest(draw, 4.72, 1.32, 0.64, "#FFFFFF", ea_f, lat_f, show_l2=show_l2, show_l3=show_l3)
+        _draw_crest(draw, 4.72, 1.32, 0.64, "#FFFFFF", ea_f, lat_f, monogram=disc.monogram, show_l2=show_l2, show_l3=show_l3)
         if show_l3:
             _draw_text_box(draw, 5.18, 1.04, 4.40, 0.56, affiliation, size_pt=20.0, bold=True, color_hex="#FFFFFF", align="left", ea_font=ea_f, latin_font=lat_f)
             _draw_text_box(draw, 0.90, 2.02, 11.53, 1.36, title, size_pt=34.0, bold=True, color_hex="#FFFFFF", align="center", line_spacing=1.18, ea_font=ea_f, latin_font=lat_f)
@@ -145,7 +148,7 @@ def render_v5_cover_preview(
             _draw_filled_hex(draw, 4.78, 1.76, 3.77, 3.38, blend_with_white(pal.s4, 0.80))
             _draw_filled_hex(draw, 5.32, 2.24, 2.69, 2.42, "#FFFFFF")
             draw.line([_px(2.65), _px(3.44), _px(10.68), _px(3.44)], fill=hex_to_rgb(pal.s2), width=3)
-        _draw_crest(draw, 4.55, 0.66, 0.58, "#FFFFFF", ea_f, lat_f, show_l2=show_l2, show_l3=show_l3)
+        _draw_crest(draw, 4.55, 0.66, 0.58, "#FFFFFF", ea_f, lat_f, monogram=disc.monogram, show_l2=show_l2, show_l3=show_l3)
         if show_l3:
             _draw_text_box(draw, 5.00, 0.38, 4.80, 0.56, affiliation, size_pt=19.0, bold=True, color_hex="#FFFFFF", align="left", ea_font=ea_f, latin_font=lat_f)
             _draw_text_box(draw, 0.90, 2.02, 11.53, 1.32, title, size_pt=36.0, bold=True, color_hex=pal.s1, align="center", line_spacing=1.18, ea_font=ea_f, latin_font=lat_f)
@@ -155,7 +158,7 @@ def render_v5_cover_preview(
         pills = [
             ("汇报人", author, 1.05),
             (mid_lbl, mid_val, 4.92),
-            ("专 业", "药物化学" if not advisor else "计算药化", 8.79),
+            ("专 业", disc.panel_labels.get("major_label", "科学研究"), 8.79),
         ]
         for pl_k, pl_v, px in pills:
             if show_l2:
@@ -176,7 +179,7 @@ def render_v5_cover_preview(
             draw = ImageDraw.Draw(canvas)
             _draw_rounded_box(draw, 0.92, 0.86, 2.02, 0.44, fill_hex="#FFFFFF", border_hex=None, radius=0.45)
             draw.line([_px(0.92), _px(3.62), _px(10.60), _px(3.62)], fill=hex_to_rgb(blend_with_white(pal.s4, 0.45)), width=2)
-        _draw_crest(draw, 9.20, 1.08, 0.56, "#FFFFFF", ea_f, lat_f, show_l2=show_l2, show_l3=show_l3)
+        _draw_crest(draw, 9.20, 1.08, 0.56, "#FFFFFF", ea_f, lat_f, monogram=disc.monogram, show_l2=show_l2, show_l3=show_l3)
         if show_l3:
             _draw_text_box(draw, 0.92, 0.86, 2.02, 0.44, scen_txt, size_pt=14.0, bold=True, color_hex=pal.s1, align="center", ea_font=ea_f, latin_font=lat_f)
             _draw_text_box(draw, 9.58, 0.82, 2.95, 0.52, affiliation, size_pt=16.0, bold=True, color_hex="#FFFFFF", align="left", ea_font=ea_f, latin_font=lat_f)
@@ -202,7 +205,7 @@ def render_v5_cover_preview(
             draw = ImageDraw.Draw(canvas)
             draw.line([_px(0.72), _px(4.38), _px(8.85), _px(4.38)], fill=hex_to_rgb(blend_with_white(pal.s4, 0.45)), width=2)
             _draw_rounded_box(draw, 0.72, 4.62, 2.30, 0.44, fill_hex="#FFFFFF", border_hex=None, radius=0.45)
-        _draw_crest(draw, 0.86, 0.82, 0.46, "#FFFFFF", ea_f, lat_f, show_l2=show_l2, show_l3=show_l3)
+        _draw_crest(draw, 0.86, 0.82, 0.46, "#FFFFFF", ea_f, lat_f, monogram=disc.monogram, show_l2=show_l2, show_l3=show_l3)
         if show_l3:
             _draw_text_box(draw, 1.22, 0.60, 5.60, 0.44, affiliation, size_pt=16.0, bold=True, color_hex="#FFFFFF", align="left", ea_font=ea_f, latin_font=lat_f)
             _draw_text_box(draw, 0.72, 1.62, 7.80, 0.44, scen_txt, size_pt=19.0, bold=True, color_hex=blend_with_white(pal.s5, 0.35), align="left", ea_font=ea_f, latin_font=lat_f)
@@ -212,7 +215,7 @@ def render_v5_cover_preview(
             inline_txt = f"指导教师：{advisor}    {date_str}" if advisor else f"汇报日期：{date_str}"
             _draw_text_box(draw, 3.18, 4.62, 5.80, 0.44, inline_txt, size_pt=14.0, color_hex="#FFFFFF", align="left", ea_font=ea_f, latin_font=lat_f)
             _draw_text_box(draw, 0.62, 6.26, 3.40, 0.78, f"{affiliation}\n{deck.meta.palette_id.upper()} PALETTE EDITION", size_pt=12.0, bold=True, color_hex=pal.ink, align="left", line_spacing=1.22, ea_font=ea_f, latin_font=lat_f)
-            _draw_text_box(draw, 4.20, 6.26, 4.40, 0.78, "计算药物化学与精准合成工作台\n100% Native Editable PPTX Specimen", size_pt=11.5, color_hex=pal.muted, align="left", line_spacing=1.22, ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 4.20, 6.26, 4.40, 0.78, f"{disc.cover_tagline}\n100% Native Editable PPTX Specimen", size_pt=11.5, color_hex=pal.muted, align="left", line_spacing=1.22, ea_font=ea_f, latin_font=lat_f)
             _draw_text_box(draw, 8.80, 6.38, 3.90, 0.54, f"日期：{date_str}  ·  {author}", size_pt=11.5, color_hex=pal.muted, align="right", ea_font=ea_f, latin_font=lat_f)
 
     elif tpl == CoverTemplateId.chevron_v_cut_banner:
@@ -226,7 +229,7 @@ def render_v5_cover_preview(
                 fill=hex_to_rgb(pal.s1),
             )
             draw.line([_px(2.30), _px(2.74), _px(11.03), _px(2.74)], fill=hex_to_rgb(blend_with_white(pal.s5, 0.45)), width=2)
-        _draw_crest(draw, 0.92, 0.72, 0.58, "#FFFFFF", ea_f, lat_f, show_l2=show_l2, show_l3=show_l3)
+        _draw_crest(draw, 0.92, 0.72, 0.58, "#FFFFFF", ea_f, lat_f, monogram=disc.monogram, show_l2=show_l2, show_l3=show_l3)
         if show_l3:
             _draw_text_box(draw, 9.20, 0.48, 3.60, 0.44, f"日期：{date_str}", size_pt=14.5, bold=True, color_hex="#FFFFFF", align="right", ea_font=ea_f, latin_font=lat_f)
             _draw_text_box(draw, 0.90, 1.32, 11.53, 1.34, title, size_pt=36.0, bold=True, color_hex="#FFFFFF", align="center", line_spacing=1.18, ea_font=ea_f, latin_font=lat_f)
@@ -235,7 +238,7 @@ def render_v5_cover_preview(
         pill_items = [
             f"汇报人：{author}",
             f"场景：{scen_txt}",
-            f"指导教师：{advisor}" if advisor else "学科：药物化学",
+            f"指导教师：{advisor}" if advisor else f"学科：{disc.panel_labels.get('major_label', '科学研究')}",
         ]
         for ptxt, px in zip(pill_items, (1.35, 5.10, 8.85)):
             if show_l2:
@@ -244,7 +247,7 @@ def render_v5_cover_preview(
             if show_l3:
                 _draw_text_box(draw, px + 0.08, 4.10, 2.96, 0.50, ptxt, size_pt=14.0, bold=True, color_hex=pal.ink, align="center", ea_font=ea_f, latin_font=lat_f)
 
-        _draw_crest(draw, 4.55, 6.62, 0.66, pal.s1, ea_f, lat_f, show_l2=show_l2, show_l3=show_l3)
+        _draw_crest(draw, 4.55, 6.62, 0.66, pal.s1, ea_f, lat_f, monogram=disc.monogram, show_l2=show_l2, show_l3=show_l3)
         if show_l3:
             _draw_text_box(draw, 5.02, 6.32, 4.80, 0.60, affiliation, size_pt=20.0, bold=True, color_hex=pal.s1, align="left", ea_font=ea_f, latin_font=lat_f)
 
@@ -265,6 +268,7 @@ def render_v5_part_divider_preview(
         return None
 
     pal: ScientificPalette = get_palette(deck.meta.palette_id)
+    disc = get_discipline(getattr(deck.meta, "discipline", None))
     fonts = deck.locked_standards.fonts or {}
     ea_f = fonts.get("ea", "微软雅黑")
     lat_f = fonts.get("latin", "Arial")
@@ -324,6 +328,7 @@ def render_v5_closing_preview(
         tpl = CoverTemplateId.hero_band_bottom_bar
 
     pal: ScientificPalette = get_palette(deck.meta.palette_id)
+    disc = get_discipline(getattr(deck.meta, "discipline", None))
     fonts = deck.locked_standards.fonts or {}
     ea_f = fonts.get("ea", "微软雅黑")
     lat_f = fonts.get("latin", "Arial")
@@ -341,7 +346,7 @@ def render_v5_closing_preview(
             _draw_hexagon_outline(canvas, 10.65, 3.22, 2.24, 1.98, alpha=34)
             draw = ImageDraw.Draw(canvas)
             _draw_dashed_line(draw, _px(2.40), _px(3.54), _px(10.93), _px(3.54), hex_to_rgb(blend_with_white(pal.s4, 0.40)), width=2)
-        _draw_crest(draw, 4.82, 1.32, 0.62, "#FFFFFF", ea_f, lat_f, show_l2=show_l2, show_l3=show_l3)
+        _draw_crest(draw, 4.82, 1.32, 0.62, "#FFFFFF", ea_f, lat_f, monogram=disc.monogram, show_l2=show_l2, show_l3=show_l3)
         if show_l3:
             _draw_text_box(draw, 5.26, 1.04, 4.20, 0.56, "THANK YOU · Q & A", size_pt=18.0, bold=True, color_hex="#FFFFFF", align="left", ea_font=ea_f, latin_font=lat_f)
             _draw_text_box(draw, 1.00, 2.08, 11.33, 1.24, c_title, size_pt=40.0, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
@@ -366,7 +371,7 @@ def render_v5_closing_preview(
             _draw_filled_hex(draw, 4.78, 1.76, 3.77, 3.38, blend_with_white(pal.s4, 0.80))
             _draw_filled_hex(draw, 5.32, 2.24, 2.69, 2.42, "#FFFFFF")
             draw.line([_px(2.80), _px(3.40), _px(10.53), _px(3.40)], fill=hex_to_rgb(pal.s2), width=3)
-        _draw_crest(draw, 4.55, 0.66, 0.58, "#FFFFFF", ea_f, lat_f, show_l2=show_l2, show_l3=show_l3)
+        _draw_crest(draw, 4.55, 0.66, 0.58, "#FFFFFF", ea_f, lat_f, monogram=disc.monogram, show_l2=show_l2, show_l3=show_l3)
         if show_l3:
             _draw_text_box(draw, 5.00, 0.38, 4.80, 0.56, affiliation, size_pt=19.0, bold=True, color_hex="#FFFFFF", align="left", ea_font=ea_f, latin_font=lat_f)
             _draw_text_box(draw, 1.00, 2.04, 11.33, 1.24, c_title, size_pt=40.0, bold=True, color_hex=pal.s1, align="center", ea_font=ea_f, latin_font=lat_f)
@@ -390,7 +395,7 @@ def render_v5_closing_preview(
             draw = ImageDraw.Draw(canvas)
             _draw_rounded_box(draw, 0.92, 0.86, 1.92, 0.44, fill_hex="#FFFFFF", border_hex=None, radius=0.45)
             draw.line([_px(0.92), _px(3.52), _px(10.40), _px(3.52)], fill=hex_to_rgb(blend_with_white(pal.s4, 0.45)), width=2)
-        _draw_crest(draw, 9.20, 1.08, 0.56, "#FFFFFF", ea_f, lat_f, show_l2=show_l2, show_l3=show_l3)
+        _draw_crest(draw, 9.20, 1.08, 0.56, "#FFFFFF", ea_f, lat_f, monogram=disc.monogram, show_l2=show_l2, show_l3=show_l3)
         if show_l3:
             _draw_text_box(draw, 0.92, 0.86, 1.92, 0.44, "Q & A · 致谢", size_pt=14.0, bold=True, color_hex=pal.s1, align="center", ea_font=ea_f, latin_font=lat_f)
             _draw_text_box(draw, 9.58, 0.82, 2.95, 0.52, affiliation, size_pt=16.0, bold=True, color_hex="#FFFFFF", align="left", ea_font=ea_f, latin_font=lat_f)
@@ -415,7 +420,7 @@ def render_v5_closing_preview(
             draw = ImageDraw.Draw(canvas)
             draw.line([_px(0.72), _px(4.38), _px(8.85), _px(4.38)], fill=hex_to_rgb(blend_with_white(pal.s4, 0.45)), width=2)
             _draw_rounded_box(draw, 0.72, 4.62, 2.30, 0.44, fill_hex="#FFFFFF", border_hex=None, radius=0.45)
-        _draw_crest(draw, 0.86, 0.82, 0.46, "#FFFFFF", ea_f, lat_f, show_l2=show_l2, show_l3=show_l3)
+        _draw_crest(draw, 0.86, 0.82, 0.46, "#FFFFFF", ea_f, lat_f, monogram=disc.monogram, show_l2=show_l2, show_l3=show_l3)
         if show_l3:
             _draw_text_box(draw, 1.22, 0.60, 5.60, 0.44, affiliation, size_pt=16.0, bold=True, color_hex="#FFFFFF", align="left", ea_font=ea_f, latin_font=lat_f)
             _draw_text_box(draw, 0.72, 1.62, 7.80, 0.44, c_sub, size_pt=16.5, bold=True, color_hex=blend_with_white(pal.s5, 0.35), align="left", ea_font=ea_f, latin_font=lat_f)
@@ -425,7 +430,7 @@ def render_v5_closing_preview(
             inline_txt = f"指导教师：{advisor}    {date_str}" if advisor else f"汇报日期：{date_str}"
             _draw_text_box(draw, 3.18, 4.62, 5.80, 0.44, inline_txt, size_pt=14.0, color_hex="#FFFFFF", align="left", ea_font=ea_f, latin_font=lat_f)
             _draw_text_box(draw, 0.62, 6.26, 3.40, 0.78, f"{affiliation}\n{deck.meta.palette_id.upper()} PALETTE EDITION", size_pt=12.0, bold=True, color_hex=pal.ink, align="left", line_spacing=1.22, ea_font=ea_f, latin_font=lat_f)
-            _draw_text_box(draw, 4.20, 6.26, 4.40, 0.78, "计算药物化学与精准合成工作台\n感谢聆听 · 欢迎指正", size_pt=11.5, color_hex=pal.muted, align="left", line_spacing=1.22, ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 4.20, 6.26, 4.40, 0.78, f"{disc.cover_tagline}\n感谢聆听 · 欢迎指正", size_pt=11.5, color_hex=pal.muted, align="left", line_spacing=1.22, ea_font=ea_f, latin_font=lat_f)
             _draw_text_box(draw, 8.80, 6.38, 3.90, 0.54, f"日期：{date_str}  ·  {author}", size_pt=11.5, color_hex=pal.muted, align="right", ea_font=ea_f, latin_font=lat_f)
 
     elif tpl == CoverTemplateId.chevron_v_cut_banner:
@@ -433,7 +438,7 @@ def render_v5_closing_preview(
             draw.polygon([(_px(0.0), _px(5.02)), (_px(6.667), _px(5.84)), (_px(13.333), _px(5.02)), (_px(13.333), _px(5.18)), (_px(6.667), _px(6.00)), (_px(0.0), _px(5.18))], fill=hex_to_rgb(blend_with_white(pal.s3, 0.56)))
             draw.polygon([(_px(0.0), 0), (_px(13.333), 0), (_px(13.333), _px(5.02)), (_px(6.667), _px(5.84)), (_px(0.0), _px(5.02))], fill=hex_to_rgb(pal.s1))
             draw.line([_px(2.40), _px(2.74), _px(10.93), _px(2.74)], fill=hex_to_rgb(blend_with_white(pal.s5, 0.45)), width=2)
-        _draw_crest(draw, 0.92, 0.72, 0.58, "#FFFFFF", ea_f, lat_f, show_l2=show_l2, show_l3=show_l3)
+        _draw_crest(draw, 0.92, 0.72, 0.58, "#FFFFFF", ea_f, lat_f, monogram=disc.monogram, show_l2=show_l2, show_l3=show_l3)
         if show_l3:
             _draw_text_box(draw, 9.20, 0.48, 3.60, 0.44, f"日期：{date_str}", size_pt=14.5, bold=True, color_hex="#FFFFFF", align="right", ea_font=ea_f, latin_font=lat_f)
             _draw_text_box(draw, 1.00, 1.38, 11.33, 1.24, c_title, size_pt=40.0, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
@@ -444,7 +449,7 @@ def render_v5_closing_preview(
                 draw = ImageDraw.Draw(canvas)
             if show_l3:
                 _draw_text_box(draw, px + 0.08, 4.06, 3.17, 0.50, ptxt, size_pt=14.0, bold=True, color_hex=pal.ink, align="center", ea_font=ea_f, latin_font=lat_f)
-        _draw_crest(draw, 4.55, 6.62, 0.66, pal.s1, ea_f, lat_f, show_l2=show_l2, show_l3=show_l3)
+        _draw_crest(draw, 4.55, 6.62, 0.66, pal.s1, ea_f, lat_f, monogram=disc.monogram, show_l2=show_l2, show_l3=show_l3)
         if show_l3:
             _draw_text_box(draw, 5.02, 6.32, 4.80, 0.60, affiliation, size_pt=20.0, bold=True, color_hex=pal.s1, align="left", ea_font=ea_f, latin_font=lat_f)
 

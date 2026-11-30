@@ -539,6 +539,266 @@ def _render_molecular_3d_pathway_preview(
     return output_png
 
 
+MECH_MODE_CATALOG: List[Dict[str, str]] = [
+    {"id": "molecular_3d_pathway", "label": "3D 反应路径机理", "discipline": "chem_pharma", "group": "化学/药学"},
+    {"id": "pd_coupling_cycle", "label": "Pd(0)/Pd(II) 催化循环", "discipline": "chem_pharma", "group": "化学/药学"},
+    {"id": "dual_cycle", "label": "双循环偶联机制", "discipline": "chem_pharma", "group": "化学/药学"},
+    {"id": "bio_signaling_pathway", "label": "细胞信号转导通路", "discipline": "bio_life", "group": "生命科学"},
+    {"id": "clinical_consort_flow", "label": "CONSORT 临床队列入排", "discipline": "clinical_med", "group": "临床公卫"},
+    {"id": "delta_g_concept", "label": "自由能垒催化概念图", "discipline": "materials_energy", "group": "材料化工"},
+    {"id": "cs_system_architecture", "label": "AI 系统模块架构图", "discipline": "cs_engineering", "group": "计算机/AI"},
+    {"id": "social_sem_framework", "label": "SEM 中介调节模型", "discipline": "social_econ", "group": "经管社科"},
+    {"id": "sunburst_pathway", "label": "同心圆太阳分类图", "discipline": "bio_life", "group": "通用框架"},
+    {"id": "roadmap_4stage", "label": "四阶段研究路线图", "discipline": "clinical_med", "group": "通用框架"},
+    {"id": "gap_quadrant", "label": "研究空白象限图", "discipline": "social_econ", "group": "通用框架"},
+]
+
+
+def _render_bio_signaling_pathway(
+    output_png: Path,
+    pal: ScientificPalette,
+    data: Dict[str, Any],
+    box_w_in: float,
+    box_h_in: float,
+    dpi: int = 300,
+) -> Path:
+    """Bio-Life: Cell membrane receptor -> kinase cascade -> nuclear transcription schematic."""
+    roles = pal.slide_roles()
+    c1, c2, c3, alert_c = roles["c1"], roles["c2"], roles["c3"], roles["alert"]
+    tints = roles["tints"]
+
+    plt.rcParams.update({"font.sans-serif": ["Microsoft YaHei", "Noto Sans CJK SC", "Arial", "DejaVu Sans"], "axes.unicode_minus": False})
+    fig, ax = plt.subplots(figsize=(max(box_w_in, 7.8), max(box_h_in, 4.6)), dpi=dpi)
+    fig.patch.set_alpha(0.0)
+    ax.set_facecolor("#FFFFFF")
+    ax.set_xlim(0.0, 10.0)
+    ax.set_ylim(0.0, 6.0)
+    ax.axis("off")
+
+    # Plasma membrane lipid bilayer band
+    ax.add_patch(patches.Rectangle((1.65, 0.45), 0.42, 5.10, facecolor=tints[0], edgecolor=c1, lw=1.2, alpha=0.85, zorder=1))
+    ax.text(1.86, 5.75, "Membrane", ha="center", va="center", fontsize=10.5, fontweight="bold", color=c1)
+    for my in np.linspace(0.65, 5.35, 13):
+        ax.add_patch(patches.Circle((1.72, float(my)), 0.07, facecolor=c1, edgecolor="#FFFFFF", lw=0.6, zorder=2))
+        ax.add_patch(patches.Circle((2.00, float(my)), 0.07, facecolor=c1, edgecolor="#FFFFFF", lw=0.6, zorder=2))
+
+    # Ligand + Receptor complex
+    ligand_lbl = str(data.get("ligand", "Ligand /\nAgonist"))[:18]
+    ax.add_patch(patches.FancyBboxPatch((0.18, 2.52), 1.12, 0.96, boxstyle="round,pad=0.04,rounding_size=0.18", facecolor=tints[1], edgecolor=c2, lw=1.6, zorder=4))
+    ax.text(0.74, 3.00, ligand_lbl, ha="center", va="center", fontsize=9.8, fontweight="bold", color=c2, zorder=5)
+    ax.add_patch(patches.FancyBboxPatch((1.38, 2.38), 1.02, 1.24, boxstyle="round,pad=0.03,rounding_size=0.16", facecolor=c1, edgecolor="#FFFFFF", lw=1.6, zorder=4))
+    ax.text(1.89, 3.00, str(data.get("receptor", "RTK /\nReceptor"))[:16], ha="center", va="center", fontsize=9.8, fontweight="bold", color="#FFFFFF", zorder=5)
+
+    # Intracellular kinase cascade nodes
+    k1 = str(data.get("kinase_1", "JAK / RAS\nPhospho."))[:22]
+    k2 = str(data.get("kinase_2", "STAT3 / MAPK\nSignal"))[:22]
+    ax.add_patch(patches.FancyBboxPatch((2.90, 3.22), 2.18, 1.10, boxstyle="round,pad=0.05,rounding_size=0.22", facecolor=tints[1], edgecolor=c2, lw=1.8, zorder=4))
+    ax.text(3.99, 3.77, k1, ha="center", va="center", fontsize=10.5, fontweight="bold", color=pal.ink, zorder=5)
+
+    # Inhibitory / Drug Intervention T-bar node
+    inh_lbl = str(data.get("inhibitor", "Targeted Block"))[:20]
+    ax.add_patch(patches.FancyBboxPatch((2.90, 0.96), 2.18, 0.96, boxstyle="round,pad=0.05,rounding_size=0.20", facecolor=roles["alert_tint"], edgecolor=alert_c, lw=1.8, zorder=4))
+    ax.text(3.99, 1.44, inh_lbl, ha="center", va="center", fontsize=10.5, fontweight="bold", color=alert_c, zorder=5)
+    ax.plot([3.99, 3.99], [1.96, 2.95], color=alert_c, lw=2.2, zorder=5)
+    ax.plot([3.75, 4.23], [2.95, 2.95], color=alert_c, lw=2.8, zorder=6)
+
+    ax.add_patch(patches.FancyBboxPatch((5.52, 2.45), 2.02, 1.15, boxstyle="round,pad=0.05,rounding_size=0.22", facecolor=tints[2], edgecolor=c3, lw=1.8, zorder=4))
+    ax.text(6.53, 3.02, k2, ha="center", va="center", fontsize=10.5, fontweight="bold", color=pal.ink, zorder=5)
+
+    # Nuclear dashed enclosure on right
+    nuc = patches.FancyBboxPatch((7.88, 0.68), 1.96, 4.64, boxstyle="round,pad=0.04,rounding_size=0.35", facecolor=tints[0], edgecolor=c1, lw=1.6, linestyle="--", zorder=2)
+    ax.add_patch(nuc)
+    ax.text(8.86, 4.95, "Nucleus", ha="center", va="center", fontsize=11.0, fontweight="bold", color=c1, zorder=4)
+    ax.add_patch(patches.FancyBboxPatch((8.04, 2.88), 1.64, 1.15, boxstyle="round,pad=0.04,rounding_size=0.18", facecolor=c1, edgecolor="#FFFFFF", lw=1.4, zorder=4))
+    ax.text(8.86, 3.46, str(data.get("tf", "TF Complex\nActivation"))[:22], ha="center", va="center", fontsize=9.8, fontweight="bold", color="#FFFFFF", zorder=5)
+    ax.add_patch(patches.FancyBboxPatch((8.04, 1.16), 1.64, 0.96, boxstyle="round,pad=0.04,rounding_size=0.14", facecolor="#FFFFFF", edgecolor=c3, lw=1.5, zorder=4))
+    ax.text(8.86, 1.64, str(data.get("target_gene", "Effector Genes\nCXCL9 / GZMB"))[:24], ha="center", va="center", fontsize=9.6, fontweight="bold", color=c3, zorder=5)
+
+    for (x0, y0), (x1, y1), col in [
+        ((1.31, 3.00), (1.39, 3.00), c2),
+        ((2.42, 3.28), (2.88, 3.65), c2),
+        ((5.10, 3.60), (5.50, 3.15), c3),
+        ((7.56, 3.10), (8.02, 3.42), c1),
+        ((8.86, 2.84), (8.86, 2.15), c3),
+    ]:
+        ax.annotate("", xy=(x1, y1), xytext=(x0, y0), arrowprops=dict(arrowstyle="-|>,head_width=0.26,head_length=0.38", lw=2.2, color=col), zorder=6)
+
+    output_png.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(str(output_png), dpi=dpi, transparent=True, bbox_inches="tight", pad_inches=0.06)
+    plt.close(fig)
+    return output_png
+
+
+def _render_clinical_consort_flow(
+    output_png: Path,
+    pal: ScientificPalette,
+    data: Dict[str, Any],
+    box_w_in: float,
+    box_h_in: float,
+    dpi: int = 300,
+) -> Path:
+    """Clinical Medicine: CONSORT Randomization & Cohort Trial Flow Diagram."""
+    roles = pal.slide_roles()
+    c1, c2, c3, alert_c = roles["c1"], roles["c2"], roles["c3"], roles["alert"]
+    tints = roles["tints"]
+
+    plt.rcParams.update({"font.sans-serif": ["Microsoft YaHei", "Noto Sans CJK SC", "Arial", "DejaVu Sans"], "axes.unicode_minus": False})
+    fig, ax = plt.subplots(figsize=(max(box_w_in, 7.8), max(box_h_in, 4.6)), dpi=dpi)
+    fig.patch.set_alpha(0.0)
+    ax.set_facecolor("#FFFFFF")
+    ax.set_xlim(0.0, 10.0)
+    ax.set_ylim(0.0, 6.0)
+    ax.axis("off")
+
+    nodes = [
+        (2.40, 4.92, 4.20, 0.82, c1, "#FFFFFF", str(data.get("assessed", "Assessed for Eligibility (n = 560)"))[:36]),
+        (6.85, 3.62, 2.95, 0.96, alert_c, roles["alert_tint"], str(data.get("excluded", "Excluded (n = 140)\nDid not meet criteria"))[:36]),
+        (2.40, 3.55, 4.20, 0.82, c2, "#FFFFFF", str(data.get("randomized", "Randomized 1:1 (n = 420)"))[:36]),
+        (0.35, 1.92, 4.30, 0.98, c1, tints[0], str(data.get("arm_a", "Intervention Arm (n = 210)\nCombination Regimen"))[:38]),
+        (5.35, 1.92, 4.30, 0.98, c2, tints[1], str(data.get("arm_b", "Standard Control (n = 210)\nPlacebo / SOC"))[:38]),
+        (1.60, 0.36, 6.80, 0.90, c3, tints[2], str(data.get("analysis", "Primary Endpoint & ITT Survival Analysis (mPFS / OS)"))[:48]),
+    ]
+    for idx, (bx, by, bw, bh, edge_c, fill_c, txt) in enumerate(nodes):
+        is_solid = idx in (0, 2)
+        bg = edge_c if is_solid else fill_c
+        fg = "#FFFFFF" if is_solid else pal.ink
+        ax.add_patch(patches.FancyBboxPatch((bx, by), bw, bh, boxstyle="round,pad=0.04,rounding_size=0.14", facecolor=bg, edgecolor=edge_c, lw=1.8, zorder=3))
+        ax.text(bx + bw * 0.5, by + bh * 0.5, txt, ha="center", va="center", fontsize=10.5, fontweight="bold", color=fg, zorder=5)
+
+    for (x0, y0), (x1, y1), col in [
+        ((4.50, 4.88), (4.50, 4.41), c1),
+        ((4.50, 4.62), (6.82, 4.10), alert_c),
+        ((3.70, 3.51), (2.50, 2.94), c1),
+        ((5.30, 3.51), (7.50, 2.94), c2),
+        ((2.50, 1.88), (4.00, 1.30), c3),
+        ((7.50, 1.88), (6.00, 1.30), c3),
+    ]:
+        ax.annotate("", xy=(x1, y1), xytext=(x0, y0), arrowprops=dict(arrowstyle="-|>,head_width=0.26,head_length=0.38", lw=2.2, color=col), zorder=4)
+
+    output_png.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(str(output_png), dpi=dpi, transparent=True, bbox_inches="tight", pad_inches=0.06)
+    plt.close(fig)
+    return output_png
+
+
+def _render_cs_system_architecture(
+    output_png: Path,
+    pal: ScientificPalette,
+    data: Dict[str, Any],
+    box_w_in: float,
+    box_h_in: float,
+    dpi: int = 300,
+) -> Path:
+    """CS / AI: Multi-Modal Pipeline with Highlighted Core Fusion Block & Residual Skip."""
+    roles = pal.slide_roles()
+    c1, c2, c3, alert_c = roles["c1"], roles["c2"], roles["c3"], roles["alert"]
+    tints = roles["tints"]
+
+    plt.rcParams.update({"font.sans-serif": ["Microsoft YaHei", "Noto Sans CJK SC", "Arial", "DejaVu Sans"], "axes.unicode_minus": False})
+    fig, ax = plt.subplots(figsize=(max(box_w_in, 7.8), max(box_h_in, 4.6)), dpi=dpi)
+    fig.patch.set_alpha(0.0)
+    ax.set_facecolor("#FFFFFF")
+    ax.set_xlim(0.0, 10.0)
+    ax.set_ylim(0.0, 6.0)
+    ax.axis("off")
+
+    # Left Dual Inputs
+    ax.add_patch(patches.FancyBboxPatch((0.20, 3.40), 2.05, 1.25, boxstyle="round,pad=0.04,rounding_size=0.14", facecolor=tints[0], edgecolor=c1, lw=1.8, zorder=3))
+    ax.text(1.22, 4.02, str(data.get("input_a", "Visual / Spatial\nStream X"))[:24], ha="center", va="center", fontsize=10.2, fontweight="bold", color=c1, zorder=5)
+    ax.add_patch(patches.FancyBboxPatch((0.20, 1.35), 2.05, 1.25, boxstyle="round,pad=0.04,rounding_size=0.14", facecolor=tints[1], edgecolor=c2, lw=1.8, zorder=3))
+    ax.text(1.22, 1.98, str(data.get("input_b", "Temporal / Text\nTokens T"))[:24], ha="center", va="center", fontsize=10.2, fontweight="bold", color=c2, zorder=5)
+
+    # Highlighted Core Fusion Container (center)
+    ax.add_patch(patches.FancyBboxPatch((2.65, 0.88), 4.45, 4.24, boxstyle="round,pad=0.05,rounding_size=0.18", facecolor=tints[2], edgecolor=c3, lw=1.8, linestyle="--", zorder=1))
+    ax.text(4.88, 5.42, str(data.get("core_title", "Core Sparse Attention Architecture"))[:36], ha="center", va="center", fontsize=11.5, fontweight="bold", color=c3)
+
+    ax.add_patch(patches.FancyBboxPatch((2.88, 3.45), 1.72, 1.15, boxstyle="round,pad=0.04,rounding_size=0.12", facecolor="#FFFFFF", edgecolor=c1, lw=1.6, zorder=3))
+    ax.text(3.74, 4.02, "Backbone\nEncoder", ha="center", va="center", fontsize=10.5, fontweight="bold", color=pal.ink, zorder=5)
+    ax.add_patch(patches.FancyBboxPatch((2.88, 1.40), 1.72, 1.15, boxstyle="round,pad=0.04,rounding_size=0.12", facecolor="#FFFFFF", edgecolor=c2, lw=1.6, zorder=3))
+    ax.text(3.74, 1.98, "Context\nTokenizer", ha="center", va="center", fontsize=10.5, fontweight="bold", color=pal.ink, zorder=5)
+    ax.add_patch(patches.FancyBboxPatch((4.95, 2.22), 1.95, 1.56, boxstyle="round,pad=0.04,rounding_size=0.14", facecolor=c1, edgecolor="#FFFFFF", lw=1.6, zorder=4))
+    ax.text(5.92, 3.00, str(data.get("fusion_block", "Cross-Modal\nSparse Fusion"))[:24], ha="center", va="center", fontsize=10.5, fontweight="bold", color="#FFFFFF", zorder=5)
+
+    # Output Prediction Head + Loss
+    ax.add_patch(patches.FancyBboxPatch((7.48, 2.38), 2.32, 1.24, boxstyle="round,pad=0.04,rounding_size=0.16", facecolor=c1, edgecolor=c1, lw=1.8, zorder=3))
+    ax.text(8.64, 3.00, str(data.get("head", "Prediction Head\nAUROC 0.962"))[:24], ha="center", va="center", fontsize=10.5, fontweight="bold", color="#FFFFFF", zorder=5)
+    ax.add_patch(patches.FancyBboxPatch((7.48, 0.85), 2.32, 0.94, boxstyle="round,pad=0.04,rounding_size=0.14", facecolor=roles["alert_tint"], edgecolor=alert_c, lw=1.6, zorder=3))
+    ax.text(8.64, 1.32, str(data.get("loss", "Contrastive +\nFocal Loss"))[:24], ha="center", va="center", fontsize=10.2, fontweight="bold", color=alert_c, zorder=5)
+
+    for (x0, y0), (x1, y1), col in [
+        ((2.28, 4.02), (2.86, 4.02), c1),
+        ((2.28, 1.98), (2.86, 1.98), c2),
+        ((4.62, 3.90), (4.92, 3.30), c1),
+        ((4.62, 2.10), (4.92, 2.70), c2),
+        ((6.93, 3.00), (7.45, 3.00), c1),
+        ((8.64, 2.35), (8.64, 1.82), alert_c),
+    ]:
+        ax.annotate("", xy=(x1, y1), xytext=(x0, y0), arrowprops=dict(arrowstyle="-|>,head_width=0.26,head_length=0.38", lw=2.2, color=col), zorder=6)
+
+    # Residual skip connection arc over top
+    ax.annotate("", xy=(7.48, 3.38), xytext=(2.25, 4.46),
+                arrowprops=dict(arrowstyle="-|>,head_width=0.24,head_length=0.36", lw=2.0, linestyle="--", color=alert_c, connectionstyle="arc3,rad=-0.24"), zorder=5)
+    ax.text(4.88, 4.86, "Residual Skip", ha="center", va="center", fontsize=10.2, fontweight="bold", color=alert_c)
+
+    output_png.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(str(output_png), dpi=dpi, transparent=True, bbox_inches="tight", pad_inches=0.06)
+    plt.close(fig)
+    return output_png
+
+
+def _render_social_sem_framework(
+    output_png: Path,
+    pal: ScientificPalette,
+    data: Dict[str, Any],
+    box_w_in: float,
+    box_h_in: float,
+    dpi: int = 300,
+) -> Path:
+    """Social Sciences / Econ: Structural Equation / Mediation-Moderation Path Model."""
+    roles = pal.slide_roles()
+    c1, c2, c3, alert_c = roles["c1"], roles["c2"], roles["c3"], roles["alert"]
+    tints = roles["tints"]
+
+    plt.rcParams.update({"font.sans-serif": ["Microsoft YaHei", "Noto Sans CJK SC", "Arial", "DejaVu Sans"], "axes.unicode_minus": False})
+    fig, ax = plt.subplots(figsize=(max(box_w_in, 7.8), max(box_h_in, 4.6)), dpi=dpi)
+    fig.patch.set_alpha(0.0)
+    ax.set_facecolor("#FFFFFF")
+    ax.set_xlim(0.0, 10.0)
+    ax.set_ylim(0.0, 6.0)
+    ax.axis("off")
+
+    boxes = [
+        (0.30, 1.40, 2.65, 1.32, c1, tints[0], str(data.get("x_var", "Independent (X)\nPolicy / Tech Input"))[:28]),
+        (3.68, 3.92, 2.65, 1.28, c2, tints[1], str(data.get("m_var", "Mediator (M)\nInfo Transparency"))[:28]),
+        (7.05, 1.40, 2.65, 1.32, c3, tints[2], str(data.get("y_var", "Outcome (Y)\nTFP & Resilience"))[:28]),
+        (6.95, 4.06, 2.75, 1.08, alert_c, roles["alert_tint"], str(data.get("w_var", "Moderator (W)\nInstitutional Env."))[:28]),
+    ]
+    for bx, by, bw, bh, ec, fc, txt in boxes:
+        ax.add_patch(patches.FancyBboxPatch((bx, by), bw, bh, boxstyle="round,pad=0.05,rounding_size=0.16", facecolor=fc, edgecolor=ec, lw=2.0, zorder=3))
+        ax.text(bx + bw * 0.5, by + bh * 0.5, txt, ha="center", va="center", fontsize=10.8, fontweight="bold", color=pal.ink, zorder=5)
+
+    # Paths: X -> M (H1), M -> Y (H2), X -> Y (Direct H3), W -> (M->Y interaction)
+    ax.annotate("", xy=(3.64, 4.35), xytext=(2.20, 2.74), arrowprops=dict(arrowstyle="-|>,head_width=0.28,head_length=0.40", lw=2.4, color=c1), zorder=5)
+    ax.text(2.45, 3.74, "H1 (+)", ha="center", va="center", fontsize=11.0, fontweight="bold", color=c1)
+
+    ax.annotate("", xy=(7.45, 2.74), xytext=(5.98, 3.90), arrowprops=dict(arrowstyle="-|>,head_width=0.28,head_length=0.40", lw=2.4, color=c2), zorder=5)
+    ax.text(6.15, 3.16, "H2 (+)", ha="center", va="center", fontsize=11.0, fontweight="bold", color=c2)
+
+    ax.annotate("", xy=(7.02, 2.06), xytext=(2.98, 2.06), arrowprops=dict(arrowstyle="-|>,head_width=0.28,head_length=0.40", lw=2.4, linestyle="--", color=c3), zorder=5)
+    ax.text(5.00, 1.66, "Direct Effect H3 (beta = 0.142***)", ha="center", va="center", fontsize=10.8, fontweight="bold", color=c3)
+
+    ax.annotate("", xy=(6.72, 3.28), xytext=(7.80, 4.02), arrowprops=dict(arrowstyle="-|>,head_width=0.26,head_length=0.38", lw=2.2, linestyle="--", color=alert_c), zorder=6)
+    ax.text(7.78, 3.48, "H4 Mod.", ha="center", va="center", fontsize=10.5, fontweight="bold", color=alert_c)
+
+    ax.add_patch(patches.FancyBboxPatch((1.40, 0.35), 7.20, 0.72, boxstyle="round,pad=0.03,rounding_size=0.14", facecolor="#FFFFFF", edgecolor="#D6E0EC", lw=1.2, zorder=2))
+    ax.text(5.00, 0.71, str(data.get("controls", "Controls: Fixed Effects + Robustness (PSM-DID & IV)"))[:56], ha="center", va="center", fontsize=10.5, fontweight="bold", color=pal.muted, zorder=4)
+
+    output_png.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(str(output_png), dpi=dpi, transparent=True, bbox_inches="tight", pad_inches=0.06)
+    plt.close(fig)
+    return output_png
+
+
 def render_vector_mechanism(
     mech_mode: str,
     output_png: Path | str,
@@ -548,7 +808,7 @@ def render_vector_mechanism(
     box_height_in: float = 4.42,
     dpi: int = 300,
 ) -> Path:
-    """Render any VectorMechanismEngine mode (A09 sunburst / A10 cycles, roadmap_4stage, gap_quadrant, delta_g_concept, molecular_3d_pathway)."""
+    """Render any VectorMechanismEngine mode across all 6 disciplines."""
     pal = get_palette(palette_id)
     out_p = Path(output_png)
     data = mech_data or {}
@@ -556,6 +816,14 @@ def render_vector_mechanism(
     mode = (mech_mode or "dual_cycle").strip().lower()
     if mode == "molecular_3d_pathway":
         return _render_molecular_3d_pathway_preview(out_p, pal, data, box_width_in, box_height_in, dpi)
+    if mode == "bio_signaling_pathway":
+        return _render_bio_signaling_pathway(out_p, pal, data, box_width_in, box_height_in, dpi)
+    if mode == "clinical_consort_flow":
+        return _render_clinical_consort_flow(out_p, pal, data, box_width_in, box_height_in, dpi)
+    if mode == "cs_system_architecture":
+        return _render_cs_system_architecture(out_p, pal, data, box_width_in, box_height_in, dpi)
+    if mode == "social_sem_framework":
+        return _render_social_sem_framework(out_p, pal, data, box_width_in, box_height_in, dpi)
     if mode == "sunburst_pathway":
         return _render_sunburst_preview(out_p, pal, data, box_width_in, box_height_in, dpi)
     if mode == "roadmap_4stage":

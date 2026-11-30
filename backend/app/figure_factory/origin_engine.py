@@ -730,6 +730,335 @@ def _plot_nature_horizontal_ranked(fig: plt.Figure, palette: ScientificPalette, 
         ax.text(-0.34, 1.04, panel_lbl, transform=ax.transAxes, fontsize=16.0, fontweight="bold", color=palette.ink)
 
 
+# ---------------------------------------------------------------------------
+# Multi-Discipline 600 DPI Journal Presets (Bio / Clinical / CS-AI / Social)
+# ---------------------------------------------------------------------------
+
+def _plot_bio_volcano_plot(fig: plt.Figure, palette: ScientificPalette, data: Dict[str, Any]) -> None:
+    """Bio-Life: Differential expression / ATAC-seq Volcano Plot."""
+    roles = palette.slide_roles()
+    c1, alert_c = roles["c1"], roles["alert"]
+    ax = fig.add_axes([0.16, 0.20, 0.78, 0.62])
+    _style_origin_axes(ax, palette.ink)
+    ax.spines["top"].set_visible(False)
+    ax.spines["right"].set_visible(False)
+    ax.tick_params(top=False, right=False)
+
+    rng = np.random.default_rng(42)
+    n_pts = int(data.get("n_points", 240))
+    lfc = np.asarray(data.get("log2fc", rng.normal(0.0, 1.35, n_pts)), dtype=float)
+    fdr_p = np.asarray(
+        data.get("neg_log10_fdr", np.abs(lfc) * 1.45 + rng.exponential(0.85, n_pts)),
+        dtype=float,
+    )
+    fdr_p = np.clip(fdr_p, 0.05, 7.2)
+
+    up = (lfc >= 1.0) & (fdr_p >= 1.301)
+    dn = (lfc <= -1.0) & (fdr_p >= 1.301)
+    ns = ~(up | dn)
+
+    ax.scatter(lfc[ns], fdr_p[ns], s=26, color="#CBD5E1", alpha=0.75, label="NS", zorder=2)
+    ax.scatter(lfc[dn], fdr_p[dn], s=40, color=c1, alpha=0.88, edgecolors="#FFFFFF", linewidths=0.4, label=f"Down ({int(dn.sum())})", zorder=3)
+    ax.scatter(lfc[up], fdr_p[up], s=42, color=alert_c, alpha=0.90, edgecolors="#FFFFFF", linewidths=0.4, label=f"Up ({int(up.sum())})", zorder=3)
+
+    ax.axvline(1.0, color=palette.muted, linestyle="--", linewidth=1.1, zorder=1)
+    ax.axvline(-1.0, color=palette.muted, linestyle="--", linewidth=1.1, zorder=1)
+    ax.axhline(1.301, color=palette.muted, linestyle="--", linewidth=1.1, zorder=1)
+
+    genes = list(data.get("genes") or [
+        ("CXCL9", 3.1, 6.0, alert_c),
+        ("GZMB", 2.4, 4.9, alert_c),
+        ("PDCD1", -2.3, 4.7, c1),
+        ("TOX", -2.8, 5.7, c1),
+    ])
+    for gname, gx, gy, gc in genes[:5]:
+        ax.scatter([gx], [gy], s=68, color=gc, edgecolors=palette.ink, linewidths=0.9, zorder=5)
+        inward_dx = -0.24 if gx >= 0 else 0.24
+        ax.annotate(
+            str(gname),
+            xy=(gx, gy),
+            xytext=(gx + inward_dx, min(7.1, gy + 0.45)),
+            fontsize=12.0,
+            fontweight="bold",
+            color=gc,
+            ha="right" if gx >= 0 else "left",
+            arrowprops=dict(arrowstyle="-", lw=0.8, color=palette.muted),
+            zorder=6,
+        )
+
+    ax.set_xlim(-4.3, 4.3)
+    ax.set_ylim(0, 8.2)
+    ax.set_xlabel(str(data.get("xlabel", "log2 (Fold Change)")), fontsize=14.0, fontweight="bold", color=palette.ink)
+    ax.set_ylabel(str(data.get("ylabel", "-log10 (FDR)")), fontsize=14.0, fontweight="bold", color=palette.ink)
+    ax.legend(frameon=False, loc="upper center", bbox_to_anchor=(0.5, 1.15), ncol=3, fontsize=12.5)
+
+
+def _plot_clinical_km_survival(fig: plt.Figure, palette: ScientificPalette, data: Dict[str, Any]) -> None:
+    """Clinical Medicine: Kaplan-Meier Survival Curve with 95% CI Ribbon & HR annotation."""
+    roles = palette.slide_roles()
+    c1, alert_c = roles["c1"], roles["alert"]
+    ax = fig.add_axes([0.14, 0.17, 0.80, 0.74])
+    _style_origin_axes(ax, palette.ink)
+    ax.spines["top"].set_visible(False)
+    ax.spines["right"].set_visible(False)
+    ax.tick_params(top=False, right=False)
+
+    t = np.asarray(data.get("time", [0, 3, 6, 9, 12, 15, 18, 21, 24, 27, 30, 36]), dtype=float)
+    s_exp = np.asarray(data.get("exp_surv", [1.0, 0.96, 0.91, 0.86, 0.81, 0.76, 0.72, 0.67, 0.63, 0.59, 0.56, 0.52]), dtype=float)
+    s_ctl = np.asarray(data.get("ctl_surv", [1.0, 0.90, 0.80, 0.71, 0.62, 0.54, 0.46, 0.40, 0.35, 0.30, 0.27, 0.23]), dtype=float)
+
+    ax.step(t, s_exp, where="post", color=c1, linewidth=2.6, label=str(data.get("exp_label", "Experimental Arm")), zorder=4)
+    ax.fill_between(t, np.clip(s_exp - 0.055, 0, 1), np.clip(s_exp + 0.055, 0, 1), step="post", color=c1, alpha=0.14, zorder=2)
+
+    ax.step(t, s_ctl, where="post", color=alert_c, linewidth=2.3, linestyle="--", label=str(data.get("ctl_label", "Standard Control")), zorder=3)
+    ax.fill_between(t, np.clip(s_ctl - 0.06, 0, 1), np.clip(s_ctl + 0.06, 0, 1), step="post", color=alert_c, alpha=0.12, zorder=1)
+
+    ax.scatter(t[2::3], s_exp[2::3], marker="|", s=90, color=c1, linewidths=1.8, zorder=5)
+    ax.scatter(t[1::3], s_ctl[1::3], marker="|", s=90, color=alert_c, linewidths=1.8, zorder=5)
+
+    hr_txt = str(data.get("hr_text", "HR = 0.58 (95% CI: 0.44 - 0.76)\nLog-rank p < 0.001"))
+    ax.text(0.05, 0.14, hr_txt, transform=ax.transAxes, fontsize=13.5, fontweight="bold", color=palette.ink,
+            bbox=dict(boxstyle="round,pad=0.35", facecolor=roles["tints"][0], edgecolor=c1, lw=1.0))
+
+    ax.set_xlim(0, max(t) * 1.03)
+    ax.set_ylim(0, 1.05)
+    ax.set_xlabel(str(data.get("xlabel", "Time (Months)")), fontsize=14.0, fontweight="bold", color=palette.ink)
+    ax.set_ylabel(str(data.get("ylabel", "Survival Probability")), fontsize=14.0, fontweight="bold", color=palette.ink)
+    ax.legend(frameon=False, loc="upper right", fontsize=13.5)
+
+
+def _plot_clinical_forest_plot(fig: plt.Figure, palette: ScientificPalette, data: Dict[str, Any]) -> None:
+    """Clinical Medicine: Subgroup Hazard Ratio Forest Plot."""
+    roles = palette.slide_roles()
+    c1, alert_c = roles["c1"], roles["alert"]
+    ax = fig.add_axes([0.30, 0.17, 0.44, 0.75])
+    _style_origin_axes(ax, palette.ink)
+    ax.spines["top"].set_visible(False)
+    ax.spines["right"].set_visible(False)
+    ax.tick_params(top=False, right=False)
+
+    subgroups = list(data.get("subgroups") or [
+        "Overall Cohort (n=420)",
+        "Age >= 65 yrs",
+        "Stage III-IV",
+        "Biomarker Positive",
+        "ECOG PS 0-1",
+    ])
+    hrs = list(data.get("hrs") or [0.58, 0.62, 0.54, 0.46, 0.61])
+    lows = list(data.get("lows") or [0.44, 0.45, 0.39, 0.31, 0.47])
+    highs = list(data.get("highs") or [0.76, 0.85, 0.74, 0.68, 0.79])
+
+    y = np.arange(len(subgroups))[::-1]
+    ax.axvline(1.0, color=palette.muted, linestyle="--", linewidth=1.3, zorder=1)
+
+    for idx, (yi, hr, lo, hi) in enumerate(zip(y, hrs, lows, highs)):
+        col = alert_c if idx == 0 else c1
+        ax.plot([lo, hi], [yi, yi], color=col, linewidth=2.2, zorder=3)
+        ax.plot([lo, lo], [yi - 0.14, yi + 0.14], color=col, linewidth=1.6, zorder=3)
+        ax.plot([hi, hi], [yi - 0.14, yi + 0.14], color=col, linewidth=1.6, zorder=3)
+        ax.scatter([hr], [yi], s=140 if idx == 0 else 95, marker="D" if idx == 0 else "s", color=col, edgecolors=palette.ink, lw=0.8, zorder=4)
+        ax.text(1.36, yi, f"{hr:.2f} ({lo:.2f}-{hi:.2f})", va="center", ha="left", fontsize=13.5, fontweight="bold" if idx == 0 else "normal", color=palette.ink)
+
+    ax.text(1.36, len(subgroups) - 0.35, "HR (95% CI)", va="bottom", ha="left", fontsize=14.0, fontweight="bold", color=c1)
+    ax.set_yticks(y)
+    ax.set_yticklabels([str(s)[:22] for s in subgroups], fontsize=13.5, color=palette.ink)
+    ax.set_xlim(0.20, 1.32)
+    ax.set_ylim(-0.6, len(subgroups) - 0.1)
+    ax.set_xlabel("Hazard Ratio (95% CI)", fontsize=14.0, fontweight="bold", color=palette.ink)
+
+
+def _plot_cs_ablation_bar(fig: plt.Figure, palette: ScientificPalette, data: Dict[str, Any]) -> None:
+    """CS / AI: Progressive Ablation Study Grouped Bar Chart."""
+    roles = palette.slide_roles()
+    cols = [roles["c3"], roles["c2"], roles["c1"], roles["alert"]]
+    ax = fig.add_axes([0.13, 0.16, 0.82, 0.72])
+    _style_origin_axes(ax, palette.ink)
+    ax.spines["top"].set_visible(False)
+    ax.spines["right"].set_visible(False)
+    ax.tick_params(top=False, right=False)
+
+    categories = list(data.get("categories") or ["Accuracy", "F1-Score", "mAP@50"])
+    series = list(data.get("series") or [
+        {"name": "Baseline", "values": [81.2, 79.5, 76.4]},
+        {"name": "+Sparse Attn", "values": [86.8, 85.1, 82.9]},
+        {"name": "+Cross-Modal", "values": [90.4, 88.9, 87.2]},
+        {"name": "Ours (Full)", "values": [94.6, 92.8, 91.5]},
+    ])
+    x = np.arange(len(categories), dtype=float)
+    n_s = max(1, min(4, len(series)))
+    w = 0.72 / n_s
+    all_v: List[float] = []
+    for idx, ser in enumerate(series[:4]):
+        vals = [float(v) for v in ser.get("values", [])[: len(categories)]]
+        all_v.extend(vals)
+        offset = (idx - (n_s - 1) * 0.5) * w
+        bars = ax.bar(x + offset, vals, width=w * 0.90, color=cols[idx % 4], edgecolor="#FFFFFF", linewidth=0.8, label=ser.get("name", f"M{idx+1}"), zorder=3)
+        for b, v in zip(bars, vals):
+            ax.text(b.get_x() + b.get_width() * 0.5, v + 0.8, f"{v:.1f}", ha="center", va="bottom", fontsize=12.0, fontweight="bold", color=cols[idx % 4])
+
+    ax.set_xticks(x)
+    ax.set_xticklabels([str(c)[:16] for c in categories], fontsize=14.0, fontweight="bold", color=palette.ink)
+    ax.set_ylabel(str(data.get("ylabel", "Benchmark Score (%)")), fontsize=14.0, fontweight="bold", color=palette.ink)
+    ax.set_ylim(max(0.0, min(all_v) * 0.78) if all_v else 60.0, max(all_v) * 1.12 if all_v else 102.0)
+    ax.legend(frameon=False, loc="upper center", bbox_to_anchor=(0.5, 1.14), ncol=n_s, fontsize=13.0)
+
+
+def _plot_cs_roc_curve(fig: plt.Figure, palette: ScientificPalette, data: Dict[str, Any]) -> None:
+    """CS / AI & Clinical Diagnostic: Multi-Model ROC Curves with AUROC comparison."""
+    roles = palette.slide_roles()
+    cols = [roles["alert"], roles["c1"], roles["c2"], roles["c3"]]
+    ax = fig.add_axes([0.14, 0.17, 0.80, 0.75])
+    _style_origin_axes(ax, palette.ink)
+    ax.spines["top"].set_visible(False)
+    ax.spines["right"].set_visible(False)
+    ax.tick_params(top=False, right=False)
+
+    fpr = np.linspace(0.0, 1.0, 60)
+    exponents = data.get("exponents", [0.06, 0.14, 0.23, 0.34])
+    labels = data.get("labels", ["Ours (AUC = 0.962)", "Transformer (AUC = 0.914)", "GNN Baseline (AUC = 0.878)", "Linear (AUC = 0.821)"])
+    for idx, (pw, lbl) in enumerate(zip(exponents[:4], labels[:4])):
+        tpr = np.clip(fpr ** float(pw), 0.0, 1.0)
+        tpr[0] = 0.0
+        col = cols[idx % 4]
+        ax.plot(fpr, tpr, color=col, linewidth=2.8 if idx == 0 else 2.0, linestyle="-" if idx < 2 else "--", label=lbl, zorder=5 - idx)
+        if idx == 0:
+            ax.fill_between(fpr, fpr, tpr, color=col, alpha=0.10, zorder=1)
+    ax.plot([0, 1], [0, 1], color=palette.muted, linestyle=":", linewidth=1.3, label="Random Chance")
+
+    ax.set_xlim(-0.02, 1.02)
+    ax.set_ylim(-0.02, 1.04)
+    ax.set_xlabel("False Positive Rate", fontsize=14.0, fontweight="bold", color=palette.ink)
+    ax.set_ylabel("True Positive Rate", fontsize=14.0, fontweight="bold", color=palette.ink)
+    ax.legend(frameon=False, loc="lower right", fontsize=13.0)
+
+
+def _plot_cs_confusion_matrix(fig: plt.Figure, palette: ScientificPalette, data: Dict[str, Any]) -> None:
+    """CS / AI: Normalized Multi-Class Confusion Matrix Heatmap."""
+    from matplotlib.colors import LinearSegmentedColormap
+    roles = palette.slide_roles()
+    c1 = roles["c1"]
+    ax = fig.add_axes([0.18, 0.17, 0.74, 0.76])
+
+    classes = list(data.get("classes") or ["Normal", "Defect-A", "Defect-B", "Drift"])
+    mat = np.asarray(
+        data.get("matrix") or [
+            [0.95, 0.03, 0.01, 0.01],
+            [0.02, 0.93, 0.04, 0.01],
+            [0.01, 0.04, 0.92, 0.03],
+            [0.02, 0.02, 0.04, 0.92],
+        ],
+        dtype=float,
+    )
+    cmap = LinearSegmentedColormap.from_list("pal_cm", ["#F8FAFC", blend_with_white(c1, 0.55), c1])
+    ax.imshow(mat, cmap=cmap, vmin=0.0, vmax=1.0, aspect="auto")
+
+    n = mat.shape[0]
+    for i in range(n):
+        for j in range(mat.shape[1]):
+            v = float(mat[i, j])
+            txt_col = "#FFFFFF" if v >= 0.52 else palette.ink
+            ax.text(j, i, f"{v * 100:.1f}%", ha="center", va="center", fontsize=14.0, fontweight="bold", color=txt_col)
+
+    for sp in ax.spines.values():
+        sp.set_color(palette.ink)
+        sp.set_linewidth(1.0)
+    ax.set_xticks(np.arange(n))
+    ax.set_yticks(np.arange(n))
+    ax.set_xticklabels([str(c)[:10] for c in classes[:n]], fontsize=13.5, fontweight="bold", color=palette.ink)
+    ax.set_yticklabels([str(c)[:10] for c in classes[:n]], fontsize=13.5, fontweight="bold", color=palette.ink)
+    ax.set_xlabel("Predicted Class", fontsize=14.0, fontweight="bold", color=palette.ink)
+    ax.set_ylabel("Ground Truth", fontsize=14.0, fontweight="bold", color=palette.ink)
+
+
+def _plot_social_coef_plot(fig: plt.Figure, palette: ScientificPalette, data: Dict[str, Any]) -> None:
+    """Economics & Social Sciences: DID / Event-Study Dynamic Regression Coefficient Plot."""
+    roles = palette.slide_roles()
+    c1, alert_c = roles["c1"], roles["alert"]
+    ax = fig.add_axes([0.15, 0.17, 0.80, 0.74])
+    _style_origin_axes(ax, palette.ink)
+    ax.spines["top"].set_visible(False)
+    ax.spines["right"].set_visible(False)
+    ax.tick_params(top=False, right=False)
+
+    periods = list(data.get("periods") or ["t-3", "t-2", "t-1", "t0", "t+1", "t+2", "t+3", "t+4"])
+    coefs = list(data.get("coefs") or [-0.012, 0.008, 0.0, 0.068, 0.118, 0.142, 0.165, 0.179])
+    cis = list(data.get("cis") or [0.028, 0.025, 0.0, 0.032, 0.034, 0.036, 0.039, 0.042])
+
+    x = np.arange(len(periods))
+    ax.axhline(0.0, color=palette.ink, linestyle="-", linewidth=1.1, alpha=0.65)
+    shock_idx = 2.5 if len(periods) >= 4 else 1.5
+    ax.axvline(shock_idx, color=alert_c, linestyle="--", linewidth=1.4, label="Policy Shock")
+
+    ax.plot(x, coefs, color=c1, linewidth=2.2, zorder=3)
+    for xi, cv, ci in zip(x, coefs, cis):
+        is_post = xi >= shock_idx
+        col = alert_c if is_post else palette.muted
+        ax.errorbar([xi], [cv], yerr=[ci], fmt="o", markersize=8.5, color=col, ecolor=col, elinewidth=1.8, capsize=4.0, zorder=4)
+
+    ax.set_xticks(x)
+    ax.set_xticklabels(periods, fontsize=13.5, fontweight="bold", color=palette.ink)
+    ax.set_xlabel(str(data.get("xlabel", "Event Time Relative to Policy Pilot")), fontsize=14.0, fontweight="bold", color=palette.ink)
+    ax.set_ylabel(str(data.get("ylabel", "Treatment Effect (beta)")), fontsize=14.0, fontweight="bold", color=palette.ink)
+    ax.legend(frameon=False, loc="upper left", fontsize=13.5)
+
+
+def _plot_social_radar_profile(fig: plt.Figure, palette: ScientificPalette, data: Dict[str, Any]) -> None:
+    """Multi-Discipline / Social Eval: 6-Dimension Polar Radar Profile."""
+    roles = palette.slide_roles()
+    c1, c2, alert_c = roles["c1"], roles["c2"], roles["alert"]
+    dims = list(data.get("dimensions") or ["TFP Gain", "Innovation", "Resilience", "ESG Score", "Efficiency", "Equity"])
+    n = len(dims)
+    angles = np.linspace(0, 2 * np.pi, n, endpoint=False).tolist()
+    angles += angles[:1]
+
+    ax = fig.add_axes([0.14, 0.10, 0.72, 0.78], polar=True)
+    ax.set_theta_offset(np.pi / 2)
+    ax.set_theta_direction(-1)
+
+    series = list(data.get("series") or [
+        {"name": "Pilot Region (Treated)", "values": [88, 92, 85, 89, 91, 86], "color": c1, "ls": "-"},
+        {"name": "National Benchmark", "values": [70, 74, 72, 68, 75, 71], "color": c2, "ls": "--"},
+        {"name": "Baseline Period", "values": [56, 58, 60, 55, 62, 59], "color": alert_c, "ls": ":"},
+    ])
+    for idx, s in enumerate(series[:3]):
+        vals = [float(v) for v in s.get("values", [])[:n]]
+        vals += vals[:1]
+        col = s.get("color") or [c1, c2, alert_c][idx % 3]
+        ax.plot(angles, vals, color=col, linewidth=2.4, linestyle=s.get("ls", "-"), label=s.get("name", f"Group {idx+1}"))
+        ax.fill(angles, vals, color=col, alpha=0.14 if idx == 0 else 0.06)
+
+    ax.set_xticks(angles[:-1])
+    ax.set_xticklabels(dims, fontsize=13.5, fontweight="bold", color=palette.ink)
+    ax.set_ylim(0, 105)
+    ax.set_yticklabels([])
+    ax.grid(color="#CBD5E1", linewidth=0.8)
+    ax.spines["polar"].set_color("#94A3B8")
+    ax.legend(frameon=False, loc="upper center", bbox_to_anchor=(0.5, 1.16), ncol=3, fontsize=12.5)
+
+
+ORIGIN_PRESET_CATALOG: List[Dict[str, str]] = [
+    {"id": "nature_grouped_bar", "label": "分组柱状对照", "discipline": "chem_pharma", "group": "通用科研"},
+    {"id": "nature_horizontal_ranked", "label": "横向排序显著性", "discipline": "chem_pharma", "group": "通用科研"},
+    {"id": "nature_step_drop_zoom", "label": "阶梯衰减对比", "discipline": "chem_pharma", "group": "通用科研"},
+    {"id": "kinetics_spline", "label": "平滑动力学曲线", "discipline": "chem_pharma", "group": "化学/药学"},
+    {"id": "paired_gain_bar", "label": "双组增益对照柱", "discipline": "chem_pharma", "group": "化学/药学"},
+    {"id": "bio_volcano_plot", "label": "差异基因火山图", "discipline": "bio_life", "group": "生命科学"},
+    {"id": "clinical_km_survival", "label": "Kaplan-Meier 生存曲线", "discipline": "clinical_med", "group": "临床公卫"},
+    {"id": "clinical_forest_plot", "label": "亚组 HR 森林图", "discipline": "clinical_med", "group": "临床公卫"},
+    {"id": "electrochem_suite", "label": "电化学 LSV / Tafel", "discipline": "materials_energy", "group": "材料化工"},
+    {"id": "xps_deconv", "label": "XPS 分峰拟合图谱", "discipline": "materials_energy", "group": "材料化工"},
+    {"id": "dft_energy_profile", "label": "DFT 吉布斯能垒图", "discipline": "materials_energy", "group": "材料化工"},
+    {"id": "dft_slab_bader_link", "label": "吸附能 Bader 柱图", "discipline": "materials_energy", "group": "材料化工"},
+    {"id": "cs_ablation_bar", "label": "模型消融对比柱图", "discipline": "cs_engineering", "group": "计算机/AI"},
+    {"id": "cs_roc_curve", "label": "多模型 ROC 曲线", "discipline": "cs_engineering", "group": "计算机/AI"},
+    {"id": "cs_confusion_matrix", "label": "归一化混淆矩阵", "discipline": "cs_engineering", "group": "计算机/AI"},
+    {"id": "ml_parity_kde", "label": "机器学习 Parity 回归", "discipline": "cs_engineering", "group": "计算机/AI"},
+    {"id": "benchmark_scatter", "label": "Pareto 基线散点", "discipline": "cs_engineering", "group": "计算机/AI"},
+    {"id": "social_coef_plot", "label": "DID 平行趋势系数图", "discipline": "social_econ", "group": "经管社科"},
+    {"id": "social_radar_profile", "label": "六维指标雷达画像", "discipline": "social_econ", "group": "经管社科"},
+]
+
+
 def export_plot_data_csv(plot_data: Dict[str, Any], output_csv: Path | str) -> Optional[Path]:
     """Export real chart series/categories to UTF-8 CSV for downstream OriginPro refinement."""
     if not plot_data:
@@ -777,6 +1106,14 @@ PRESET_DISPATCH = {
     "nature_grouped_bar": _plot_nature_grouped_bar,
     "nature_step_drop_zoom": _plot_nature_step_drop_zoom,
     "nature_horizontal_ranked": _plot_nature_horizontal_ranked,
+    "bio_volcano_plot": _plot_bio_volcano_plot,
+    "clinical_km_survival": _plot_clinical_km_survival,
+    "clinical_forest_plot": _plot_clinical_forest_plot,
+    "cs_ablation_bar": _plot_cs_ablation_bar,
+    "cs_roc_curve": _plot_cs_roc_curve,
+    "cs_confusion_matrix": _plot_cs_confusion_matrix,
+    "social_coef_plot": _plot_social_coef_plot,
+    "social_radar_profile": _plot_social_radar_profile,
 }
 
 

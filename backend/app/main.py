@@ -41,9 +41,12 @@ from .agents.qa_agent import SlideVisualQAAgent
 from .billing import BillingError, BillingStore, default_billing_db_path
 from .builder.word_sync import sync_word_into_pptx
 from .config import Settings, get_settings
+from .disciplines import list_disciplines
 from .figure_factory.chem_grounding import resolve_compound_smiles
 from .figure_factory.factory import ScientificFigureFactory
+from .figure_factory.origin_engine import ORIGIN_PRESET_CATALOG
 from .figure_factory.palettes import list_palettes
+from .figure_factory.vector_mech import MECH_MODE_CATALOG
 from .providers.llm_image_provider import ModelProvider, settings_from_request_headers
 from .qa.slide_renderer import render_slide_preview_png
 from .schemas.deck_spec import (
@@ -421,6 +424,15 @@ def api_archetypes() -> Dict[str, object]:
     return {"archetypes": ARCHETYPE_CATALOG}
 
 
+@app.get("/api/disciplines")
+def api_disciplines() -> Dict[str, object]:
+    return {
+        "disciplines": list_disciplines(),
+        "origin_presets": ORIGIN_PRESET_CATALOG,
+        "mech_modes": MECH_MODE_CATALOG,
+    }
+
+
 @app.get("/api/cover-templates")
 def api_cover_templates() -> Dict[str, object]:
     return {"cover_templates": COVER_TEMPLATE_CATALOG}
@@ -441,6 +453,7 @@ async def api_outline_from_file(
     file: UploadFile = File(...),
     target_slide_count: int = Form(default=8),
     scenario: ScenarioType = Form(default=ScenarioType.defense),
+    discipline: str = Form(default="auto"),
     is_proposal: bool = Form(default=False),
 ) -> Dict[str, object]:
     outline_dir = _deck_dir(f"outline_{uuid.uuid4().hex[:8]}")
@@ -465,6 +478,7 @@ async def api_outline_from_file(
         target_slide_count=target_slide_count,
         scenario=scenario,
         is_proposal=is_proposal,
+        discipline=discipline,
     )
 
 
@@ -496,6 +510,7 @@ def _run_plan(
             date_str=req.date_str,
             parsed_doc=parsed_doc,
             include_dividers=req.include_dividers,
+            discipline=req.discipline,
         )
 
         factory = ScientificFigureFactory(settings=req_settings, provider=provider)
@@ -549,6 +564,7 @@ async def api_plan_upload(
     scenario: ScenarioType = Form(default=ScenarioType.defense),
     target_slide_count: int = Form(default=10),
     palette_id: str = Form(default="lancet"),
+    discipline: str = Form(default="auto"),
     is_proposal: bool = Form(default=False),
     design_style: DesignStyle = Form(default=DesignStyle.defense_modular),
     cover_template: CoverTemplateId = Form(default=CoverTemplateId.hero_band_bottom_bar),
@@ -575,6 +591,7 @@ async def api_plan_upload(
         scenario=scenario,
         target_slide_count=target_slide_count,
         palette_id=palette_id,
+        discipline=discipline,
         is_proposal=is_proposal,
         design_style=design_style,
         cover_template=cover_template,

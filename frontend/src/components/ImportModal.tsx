@@ -1,12 +1,21 @@
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { fetchWordOutlineSkill, summarizeOutlineFromFile } from "../api/client";
 import type { WordOutlineResult } from "../api/client";
 import { COVER_TEMPLATE_OPTIONS, resolvePaletteAccent, resolvePaletteTint } from "../types/deckSpec";
-import type { CoverTemplateId, DesignStyle, PaletteInfo, ScenarioType } from "../types/deckSpec";
+import type {
+  CoverTemplateId,
+  DesignStyle,
+  DisciplineInfo,
+  DisciplineOptionId,
+  PaletteInfo,
+  ScenarioType,
+} from "../types/deckSpec";
 
 interface ImportModalProps {
   open: boolean;
   palettes: PaletteInfo[];
+  disciplines: DisciplineInfo[];
+  initialDiscipline?: DisciplineOptionId;
   loading: boolean;
   onClose: () => void;
   onPlanText: (payload: {
@@ -19,6 +28,7 @@ interface ImportModalProps {
     scenario: ScenarioType;
     target_slide_count: number;
     palette_id: string;
+    discipline?: string;
     is_proposal: boolean;
     design_style: DesignStyle;
     cover_template: CoverTemplateId;
@@ -95,14 +105,17 @@ SMILES: Cc1nc(Nc2ncc(s2)C(=O)Nc3c(C)cccc3Cl)cc(n1)N4CCN(CCO)CC4
 export const ImportModal: React.FC<ImportModalProps> = ({
   open,
   palettes,
+  disciplines,
+  initialDiscipline = "auto",
   loading,
   onClose,
   onPlanText,
   onPlanFile,
 }) => {
+  const [discipline, setDiscipline] = useState<DisciplineOptionId>(initialDiscipline);
   const [deckTitle, setDeckTitle] = useState("EGFR 抑制剂先导化合物研究汇报");
   const [author, setAuthor] = useState("汇报人");
-  const [affiliation, setAffiliation] = useState("药学院实验室");
+  const [affiliation, setAffiliation] = useState("科研实验课题组");
   const [advisor, setAdvisor] = useState("");
   const [dateStr, setDateStr] = useState("2026 年 11 月");
   const [scenario, setScenario] = useState<ScenarioType>("defense");
@@ -125,6 +138,37 @@ export const ImportModal: React.FC<ImportModalProps> = ({
   const outlineFileRef = useRef<HTMLInputElement | null>(null);
   const directFileRef = useRef<HTMLInputElement | null>(null);
 
+  const applyDisciplineSample = (nextDisc: DisciplineOptionId) => {
+    setDiscipline(nextDisc);
+    if (nextDisc === "auto") return;
+    const found = disciplines.find((d) => d.id === nextDisc);
+    if (!found) return;
+    setAffiliation(found.default_affiliation);
+    if (found.default_palette_id) {
+      setPaletteId(found.default_palette_id);
+    }
+    if (!outlineData) {
+      setDeckTitle(found.sample_title);
+      setSourceText(found.sample_outline);
+    }
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    setDiscipline(initialDiscipline);
+    if (initialDiscipline !== "auto") {
+      const found = disciplines.find((d) => d.id === initialDiscipline);
+      if (found) {
+        setAffiliation(found.default_affiliation);
+        if (found.default_palette_id) setPaletteId(found.default_palette_id);
+        if (!outlineData) {
+          setDeckTitle(found.sample_title);
+          setSourceText(found.sample_outline);
+        }
+      }
+    }
+  }, [open, initialDiscipline]);
+
   if (!open) return null;
 
   const previewPrimary = resolvePaletteAccent(paletteId, palettes);
@@ -142,6 +186,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
       scenario,
       target_slide_count: slideCount,
       palette_id: paletteId,
+      discipline,
       is_proposal: isProposal,
       design_style: designStyle,
       cover_template: coverTemplate,
@@ -160,6 +205,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
       fd.append("file", file);
       fd.append("target_slide_count", String(slideCount));
       fd.append("scenario", scenario);
+      fd.append("discipline", discipline);
       fd.append("is_proposal", String(isProposal));
       const res = await summarizeOutlineFromFile(fd);
       setOutlineData(res);
@@ -187,6 +233,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
     fd.append("scenario", scenario);
     fd.append("target_slide_count", String(slideCount));
     fd.append("palette_id", paletteId);
+    fd.append("discipline", discipline);
     fd.append("is_proposal", String(isProposal));
     fd.append("design_style", designStyle);
     fd.append("cover_template", coverTemplate);
@@ -257,6 +304,49 @@ export const ImportModal: React.FC<ImportModalProps> = ({
         </div>
 
         <form onSubmit={handleSubmit} style={{ padding: 20, display: "flex", flexDirection: "column", gap: 14 }}>
+          {/* Discipline Pill Selector */}
+          <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+            <span style={{ fontSize: 12, fontWeight: 600, color: "var(--ink-secondary)", marginRight: 2 }}>学科</span>
+            <button
+              type="button"
+              onClick={() => applyDisciplineSample("auto")}
+              style={{
+                padding: "4px 10px",
+                fontSize: 11.5,
+                fontWeight: discipline === "auto" ? 700 : 500,
+                borderRadius: 2,
+                cursor: "pointer",
+                border: discipline === "auto" ? `1.5px solid ${previewPrimary}` : "1px solid #D5D1C8",
+                background: discipline === "auto" ? previewPrimary : "#FFFFFF",
+                color: discipline === "auto" ? "#FFFFFF" : "var(--ink-secondary)",
+              }}
+            >
+              自动识别
+            </button>
+            {disciplines.map((d) => {
+              const active = discipline === d.id;
+              return (
+                <button
+                  key={d.id}
+                  type="button"
+                  onClick={() => applyDisciplineSample(d.id)}
+                  style={{
+                    padding: "4px 10px",
+                    fontSize: 11.5,
+                    fontWeight: active ? 700 : 500,
+                    borderRadius: 2,
+                    cursor: "pointer",
+                    border: active ? `1.5px solid ${previewPrimary}` : "1px solid #D5D1C8",
+                    background: active ? previewPrimary : "#FFFFFF",
+                    color: active ? "#FFFFFF" : "var(--ink-secondary)",
+                  }}
+                >
+                  {d.short_name}
+                </button>
+              );
+            })}
+          </div>
+
           <div style={{ display: "grid", gridTemplateColumns: "1.3fr 0.75fr 0.9fr 0.7fr 0.65fr", gap: 10 }}>
             <label style={{ fontSize: 12 }}>
               <div style={{ fontWeight: 600, marginBottom: 4, color: "var(--ink-secondary)" }}>标题</div>
@@ -497,7 +587,10 @@ export const ImportModal: React.FC<ImportModalProps> = ({
             {outlineData && (
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 11.5, color: "var(--ink-secondary)" }}>
                 <span>
-                  已总结 <strong>{outlineData.content_slide_count}</strong> 页内容 · 分子 {outlineData.detected_compounds.length} 个 · 表格 {outlineData.table_count} 张 · 引擎{" "}
+                  {outlineData.discipline_name && (
+                    <span style={{ fontWeight: 700, color: previewPrimary, marginRight: 6 }}>[{outlineData.discipline_name}]</span>
+                  )}
+                  已总结 <strong>{outlineData.content_slide_count}</strong> 页内容 · 表格 {outlineData.table_count} 张 · 引擎{" "}
                   <span className="font-mono" style={{ color: previewPrimary }}>{outlineData.engine_used}</span>
                 </span>
                 <div style={{ display: "inline-flex", border: "1px solid #D5D1C8", borderRadius: 2, overflow: "hidden" }}>
