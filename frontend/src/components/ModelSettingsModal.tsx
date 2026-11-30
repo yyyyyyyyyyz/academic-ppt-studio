@@ -52,6 +52,7 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
   const [adminCodes, setAdminCodes] = useState<AdminCodeItem[]>([]);
   const [newCount, setNewCount] = useState(5);
   const [newCredits, setNewCredits] = useState(5);
+  const [newPrefix, setNewPrefix] = useState("PRO");
   const [newLabel, setNewLabel] = useState("");
   const [newValidDays, setNewValidDays] = useState("");
   const [lastCreatedCodes, setLastCreatedCodes] = useState<string[]>([]);
@@ -193,7 +194,7 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
       const res = await adminGenerateCodes(adminSecret.trim(), {
         count: Math.max(1, Math.min(100, newCount || 1)),
         credits: Math.max(1, Math.min(10000, newCredits || 1)),
-        prefix: "PRO",
+        prefix: newPrefix || "PRO",
         label: newLabel.trim(),
         valid_days: validDaysNum && validDaysNum > 0 ? validDaysNum : null,
       });
@@ -540,6 +541,71 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
                 )}
               </div>
 
+              {/* Free vs Pro Feature Tier Matrix */}
+              <div
+                style={{
+                  padding: 12,
+                  background: "#FFFFFF",
+                  border: "1px solid var(--rule-hairline)",
+                  borderRadius: 6,
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 8,
+                }}
+              >
+                <div style={{ fontSize: 12, fontWeight: 700, color: "var(--ink-primary)" }}>
+                  免费基础权益 vs. Pro 专属解锁功能
+                </div>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+                  {(billingStatus?.feature_tiers && billingStatus.feature_tiers.length > 0
+                    ? billingStatus.feature_tiers
+                    : [
+                        { id: "templates_10palettes", name: "三大期刊模板 & 10 大顶刊配色", tier: "free" as const, badge: "免费可用", desc: "纯白刊版骨架与本地规则重排" },
+                        { id: "word_pptx_compile", name: "本地大纲解析与原生 PPTX 导出", tier: "free" as const, badge: "免费可用", desc: "含矢量图表、CDXML/SDF 源码与视觉质检" },
+                        { id: "lit_splitter", name: "文献 PDF 多面板智能拆图", tier: "free" as const, badge: "免费可用", desc: "自动切分 (a)(b)(c) 子图并一键插页" },
+                        { id: "cloud_llm_plan", name: "AI 深度论文总结与多页逻辑规划", tier: "pro" as const, badge: "Pro 解锁", desc: "精准提炼课题机理、数据对照与全套排篇" },
+                        { id: "paper_to_figure", name: "论文生成发表级配图 (科研生图)", tier: "pro" as const, badge: "Pro 解锁", desc: "一键产出机制图、600 DPI 统计图与 Prompt" },
+                        { id: "ai_3d_art", name: "BioRender / C4D 3D 图形摘要", tier: "pro" as const, badge: "Pro 解锁", desc: "高定微界面 3D 渲染与 Alpha 抠图嵌入" },
+                      ]
+                  ).map((item) => {
+                    const isPro = item.tier === "pro";
+                    return (
+                      <div
+                        key={item.id}
+                        style={{
+                          padding: "8px 10px",
+                          borderRadius: 6,
+                          border: `1px solid ${isPro ? "#E2D6B5" : "#E2E8F0"}`,
+                          background: isPro ? "#FFFDF7" : "#F8FAFC",
+                          display: "flex",
+                          flexDirection: "column",
+                          gap: 3,
+                        }}
+                      >
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}>
+                          <span style={{ fontSize: 11.5, fontWeight: 700, color: "#0F172A" }}>{item.name}</span>
+                          <span
+                            className="font-mono"
+                            style={{
+                              fontSize: 9.5,
+                              fontWeight: 700,
+                              padding: "1px 5px",
+                              borderRadius: 4,
+                              background: isPro ? "#FEF3C7" : "#E2E8F0",
+                              color: isPro ? "#92400E" : "#334155",
+                              flexShrink: 0,
+                            }}
+                          >
+                            {item.badge}
+                          </span>
+                        </div>
+                        <div style={{ fontSize: 10.5, color: "#64748B", lineHeight: 1.4 }}>{item.desc}</div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
               <div style={{ borderTop: "1px dashed var(--rule-hairline)", paddingTop: 8 }}>
                 <button
                   type="button"
@@ -573,7 +639,24 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
                       </button>
                     </div>
 
-                    <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 8 }}>
+                    <div style={{ display: "grid", gridTemplateColumns: "repeat(5, minmax(0, 1fr))", gap: 8 }}>
+                      <label style={{ fontSize: 11 }}>
+                        <div style={{ color: "var(--ink-muted)", marginBottom: 3 }}>前缀</div>
+                        <select className="editorial-select" value={newPrefix} onChange={(e) => setNewPrefix(e.target.value)}>
+                          {(billingStatus?.code_prefixes && billingStatus.code_prefixes.length > 0
+                            ? billingStatus.code_prefixes
+                            : [
+                                { prefix: "PRO", label: "标准 Pro 码", channel: "站内兑换" },
+                                { prefix: "XHS", label: "小红书引流码", channel: "小红书" },
+                                { prefix: "LAB", label: "课题组团购码", channel: "课题组" },
+                              ]
+                          ).map((cp) => (
+                            <option key={cp.prefix} value={cp.prefix}>
+                              {cp.prefix} · {cp.label}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
                       <label style={{ fontSize: 11 }}>
                         <div style={{ color: "var(--ink-muted)", marginBottom: 3 }}>数量</div>
                         <input className="editorial-input" type="number" min={1} max={100} value={newCount} onChange={(e) => setNewCount(Number(e.target.value))} />

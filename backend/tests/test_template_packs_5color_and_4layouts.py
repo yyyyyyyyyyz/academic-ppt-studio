@@ -38,20 +38,30 @@ from app.templates import build_template_skeleton_deck, list_template_packs
 
 
 def test_five_color_chromatic_harmony_and_dual_custom_palette() -> None:
-    # Every non-gray palette must synthesize/harvest 5 distinct chromatic hues (no gray filler)
+    # Monochromatic journal classics stay within their authentic tonal hue family;
+    # multi-hue palettes keep chromatic separation without gray filler.
+    mono_journal_ids = {"lancet", "cell", "nature", "science", "nejm", "wong"}
     for pid, pal in PALETTES.items():
         if pid == "medical_gray":
             continue
         roles = pal.slide_roles()
         accents = roles["accents"]
         assert len(accents) == 5
+        assert len({c.upper() for c in accents}) == 5, f"Duplicate accent hexes in {pid}: {accents}"
+        assert len(roles.get("ramp", [])) >= 5
         sats = [_hex_hls(hx)[2] for hx in accents]
         hues = [_hex_hls(hx)[0] for hx in accents]
-        assert all(s >= 0.16 for s in sats), f"Found gray/low-saturation accent in {pid}: {accents} (sats={sats})"
-        # All 5 hues must differ by at least 22 deg from each other
-        for i in range(len(hues)):
-            for j in range(i + 1, len(hues)):
-                assert _hue_diff(hues[i], hues[j]) >= 22.0, f"Duplicate/near hue in {pid}: {accents}"
+        min_sat = 0.10 if pid in mono_journal_ids else 0.16
+        assert all(s >= min_sat for s in sats), f"Found gray/low-saturation accent in {pid}: {accents} (sats={sats})"
+        if pid in mono_journal_ids:
+            assert roles["c1"] == pal.s1
+            base_hue = _hex_hls(pal.s1)[0]
+            assert all(_hue_diff(h, base_hue) <= 45.0 for h in hues[:4]), (
+                f"Monochrome journal palette {pid} drifted into off-palette rainbow hues: {accents}"
+            )
+        else:
+            max_span = max(_hue_diff(hues[i], hues[j]) for i in range(len(hues)) for j in range(i + 1, len(hues)))
+            assert max_span >= 22.0, f"Expected multi-hue separation in {pid}: {accents}"
 
     base = get_palette("lancet")
     rot2 = get_palette("lancet__p2")
@@ -163,9 +173,9 @@ def test_three_differentiated_20page_template_packs_compile_and_audit(tmp_path: 
     packs = list_template_packs()
     assert len(packs) == 3
     names = [p.name for p in packs]
-    assert any("青岚" in n for n in names)
-    assert any("曜石" in n for n in names)
-    assert any("朱砂" in n for n in names)
+    assert any("典藏蓝" in n for n in names)
+    assert any("雅致紫" in n for n in names)
+    assert any("瑞士红" in n for n in names)
 
     toc_hashes = set()
     div_hashes = set()
@@ -179,6 +189,15 @@ def test_three_differentiated_20page_template_packs_compile_and_audit(tmp_path: 
         assert deck.slides[1].slide_type == SlideType.toc
         assert deck.slides[-1].slide_type == SlideType.closing
         assert deck.meta.template_pack_id == pack.id
+
+        # Verify rich non-repeating figure PNGs across content slides
+        fig_hashes = set()
+        for sl in deck.slides:
+            if sl.slide_type == SlideType.content and sl.figure_spec and sl.figure_spec.assets:
+                for asset in sl.figure_spec.assets:
+                    if asset.png_path and Path(asset.png_path).is_file():
+                        fig_hashes.add(hashlib.md5(Path(asset.png_path).read_bytes()).hexdigest())
+        assert len(fig_hashes) >= 6, f"Expected >= 6 distinct figure PNGs in {pack.id.value}, got {len(fig_hashes)}"
 
         pptx_p = compile_deck_to_pptx(deck, tmp_path / f"{pack.id.value}_20p.pptx")
         assert pptx_p.is_file()

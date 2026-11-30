@@ -526,3 +526,36 @@ export function formatPaletteLabel(paletteId: string, palettes: PaletteInfo[]): 
   if (!found) return paletteId;
   return meta.primaryIdx > 0 ? `${found.name} · 主色#${meta.primaryIdx + 1}` : found.name;
 }
+
+export interface PaperFigurePresetInfo {
+  id: string;
+  name: string;
+  tag: string;
+  desc: string;
+}
+
+export interface GeneratedPaperFigure {
+  figure_id: string;
+  figure_type: string;
+  title: string;
+  caption: string;
+  engine: string;
+  width: number;
+  height: number;
+  rel_path: string;
+  png_url?: string | null;
+  source_urls: Record<string, string>;
+  prompt_blueprint: string;
+}
+
+export interface PaperFigureGenerateResult {
+  session_id: string;
+  paper_title: string;
+  detected_discipline: DisciplineId;
+  discipline_name: string;
+  palette_id: string;
+  figure_type: string;
+  engine_used: string;
+  prompt_blueprint: string;
+  figures: GeneratedPaperFigure[];
+}

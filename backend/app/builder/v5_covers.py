@@ -194,57 +194,72 @@ def _add_freeform_polygon(slide, pts: list[tuple[float, float]], fill_hex: str, 
 # ---------------------------------------------------------------------------
 
 def _build_cover_hero_band_bottom_bar(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificPalette) -> None:
+    """Reference PDF Page 1 Cover: pure #FFFFFF editorial stage + top-right crest + soft pills + solid bottom band."""
     ea_f, lat_f = _fonts(deck)
     disc = get_discipline(getattr(deck.meta, "discipline", None))
     title, subtitle, author, affiliation, advisor, date_str = _cover_meta_fields(spec, deck)
-    tint_strip = blend_with_white(pal.s3, 0.52)
+    scen_txt = _SCENARIO_LABELS.get(deck.meta.scenario.value, "学术答辩")
 
-    add_rect(slide, 0.0, 0.0, 13.333, 5.64, fill_hex=pal.s1, name="L2_cov_hero_bg")
-    add_rect(slide, 0.0, 5.64, 13.333, 0.14, fill_hex=tint_strip, name="L2_cov_divider_strip")
-    add_rect(slide, 0.0, 5.78, 13.333, 1.72, fill_hex="#FFFFFF", name="L2_cov_bottom_bar")
+    # Crisp pure-white main stage + subtle bevel strip + bottom solid theme band
+    add_rect(slide, 0.0, 0.0, 13.333, 5.92, fill_hex="#FFFFFF", name="L2_cov_white_stage")
+    add_rect(slide, 0.0, 5.92, 13.333, 0.12, fill_hex=blend_with_white(pal.s3, 0.48), name="L2_cov_divider_strip")
+    add_rect(slide, 0.0, 6.04, 13.333, 1.46, fill_hex=pal.s1, name="L2_cov_bottom_bar")
 
-    # Subtle geometric hexagonal watermarks inside hero area
-    _add_faint_hex(slide, 0.42, 0.38, 1.95, 1.72, "L2_cov_hex_1")
-    _add_faint_hex(slide, 1.75, 1.24, 1.26, 1.12, "L2_cov_hex_2")
-    _add_faint_hex(slide, 10.65, 3.22, 2.24, 1.98, "L2_cov_hex_3")
-    _add_faint_hex(slide, 9.75, 0.42, 1.48, 1.32, "L2_cov_hex_4")
-
-    # Centered Crest + Affiliation Row
-    _add_vector_crest(slide, 4.72, 1.32, 0.64, "#FFFFFF", ea_f=ea_f, lat_f=lat_f, monogram=disc.monogram, name_prefix="L2_cov_crest")
+    # Subtle top-left editorial menu-bars glyph + Top-right Crest & Affiliation
+    for mi, mw in enumerate((0.28, 0.28, 0.28)):
+        add_rect(slide, 0.38, 0.40 + mi * 0.09, mw, 0.035, fill_hex=pal.s1, name=f"L2_cov_menu_rule_{mi}")
+    _add_vector_crest(slide, 9.40, 0.56, 0.50, pal.s1, ea_f=ea_f, lat_f=lat_f, monogram=disc.monogram, name_prefix="L2_cov_crest")
     add_box_text(
-        slide, 5.18, 1.04, 4.40, 0.56,
-        affiliation, size_pt=20.0, bold=True, color_hex="#FFFFFF",
+        slide, 9.74, 0.34, 3.22, 0.44,
+        affiliation, size_pt=16.0, bold=True, color_hex=pal.s1,
         align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE, name="L3_cov_affil", ea_font=ea_f, latin_font=lat_f,
     )
 
-    # Centered Hero Title + Dashed Rule + Subtitle
+    # Centered Soft Scenario Pill + Heavy Primary Title + Thin Rule + Subtitle
+    add_rounded_box(
+        slide, 4.86, 1.24, 3.61, 0.42,
+        fill_hex=pal.s6, border_hex=blend_with_white(pal.s3, 0.42), border_pt=0.85, radius=0.45,
+        name="L2_cov_scen_pill",
+    )
     add_box_text(
-        slide, 0.90, 2.02, 11.53, 1.36,
-        title, size_pt=34.0, bold=True, color_hex="#FFFFFF",
+        slide, 4.92, 1.24, 3.49, 0.42,
+        scen_txt, size_pt=14.0, bold=True, color_hex=pal.s1,
+        align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, name="L3_cov_scen_lbl", ea_font=ea_f, latin_font=lat_f,
+    )
+    add_box_text(
+        slide, 1.10, 1.84, 11.13, 1.36,
+        title, size_pt=34.0, bold=True, color_hex=pal.s1,
         align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, line_spacing=1.18,
         name="L3_cov_title", ea_font=ea_f, latin_font=lat_f,
     )
-    add_line(slide, 2.20, 3.60, 11.13, 3.60, color_hex=blend_with_white(pal.s4, 0.40), width_pt=1.2, dashed=True)
+    add_line(slide, 3.60, 3.32, 9.73, 3.32, color_hex=pal.s2, width_pt=1.5)
     add_box_text(
-        slide, 1.40, 3.84, 10.53, 0.88,
-        subtitle, size_pt=18.0, bold=False, color_hex=blend_with_white(pal.s6, 0.35),
-        align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.TOP, line_spacing=1.30,
+        slide, 1.60, 3.46, 10.13, 0.72,
+        subtitle, size_pt=15.0, bold=True, color_hex=pal.s2,
+        align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.TOP, line_spacing=1.24,
         name="L3_cov_sub", ea_font=ea_f, latin_font=lat_f,
     )
 
-    # Bottom 3 Circular Icon + Text Metadata Columns (zero overlap)
-    items = [
-        ("01", f"汇报人：{author}"),
-        ("02", f"导师：{advisor}" if advisor else f"方向：{_SCENARIO_LABELS.get(deck.meta.scenario.value, '学术汇报')}"),
-        ("03", f"日期：{date_str}"),
+    # Centered Soft Metadata Pill Capsules along y=4.44
+    pills = [
+        f"汇报人：{author}",
+        f"导师：{advisor}" if advisor else f"方向：{scen_txt}",
+        f"专业：{disc.panel_labels.get('major_label', '科学研究')}",
+        f"时间：{date_str}",
     ]
-    centers = (2.55, 6.66, 10.78)
-    for idx, ((sym, lbl), cx) in enumerate(zip(items, centers)):
-        _add_ring_badge(slide, cx - 1.34, 6.64, 0.27, pal.s1, blend_with_white(pal.s4, 0.25), sym, ea_f, lat_f, idx)
+    pw, gap = 2.48, 0.24
+    start_x = 6.667 - (len(pills) * pw + (len(pills) - 1) * gap) * 0.5
+    for idx, lbl in enumerate(pills):
+        px = start_x + idx * (pw + gap)
+        add_rounded_box(
+            slide, px, 4.44, pw, 0.48,
+            fill_hex="#F3F6FA", border_hex="#DCE4F0", border_pt=0.85, radius=0.45,
+            name=f"L2_cov_pill_{idx}",
+        )
         add_box_text(
-            slide, cx - 0.94, 6.36, 2.66, 0.56,
-            lbl, size_pt=15.0, bold=True, color_hex=pal.ink,
-            align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE,
+            slide, px + 0.08, 4.44, pw - 0.16, 0.48,
+            lbl, size_pt=14.0, bold=True, color_hex=pal.s1,
+            align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE,
             name=f"L3_cov_meta_{idx}", ea_font=ea_f, latin_font=lat_f,
         )
 
@@ -620,21 +635,18 @@ def build_v5_part_divider_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: Sci
     pack = getattr(deck.meta, "template_pack_id", TemplatePackId.editorial_precision)
 
     if pack == TemplatePackId.modular_defense:
-        fill = slide.background.fill
-        fill.solid()
-        fill.fore_color.rgb = _rgb("#F3F6FB")
-        add_rounded_box(slide, 0.72, 1.02, 11.89, 5.46, fill_hex=roles["c1"], border_hex=None, radius=0.06, shadow=True, name="L2_div_float_card")
+        add_rounded_box(slide, 0.72, 1.02, 11.89, 5.46, fill_hex=roles["c1"], border_hex=None, radius=0.06, shadow=False, name="L2_div_float_card")
         seg_w = 11.25 / 5.0
         for si in range(5):
             add_rect(slide, 1.04 + si * seg_w, 6.56, seg_w + 0.01, 0.09, fill_hex=accents[si], name=f"L2_div_spec_{si}")
-        add_rounded_box(slide, 1.24, 1.48, 2.10, 0.42, fill_hex=roles["alert"], border_hex=None, radius=0.40, name="L2_div_part_pill")
-        add_box_text(slide, 1.24, 1.48, 2.10, 0.42, part_pill_txt, size_pt=14.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, name="L3_div_part_pill", ea_font=ea_f, latin_font=lat_f)
+        add_rounded_box(slide, 1.24, 1.48, 2.10, 0.42, fill_hex="#FFFFFF", border_hex=None, radius=0.40, name="L2_div_part_pill")
+        add_box_text(slide, 1.24, 1.48, 2.10, 0.42, part_pill_txt, size_pt=14.0, bold=True, color_hex=roles["c1"], align=PP_ALIGN.CENTER, name="L3_div_part_pill", ea_font=ea_f, latin_font=lat_f)
         add_box_text(slide, 9.60, 1.24, 2.50, 1.28, num_str, size_pt=72.0, bold=True, color_hex=darken_hex(roles["c1"], 0.30), align=PP_ALIGN.RIGHT, name="L2_div_watermark_num", ea_font=ea_f, latin_font=lat_f)
         add_box_text(slide, 1.24, 2.38, 10.85, 1.12, spec.title, size_pt=44.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.LEFT, line_spacing=1.10, name="L3_div_title", ea_font=ea_f, latin_font=lat_f)
-        add_box_text(slide, 1.24, 3.62, 10.60, 0.42, sub_txt, size_pt=14.5, bold=True, color_hex=blend_with_white(roles["c5"], 0.48), align=PP_ALIGN.LEFT, name="L3_div_sub", ea_font=ea_f, latin_font=lat_f)
+        add_box_text(slide, 1.24, 3.62, 10.60, 0.42, sub_txt, size_pt=14.5, bold=True, color_hex=blend_with_white(pal.s5, 0.36), align=PP_ALIGN.LEFT, name="L3_div_sub", ea_font=ea_f, latin_font=lat_f)
         for idx, ch_txt in enumerate(chips):
             cx = 1.24 + idx * 2.66
-            add_rounded_box(slide, cx, 4.78, 2.42, 0.44, fill_hex=accents[(idx + 1) % 5], border_hex="#FFFFFF", border_pt=0.85, radius=0.40, name=f"L2_div_chip_{idx}")
+            add_rounded_box(slide, cx, 4.78, 2.42, 0.44, fill_hex=darken_hex(roles["c1"], 0.22), border_hex=blend_with_white(roles["c3"], 0.35), border_pt=0.85, radius=0.40, name=f"L2_div_chip_{idx}")
             add_box_text(slide, cx + 0.08, 4.78, 2.26, 0.44, ch_txt, size_pt=14.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, name=f"L3_div_chip_{idx}", ea_font=ea_f, latin_font=lat_f)
         return True
 
@@ -644,40 +656,42 @@ def build_v5_part_divider_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: Sci
             add_rect(slide, si * seg_w, 0.0, seg_w + 0.01, 0.14, fill_hex=accents[si], name=f"L2_div_spec_{si}")
         add_box_text(slide, 0.72, 1.84, 2.80, 2.40, num_str, size_pt=96.0, bold=True, color_hex=roles["c1"], align=PP_ALIGN.CENTER, name="L3_div_num", ea_font=ea_f, latin_font=lat_f)
         add_rect(slide, 3.74, 1.90, 0.08, 3.40, fill_hex=roles["c2"], name="L2_div_vrule")
-        add_box_text(slide, 4.18, 1.94, 4.80, 0.36, part_pill_txt, size_pt=14.0, bold=True, color_hex=roles["alert"], name="L3_div_part_pill", ea_font=ea_f, latin_font=lat_f)
+        add_box_text(slide, 4.18, 1.94, 4.80, 0.36, part_pill_txt, size_pt=14.0, bold=True, color_hex=roles["c1"], name="L3_div_part_pill", ea_font=ea_f, latin_font=lat_f)
         add_box_text(slide, 4.18, 2.44, 8.30, 1.22, spec.title, size_pt=42.0, bold=True, color_hex=pal.ink, line_spacing=1.10, name="L3_div_title", ea_font=ea_f, latin_font=lat_f)
         add_box_text(slide, 4.18, 3.78, 8.10, 0.42, sub_txt, size_pt=14.5, color_hex="#475569", name="L3_div_sub", ea_font=ea_f, latin_font=lat_f)
         for idx, ch_txt in enumerate(chips):
             cx = 4.18 + idx * 2.66
-            cc = accents[(idx + 2) % 5]
-            add_rounded_box(slide, cx, 4.64, 2.44, 0.44, fill_hex=tints[(idx + 2) % 5], border_hex=borders[(idx + 2) % 5], border_pt=1.0, radius=0.40, name=f"L2_div_chip_{idx}")
+            cc = accents[idx % 5]
+            add_rounded_box(slide, cx, 4.64, 2.44, 0.44, fill_hex=tints[idx % 5], border_hex=borders[idx % 5], border_pt=1.0, radius=0.40, name=f"L2_div_chip_{idx}")
             add_box_text(slide, cx + 0.06, 4.64, 2.32, 0.44, ch_txt, size_pt=14.0, bold=True, color_hex=cc, align=PP_ALIGN.CENTER, name=f"L3_div_chip_{idx}", ea_font=ea_f, latin_font=lat_f)
         return True
 
-    # Suite 1 (青岚 · 顶刊典藏版): Archival Ivory canvas + Classic Hero Band
-    fill = slide.background.fill
-    fill.solid()
-    fill.fore_color.rgb = _rgb("#FAF9F6")
+    # Suite 1 (开题答辩 · 典藏蓝): Crisp #FFFFFF canvas + Reference PDF Hero Band + Top-Right Crest
+    disc_div = get_discipline(getattr(deck.meta, "discipline", None))
+    aff_div = (deck.meta.affiliation or "").strip()
+    if not aff_div or aff_div in ("School of Pharmaceutical Sciences", "药学院计算与合成实验室"):
+        aff_div = disc_div.default_affiliation
     deep_emboss = darken_hex(roles["c1"], 0.34)
     chip_fill = darken_hex(roles["c1"], 0.24)
-    chip_border = blend_with_white(roles["c2"], 0.30)
+    chip_border = blend_with_white(roles["c3"], 0.35)
 
+    _add_vector_crest(slide, 9.40, 0.56, 0.50, pal.s1, ea_f=ea_f, lat_f=lat_f, monogram=disc_div.monogram, name_prefix="L2_div_crest")
+    add_box_text(slide, 9.74, 0.34, 3.22, 0.44, aff_div, size_pt=15.0, bold=True, color_hex=pal.s1, align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE, name="L3_div_affil", ea_font=ea_f, latin_font=lat_f)
     add_rect(slide, 0.0, 1.44, 13.333, 4.31, fill_hex=roles["c1"], name="L2_div_hero_band")
-    add_rect(slide, 0.0, 1.38, 13.333, 0.06, fill_hex=roles["c2"], name="L2_div_top_rim")
-    add_rect(slide, 0.0, 5.75, 13.333, 0.06, fill_hex=roles["c3"], name="L2_div_bot_rim")
-    add_box_text(slide, 5.36, 1.50, 2.61, 1.46, num_str, size_pt=72.0, bold=True, color_hex=deep_emboss, align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, line_spacing=1.0, name="L2_div_watermark_num", ea_font=ea_f, latin_font=lat_f)
-    add_rounded_box(slide, 5.56, 2.40, 2.21, 0.38, fill_hex="#FFFFFF", border_hex=None, radius=0.45, name="L2_div_part_pill")
-    add_box_text(slide, 5.56, 2.40, 2.21, 0.38, part_pill_txt, size_pt=14.0, bold=True, color_hex=roles["c1"], align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, line_spacing=1.0, name="L3_div_part_pill", ea_font=ea_f, latin_font=lat_f)
+    add_rect(slide, 0.0, 1.40, 13.333, 0.04, fill_hex=pal.s3, name="L2_div_top_rim")
+    add_rect(slide, 0.0, 5.75, 13.333, 0.04, fill_hex=pal.s4, name="L2_div_bot_rim")
+    add_box_text(slide, 5.36, 1.52, 2.61, 1.44, num_str, size_pt=72.0, bold=True, color_hex=deep_emboss, align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, line_spacing=1.0, name="L2_div_watermark_num", ea_font=ea_f, latin_font=lat_f)
+    add_rounded_box(slide, 5.56, 2.42, 2.21, 0.38, fill_hex="#FFFFFF", border_hex=None, radius=0.45, name="L2_div_part_pill")
+    add_box_text(slide, 5.56, 2.42, 2.21, 0.38, part_pill_txt, size_pt=14.0, bold=True, color_hex=roles["c1"], align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, line_spacing=1.0, name="L3_div_part_pill", ea_font=ea_f, latin_font=lat_f)
     add_box_text(slide, 1.20, 2.94, 10.93, 1.04, spec.title, size_pt=46.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, line_spacing=1.10, name="L3_div_title", ea_font=ea_f, latin_font=lat_f)
     add_box_text(slide, 1.80, 4.04, 9.73, 0.36, sub_txt, size_pt=14.0, bold=True, color_hex=blend_with_white(pal.s5, 0.38), align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, line_spacing=1.05, name="L3_div_sub", ea_font=ea_f, latin_font=lat_f)
-    add_line(slide, 4.20, 4.52, 9.13, 4.52, color_hex=chip_border, width_pt=1.1)
+    add_line(slide, 4.20, 4.52, 9.13, 4.52, color_hex=chip_border, width_pt=1.0)
 
     chip_w, gap = 2.24, 0.36
     start_x = 6.667 - (len(chips) * chip_w + max(0, len(chips) - 1) * gap) * 0.5
     for idx, ch_txt in enumerate(chips):
         cx = start_x + idx * (chip_w + gap)
-        cc = accents[(idx + 1) % 5]
-        add_rounded_box(slide, cx, 4.76, chip_w, 0.38, fill_hex=chip_fill, border_hex=cc, border_pt=1.2, radius=0.45, name=f"L2_div_chip_{idx}")
+        add_rounded_box(slide, cx, 4.76, chip_w, 0.38, fill_hex=chip_fill, border_hex=chip_border, border_pt=0.9, radius=0.45, name=f"L2_div_chip_{idx}")
         add_box_text(slide, cx + 0.06, 4.76, chip_w - 0.12, 0.38, ch_txt, size_pt=14.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, line_spacing=1.0, name=f"L3_div_chip_{idx}", ea_font=ea_f, latin_font=lat_f)
     return True
 
@@ -714,22 +728,32 @@ def build_v5_closing_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: Scientif
     c_title, c_sub, author, affiliation, advisor, date_str = _closing_fields(spec, deck)
 
     if tpl == CoverTemplateId.hero_band_bottom_bar:
-        add_rect(slide, 0.0, 0.0, 13.333, 5.64, fill_hex=pal.s1, name="L2_cls_hero_bg")
-        add_rect(slide, 0.0, 5.64, 13.333, 0.14, fill_hex=blend_with_white(pal.s3, 0.52), name="L2_cls_divider")
-        add_rect(slide, 0.0, 5.78, 13.333, 1.72, fill_hex="#FFFFFF", name="L2_cls_bottom_bar")
-        _add_faint_hex(slide, 0.42, 0.38, 1.95, 1.72, "L2_cls_hex_1")
-        _add_faint_hex(slide, 10.65, 3.22, 2.24, 1.98, "L2_cls_hex_2")
+        add_rect(slide, 0.0, 0.0, 13.333, 5.92, fill_hex="#FFFFFF", name="L2_cls_white_stage")
+        add_rect(slide, 0.0, 5.92, 13.333, 0.12, fill_hex=blend_with_white(pal.s3, 0.48), name="L2_cls_divider")
+        add_rect(slide, 0.0, 6.04, 13.333, 1.46, fill_hex=pal.s1, name="L2_cls_bottom_bar")
+        for mi in range(3):
+            add_rect(slide, 0.38, 0.40 + mi * 0.09, 0.28, 0.035, fill_hex=pal.s1, name=f"L2_cls_menu_{mi}")
+        _add_vector_crest(slide, 9.40, 0.56, 0.50, pal.s1, ea_f=ea_f, lat_f=lat_f, monogram=disc.monogram, name_prefix="L2_cls_crest")
+        add_box_text(slide, 9.74, 0.34, 3.22, 0.44, affiliation, size_pt=16.0, bold=True, color_hex=pal.s1, align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE, name="L3_cls_affil", ea_font=ea_f, latin_font=lat_f)
 
-        _add_vector_crest(slide, 4.82, 1.32, 0.62, "#FFFFFF", ea_f=ea_f, lat_f=lat_f, monogram=disc.monogram, name_prefix="L2_cls_crest")
-        add_box_text(slide, 5.26, 1.04, 4.20, 0.56, "THANK YOU · Q & A", size_pt=18.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE, name="L3_cls_kicker", ea_font=ea_f, latin_font=lat_f)
-        add_box_text(slide, 1.00, 2.08, 11.33, 1.24, c_title, size_pt=40.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, name="L3_cls_title", ea_font=ea_f, latin_font=lat_f)
-        add_line(slide, 2.40, 3.54, 10.93, 3.54, color_hex=blend_with_white(pal.s4, 0.40), width_pt=1.2, dashed=True)
-        add_box_text(slide, 1.60, 3.78, 10.13, 0.80, f"{affiliation}  ·  {deck.meta.deck_title}", size_pt=16.0, color_hex=blend_with_white(pal.s6, 0.35), align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.TOP, name="L3_cls_sub", ea_font=ea_f, latin_font=lat_f)
+        scen_kicker = _SCENARIO_LABELS.get(deck.meta.scenario.value, "硕士研究生学位论文开题答辩")
+        add_box_text(slide, 2.40, 1.54, 8.53, 0.44, scen_kicker, size_pt=17.0, bold=False, color_hex=pal.ink, align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, name="L3_cls_kicker", ea_font=ea_f, latin_font=lat_f)
+        add_box_text(slide, 1.00, 2.08, 11.33, 1.24, c_title, size_pt=42.0, bold=True, color_hex=pal.s1, align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, name="L3_cls_title", ea_font=ea_f, latin_font=lat_f)
+        add_box_text(slide, 1.60, 3.44, 10.13, 0.48, "Please feel free to criticize and give your suggestions", size_pt=15.0, bold=False, color_hex=pal.s2, align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.TOP, name="L3_cls_sub", ea_font=ea_f, latin_font=lat_f)
 
-        items = [("01", f"汇报人：{author}"), ("02", f"导师：{advisor}" if advisor else f"单位：{affiliation[:14]}"), ("03", f"日期：{date_str}")]
-        for idx, ((sym, lbl), cx) in enumerate(zip(items, (2.55, 6.66, 10.78))):
-            _add_ring_badge(slide, cx - 1.34, 6.64, 0.27, pal.s1, blend_with_white(pal.s4, 0.25), sym, ea_f, lat_f, idx)
-            add_box_text(slide, cx - 0.94, 6.36, 2.66, 0.56, lbl, size_pt=15.0, bold=True, color_hex=pal.ink, align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE, name=f"L3_cls_meta_{idx}", ea_font=ea_f, latin_font=lat_f)
+        pills = [f"汇报人：{author}", f"时间：{date_str}"]
+        if advisor:
+            pills.append(f"导师：{advisor}")
+        pw, gap = 2.66, 0.32
+        sx = 6.667 - (len(pills) * pw + (len(pills) - 1) * gap) * 0.5
+        for idx, ptxt in enumerate(pills):
+            px = sx + idx * (pw + gap)
+            add_rounded_box(slide, px, 4.30, pw, 0.48, fill_hex="#F3F6FA", border_hex="#DCE4F0", border_pt=0.85, radius=0.45, name=f"L2_cls_pill_{idx}")
+            add_box_text(slide, px + 0.08, 4.30, pw - 0.16, 0.48, ptxt, size_pt=14.0, bold=True, color_hex=pal.s1, align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, name=f"L3_cls_meta_{idx}", ea_font=ea_f, latin_font=lat_f)
+
+        bot_l1 = f"{affiliation} · {disc.panel_labels.get('major_label', '科研工作台')}" + (f" | 指导教师：{advisor}" if advisor else "")
+        add_box_text(slide, 1.20, 6.26, 10.93, 0.46, bot_l1, size_pt=14.0, bold=False, color_hex="#E2E8F0", align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, name="L3_cls_bot_1", ea_font=ea_f, latin_font=lat_f)
+        add_box_text(slide, 2.00, 6.72, 9.33, 0.44, f"感谢各位评委老师审阅与指导！ · {deck.meta.deck_title[:28]}", size_pt=14.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, name="L3_cls_bot_2", ea_font=ea_f, latin_font=lat_f)
         return True
 
     if tpl == CoverTemplateId.top_bottom_bands_framed:

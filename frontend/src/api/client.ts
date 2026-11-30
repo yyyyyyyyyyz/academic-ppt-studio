@@ -14,6 +14,8 @@ import type {
   MechModeInfo,
   OriginPresetInfo,
   PaletteInfo,
+  PaperFigureGenerateResult,
+  PaperFigurePresetInfo,
   ScenarioType,
   ShowcasePlate,
   TemplatePackId,
@@ -36,6 +38,20 @@ function extractApiError(status: number, text: string): string {
   return `API ${status}: ${text}`;
 }
 
+export interface FeatureTierInfo {
+  id: string;
+  name: string;
+  tier: "free" | "pro";
+  badge: string;
+  desc: string;
+}
+
+export interface CodePrefixPreset {
+  prefix: string;
+  label: string;
+  channel: string;
+}
+
 export interface BillingStatus {
   hosted_ai_enabled: boolean;
   hosted_backend: string;
@@ -43,6 +59,8 @@ export interface BillingStatus {
   purchase_note: string;
   plan_cost: number;
   require_code_for_hosted: boolean;
+  feature_tiers?: FeatureTierInfo[];
+  code_prefixes?: CodePrefixPreset[];
 }
 
 export interface RedeemCheckResult {
@@ -481,5 +499,42 @@ export async function applyTemplatePack(
   return jsonReq("/api/templates/apply", {
     method: "POST",
     body: JSON.stringify({ deck_spec, template_pack_id, palette_id, rerender_figures }),
+  });
+}
+
+export async function fetchPaperFigureSkill(): Promise<{
+  name: string;
+  version: string;
+  content: string;
+  presets: PaperFigurePresetInfo[];
+}> {
+  return jsonReq("/api/skills/paper-to-figure");
+}
+
+export async function generatePaperFigures(
+  formData: FormData,
+): Promise<PaperFigureGenerateResult & { billing?: BillingReceipt | null }> {
+  const res = await fetch("/api/paper-figure/generate", {
+    method: "POST",
+    headers: buildAiHeaders(loadAiConfig()),
+    body: formData,
+  });
+  if (!res.ok) {
+    throw new Error(extractApiError(res.status, await res.text()));
+  }
+  return res.json();
+}
+
+export async function applyPaperFigureToSlide(payload: {
+  deck_id: string;
+  slide_no: number;
+  asset_id?: string;
+  figure_rel_path: string;
+  label?: string;
+  sublabel?: string;
+}): Promise<{ asset: Record<string, unknown>; png_url: string }> {
+  return jsonReq("/api/paper-figure/apply", {
+    method: "POST",
+    body: JSON.stringify(payload),
   });
 }

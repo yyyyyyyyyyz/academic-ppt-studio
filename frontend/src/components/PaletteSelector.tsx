@@ -30,7 +30,7 @@ export const PaletteSelector: React.FC<PaletteSelectorProps> = ({
   const [primaryInput, setPrimaryInput] = useState<string>("#1B5E7A");
   const [customAlert, setCustomAlert] = useState<string>("#D95F02");
   const [alertInput, setAlertInput] = useState<string>("#D95F02");
-  const [catFilter, setCatFilter] = useState<string>("all");
+  const [catFilter, setCatFilter] = useState<string>("classic");
 
   useEffect(() => {
     const meta = parsePaletteIdMeta(activePaletteId);
@@ -185,9 +185,9 @@ export const PaletteSelector: React.FC<PaletteSelectorProps> = ({
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
             <div className="studio-pill-group">
               {[
+                { id: "classic", label: `顶刊经典 (${palettes.filter((p) => !p.id.startsWith("sci_") && p.id !== "custom_user").length})` },
+                { id: "sci", label: `科研专题 (${palettes.filter((p) => p.id.startsWith("sci_")).length || 5})` },
                 { id: "all", label: `全部方案 (${palettes.length})` },
-                { id: "classic", label: "顶刊经典" },
-                { id: "sci", label: "科研专题" },
               ].map((cf) => (
                 <button
                   key={cf.id}

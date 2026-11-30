@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   applyLiteraturePanel,
   applyPaletteToDeck,
+  applyPaperFigureToSlide,
   buildDeckFromLiterature,
   buildPptx,
   checkAccessCode,
@@ -30,6 +31,7 @@ import type {
   DisciplineId,
   DisciplineInfo,
   DisciplineOptionId,
+  GeneratedPaperFigure,
   HealthInfo,
   LiteratureFigure,
   LiteraturePanel,
@@ -49,136 +51,13 @@ import { LiteratureSplitterModal } from "./components/LiteratureSplitterModal";
 import { PaletteSelector } from "./components/PaletteSelector";
 import { ExportPanel } from "./components/ExportPanel";
 import { ModelSettingsModal } from "./components/ModelSettingsModal";
+import { PaperFigureModal } from "./components/PaperFigureModal";
 import { TemplateGalleryModal } from "./components/TemplateGalleryModal";
+import { FALLBACK_DISCIPLINES, NIRMATRELVIR_DEMO_OUTLINE } from "./data/disciplinesFallback";
 import { isCloudAiActive, isHostedAiActive, loadAiConfig, saveAiConfig } from "./types/aiConfig";
 import type { AiConfig } from "./types/aiConfig";
 
-const NIRMATRELVIR_DEMO_OUTLINE = `# Classic Medicinal Chemistry Structures & Catalytic Mechanisms
-## 1. 经典药物结构式 · 多风格二维矢量
-以青霉素 G (Penicillin G, 绛红手绘风) 与青蒿素 (Artemisinin, 药效团环填充风) 对照展示四种顶刊分子绘制范式。
-SMILES: CC1(C)S[C@@H]2[C@H](NC(=O)Cc3ccccc3)C(=O)N2[C@H]1C(=O)O
-## 2. 立体三维构象 · 青蒿素过氧桥
-CYLview 3D 隐藏非极性氢构象还原青蒿素五环刚性骨架与 1,2,4-三氧杂环过氧桥 (–O–O–) 裂解中心。
-SMILES: C[C@@H]1CC[C@H]2[C@@H](C)C(=O)O[C@@H]3O[C@@]4(C)CC[C@@H]1[C@@]23OO4
-## 3. 催化循环机理 · 偶联与极简线稿
-Pd(0)/Pd(II) Buchwald–Hartwig C–N 催化循环驱动伊马替尼 (Imatinib) 关键二芳胺键高效构筑。
-SMILES: Cc1ccc(NC(=O)c2ccc(CN3CCN(C)CC3)cc2)cc1Nc4nccc(n4)c5cccnc5`;
-
-const FALLBACK_DISCIPLINES: DisciplineInfo[] = [
-  {
-    id: "chem_pharma",
-    name: "药学与化学",
-    short_name: "药学化学",
-    monogram: "Rx",
-    description: "小分子药物设计、构效关系、3D 构象对接与催化合成",
-    default_affiliation: "药学院计算与合成实验室",
-    cover_tagline: "计算药物化学与精准合成工作台",
-    default_palette_id: "lancet",
-    supports_molecules: true,
-    recommended_origin_presets: ["nature_grouped_bar", "nature_horizontal_ranked", "kinetics_spline", "paired_gain_bar"],
-    recommended_mech_modes: ["molecular_3d_pathway", "pd_coupling_cycle", "dual_cycle", "roadmap_4stage"],
-    sample_title: "EGFR 抑制剂先导化合物研究汇报",
-    sample_outline: "",
-    en_kicker: "MEDICINAL CHEMISTRY · DRUG DESIGN",
-    hero_title: "分子结构与催化机理工作台",
-    hero_subtitle: "2D/3D 分子结构、Pd 催化循环与 SAR 定量图谱。",
-    capability_pillars: [
-      { num: "01", title: "2D 药效团与 3D 构象", desc: "ChemDraw 与 5 种 3D 渲染" },
-      { num: "02", title: "文献反应图分割", desc: "PDF 多面板反应图一键裁切" },
-      { num: "03", title: "定量构效导出 PPTX", desc: "600 DPI 谱学图与真 Excel" },
-    ],
-  },
-  {
-    id: "bio_life",
-    name: "生命科学与基础医学",
-    short_name: "生物医药",
-    monogram: "Bio",
-    description: "肿瘤免疫、单细胞组学、信号通路调控与 CRISPR 机制研究",
-    default_affiliation: "生命科学学院细胞与分子生物学实验室",
-    cover_tagline: "生命科学与肿瘤免疫可视化工作台",
-    default_palette_id: "immunology",
-    supports_molecules: false,
-    recommended_origin_presets: ["bio_volcano_plot", "nature_grouped_bar"],
-    recommended_mech_modes: ["bio_signaling_pathway", "roadmap_4stage"],
-    sample_title: "肿瘤微环境关键免疫检查点调控机制",
-    sample_outline: "",
-    en_kicker: "LIFE SCIENCES · MULTI-OMICS",
-    hero_title: "生命科学与多组学调控工作台",
-    hero_subtitle: "差异火山图、信号通路图及显微荧光自动拆图。",
-  },
-  {
-    id: "clinical_med",
-    name: "临床医学与公共卫生",
-    short_name: "临床公卫",
-    monogram: "MD",
-    description: "随机对照临床试验、队列生存分析、亚组森林图与循证医学",
-    default_affiliation: "附属医院临床医学研究中心",
-    cover_tagline: "临床试验设计与循证可视化工作台",
-    default_palette_id: "nejm",
-    supports_molecules: false,
-    recommended_origin_presets: ["clinical_km_survival", "clinical_forest_plot"],
-    recommended_mech_modes: ["clinical_consort_flow", "roadmap_4stage"],
-    sample_title: "多中心前瞻性联合治疗临床队列研究",
-    sample_outline: "",
-    en_kicker: "CLINICAL MEDICINE · TRIALS",
-    hero_title: "临床队列与循证医学汇报台",
-    hero_subtitle: "KM 生存曲线、亚组森林图与 CONSORT 队列流程图。",
-  },
-  {
-    id: "materials_energy",
-    name: "材料、能源与化工",
-    short_name: "材料化工",
-    monogram: "Mat",
-    description: "电化学储能、多相催化反应、原位光谱表征与第一性原理计算",
-    default_affiliation: "材料科学与化学工程学院重点实验室",
-    cover_tagline: "先进能源材料与表界面催化工作台",
-    default_palette_id: "sci_nanoconfined_xps",
-    supports_molecules: false,
-    recommended_origin_presets: ["electrochem_suite", "xps_deconv", "dft_energy_profile"],
-    recommended_mech_modes: ["delta_g_concept", "pd_coupling_cycle"],
-    sample_title: "限域单原子双活性位点电催化二氧化碳还原",
-    sample_outline: "",
-    en_kicker: "MATERIALS · CATALYSIS & DFT",
-    hero_title: "先进材料表征与电化学工作台",
-    hero_subtitle: "LSV/Tafel 套图、XPS 分峰、DFT 能垒及电镜拆图。",
-  },
-  {
-    id: "cs_engineering",
-    name: "计算机、AI 与工科",
-    short_name: "计算机AI",
-    monogram: "AI",
-    description: "大模型多模态架构、计算机视觉检测、消融实验与系统基准评测",
-    default_affiliation: "计算机科学与人工智能学院实验室",
-    cover_tagline: "智能算法架构与系统评测工作台",
-    default_palette_id: "science",
-    supports_molecules: false,
-    recommended_origin_presets: ["cs_ablation_bar", "cs_roc_curve", "cs_confusion_matrix"],
-    recommended_mech_modes: ["cs_system_architecture", "roadmap_4stage"],
-    sample_title: "面向长尾场景的多模态稀疏注意力感知架构",
-    sample_outline: "",
-    en_kicker: "COMPUTER SCIENCE · AI SYSTEMS",
-    hero_title: "计算机与人工智能架构评测台",
-    hero_subtitle: "网络架构图、消融对比、ROC 混淆矩阵及顶会拆图。",
-  },
-  {
-    id: "social_econ",
-    name: "经管、人文社科与教育",
-    short_name: "经管社科",
-    monogram: "SS",
-    description: "双重差分准自然实验、结构方程模型(SEM)、中介调节效应与政策评估",
-    default_affiliation: "经济管理与公共政策学院研究中心",
-    cover_tagline: "实证研究框架与政策评估工作台",
-    default_palette_id: "cell",
-    supports_molecules: false,
-    recommended_origin_presets: ["social_coef_plot", "social_radar_profile"],
-    recommended_mech_modes: ["social_sem_framework", "gap_quadrant"],
-    sample_title: "数字化转型对制造业全要素生产率的因果效应评估",
-    sample_outline: "",
-    en_kicker: "ECONOMICS & SOCIAL SCIENCES",
-    hero_title: "经管社科实证因果与模型汇报台",
-    hero_subtitle: "SEM 路径模型、DID 动态系数图与异质性雷达画像。",
-  },
-];
+// Fallback discipline metadata & demo outline live in ./data/disciplinesFallback.ts
 
 export function App() {
   const [palettes, setPalettes] = useState<PaletteInfo[]>([]);
@@ -198,16 +77,31 @@ export function App() {
 
   const [importOpen, setImportOpen] = useState(false);
   const [splitterOpen, setSplitterOpen] = useState(false);
+  const [paperFigureOpen, setPaperFigureOpen] = useState(false);
   const [templateGalleryOpen, setTemplateGalleryOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [modelSettingsOpen, setModelSettingsOpen] = useState(false);
+  const [discDropdownOpen, setDiscDropdownOpen] = useState(false);
+  const discDropdownRef = useRef<HTMLDivElement | null>(null);
+  const [landingPaletteOverride, setLandingPaletteOverride] = useState<string | null>(null);
   const [aiConfig, setAiConfig] = useState<AiConfig>(() => loadAiConfig());
   const [hostedCredits, setHostedCredits] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [plateLoadFailed, setPlateLoadFailed] = useState<boolean>(false);
   const [landingZoomOpen, setLandingZoomOpen] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (!discDropdownOpen) return;
+    const onDocDown = (ev: MouseEvent) => {
+      if (discDropdownRef.current && !discDropdownRef.current.contains(ev.target as Node)) {
+        setDiscDropdownOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onDocDown);
+    return () => document.removeEventListener("mousedown", onDocDown);
+  }, [discDropdownOpen]);
 
   useEffect(() => {
     if (!landingZoomOpen) return;
@@ -694,6 +588,48 @@ export function App() {
     }
   };
 
+  const handleInsertPaperFigure = async (fig: GeneratedPaperFigure) => {
+    if (!deck || !currentSlide?.figure_spec) return;
+    const primaryAsset = currentSlide.figure_spec.assets[0];
+    if (!primaryAsset) return;
+    setBusy(true);
+    setErrorMsg(null);
+    try {
+      const res = await applyPaperFigureToSlide({
+        deck_id: deck.meta.deck_id,
+        slide_no: currentSlide.slide_no,
+        asset_id: primaryAsset.asset_id,
+        figure_rel_path: fig.rel_path,
+        label: fig.title,
+        sublabel: fig.caption.slice(0, 36),
+      });
+      const updatedAssets = currentSlide.figure_spec.assets.map((a) =>
+        a.asset_id === primaryAsset.asset_id
+          ? {
+              ...a,
+              engine: "uploaded_image" as const,
+              png_path: String(res.asset.png_path || ""),
+              label: fig.title,
+              sublabel: fig.caption.slice(0, 36),
+            }
+          : a,
+      );
+      const updatedSlide = { ...currentSlide, figure_spec: { ...currentSlide.figure_spec, assets: updatedAssets } };
+      const nextDeck = { ...deck, slides: deck.slides.map((s) => (s.slide_no === updatedSlide.slide_no ? updatedSlide : s)) };
+      setDeck(nextDeck);
+      setAssetUrls((prev) => ({
+        ...prev,
+        [primaryAsset.asset_id]: { png_url: appendCacheBust(res.png_url, Date.now()) },
+      }));
+      setPaperFigureOpen(false);
+      await refreshSlidePreview(nextDeck, updatedSlide.slide_no, activeLayers);
+    } catch (err) {
+      setErrorMsg(String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleBuildFromLiterature = async (params: {
     session_id: string;
     deck_title: string;
@@ -736,7 +672,8 @@ export function App() {
   const activeLandingInfo = disciplines.find((d) => d.id === activeLandingDisc) || disciplines[0];
   const deckDiscInfo = deck ? disciplines.find((d) => d.id === deck.meta.discipline) : undefined;
   const activePlate = showcasePlates.find((p) => p.discipline_id === activeLandingDisc);
-  const landingAccent = activeLandingInfo ? resolvePaletteAccent(activeLandingInfo.default_palette_id, palettes) : "#B5121B";
+  const landingPaletteId = landingPaletteOverride || activeLandingInfo?.default_palette_id || "lancet";
+  const landingAccent = resolvePaletteAccent(landingPaletteId, palettes);
   const activeAccent = deck ? resolvePaletteAccent(deck.meta.palette_id, palettes) : landingAccent;
 
   return (
@@ -785,42 +722,129 @@ export function App() {
 
           <span style={{ width: 1, height: 18, background: "#E2E8F0", flexShrink: 0 }} />
 
-          {deck ? (
-            <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
-              {deckDiscInfo && (
-                <span
-                  className="font-mono"
-                  style={{
-                    fontSize: 10.5,
-                    fontWeight: 700,
-                    padding: "2px 7px",
-                    borderRadius: 6,
-                    border: `1px solid ${activeAccent}`,
-                    color: activeAccent,
-                    background: "#F8FAFC",
-                    flexShrink: 0,
-                  }}
-                >
-                  {deckDiscInfo.monogram} · {deckDiscInfo.short_name}
-                </span>
-              )}
+          {/* Collapsed Discipline Dropdown Pill */}
+          <div ref={discDropdownRef} style={{ position: "relative", flexShrink: 0 }}>
+            <button
+              type="button"
+              onClick={() => setDiscDropdownOpen((o) => !o)}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 6,
+                padding: "4px 10px",
+                borderRadius: 999,
+                border: `1px solid ${activeAccent}45`,
+                background: "#F8FAFC",
+                color: "#0F172A",
+                fontSize: 12,
+                fontWeight: 600,
+                cursor: "pointer",
+              }}
+              title="切换学科领域"
+            >
               <span
+                className="font-mono"
                 style={{
-                  fontSize: 13.5,
-                  fontWeight: 600,
-                  color: "#0F172A",
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                  whiteSpace: "nowrap",
-                  maxWidth: 300,
+                  fontSize: 10,
+                  fontWeight: 700,
+                  padding: "1px 5px",
+                  borderRadius: 4,
+                  background: activeAccent,
+                  color: "#FFFFFF",
                 }}
               >
-                {deck.meta.deck_title}
+                {(deck ? deckDiscInfo?.monogram : activeLandingInfo?.monogram) || "Rx"}
               </span>
-            </div>
-          ) : (
-            <span style={{ fontSize: 12, color: "#64748B", whiteSpace: "nowrap" }}>
-              多学科科研答辩工作台
+              <span>{(deck ? deckDiscInfo?.short_name : activeLandingInfo?.short_name) || "药学化学"}</span>
+              <span style={{ fontSize: 10, color: "#64748B" }}>▾</span>
+            </button>
+
+            {discDropdownOpen && (
+              <div
+                style={{
+                  position: "absolute",
+                  top: "calc(100% + 6px)",
+                  left: 0,
+                  width: 248,
+                  background: "#FFFFFF",
+                  border: "1px solid #CBD5E1",
+                  borderRadius: 10,
+                  boxShadow: "0 14px 36px rgba(15, 23, 42, 0.14)",
+                  padding: 6,
+                  zIndex: 70,
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 2,
+                }}
+              >
+                <div style={{ fontSize: 10.5, fontWeight: 700, color: "#64748B", padding: "4px 8px" }}>
+                  选择学科专业上下文
+                </div>
+                {disciplines.map((d) => {
+                  const selected = d.id === activeLandingDisc;
+                  const dAccent = resolvePaletteAccent(d.default_palette_id, palettes);
+                  return (
+                    <button
+                      key={d.id}
+                      type="button"
+                      onClick={() => {
+                        setActiveLandingDisc(d.id);
+                        setPlateLoadFailed(false);
+                        setLandingPaletteOverride(null);
+                        setDiscDropdownOpen(false);
+                      }}
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        padding: "6px 8px",
+                        borderRadius: 7,
+                        border: "none",
+                        background: selected ? `${dAccent}12` : "transparent",
+                        color: selected ? dAccent : "#0F172A",
+                        cursor: "pointer",
+                        textAlign: "left",
+                      }}
+                    >
+                      <span style={{ display: "inline-flex", alignItems: "center", gap: 7 }}>
+                        <span
+                          className="font-mono"
+                          style={{
+                            fontSize: 10,
+                            fontWeight: 700,
+                            padding: "1px 5px",
+                            borderRadius: 4,
+                            background: selected ? dAccent : "#F1F5F9",
+                            color: selected ? "#FFFFFF" : "#475569",
+                          }}
+                        >
+                          {d.monogram}
+                        </span>
+                        <span style={{ fontSize: 12, fontWeight: selected ? 700 : 500 }}>{d.short_name}</span>
+                      </span>
+                      <span style={{ fontSize: 10.5, color: "#94A3B8" }}>
+                        {formatPaletteLabel(d.default_palette_id, palettes)}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {deck && (
+            <span
+              style={{
+                fontSize: 13.5,
+                fontWeight: 600,
+                color: "#0F172A",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap",
+                maxWidth: 260,
+              }}
+            >
+              {deck.meta.deck_title}
             </span>
           )}
         </div>
@@ -832,12 +856,11 @@ export function App() {
             onClick={() => setTemplateGalleryOpen(true)}
             className={`studio-pill-btn ${templateGalleryOpen ? "active" : ""}`}
           >
-            <span>整套模板</span>
-            <span className="studio-chip" style={{ padding: "1px 5px", fontSize: 10 }}>3×20页</span>
+            <span>模板</span>
           </button>
           <button
             type="button"
-            onClick={() => (deck ? setPaletteOpen(true) : setTemplateGalleryOpen(true))}
+            onClick={() => setPaletteOpen(true)}
             className={`studio-pill-btn ${paletteOpen ? "active" : ""}`}
           >
             <span
@@ -850,7 +873,34 @@ export function App() {
               }}
             />
             <span>
-              {deck ? formatPaletteLabel(deck.meta.palette_id, palettes) : "5 色配色"}
+              {deck ? formatPaletteLabel(deck.meta.palette_id, palettes) : "配色"}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setSplitterOpen(true)}
+            className={`studio-pill-btn ${splitterOpen ? "active" : ""}`}
+          >
+            文献拆图
+          </button>
+          <button
+            type="button"
+            onClick={() => setPaperFigureOpen(true)}
+            className={`studio-pill-btn ${paperFigureOpen ? "active" : ""}`}
+          >
+            <span>科研生图</span>
+            <span
+              className="font-mono"
+              style={{
+                fontSize: 9.5,
+                fontWeight: 700,
+                padding: "1px 5px",
+                borderRadius: 4,
+                background: `${activeAccent}18`,
+                color: activeAccent,
+              }}
+            >
+              Pro
             </span>
           </button>
           <button
@@ -877,13 +927,6 @@ export function App() {
                   ? aiConfig.model || aiConfig.provider
                   : "本地"}
             </span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setSplitterOpen(true)}
-            className={`studio-pill-btn ${splitterOpen ? "active" : ""}`}
-          >
-            文献拆图
           </button>
         </div>
 
@@ -984,6 +1027,7 @@ export function App() {
             busy={busy}
             onRegenerate={handleRegenerateFigure}
             onOpenLiteratureSplitter={() => setSplitterOpen(true)}
+            onOpenPaperFigure={() => setPaperFigureOpen(true)}
             onRefineOrSwitch={handleRefineOrSwitch}
             onUploadReplacement={handleUploadReplacement}
           />
@@ -996,7 +1040,7 @@ export function App() {
               width: "100%",
               maxWidth: 1240,
               margin: "0 auto",
-              padding: "24px 32px 28px",
+              padding: "32px 32px 28px",
               flex: 1,
               display: "flex",
               flexDirection: "column",
@@ -1004,68 +1048,6 @@ export function App() {
               gap: 28,
             }}
           >
-            {/* Horizontal 6-Discipline Hairline Navigation Bar */}
-            <nav
-              aria-label="学科专场切换"
-              style={{
-                display: "grid",
-                gridTemplateColumns: "repeat(6, minmax(0, 1fr))",
-                borderBottom: "1px solid var(--rule-hairline)",
-                gap: 4,
-              }}
-            >
-              {disciplines.map((d) => {
-                const active = d.id === activeLandingDisc;
-                const dAccent = resolvePaletteAccent(d.default_palette_id, palettes);
-                return (
-                  <button
-                    key={d.id}
-                    type="button"
-                    onClick={() => {
-                      setActiveLandingDisc(d.id);
-                      setPlateLoadFailed(false);
-                    }}
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      gap: 7,
-                      padding: "11px 8px",
-                      background: "transparent",
-                      border: "none",
-                      borderBottom: active ? `2px solid ${dAccent}` : "2px solid transparent",
-                      marginBottom: -1,
-                      cursor: "pointer",
-                      transition: "color 150ms ease, border-color 150ms ease",
-                    }}
-                  >
-                    <span
-                      className="font-mono"
-                      style={{
-                        fontSize: 10,
-                        fontWeight: 700,
-                        padding: "1px 5px",
-                        borderRadius: 2,
-                        background: active ? dAccent : "var(--surface-tint)",
-                        color: active ? "#FFFFFF" : "var(--ink-muted)",
-                      }}
-                    >
-                      {d.monogram}
-                    </span>
-                    <span
-                      style={{
-                        fontSize: 13,
-                        fontWeight: active ? 700 : 500,
-                        color: active ? "var(--ink-primary)" : "var(--ink-secondary)",
-                      }}
-                    >
-                      {d.short_name}
-                    </span>
-                  </button>
-                );
-              })}
-            </nav>
-
             {/* Asymmetric Minimalist Editorial Spread */}
             <div
               style={{
@@ -1126,15 +1108,23 @@ export function App() {
                     style={{ padding: "11px 16px", fontSize: 13, borderColor: "#0F172A", color: "#0F172A", fontWeight: 600 }}
                     onClick={() => setTemplateGalleryOpen(true)}
                   >
-                    浏览 3 套 20 页模板
+                    浏览模板
                   </button>
                   <button
                     type="button"
                     className="btn-editorial-ghost"
-                    style={{ padding: "11px 16px", fontSize: 13, borderColor: landingAccent, color: landingAccent }}
+                    style={{ padding: "11px 16px", fontSize: 13, borderColor: landingAccent, color: landingAccent, fontWeight: 600 }}
+                    onClick={() => setPaperFigureOpen(true)}
+                  >
+                    科研生图 (Pro)
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-editorial-ghost"
+                    style={{ padding: "11px 16px", fontSize: 13, borderColor: "#CBD5E1", color: "var(--ink-primary)" }}
                     onClick={() => setSplitterOpen(true)}
                   >
-                    文献图表分割
+                    文献拆图
                   </button>
                   <button
                     type="button"
@@ -1357,6 +1347,7 @@ export function App() {
         palettes={palettes}
         disciplines={disciplines}
         initialDiscipline={landingDiscipline}
+        initialPaletteId={landingPaletteId}
         loading={busy}
         onClose={() => setImportOpen(false)}
         onOpenSplitter={() => setSplitterOpen(true)}
@@ -1369,12 +1360,25 @@ export function App() {
         disciplines={disciplines}
         palettes={palettes}
         activeDiscipline={deck?.meta.discipline || activeLandingDisc}
-        activePaletteId={deck ? deck.meta.palette_id : activeLandingInfo?.default_palette_id}
+        activePaletteId={deck ? deck.meta.palette_id : landingPaletteId}
         hasActiveSlide={Boolean(deck && currentSlide?.figure_spec)}
         busy={busy}
         onClose={() => setSplitterOpen(false)}
         onInsertPanelToSlide={handleInsertSplitPanel}
         onBuildDeckFromPanels={handleBuildFromLiterature}
+      />
+
+      <PaperFigureModal
+        open={paperFigureOpen}
+        disciplines={disciplines}
+        palettes={palettes}
+        activeDiscipline={deck?.meta.discipline || activeLandingDisc}
+        activePaletteId={deck ? deck.meta.palette_id : landingPaletteId}
+        hasActiveSlide={Boolean(deck && currentSlide?.figure_spec)}
+        busy={busy}
+        onClose={() => setPaperFigureOpen(false)}
+        onInsertFigureToSlide={handleInsertPaperFigure}
+        onCreditsUpdated={setHostedCredits}
       />
 
       <ModelSettingsModal
@@ -1395,35 +1399,41 @@ export function App() {
         onClose={() => setTemplateGalleryOpen(false)}
         palettes={palettes}
         activeDeck={deck}
-        currentPaletteId={deck?.meta.palette_id || activeLandingInfo?.default_palette_id || "sci_angew_blue_orange"}
+        currentPaletteId={deck?.meta.palette_id || landingPaletteId}
         discipline={deck?.meta.discipline || activeLandingDisc}
         onSkeletonLoaded={handleSkeletonLoaded}
         onPackApplied={handlePackApplied}
       />
 
+      <PaletteSelector
+        open={paletteOpen}
+        palettes={palettes}
+        activePaletteId={deck ? deck.meta.palette_id : landingPaletteId}
+        recommendedPaletteId={deck ? deckDiscInfo?.default_palette_id : activeLandingInfo?.default_palette_id}
+        busy={busy}
+        onClose={() => setPaletteOpen(false)}
+        onApplyPalette={async (pid) => {
+          if (deck) {
+            await handleApplyPalette(pid);
+          } else {
+            setLandingPaletteOverride(pid);
+            setPaletteOpen(false);
+          }
+        }}
+      />
+
       {deck && (
-        <>
-          <PaletteSelector
-            open={paletteOpen}
-            palettes={palettes}
-            activePaletteId={deck.meta.palette_id}
-            recommendedPaletteId={deckDiscInfo?.default_palette_id}
-            busy={busy}
-            onClose={() => setPaletteOpen(false)}
-            onApplyPalette={handleApplyPalette}
-          />
-          <ExportPanel
-            open={exportOpen}
-            deck={deck}
-            accentColor={activeAccent}
-            buildResult={buildResult}
-            syncedUrl={syncedUrl}
-            busy={busy}
-            onClose={() => setExportOpen(false)}
-            onBuildPptx={handleBuildPptx}
-            onSyncWord={handleSyncWord}
-          />
-        </>
+        <ExportPanel
+          open={exportOpen}
+          deck={deck}
+          accentColor={activeAccent}
+          buildResult={buildResult}
+          syncedUrl={syncedUrl}
+          busy={busy}
+          onClose={() => setExportOpen(false)}
+          onBuildPptx={handleBuildPptx}
+          onSyncWord={handleSyncWord}
+        />
       )}
     </div>
   );

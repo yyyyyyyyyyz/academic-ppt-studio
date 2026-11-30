@@ -111,9 +111,10 @@ class ScientificPalette:
         }
 
     def slide_roles(self) -> Dict[str, Any]:
-        """Return 5 rich, contrast-safe chromatic accents (c1..c5, alert, tints, borders) for multi-color layouts."""
+        """Return 5 palette-faithful chromatic accents (c1..c5, alert, tints, borders, ramp)."""
         c1 = _ensure_legible_accent(self.s1, max_luma=0.56)
         alert_c = _ensure_legible_accent(self.alert, max_luma=0.56)
+        ramp = [self.s1, self.s2, self.s3, self.s4, self.s5, self.s6]
 
         if self.id == "medical_gray":
             accents = [c1, "#404040", "#555555", "#686868", "#7C2D36"]
@@ -125,43 +126,79 @@ class ScientificPalette:
                 "c5": accents[4],
                 "alert": alert_c,
                 "accents": accents,
+                "ramp": ramp,
                 "tints": [blend_with_white(c, 0.90) for c in accents],
                 "borders": [blend_with_white(c, 0.58) for c in accents],
                 "alert_tint": blend_with_white(alert_c, 0.91),
                 "alert_border": blend_with_white(alert_c, 0.55),
             }
 
-        picked: List[str] = [c1]
-        picked_hues: List[float] = [_hex_hls(c1)[0]]
-        candidates = [self.s2, self.alert, self.s3, self.s4, self.s5, *self.series]
+        # Check whether the palette inherently spans >= 2 distinct chromatic hues (excluding neutral grays)
+        h0, l0, s0 = _hex_hls(c1)
+        raw_pool = [self.s2, self.s3, self.s4, self.s5, *self.series]
+        distinct_hues: List[str] = [c1]
+        distinct_hue_angles: List[float] = [h0]
+        is_dual_custom = self.id.startswith("custom_") and self.id.count("_") >= 2
+        if is_dual_custom:
+            raw_pool.insert(0, self.alert)
 
-        for raw_c in candidates:
-            if not raw_c or _hex_luma(raw_c) > 0.87:
+        for raw_c in raw_pool:
+            if not raw_c or _hex_luma(raw_c) > 0.88:
                 continue
             cand = _ensure_legible_accent(raw_c, max_luma=0.56)
             ch, _, cs = _hex_hls(cand)
             if cs < 0.16:
-                continue  # skip dull neutral grays when building chromatic themes
-            if all(_rgb_dist(cand, ex) >= 38.0 for ex in picked) and all(_hue_diff(ch, eh) >= 24.0 for eh in picked_hues):
-                picked.append(cand)
-                picked_hues.append(ch)
-            if len(picked) >= 5:
+                continue
+            if all(_hue_diff(ch, eh) >= 24.0 for eh in distinct_hue_angles):
+                distinct_hues.append(cand)
+                distinct_hue_angles.append(ch)
+            if len(distinct_hues) >= 5:
                 break
 
-        # Harmonious split-complementary / analogous synthesis so no palette ever collapses into 2 colors + gray
-        if len(picked) < 5:
-            h0, _, s0 = _hex_hls(c1)
-            synth_sat = max(0.50, min(0.68, s0 if s0 >= 0.25 else 0.56))
-            for off in (152.0, 44.0, -54.0, 212.0, 96.0, 268.0):
+        picked: List[str] = []
+        if len(distinct_hues) >= 2:
+            # Multi-hue journal/measured palette: strictly keep palette's own distinct hues first,
+            # then complement with tonal depths of anchor hues (zero uninvited random colors).
+            picked = list(distinct_hues[:5])
+            anchor_h, _, anchor_s = _hex_hls(c1)
+            second_h, _, second_s = _hex_hls(picked[1])
+            tonal_fillers = [
+                _ensure_legible_accent(_hls_to_hex(anchor_h, 0.28, max(0.38, anchor_s)), max_luma=0.56),
+                _ensure_legible_accent(_hls_to_hex(second_h, 0.34, max(0.38, second_s)), max_luma=0.56),
+                _ensure_legible_accent(_hls_to_hex(anchor_h, 0.46, max(0.35, anchor_s * 0.85)), max_luma=0.56),
+                _ensure_legible_accent(_hls_to_hex((anchor_h + 18.0) % 360.0, 0.38, max(0.35, anchor_s)), max_luma=0.56),
+                _ensure_legible_accent(_hls_to_hex((second_h - 18.0) % 360.0, 0.40, max(0.35, second_s)), max_luma=0.56),
+            ]
+            for tf in tonal_fillers:
                 if len(picked) >= 5:
                     break
-                hk = (h0 + off) % 360.0
-                base_lum = 0.38 if 42.0 <= hk <= 85.0 else 0.44
-                cand = _ensure_legible_accent(_hls_to_hex(hk, base_lum, synth_sat), max_luma=0.55)
-                ch, _, _ = _hex_hls(cand)
-                if all(_rgb_dist(cand, ex) >= 38.0 for ex in picked) and all(_hue_diff(ch, eh) >= 24.0 for eh in picked_hues):
+                if all(_rgb_dist(tf, ex) >= 22.0 for ex in picked):
+                    picked.append(tf)
+        else:
+            # Monochromatic Classic Journal Palette (Lancet/Cell/Nature/Science/NEJM/Wong/Custom):
+            # Stay 100% faithful to the palette's hue family via calibrated tonal steps + deep ink navy.
+            base_sat = max(0.36, min(0.76, s0 if s0 >= 0.20 else 0.55))
+            mono_candidates = [
+                c1,
+                _ensure_legible_accent(self.s2, max_luma=0.56),
+                _ensure_legible_accent(self.s3, max_luma=0.56),
+                _ensure_legible_accent(self.s4, max_luma=0.55),
+                _ensure_legible_accent(darken_hex(c1, 0.28), max_luma=0.54),
+                _ensure_legible_accent(_hls_to_hex((h0 + 14.0) % 360.0, 0.36, base_sat), max_luma=0.56),
+                _ensure_legible_accent(_hls_to_hex((h0 - 14.0) % 360.0, 0.42, base_sat * 0.88), max_luma=0.56),
+                _ensure_legible_accent(_hls_to_hex(h0, 0.22, base_sat), max_luma=0.52),
+                _ensure_legible_accent(_hls_to_hex(h0, 0.50, base_sat * 0.78), max_luma=0.56),
+            ]
+            picked = [c1]
+            for cand in mono_candidates[1:]:
+                if len(picked) >= 5:
+                    break
+                if all(_rgb_dist(cand, ex) >= 20.0 for ex in picked):
                     picked.append(cand)
-                    picked_hues.append(ch)
+
+        while len(picked) < 5:
+            step = 0.22 + 0.08 * len(picked)
+            picked.append(_ensure_legible_accent(_hls_to_hex(h0, min(0.52, step), max(0.38, s0)), max_luma=0.56))
 
         accents = picked[:5]
         return {
@@ -172,6 +209,7 @@ class ScientificPalette:
             "c5": accents[4],
             "alert": alert_c,
             "accents": accents,
+            "ramp": ramp,
             "tints": [blend_with_white(c, 0.90) for c in accents],
             "borders": [blend_with_white(c, 0.58) for c in accents],
             "alert_tint": blend_with_white(alert_c, 0.91),

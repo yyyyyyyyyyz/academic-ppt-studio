@@ -142,8 +142,8 @@ def _draw_elevated_box(
     border_px: int = 1,
     dashed: bool = False,
     radius: float = 0.08,
-    shadow_alpha: int = 16,
-    blur_px: int = 6,
+    shadow_alpha: int = 6,
+    blur_px: int = 3,
 ) -> None:
     """Draw a pure-white card with a soft Gaussian drop shadow beneath it."""
     x0, y0 = _px(l_in), _px(t_in)
@@ -588,56 +588,58 @@ def render_v5_toc_preview(
         canvas.convert("RGB").save(str(out_p), format="PNG")
         return out_p
 
-    # Suite 1 (青岚 · 顶刊典藏版)
+    # Suite 1 (开题答辩 · 典藏蓝): Reference PDF Page 2 Split-Panel TOC
+    disc_toc = get_discipline(getattr(deck.meta, "discipline", None))
+    aff_toc = (deck.meta.affiliation or "").strip()
+    if not aff_toc or aff_toc in ("School of Pharmaceutical Sciences", "药学院计算与合成实验室"):
+        aff_toc = disc_toc.default_affiliation
     sub_tint = blend_with_white(pal.s4, 0.56)
-    rule_tint = blend_with_white(roles["c2"], 0.38)
+    rule_tint = blend_with_white(pal.s3, 0.42)
     if show_l2:
-        draw.rectangle([0, 0, _px(3.50), 1080], fill=hex_to_rgb(roles["c1"]))
-        _draw_hexagon_outline(canvas, 0.12, 0.22, 1.38, 1.22, alpha=36)
-        _draw_hexagon_outline(canvas, 1.02, 0.72, 0.86, 0.76, alpha=36)
-        _draw_hexagon_outline(canvas, 1.98, 5.84, 1.42, 1.24, alpha=36)
-        draw = ImageDraw.Draw(canvas)
+        draw.rectangle([0, 0, _px(3.45), 1080], fill=hex_to_rgb(roles["c1"]))
+        draw.ellipse([_px(9.40 - 0.22), _px(0.54 - 0.22), _px(9.40 + 0.22), _px(0.54 + 0.22)], outline=hex_to_rgb(roles["c1"]), width=2)
     if show_l3:
-        _draw_text_box(draw, 0.34, 0.36, 2.82, 0.30, "LITERATURE SEMINAR", size_pt=10.5, bold=True, color_hex=sub_tint, ea_font=ea_f, latin_font=lat_f)
-        _draw_text_box(draw, 0.58, 1.88, 1.10, 2.95, "目\n录", size_pt=72.0, bold=True, color_hex="#FFFFFF", align="center", line_spacing=1.02, ea_font=ea_f, latin_font=lat_f)
+        _draw_text_box(draw, 0.34, 0.36, 2.82, 0.30, disc_toc.en_kicker or "ACADEMIC REPORT", size_pt=10.5, bold=True, color_hex=sub_tint, ea_font=ea_f, latin_font=lat_f)
+        _draw_text_box(draw, 0.56, 1.88, 1.10, 2.95, "目\n录", size_pt=72.0, bold=True, color_hex="#FFFFFF", align="center", line_spacing=1.02, ea_font=ea_f, latin_font=lat_f)
 
         tw, th = _px(1.60), _px(0.44)
         tmp = Image.new("RGBA", (tw, th), (0, 0, 0, 0))
         td = ImageDraw.Draw(tmp)
         _draw_text_box(td, 0.0, 0.0, 1.60, 0.44, "CONTENTS", size_pt=16.5, bold=True, color_hex=sub_tint, align="center", ea_font=ea_f, latin_font=lat_f)
         rot_patch = tmp.rotate(-90, expand=True)
-        cx_rot = _px(1.78 + 0.80) - rot_patch.width // 2
+        cx_rot = _px(1.76 + 0.80) - rot_patch.width // 2
         cy_rot = _px(3.12 + 0.22) - rot_patch.height // 2
         canvas.alpha_composite(rot_patch, dest=(cx_rot, cy_rot))
         draw = ImageDraw.Draw(canvas)
 
-        _draw_text_box(draw, 0.34, 6.02, 2.86, 0.68, deck.meta.deck_title, size_pt=11.0, bold=True, color_hex="#FFFFFF", valign="bottom", line_spacing=1.15, ea_font=ea_f, latin_font=lat_f)
+        _draw_text_box(draw, 0.34, 6.02, 2.82, 0.68, deck.meta.deck_title, size_pt=11.0, bold=True, color_hex="#FFFFFF", valign="bottom", line_spacing=1.15, ea_font=ea_f, latin_font=lat_f)
         if deck.meta.deck_subtitle:
-            _draw_text_box(draw, 0.34, 6.76, 2.86, 0.38, deck.meta.deck_subtitle, size_pt=9.5, color_hex=sub_tint, valign="top", line_spacing=1.1, ea_font=ea_f, latin_font=lat_f)
-        _draw_text_box(draw, 8.60, 0.30, 4.30, 0.32, deck.meta.affiliation, size_pt=11.5, bold=True, color_hex=roles["c1"], align="right", ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 0.34, 6.76, 2.82, 0.38, deck.meta.deck_subtitle, size_pt=9.5, color_hex=sub_tint, valign="top", line_spacing=1.1, ea_font=ea_f, latin_font=lat_f)
+        _draw_text_box(draw, 9.40 - 0.22, 0.54 - 0.22, 0.44, 0.44, disc_toc.monogram, size_pt=9.5, bold=True, color_hex=roles["c1"], align="center", ea_font=ea_f, latin_font=lat_f)
+        _draw_text_box(draw, 9.74, 0.32, 3.22, 0.42, aff_toc, size_pt=14.0, bold=True, color_hex=roles["c1"], align="left", ea_font=ea_f, latin_font=lat_f)
 
     n = len(items)
     tile_s = 0.78 if n <= 4 else 0.72
     step_y = 1.32 if n <= 3 else (1.16 if n == 4 else (1.04 if n == 5 else 0.94))
     total_h = (n - 1) * step_y + tile_s
-    start_y = max(0.86, 3.82 - total_h * 0.5)
+    start_y = max(0.96, 3.86 - total_h * 0.5)
 
     for idx, raw in enumerate(items):
         ry = start_y + idx * step_y
         cn, en = _split_bilingual(raw, idx)
         cn_clean = re.sub(r"^\d{1,2}\s*", "", cn).strip() or cn
-        tile_c = accents[idx % len(accents)]
-        shadow_tile = blend_with_white(tile_c, 0.76)
+        tile_c = roles["c1"]
+        shadow_tile = blend_with_white(tile_c, 0.78)
         if show_l2:
             _draw_rounded_box(draw, 4.74, ry + 0.06, tile_s, tile_s, fill_hex=shadow_tile, border_hex=None, radius=0.18)
             _draw_rounded_box(draw, 4.66, ry, tile_s, tile_s, fill_hex=tile_c, border_hex=None, radius=0.18)
-            draw.line([_px(5.74), _px(ry + tile_s - 0.02), _px(12.44), _px(ry + tile_s - 0.02)], fill=hex_to_rgb(rule_tint), width=2)
+            _draw_dashed_line(draw, _px(5.74), _px(ry + tile_s - 0.02), _px(12.44), _px(ry + tile_s - 0.02), hex_to_rgb(rule_tint), width=2, dash=4, gap=4)
         if show_l3:
             _draw_text_box(draw, 4.66, ry, tile_s, tile_s, f"{idx+1:02d}", size_pt=24.0, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
             _draw_text_box(draw, 5.74, ry + 0.04, 5.80, 0.42, cn_clean, size_pt=22.0, bold=True, color_hex=pal.ink, ea_font=ea_f, latin_font=lat_f)
             if en:
                 _draw_text_box(draw, 5.74, ry + 0.46, 5.60, 0.24, en, size_pt=11.5, color_hex="#64748B", ea_font=ea_f, latin_font=lat_f)
-            _draw_text_box(draw, 11.62, ry + 0.12, 0.82, 0.32, f"P.{idx+2:02d}", size_pt=11.5, bold=True, color_hex=tile_c, align="right", ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 11.62, ry + 0.12, 0.82, 0.32, f"P.{idx+2:02d}", size_pt=11.5, bold=True, color_hex=roles["c2"], align="right", ea_font=ea_f, latin_font=lat_f)
 
     out_p = Path(output_png)
     out_p.parent.mkdir(parents=True, exist_ok=True)
@@ -671,7 +673,7 @@ def render_v5_slide_preview(
     canvas = Image.new("RGBA", (1920, 1080), (*bg_rgb, 255))
     draw = ImageDraw.Draw(canvas)
 
-    # 1. Header Chrome
+    # 1. Header Chrome (1:1 synced with v5_layouts.py)
     variant = spec.header_variant or "nav_tabs"
     if variant == "editorial":
         if show_l2:
@@ -679,75 +681,68 @@ def render_v5_slide_preview(
                 x0 = 0.42 + si * 0.28
                 draw.rectangle([_px(x0), _px(0.16), _px(x0 + 0.24), _px(0.22)], fill=hex_to_rgb(accents[si]))
             _draw_rounded_box(draw, 11.68, 0.30, 1.25, 0.34, fill_hex=tints[0], border_hex=borders[0], border_px=1, radius=0.40)
-            draw.rectangle([_px(0.42), _px(0.84), _px(0.49), _px(1.14)], fill=hex_to_rgb(alert_c))
+            draw.rectangle([_px(0.42), _px(0.84), _px(0.49), _px(1.14)], fill=hex_to_rgb(c1))
             draw.line([_px(0.42), _px(1.26), _px(12.91), _px(1.26)], fill=hex_to_rgb("#CBD5E1"), width=2)
         if show_l3:
             _draw_text_box(draw, 0.42, 0.26, 10.90, 0.46, spec.title, size_pt=20.5, bold=True, color_hex=pal.ink, ea_font=ea_f, latin_font=lat_f)
             _draw_text_box(draw, 11.68, 0.30, 1.25, 0.34, f"{spec.slide_no:02d} / {total:02d}", size_pt=11.5, bold=True, color_hex=c1, align="center", ea_font=ea_f, latin_font=lat_f)
-            _draw_text_box(draw, 0.58, 0.78, 12.32, 0.42, spec.takeaway, size_pt=14.0, color_hex=pal.muted, highlight_phrase=spec.takeaway_highlight, highlight_color_hex=alert_c, ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 0.58, 0.78, 12.32, 0.42, spec.takeaway, size_pt=14.0, color_hex=pal.muted, highlight_phrase=spec.takeaway_highlight, highlight_color_hex=c2, ea_font=ea_f, latin_font=lat_f)
     elif variant == "solid_bar":
         if show_l2:
-            draw.rectangle([0, 0, 1920, _px(0.66)], fill=hex_to_rgb(c1))
-            seg_w = 13.333 / 5.0
-            for si in range(5):
-                draw.rectangle([_px(si * seg_w), _px(0.66), _px((si + 1) * seg_w + 0.01), _px(0.72)], fill=hex_to_rgb(accents[si]))
-            _draw_rounded_box(draw, 0.40, 0.14, 0.90, 0.38, fill_hex="#FFFFFF", border_hex=None, radius=0.35)
-            for di in range(5):
-                dx0 = 10.30 + di * 0.28
-                draw.ellipse([_px(dx0), _px(0.24), _px(dx0 + 0.18), _px(0.42)], fill=hex_to_rgb(accents[di]), outline=(255, 255, 255), width=2)
-            _draw_rounded_box(draw, 11.78, 0.16, 1.15, 0.34, fill_hex=alert_c, border_hex=None, radius=0.35)
-            _draw_elevated_box(canvas, 0.40, 0.84, 12.53, 0.44, fill_hex="#FFFFFF", border_hex=borders[1], border_px=1, radius=0.14)
-            draw = ImageDraw.Draw(canvas)
-            _draw_rounded_box(draw, 0.48, 0.91, 1.24, 0.30, fill_hex=c2, border_hex=None, radius=0.22)
+            draw.rectangle([0, 0, 1920, _px(0.58)], fill=hex_to_rgb(c1))
+            draw.rectangle([0, _px(0.58), 1920, _px(0.62)], fill=hex_to_rgb(pal.s3))
+            _draw_rounded_box(draw, 0.40, 0.11, 0.86, 0.36, fill_hex="#FFFFFF", border_hex=None, radius=0.35)
+            _draw_rounded_box(draw, 11.68, 0.12, 1.25, 0.34, fill_hex=c2, border_hex=None, radius=0.35)
+            _draw_rounded_box(draw, 0.40, 0.80, 1.24, 0.32, fill_hex=c1, border_hex=None, radius=0.14)
+            draw.line([_px(0.40), _px(1.24), _px(12.93), _px(1.24)], fill=hex_to_rgb("#CBD5E1"), width=2)
         if show_l3:
-            _draw_text_box(draw, 0.40, 0.14, 0.90, 0.38, disc.monogram, size_pt=11.5, bold=True, color_hex=c1, align="center", ea_font=ea_f, latin_font=lat_f)
-            _draw_text_box(draw, 1.46, 0.10, 8.60, 0.46, _clean_section_heading(spec), size_pt=18.5, bold=True, color_hex="#FFFFFF", ea_font=ea_f, latin_font=lat_f)
-            _draw_text_box(draw, 11.78, 0.16, 1.15, 0.34, f"P.{spec.slide_no:02d}/{total:02d}", size_pt=11.0, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
-            _draw_text_box(draw, 0.48, 0.91, 1.24, 0.30, spec.takeaway_badge or "核心要点", size_pt=13.5, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
-            _draw_text_box(draw, 1.84, 0.85, 10.96, 0.42, spec.takeaway, size_pt=14.0, color_hex=pal.ink, highlight_phrase=spec.takeaway_highlight, highlight_color_hex=alert_c, ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 0.40, 0.11, 0.86, 0.36, disc.monogram, size_pt=11.5, bold=True, color_hex=c1, align="center", ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 1.40, 0.08, 9.80, 0.42, _clean_section_heading(spec), size_pt=18.5, bold=True, color_hex="#FFFFFF", ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 11.68, 0.12, 1.25, 0.34, f"P.{spec.slide_no:02d}/{total:02d}", size_pt=11.0, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 0.40, 0.80, 1.24, 0.32, spec.takeaway_badge or "核心要点", size_pt=14.0, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 1.76, 0.76, 11.17, 0.40, spec.takeaway, size_pt=14.5, bold=True, color_hex=pal.ink, highlight_phrase=spec.takeaway_highlight, highlight_color_hex=c2, ea_font=ea_f, latin_font=lat_f)
     else:
         if show_l2:
-            draw.rectangle([0, 0, 1920, _px(0.70)], fill=hex_to_rgb(pal.s1))
-            draw.line([0, _px(0.70), 1920, _px(0.70)], fill=hex_to_rgb("#E2E8F0"), width=2)
-            draw.ellipse([_px(0.24), _px(0.10), _px(0.74), _px(0.60)], outline=(255, 255, 255), width=3)
-            # Inner hexagon crest
-            hx0, hy0, hx1, hy1 = _px(0.32), _px(0.18), _px(0.66), _px(0.52)
-            hdx = int((hx1 - hx0) * 0.25)
-            hym = (hy0 + hy1) // 2
-            draw.line([(hx0 + hdx, hy0), (hx1 - hdx, hy0), (hx1, hym), (hx1 - hdx, hy1), (hx0 + hdx, hy1), (hx0, hym), (hx0 + hdx, hy0)], fill=(255, 255, 255), width=2)
+            draw.rectangle([0, 0, 1920, _px(0.58)], fill=hex_to_rgb(pal.s1))
+            draw.line([0, _px(0.58), 1920, _px(0.58)], fill=hex_to_rgb("#E2E8F0"), width=2)
+            draw.ellipse([_px(12.46), _px(0.07), _px(12.90), _px(0.51)], outline=(255, 255, 255), width=2)
+            draw.ellipse([_px(12.53), _px(0.14), _px(12.83), _px(0.44)], outline=(255, 255, 255), width=1)
         if show_l3:
-            _draw_text_box(draw, 0.24, 0.10, 0.50, 0.50, disc.monogram, size_pt=9.2 if len(disc.monogram) >= 3 else 10.5, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 12.46, 0.07, 0.44, 0.44, disc.monogram, size_pt=9.2 if len(disc.monogram) >= 3 else 10.2, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
 
-        tabs_raw = (spec.nav_sections or [s.section_name for s in deck.slides if s.section_name] or ["01 研究背景", "02 核心机制", "03 定量成果"])[:6]
-        tab_w = 12.08 / max(len(tabs_raw), 1)
+        tabs_raw = (spec.nav_sections or [s.section_name for s in deck.slides if s.section_name] or ["背景与意义", "内容与目的", "方法与思路", "难点与创新", "总结与展望"])[:6]
+        tab_w = 11.82 / max(len(tabs_raw), 1)
         active_idx = max(0, min(spec.active_nav_idx, len(tabs_raw) - 1))
         for t_i, raw_tab in enumerate(tabs_raw):
-            tx = 0.96 + t_i * tab_w
-            cn_lbl, en_lbl = _split_bilingual(raw_tab, t_i, en_subs=pl.get("en_subs"))
+            tx = 0.40 + t_i * tab_w
+            cn_lbl, _ = _split_bilingual(raw_tab, t_i, en_subs=pl.get("en_subs"))
             if t_i == active_idx:
                 if show_l2:
-                    _draw_trapezoid_cutout(draw, tx + 0.04, 0.06, tab_w - 0.08, 0.66, fill_hex="#FFFFFF", slope=0.055)
+                    draw.rectangle([_px(tx + 0.02), 0, _px(tx + tab_w - 0.02), _px(0.58)], fill=(255, 255, 255))
+                    draw.rectangle([_px(tx + 0.02), _px(0.54), _px(tx + tab_w - 0.02), _px(0.58)], fill=hex_to_rgb(pal.s2))
                 if show_l3:
-                    _draw_text_box(draw, tx + 0.14, 0.09, tab_w - 0.28, 0.30, cn_lbl, size_pt=14.0, bold=True, color_hex=pal.s1, align="center", ea_font=ea_f, latin_font=lat_f)
-                    _draw_text_box(draw, tx + 0.14, 0.39, tab_w - 0.28, 0.24, en_lbl, size_pt=9.5, color_hex="#64748B", align="center", ea_font=ea_f, latin_font=lat_f)
+                    _draw_text_box(draw, tx + 0.06, 0.06, tab_w - 0.12, 0.46, cn_lbl, size_pt=14.5, bold=True, color_hex=pal.s1, align="center", ea_font=ea_f, latin_font=lat_f)
             else:
                 if show_l3:
-                    sub_tint = blend_with_white(pal.s4, 0.56)
-                    _draw_text_box(draw, tx + 0.10, 0.09, tab_w - 0.20, 0.30, cn_lbl, size_pt=13.5, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
-                    _draw_text_box(draw, tx + 0.10, 0.39, tab_w - 0.20, 0.24, en_lbl, size_pt=9.5, color_hex=sub_tint, align="center", ea_font=ea_f, latin_font=lat_f)
+                    _draw_text_box(draw, tx + 0.06, 0.06, tab_w - 0.12, 0.46, cn_lbl, size_pt=14.0, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
                 if show_l2 and t_i < len(tabs_raw) - 1 and t_i + 1 != active_idx:
-                    draw.line([_px(tx + tab_w), _px(0.16), _px(tx + tab_w), _px(0.54)], fill=hex_to_rgb(pal.s3), width=2)
+                    draw.line([_px(tx + tab_w), _px(0.16), _px(tx + tab_w), _px(0.42)], fill=hex_to_rgb(blend_with_white(pal.s4, 0.35)), width=2)
 
         sec_heading = _clean_section_heading(spec)
+        sec_short = sec_heading.split("：")[0].split("·")[0][:10]
         if show_l2:
-            _draw_chevron(draw, 0.40, 0.94, 0.18, 0.24, c1)
-            _draw_chevron(draw, 0.53, 0.96, 0.14, 0.20, c2)
-            _draw_elevated_box(canvas, 3.62, 0.84, 9.31, 0.44, fill_hex="#FFFFFF", border_hex="#D6E0EC", border_px=1, radius=0.14)
-            draw = ImageDraw.Draw(canvas)
-            draw.rectangle([_px(3.70), _px(0.92), _px(3.76), _px(1.20)], fill=hex_to_rgb(c2))
+            draw.rectangle([_px(0.40), _px(0.70), _px(0.46), _px(0.94)], fill=hex_to_rgb(c1))
+            draw.line([_px(0.40), _px(1.01), _px(12.93), _px(1.01)], fill=hex_to_rgb("#CBD5E1"), width=2)
+            if spec.takeaway_badge:
+                _draw_rounded_box(draw, 0.40, 1.07, 1.24, 0.30, fill_hex=c1, border_hex=None, radius=0.08)
         if show_l3:
-            _draw_text_box(draw, 0.74, 0.84, 2.82, 0.44, sec_heading, size_pt=19.5, bold=True, color_hex=c1, ea_font=ea_f, latin_font=lat_f)
-            _draw_text_box(draw, 3.84, 0.85, 8.96, 0.42, spec.takeaway, size_pt=14.0, color_hex=pal.ink, highlight_phrase=spec.takeaway_highlight, highlight_color_hex=alert_c, ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 0.54, 0.65, 9.20, 0.34, sec_heading, size_pt=18.5, bold=True, color_hex=c1, ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 9.90, 0.69, 3.03, 0.26, f"{sec_short} · {spec.slide_no:02d} / {total:02d}", size_pt=11.0, color_hex="#64748B", align="right", ea_font=ea_f, latin_font=lat_f)
+            if spec.takeaway_badge:
+                _draw_text_box(draw, 0.40, 1.07, 1.24, 0.30, spec.takeaway_badge, size_pt=14.0, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
+                _draw_text_box(draw, 1.76, 1.04, 11.17, 0.36, spec.takeaway, size_pt=14.5, bold=True, color_hex=pal.ink, highlight_phrase=spec.takeaway_highlight, highlight_color_hex=c2, ea_font=ea_f, latin_font=lat_f)
+            else:
+                _draw_text_box(draw, 0.40, 1.04, 12.53, 0.36, spec.takeaway, size_pt=14.5, bold=True, color_hex=pal.ink, highlight_phrase=spec.takeaway_highlight, highlight_color_hex=c2, ea_font=ea_f, latin_font=lat_f)
 
     # 2. Body Layout Dispatch
     fig_box = get_v5_figure_box(spec.layout_id)
@@ -1827,19 +1822,17 @@ def render_v5_slide_preview(
             _draw_text_box(draw, 0.48, y + 0.07, 1.38, h - 0.14, banner.get("badge", "突破"), size_pt=14.0, bold=True, color_hex=pal.s1, align="center", ea_font=ea_f, latin_font=lat_f)
             _draw_text_box(draw, 2.02, y, 10.76, h, banner.get("text", spec.takeaway), size_pt=14.0, bold=True, color_hex="#FFFFFF", ea_font=ea_f, latin_font=lat_f)
     else:
-        border_c = "#FECACA" if mode == "rose_quote" else "#D6E0EC"
         badge_c = "#B91C1C" if mode == "rose_quote" else pal.s1
         if show_l2:
-            _draw_elevated_box(canvas, 0.40, y, 12.53, h, fill_hex="#FFFFFF", border_hex=border_c, border_px=1, radius=0.16)
-            draw = ImageDraw.Draw(canvas)
-            _draw_rounded_box(draw, 0.48, y + 0.07, 1.44, h - 0.14, fill_hex=badge_c, border_hex=None, radius=0.18)
+            draw.line([_px(0.40), _px(y - 0.06), _px(12.93), _px(y - 0.06)], fill=hex_to_rgb("#CBD5E1"), width=2)
+            _draw_rounded_box(draw, 0.40, y + 0.04, 1.44, h - 0.08, fill_hex=badge_c, border_hex=None, radius=0.08)
         if show_l3:
-            _draw_text_box(draw, 0.48, y + 0.07, 1.44, h - 0.14, banner.get("badge", "核心总结"), size_pt=14.0, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 0.40, y + 0.04, 1.44, h - 0.08, banner.get("badge", "核心总结"), size_pt=14.0, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
             b_text = (banner.get("text") or "").strip()
             if not b_text or b_text == (spec.takeaway or "").strip():
                 alt = next((ins.body for ins in reversed(spec.insights) if ins.body and ins.body.strip() != (spec.takeaway or "").strip()), "")
                 b_text = alt or (f"核心结论：{spec.title}" if (spec.takeaway or "").strip() else spec.title)
-            _draw_text_box(draw, 2.08, y, 10.72, h, b_text, size_pt=14.0, bold=True, color_hex=pal.ink, ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 2.00, y, 10.93, h, b_text, size_pt=14.5, bold=True, color_hex=pal.ink, ea_font=ea_f, latin_font=lat_f)
 
     if show_l3:
         aff_foot = deck.meta.affiliation

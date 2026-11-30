@@ -193,7 +193,7 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
             </div>
             <div>
               <div style={{ fontSize: 14, fontWeight: 700, color: "#0F172A" }}>
-                学术答辩整套模板库 · 3 套 × 20 页完整骨架
+                学术答辩模板库
               </div>
               <div style={{ fontSize: 11, color: "#64748B", marginTop: 1 }}>
                 选中整套模板后统一锁定封面、目录、过渡页、内容信息图与致谢尾页
@@ -230,11 +230,26 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                 maxWidth: 210,
               }}
             >
-              {palettes.map((pal) => (
-                <option key={pal.id} value={pal.id}>
-                  {pal.name}
-                </option>
-              ))}
+              <optgroup label="10 大顶刊经典配色">
+                {palettes
+                  .filter((p) => !p.id.startsWith("sci_") && p.id !== "custom_user")
+                  .map((pal) => (
+                    <option key={pal.id} value={pal.id}>
+                      {pal.name}
+                    </option>
+                  ))}
+              </optgroup>
+              {palettes.some((p) => p.id.startsWith("sci_")) && (
+                <optgroup label="科研专题拓展">
+                  {palettes
+                    .filter((p) => p.id.startsWith("sci_"))
+                    .map((pal) => (
+                      <option key={pal.id} value={pal.id}>
+                        {pal.name}
+                      </option>
+                    ))}
+                </optgroup>
+              )}
               {currentPaletteId && !palettes.some((p) => p.id === currentPaletteId) && (
                 <option value={currentPaletteId}>
                   当前配色 ({formatPaletteLabel(currentPaletteId, palettes)})

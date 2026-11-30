@@ -37,12 +37,14 @@ from pydantic import BaseModel, Field
 from .agents.art_director_agent import build_default_figure_spec
 from .agents.doc_parser import ParsedDocument, ParsedSection, _finalize_section, parse_document_file, parse_scientific_text
 from .agents.outline_agent import OutlineAgent, load_word_outline_skill
+from .agents.paper_figure_agent import PAPER_FIGURE_PRESETS, PaperFigureAgent, load_paper_to_figure_skill
 from .agents.planner_agent import PlannerAgent
 from .agents.qa_agent import SlideVisualQAAgent
 from .billing import BillingError, BillingStore, default_billing_db_path
 from .builder.word_sync import sync_word_into_pptx
 from .config import Settings, get_settings
 from .disciplines import DISCIPLINES, get_discipline, list_disciplines
+from .entitlements import CODE_PREFIX_PRESETS, FEATURE_TIERS
 from .figure_factory.chem_grounding import resolve_compound_smiles
 from .figure_factory.factory import ScientificFigureFactory
 from .figure_factory.literature_splitter import extract_literature_bundle, resplit_literature_figure
@@ -352,6 +354,8 @@ def api_billing_status() -> Dict[str, object]:
         "purchase_note": _official_purchase_note(),
         "plan_cost": _official_plan_cost(),
         "require_code_for_hosted": _require_code_for_hosted(),
+        "feature_tiers": FEATURE_TIERS,
+        "code_prefixes": CODE_PREFIX_PRESETS,
     }
 
 
@@ -1262,6 +1266,138 @@ def api_templates_apply(req: TemplateApplyRequest) -> Dict[str, object]:
         },
         "asset_urls": _collect_asset_urls(deck, cache_tag=bust),
     }
+
+
+def _serialize_paper_figure_entry(fig: Dict[str, Any], bust: Optional[str] = None) -> Dict[str, Any]:
+    root = settings.artifacts_root.resolve()
+    png_p = str(fig.get("png_path") or "")
+    rel_p = Path(png_p).resolve().relative_to(root).as_posix() if png_p and Path(png_p).is_file() else ""
+    u = _to_artifact_url(png_p)
+    if bust and u:
+        u = _with_cache_bust(u, bust)
+    src_urls: Dict[str, str] = {}
+    for ext_k, ext_p in (fig.get("sources") or {}).items():
+        if ext_p and Path(ext_p).is_file():
+            eu = _to_artifact_url(str(ext_p))
+            if eu:
+                src_urls[ext_k] = eu
+    return {
+        "figure_id": fig.get("figure_id"),
+        "figure_type": fig.get("figure_type"),
+        "title": fig.get("title"),
+        "caption": fig.get("caption"),
+        "engine": fig.get("engine"),
+        "width": fig.get("width", 1200),
+        "height": fig.get("height", 720),
+        "rel_path": rel_p,
+        "png_url": u,
+        "source_urls": src_urls,
+        "prompt_blueprint": fig.get("prompt_blueprint", ""),
+    }
+
+
+class PaperFigureApplyRequest(BaseModel):
+    deck_id: str
+    slide_no: int = 1
+    asset_id: str = "paper_fig"
+    figure_rel_path: str
+    label: Optional[str] = None
+    sublabel: Optional[str] = None
+
+
+@app.get("/api/skills/paper-to-figure")
+def api_get_paper_to_figure_skill() -> Dict[str, object]:
+    return {
+        "name": "paper-to-figure",
+        "version": "1.0",
+        "content": load_paper_to_figure_skill(),
+        "presets": PAPER_FIGURE_PRESETS,
+    }
+
+
+@app.post("/api/paper-figure/generate")
+async def api_paper_figure_generate(
+    request: Request,
+    file: Optional[UploadFile] = File(default=None),
+    paper_text: str = Form(default=""),
+    paper_title: str = Form(default=""),
+    figure_type: str = Form(default="mechanism_cycle"),
+    palette_id: str = Form(default="lancet"),
+    discipline: str = Form(default="auto"),
+    custom_instruction: str = Form(default=""),
+    use_ai_image: bool = Form(default=False),
+) -> Dict[str, object]:
+    if (file is None or not file.filename) and not paper_text.strip():
+        raise HTTPException(status_code=400, detail="请上传论文文件（.pdf/.docx/.txt）或输入论文摘要/方法文本。")
+
+    session_id = f"pfig_{uuid.uuid4().hex[:8]}"
+    fig_dir = _deck_dir(session_id)
+    parsed_doc: Optional[ParsedDocument] = None
+    if file is not None and file.filename:
+        up_p = fig_dir / f"source_{Path(file.filename).name}"
+        _save_upload_limited(file, up_p)
+        parsed_doc = parse_document_file(
+            up_p,
+            image_output_dir=fig_dir / "extracted_images",
+            default_title=paper_title.strip() or Path(file.filename).stem,
+        )
+
+    req_settings, provider, billing_info = _resolve_request_provider(request, consume_for_plan=True)
+    bust = uuid.uuid4().hex[:6]
+    try:
+        agent = PaperFigureAgent(provider=provider)
+        manifest = agent.generate_from_paper(
+            output_dir=fig_dir,
+            paper_title=paper_title.strip(),
+            raw_text=paper_text,
+            parsed_doc=parsed_doc,
+            figure_type=figure_type,
+            palette_id=palette_id,
+            discipline=discipline,
+            custom_instruction=custom_instruction,
+            use_ai_image=use_ai_image,
+        )
+    except Exception:
+        if billing_info and billing_info.get("cost"):
+            billing_store.refund(billing_info["code"], amount=billing_info["cost"], detail="paper_figure_failed")
+        raise
+
+    return {
+        "session_id": session_id,
+        "paper_title": manifest["paper_title"],
+        "detected_discipline": manifest["detected_discipline"],
+        "discipline_name": manifest["discipline_name"],
+        "palette_id": manifest["palette_id"],
+        "figure_type": manifest["figure_type"],
+        "engine_used": manifest["engine_used"],
+        "prompt_blueprint": manifest["prompt_blueprint"],
+        "figures": [_serialize_paper_figure_entry(f, bust=bust) for f in manifest.get("figures", [])],
+        "billing": billing_info,
+    }
+
+
+@app.post("/api/paper-figure/apply")
+def api_paper_figure_apply(req: PaperFigureApplyRequest) -> Dict[str, object]:
+    src = _resolve_artifact_path(req.figure_rel_path)
+    d_dir = _deck_dir(req.deck_id)
+    up_dir = d_dir / "uploads"
+    up_dir.mkdir(parents=True, exist_ok=True)
+    target = up_dir / f"slide_{req.slide_no:02d}_{req.asset_id}_{uuid.uuid4().hex[:6]}.png"
+    shutil.copy2(src, target)
+    asset = FigureAsset(
+        asset_id=req.asset_id,
+        engine=EngineType.uploaded_image,
+        label=req.label,
+        sublabel=req.sublabel,
+        png_path=str(target),
+    )
+    return {
+        "asset": asset.model_dump(),
+        "png_url": _with_cache_bust(_to_artifact_url(str(target)), uuid.uuid4().hex[:6]),
+    }
+
+
+@app.post("/api/preview/slide")
 
 
 @app.get("/api/artifacts/{file_path:path}")

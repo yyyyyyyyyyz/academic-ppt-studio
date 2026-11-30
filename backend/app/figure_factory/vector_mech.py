@@ -212,12 +212,21 @@ def _render_roadmap_4stage_preview(
         {"num": "04", "title": "Validation", "sub": "NMR & kinetics", "icon": "nmr_spectrum"},
     ])
     tmp_icons_dir = output_png.parent / "_icons"
-    fig, ax = plt.subplots(figsize=(box_w_in, box_h_in), dpi=dpi)
+    aspect = float(box_h_in) / max(float(box_w_in), 1.0)
+    canvas_w = max(float(box_w_in), 10.6)
+    canvas_h = max(3.9, min(5.4, canvas_w * aspect))
+    fig, ax = plt.subplots(figsize=(canvas_w, canvas_h), dpi=dpi)
+    fig.subplots_adjust(left=0.01, right=0.99, top=0.98, bottom=0.02)
     fig.patch.set_alpha(0.0)
     ax.set_facecolor("#FFFFFF")
     ax.set_xlim(0, 12.0)
     ax.set_ylim(0, 4.6)
     ax.axis("off")
+
+    fs_badge = 13.0
+    fs_title = 13.5
+    fs_sub = 11.5
+    fs_loop = 12.5
 
     xs = [1.5, 4.5, 7.5, 10.5]
     for idx, (st, x) in enumerate(zip(stages[:4], xs)):
@@ -227,15 +236,15 @@ def _render_roadmap_4stage_preview(
         # Top badge
         badge = patches.FancyBboxPatch((x - 0.36, 3.65), 0.72, 0.42, boxstyle="round,pad=0.04,rounding_size=0.14", facecolor=pal.s1, edgecolor="none")
         ax.add_patch(badge)
-        ax.text(x, 3.86, st["num"], ha="center", va="center", fontsize=14.0, fontweight="bold", color="#FFFFFF")
+        ax.text(x, 3.86, st["num"], ha="center", va="center", fontsize=fs_badge, fontweight="bold", color="#FFFFFF")
 
         # Icon image inset
         ax.imshow(icon_arr, extent=(x - 0.78, x + 0.78, 1.95, 3.51), zorder=4)
 
         # Native underline + minimal text (NO filled box!)
         ax.plot([x - 0.95, x + 0.95], [1.72, 1.72], color=pal.s1, lw=2.0)
-        ax.text(x, 1.32, st["title"], ha="center", va="center", fontsize=14.5, fontweight="bold", color=pal.ink)
-        ax.text(x, 0.86, st.get("sub", ""), ha="center", va="center", fontsize=14.0, color=pal.muted)
+        ax.text(x, 1.32, st["title"][:12], ha="center", va="center", fontsize=fs_title, fontweight="bold", color=pal.ink)
+        ax.text(x, 0.86, st.get("sub", "")[:16], ha="center", va="center", fontsize=fs_sub, color=pal.muted)
 
         if idx < 3:
             ax.annotate("", xy=(xs[idx + 1] - 1.0, 2.75), xytext=(x + 1.0, 2.75),
@@ -246,7 +255,7 @@ def _render_roadmap_4stage_preview(
         "", xy=(1.5, 0.42), xytext=(10.5, 0.42),
         arrowprops=dict(arrowstyle="->", lw=1.8, linestyle="--", color=pal.s3, connectionstyle="arc3,rad=0.10"),
     )
-    ax.text(6.0, 0.14, "Closed-Loop Iteration & Scale-Up", ha="center", va="center", fontsize=14.0, fontweight="bold", color=pal.s2)
+    ax.text(6.0, 0.14, "Closed-Loop Iteration & Scale-Up", ha="center", va="center", fontsize=fs_loop, fontweight="bold", color=pal.s2)
 
     output_png.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(str(output_png), dpi=dpi, transparent=True)
@@ -453,7 +462,7 @@ def _render_molecular_3d_pathway_preview(
             {"smiles": "O=S([O-])(=O)O", "label": str(data.get("intermediate_label") or "IM1 Complex")},
             {"smiles": fallback_smi, "label": str(data.get("product_label") or "Target Active State")},
         ]
-    step_labels = list(data.get("step_labels") or ["Nucleophilic / Binding", "Intermediate State", "Product Activation"])
+    step_labels = list(data.get("step_labels") or ["Binding Step", "Intermediate TS", "Product Release"])
     top_title = str(data.get("title_top") or "Primary Pathway vs. Inhibited Route").strip()
     blocked_label = str(data.get("blocked_label") or "High-Barrier Route").strip()
     sub_box_label = str(data.get("sub_box_label") or "Concerted Reaction Microenvironment").strip()
@@ -522,8 +531,19 @@ def _render_molecular_3d_pathway_preview(
         x0, x1 = xs_pos[idx] + 0.95, xs_pos[idx + 1] - 0.95
         ax.annotate("", xy=(x1, 2.45), xytext=(x0, 2.45),
                     arrowprops=dict(arrowstyle="-|>,head_width=0.32,head_length=0.45", lw=2.5, color=pal.s1, connectionstyle="arc3,rad=-0.12"), zorder=6)
-        stxt = str(step_labels[idx] if idx < len(step_labels) else f"Step {idx + 1}")[:20]
-        ax.text(0.5 * (x0 + x1), 2.95, stxt, ha="center", va="center", fontsize=11.0, fontweight="bold", color=pal.alert, zorder=7)
+        stxt = str(step_labels[idx] if idx < len(step_labels) else f"Step {idx + 1}")[:18]
+        ax.text(
+            0.5 * (x0 + x1),
+            3.14,
+            stxt,
+            ha="center",
+            va="center",
+            fontsize=10.0,
+            fontweight="bold",
+            color=pal.alert,
+            bbox=dict(boxstyle="round,pad=0.14", facecolor="#FFFFFF", edgecolor="none", alpha=0.88),
+            zorder=7,
+        )
 
     # Bottom-left CPK atom legend (H, C, N, O, S) matching Image 3
     cpk_items = [("#E5E7EB", "H"), ("#6B7280", "C"), (pal.s1, "N"), ("#DC2626", "O"), ("#D97706", "S")]

@@ -25,12 +25,7 @@ from ..schemas.deck_spec import DeckSpec, FigureBoxIn, InsightItem, KpiItem, Lay
 
 
 def _pack_canvas_hex(deck: DeckSpec) -> str:
-    pack = getattr(deck.meta, "template_pack_id", TemplatePackId.editorial_precision)
-    if pack == TemplatePackId.modular_defense:
-        return "#F3F6FB"
-    if pack == TemplatePackId.executive_minimal:
-        return "#FFFFFF"
-    return "#FAF9F6"
+    return "#FFFFFF"
 
 
 def _apply_slide_canvas_bg(slide, hex_color: str) -> None:
@@ -416,47 +411,59 @@ def build_v5_toc_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificPa
             add_line(slide, 4.74, ry + 1.24, 12.74, ry + 1.24, color_hex="#E2E8F0", width_pt=0.9)
         return
 
-    # Suite 1 (青岚 · 顶刊典藏版): Classic Split-Panel Sidebar + 5-Color Offset Number Tiles
+    # Suite 1 (开题答辩 · 典藏蓝): Reference PDF Page 2 Split-Panel TOC
+    disc_toc = get_discipline(getattr(deck.meta, "discipline", None))
+    aff_toc = (deck.meta.affiliation or "").strip()
+    if not aff_toc or aff_toc in ("School of Pharmaceutical Sciences", "药学院计算与合成实验室"):
+        aff_toc = disc_toc.default_affiliation
     sub_tint = blend_with_white(pal.s4, 0.56)
-    rule_tint = blend_with_white(roles["c2"], 0.38)
-    add_rect(slide, 0.0, 0.0, 3.50, 7.50, fill_hex=roles["c1"], name="L2_toc_left_bg")
-    _add_faint_hex(slide, 0.12, 0.22, 1.38, 1.22, "L2_toc_hex_1")
-    _add_faint_hex(slide, 1.02, 0.72, 0.86, 0.76, "L2_toc_hex_2")
-    _add_faint_hex(slide, 1.98, 5.84, 1.42, 1.24, "L2_toc_hex_3")
-    add_box_text(slide, 0.34, 0.36, 2.82, 0.30, "LITERATURE SEMINAR", size_pt=10.5, bold=True, color_hex=sub_tint, align=PP_ALIGN.LEFT, name="L3_toc_tag", ea_font=ea_f, latin_font=lat_f)
-    add_box_text(slide, 0.58, 1.88, 1.10, 2.95, "目\n录", size_pt=72.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, line_spacing=1.02, name="L3_toc_hero", ea_font=ea_f, latin_font=lat_f)
-    tb_en = add_box_text(slide, 1.78, 3.12, 1.60, 0.44, "CONTENTS", size_pt=16.5, bold=True, color_hex=sub_tint, align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, line_spacing=1.0, name="L3_toc_en_hero", ea_font=ea_f, latin_font=lat_f)
+    rule_tint = blend_with_white(pal.s3, 0.42)
+    add_rect(slide, 0.0, 0.0, 3.45, 7.50, fill_hex=roles["c1"], name="L2_toc_left_bg")
+    add_box_text(slide, 0.34, 0.36, 2.82, 0.30, disc_toc.en_kicker or "ACADEMIC REPORT", size_pt=10.5, bold=True, color_hex=sub_tint, align=PP_ALIGN.LEFT, name="L3_toc_tag", ea_font=ea_f, latin_font=lat_f)
+    add_box_text(slide, 0.56, 1.88, 1.10, 2.95, "目\n录", size_pt=72.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, line_spacing=1.02, name="L3_toc_hero", ea_font=ea_f, latin_font=lat_f)
+    tb_en = add_box_text(slide, 1.76, 3.12, 1.60, 0.44, "CONTENTS", size_pt=16.5, bold=True, color_hex=sub_tint, align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, line_spacing=1.0, name="L3_toc_en_hero", ea_font=ea_f, latin_font=lat_f)
     tb_en.rotation = 90.0
-    add_box_text(slide, 0.34, 6.02, 2.86, 0.68, deck.meta.deck_title, size_pt=11.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.BOTTOM, line_spacing=1.15, name="L3_footer_left", ea_font=ea_f, latin_font=lat_f)
+    add_box_text(slide, 0.34, 6.02, 2.82, 0.68, deck.meta.deck_title, size_pt=11.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.BOTTOM, line_spacing=1.15, name="L3_footer_left", ea_font=ea_f, latin_font=lat_f)
     if deck.meta.deck_subtitle:
-        add_box_text(slide, 0.34, 6.76, 2.86, 0.38, deck.meta.deck_subtitle, size_pt=9.5, bold=False, color_hex=sub_tint, align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.TOP, line_spacing=1.1, name="L3_footer_sub", ea_font=ea_f, latin_font=lat_f)
-    add_box_text(slide, 8.60, 0.30, 4.30, 0.32, deck.meta.affiliation, size_pt=11.5, bold=True, color_hex=roles["c1"], align=PP_ALIGN.RIGHT, name="L3_footer_right", ea_font=ea_f, latin_font=lat_f)
+        add_box_text(slide, 0.34, 6.76, 2.82, 0.38, deck.meta.deck_subtitle, size_pt=9.5, bold=False, color_hex=sub_tint, align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.TOP, line_spacing=1.1, name="L3_footer_sub", ea_font=ea_f, latin_font=lat_f)
+    _add_vector_crest_mini(slide, 9.40, 0.54, 0.44, roles["c1"], disc_toc.monogram, ea_f, lat_f)
+    add_box_text(slide, 9.74, 0.32, 3.22, 0.42, aff_toc, size_pt=14.0, bold=True, color_hex=roles["c1"], align=PP_ALIGN.LEFT, name="L3_footer_right", ea_font=ea_f, latin_font=lat_f)
 
     n = len(items)
     tile_s = 0.78 if n <= 4 else 0.72
     step_y = 1.32 if n <= 3 else (1.16 if n == 4 else (1.04 if n == 5 else 0.94))
     total_h = (n - 1) * step_y + tile_s
-    start_y = max(0.86, 3.82 - total_h * 0.5)
+    start_y = max(0.96, 3.86 - total_h * 0.5)
 
     for idx, raw in enumerate(items):
         ry = start_y + idx * step_y
         cn, en = _split_bilingual(raw, idx)
         cn_clean = re.sub(r"^\d{1,2}\s*", "", cn).strip() or cn
-        tile_c = accents[idx % len(accents)]
-        shadow_tile = blend_with_white(tile_c, 0.76)
+        tile_c = roles["c1"]
+        shadow_tile = blend_with_white(tile_c, 0.78)
         add_rounded_box(slide, 4.74, ry + 0.06, tile_s, tile_s, fill_hex=shadow_tile, border_hex=None, radius=0.18, name=f"L2_toc_tile_bg_{idx}")
         add_rounded_box(slide, 4.66, ry, tile_s, tile_s, fill_hex=tile_c, border_hex=None, radius=0.18, name=f"L2_toc_num_{idx}")
         add_box_text(slide, 4.66, ry, tile_s, tile_s, f"{idx+1:02d}", size_pt=24.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, name=f"L3_toc_num_{idx}", ea_font=ea_f, latin_font=lat_f)
         add_box_text(slide, 5.74, ry + 0.04, 5.80, 0.42, cn_clean, size_pt=22.0, bold=True, color_hex=pal.ink, anchor=MSO_ANCHOR.MIDDLE, name=f"L3_toc_cn_{idx}", ea_font=ea_f, latin_font=lat_f)
         if en:
             add_box_text(slide, 5.74, ry + 0.46, 5.60, 0.24, en, size_pt=11.5, bold=False, color_hex="#64748B", name=f"L3_toc_sub_{idx}", ea_font=ea_f, latin_font=lat_f)
-        add_box_text(slide, 11.62, ry + 0.12, 0.82, 0.32, f"P.{idx+2:02d}", size_pt=11.5, bold=True, color_hex=tile_c, align=PP_ALIGN.RIGHT, name=f"L3_toc_page_{idx}", ea_font=ea_f, latin_font=lat_f)
-        add_line(slide, 5.74, ry + tile_s - 0.02, 12.44, ry + tile_s - 0.02, color_hex=rule_tint, width_pt=1.35)
+        add_box_text(slide, 11.62, ry + 0.12, 0.82, 0.32, f"P.{idx+2:02d}", size_pt=11.5, bold=True, color_hex=roles["c2"], align=PP_ALIGN.RIGHT, name=f"L3_toc_page_{idx}", ea_font=ea_f, latin_font=lat_f)
+        add_line(slide, 5.74, ry + tile_s - 0.02, 12.44, ry + tile_s - 0.02, color_hex=rule_tint, width_pt=1.25, dashed=True)
 
 
 # ---------------------------------------------------------------------------
 # Deep-Navy Cutout-Trapezoid Bilingual Header + Pure-White Inline Takeaway
 # ---------------------------------------------------------------------------
+
+def _add_vector_crest_mini(slide, cx_in: float, cy_in: float, diam_in: float, color_hex: str, monogram: str, ea_f: str, lat_f: str) -> None:
+    r = diam_in * 0.5
+    o = slide.shapes.add_shape(MSO_SHAPE.OVAL, Inches(cx_in - r), Inches(cy_in - r), Inches(diam_in), Inches(diam_in))
+    o.fill.background()
+    o.line.color.rgb = _rgb(color_hex)
+    o.line.width = Pt(1.2)
+    o.name = "L2_toc_crest_o"
+    add_box_text(slide, cx_in - r, cy_in - r, diam_in, diam_in, monogram, size_pt=9.5, bold=True, color_hex=color_hex, align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, name="L3_toc_tag", ea_font=ea_f, latin_font=lat_f)
+
 
 def add_v5_header(
     slide,
@@ -465,7 +472,7 @@ def add_v5_header(
     pal: ScientificPalette,
     total_slides: int,
 ) -> float:
-    """Render reference-grade deep-navy cutout header bar + Row 2 vector chevrons & elevated white takeaway card."""
+    """Render Reference PDF flush-white top navigation header bar + clean hairline Row 2 title & open takeaway."""
     ea_f, lat_f = _fonts(deck)
     disc = get_discipline(getattr(deck.meta, "discipline", None))
     disc_mono = disc.monogram
@@ -480,119 +487,97 @@ def add_v5_header(
         add_box_text(slide, 0.42, 0.26, 10.90, 0.46, spec.title, size_pt=20.5, bold=True, color_hex=pal.ink, line_spacing=1.08, name="L3_title", ea_font=ea_f, latin_font=lat_f)
         add_rounded_box(slide, 11.68, 0.30, 1.25, 0.34, fill_hex=roles["tints"][0], border_hex=roles["borders"][0], border_pt=0.75, radius=0.40, name="L2_page_badge")
         add_box_text(slide, 11.68, 0.30, 1.25, 0.34, f"{spec.slide_no:02d} / {total_slides:02d}", size_pt=11.5, bold=True, color_hex=roles["c1"], align=PP_ALIGN.CENTER, name="L3_page_num", ea_font=ea_f, latin_font=lat_f)
-        add_rect(slide, 0.42, 0.84, 0.07, 0.30, fill_hex=roles["alert"], name="L2_editorial_tick")
+        add_rect(slide, 0.42, 0.84, 0.07, 0.30, fill_hex=roles["c1"], name="L2_editorial_tick")
         add_box_text(
             slide, 0.58, 0.78, 12.32, 0.42,
             spec.takeaway, size_pt=14.0, bold=False, color_hex=pal.muted,
-            highlight_phrase=spec.takeaway_highlight, highlight_color_hex=roles["alert"],
+            highlight_phrase=spec.takeaway_highlight, highlight_color_hex=roles["c2"],
             line_spacing=1.12, name="L3_takeaway", ea_font=ea_f, latin_font=lat_f,
         )
         add_line(slide, 0.42, 1.26, 12.91, 1.26, color_hex="#CBD5E1", width_pt=0.85)
         return 1.38
 
     if variant == "solid_bar":
-        # 曜石 · 高密答辩版: Full-width solid ribbon + 5-color progress strip + Row 2 alert-accented takeaway
-        add_rect(slide, 0.0, 0.0, 13.333, 0.66, fill_hex=roles["c1"], name="L2_solid_hdr_bg")
-        seg_w = 13.333 / 5.0
-        for si in range(5):
-            add_rect(slide, si * seg_w, 0.66, seg_w + 0.01, 0.06, fill_hex=accents[si], name=f"L2_solid_hdr_spec_{si}")
-        add_rounded_box(slide, 0.40, 0.14, 0.90, 0.38, fill_hex="#FFFFFF", border_hex=None, radius=0.35, name="L2_solid_crest")
-        add_box_text(slide, 0.40, 0.14, 0.90, 0.38, disc_mono, size_pt=11.5, bold=True, color_hex=roles["c1"], align=PP_ALIGN.CENTER, name="L3_nav_crest", ea_font=ea_f, latin_font=lat_f)
+        add_rect(slide, 0.0, 0.0, 13.333, 0.58, fill_hex=roles["c1"], name="L2_solid_hdr_bg")
+        add_rect(slide, 0.0, 0.58, 13.333, 0.04, fill_hex=pal.s3, name="L2_solid_hdr_rule")
+        add_rounded_box(slide, 0.40, 0.11, 0.86, 0.36, fill_hex="#FFFFFF", border_hex=None, radius=0.35, name="L2_solid_crest")
+        add_box_text(slide, 0.40, 0.11, 0.86, 0.36, disc_mono, size_pt=11.5, bold=True, color_hex=roles["c1"], align=PP_ALIGN.CENTER, name="L3_nav_crest", ea_font=ea_f, latin_font=lat_f)
         sec_heading = _clean_section_heading(spec)
-        add_box_text(slide, 1.46, 0.10, 8.60, 0.46, sec_heading, size_pt=18.5, bold=True, color_hex="#FFFFFF", name="L3_title", ea_font=ea_f, latin_font=lat_f)
-        for di in range(5):
-            dot = slide.shapes.add_shape(MSO_SHAPE.OVAL, Inches(10.30 + di * 0.28), Inches(0.24), Inches(0.18), Inches(0.18))
-            dot.fill.solid()
-            dot.fill.fore_color.rgb = _rgb(accents[di])
-            dot.line.color.rgb = _rgb("#FFFFFF")
-            dot.line.width = Pt(1.0)
-            dot.name = f"L2_solid_dot_{di}"
-        add_rounded_box(slide, 11.78, 0.16, 1.15, 0.34, fill_hex=roles["alert"], border_hex=None, radius=0.35, name="L2_solid_pg_pill")
-        add_box_text(slide, 11.78, 0.16, 1.15, 0.34, f"P.{spec.slide_no:02d}/{total_slides:02d}", size_pt=11.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, name="L3_page_num", ea_font=ea_f, latin_font=lat_f)
+        add_box_text(slide, 1.40, 0.08, 9.80, 0.42, sec_heading, size_pt=18.5, bold=True, color_hex="#FFFFFF", name="L3_title", ea_font=ea_f, latin_font=lat_f)
+        add_rounded_box(slide, 11.68, 0.12, 1.25, 0.34, fill_hex=roles["c2"], border_hex=None, radius=0.35, name="L2_solid_pg_pill")
+        add_box_text(slide, 11.68, 0.12, 1.25, 0.34, f"P.{spec.slide_no:02d}/{total_slides:02d}", size_pt=11.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, name="L3_page_num", ea_font=ea_f, latin_font=lat_f)
 
-        add_rounded_box(slide, 0.40, 0.84, 12.53, 0.44, fill_hex="#FFFFFF", border_hex=roles["borders"][1], border_pt=0.85, radius=0.14, shadow=True, name="L2_takeaway_box")
-        add_rounded_box(slide, 0.48, 0.91, 1.24, 0.30, fill_hex=roles["c2"], border_hex=None, radius=0.22, name="L2_takeaway_badge")
-        add_box_text(slide, 0.48, 0.91, 1.24, 0.30, spec.takeaway_badge or "核心要点", size_pt=13.5, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, name="L3_nav_tab_0", ea_font=ea_f, latin_font=lat_f)
+        add_rounded_box(slide, 0.40, 0.80, 1.24, 0.32, fill_hex=roles["c1"], border_hex=None, radius=0.14, name="L2_takeaway_badge")
+        add_box_text(slide, 0.40, 0.80, 1.24, 0.32, spec.takeaway_badge or "核心要点", size_pt=14.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, name="L3_takeaway_badge", ea_font=ea_f, latin_font=lat_f)
         add_box_text(
-            slide, 1.84, 0.85, 10.96, 0.42,
-            spec.takeaway, size_pt=14.0, bold=False, color_hex=pal.ink,
-            highlight_phrase=spec.takeaway_highlight, highlight_color_hex=roles["alert"],
+            slide, 1.76, 0.76, 11.17, 0.40,
+            spec.takeaway, size_pt=14.5, bold=True, color_hex=pal.ink,
+            highlight_phrase=spec.takeaway_highlight, highlight_color_hex=roles["c2"],
             align=PP_ALIGN.LEFT, line_spacing=1.08, name="L3_takeaway", ea_font=ea_f, latin_font=lat_f,
         )
-        return 1.42
+        add_line(slide, 0.40, 1.24, 12.93, 1.24, color_hex="#CBD5E1", width_pt=0.85)
+        return 1.38
 
-    # Full-width deep-navy top bar + subtle bottom hairline BEFORE trapezoid cutout
-    add_rect(slide, 0.0, 0.0, 13.333, 0.70, fill_hex=pal.s1, name="L2_nav_bg")
-    add_line(slide, 0.0, 0.70, 13.333, 0.70, color_hex="#E2E8F0", width_pt=0.75)
+    # Default & Suite 1 (nav_tabs): Reference PDF Page 4-22 Flush-White Top Tabs + Clean Open Takeaway
+    add_rect(slide, 0.0, 0.0, 13.333, 0.58, fill_hex=pal.s1, name="L2_nav_bg")
+    add_line(slide, 0.0, 0.58, 13.333, 0.58, color_hex="#E2E8F0", width_pt=0.75)
 
-    # Left circular crest with white outer oval + hexagonal inner motif + Rx monogram
-    ring_out = slide.shapes.add_shape(MSO_SHAPE.OVAL, Inches(0.24), Inches(0.10), Inches(0.50), Inches(0.50))
+    # Top-right circular monogram crest
+    ring_out = slide.shapes.add_shape(MSO_SHAPE.OVAL, Inches(12.46), Inches(0.07), Inches(0.44), Inches(0.44))
     ring_out.fill.background()
     ring_out.line.color.rgb = _rgb("#FFFFFF")
-    ring_out.line.width = Pt(1.4)
+    ring_out.line.width = Pt(1.2)
     ring_out.name = "L2_nav_crest_outer"
-    hex_in = slide.shapes.add_shape(MSO_SHAPE.HEXAGON, Inches(0.32), Inches(0.18), Inches(0.34), Inches(0.34))
+    hex_in = slide.shapes.add_shape(MSO_SHAPE.OVAL, Inches(12.53), Inches(0.14), Inches(0.30), Inches(0.30))
     hex_in.fill.background()
     hex_in.line.color.rgb = _rgb("#FFFFFF")
-    hex_in.line.width = Pt(0.9)
+    hex_in.line.width = Pt(0.8)
     hex_in.name = "L2_nav_crest_inner"
-    add_box_text(slide, 0.24, 0.10, 0.50, 0.50, disc_mono, size_pt=9.2 if len(disc_mono) >= 3 else 10.5, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, name="L3_nav_crest", ea_font=ea_f, latin_font=lat_f)
+    add_box_text(slide, 12.46, 0.07, 0.44, 0.44, disc_mono, size_pt=9.2 if len(disc_mono) >= 3 else 10.2, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, name="L3_nav_crest", ea_font=ea_f, latin_font=lat_f)
 
-    tabs_raw = (spec.nav_sections or [s.section_name for s in deck.slides if s.section_name] or ["01 研究背景", "02 核心机制", "03 定量成果"])[:6]
-    nav_start_x = 0.96
-    nav_total_w = 12.08
+    tabs_raw = (spec.nav_sections or [s.section_name for s in deck.slides if s.section_name] or ["背景与意义", "内容与目的", "方法与思路", "难点与创新", "总结与展望"])[:6]
+    nav_start_x = 0.40
+    nav_total_w = 11.82
     tab_w = nav_total_w / max(len(tabs_raw), 1)
     active_idx = max(0, min(spec.active_nav_idx, len(tabs_raw) - 1))
 
     for t_i, raw_tab in enumerate(tabs_raw):
         tx = nav_start_x + t_i * tab_w
-        cn_lbl, en_lbl = _split_bilingual(raw_tab, t_i, en_subs=disc.panel_labels.get("en_subs"))
+        cn_lbl, _ = _split_bilingual(raw_tab, t_i, en_subs=disc.panel_labels.get("en_subs"))
         if t_i == active_idx:
-            trap = slide.shapes.add_shape(
-                MSO_SHAPE.TRAPEZOID,
-                Inches(tx + 0.04), Inches(0.06), Inches(tab_w - 0.08), Inches(0.66),
-            )
-            trap.fill.solid()
-            trap.fill.fore_color.rgb = _rgb("#FFFFFF")
-            trap.line.fill.background()
-            try:
-                trap.adjustments[0] = 0.055
-            except Exception:
-                pass
-            trap.name = f"L2_nav_active_{t_i}"
-            add_box_text(slide, tx + 0.14, 0.09, tab_w - 0.28, 0.30, cn_lbl, size_pt=14.0, bold=True, color_hex=pal.s1, align=PP_ALIGN.CENTER, name=f"L3_nav_tab_{t_i}", ea_font=ea_f, latin_font=lat_f)
-            add_box_text(slide, tx + 0.14, 0.39, tab_w - 0.28, 0.24, en_lbl, size_pt=9.5, bold=False, color_hex="#64748B", align=PP_ALIGN.CENTER, name=f"L3_nav_tab_en_{t_i}", ea_font=ea_f, latin_font=lat_f)
+            add_rect(slide, tx + 0.02, 0.0, tab_w - 0.04, 0.58, fill_hex="#FFFFFF", name=f"L2_nav_active_{t_i}")
+            add_rect(slide, tx + 0.02, 0.54, tab_w - 0.04, 0.04, fill_hex=pal.s2, name=f"L2_nav_active_line_{t_i}")
+            add_box_text(slide, tx + 0.06, 0.06, tab_w - 0.12, 0.46, cn_lbl, size_pt=14.5, bold=True, color_hex=pal.s1, align=PP_ALIGN.CENTER, name=f"L3_nav_tab_{t_i}", ea_font=ea_f, latin_font=lat_f)
         else:
-            sub_tint = blend_with_white(pal.s4, 0.56)
-            add_box_text(slide, tx + 0.10, 0.09, tab_w - 0.20, 0.30, cn_lbl, size_pt=13.5, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, name=f"L3_nav_tab_{t_i}", ea_font=ea_f, latin_font=lat_f)
-            add_box_text(slide, tx + 0.10, 0.39, tab_w - 0.20, 0.24, en_lbl, size_pt=9.5, bold=False, color_hex=sub_tint, align=PP_ALIGN.CENTER, name=f"L3_nav_tab_en_{t_i}", ea_font=ea_f, latin_font=lat_f)
+            add_box_text(slide, tx + 0.06, 0.06, tab_w - 0.12, 0.46, cn_lbl, size_pt=14.0, bold=False, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, name=f"L3_nav_tab_{t_i}", ea_font=ea_f, latin_font=lat_f)
             if t_i < len(tabs_raw) - 1 and t_i + 1 != active_idx:
-                add_line(slide, tx + tab_w, 0.16, tx + tab_w, 0.54, color_hex=pal.s3, width_pt=0.75)
+                add_line(slide, tx + tab_w, 0.16, tx + tab_w, 0.42, color_hex=blend_with_white(pal.s4, 0.35), width_pt=0.85)
 
-    # Row 2 (T:0.84..1.28): Crisp double vector chevrons + Section Heading + Elevated Pure-White Inline Takeaway Card
-    roles = pal.slide_roles()
+    # Row 2 (T:0.66..0.98): Crisp vertical bar + Dark Serif/Sans Title + Muted Right Breadcrumb + Hairline Rule
     sec_heading = _clean_section_heading(spec)
-    ch1 = slide.shapes.add_shape(MSO_SHAPE.CHEVRON, Inches(0.40), Inches(0.94), Inches(0.18), Inches(0.24))
-    ch1.fill.solid()
-    ch1.fill.fore_color.rgb = _rgb(roles["c1"])
-    ch1.line.fill.background()
-    ch1.name = "L2_sec_chevron_1"
-    ch2 = slide.shapes.add_shape(MSO_SHAPE.CHEVRON, Inches(0.53), Inches(0.96), Inches(0.14), Inches(0.20))
-    ch2.fill.solid()
-    ch2.fill.fore_color.rgb = _rgb(roles["c2"])
-    ch2.line.fill.background()
-    ch2.name = "L2_sec_chevron_2"
+    sec_short = sec_heading.split("：")[0].split("·")[0][:10]
+    add_rect(slide, 0.40, 0.70, 0.06, 0.24, fill_hex=roles["c1"], name="L2_sec_bar")
+    add_box_text(slide, 0.54, 0.65, 9.20, 0.34, sec_heading, size_pt=18.5, bold=True, color_hex=roles["c1"], line_spacing=1.05, name="L3_title", ea_font=ea_f, latin_font=lat_f)
+    add_box_text(slide, 9.90, 0.69, 3.03, 0.26, f"{sec_short} · {spec.slide_no:02d} / {total_slides:02d}", size_pt=11.0, bold=False, color_hex="#64748B", align=PP_ALIGN.RIGHT, name="L3_page_num", ea_font=ea_f, latin_font=lat_f)
+    add_line(slide, 0.40, 1.01, 12.93, 1.01, color_hex="#CBD5E1", width_pt=0.85)
 
-    add_box_text(slide, 0.74, 0.84, 2.82, 0.44, sec_heading, size_pt=19.5, bold=True, color_hex=roles["c1"], line_spacing=1.05, name="L3_title", ea_font=ea_f, latin_font=lat_f)
-
-    add_rounded_box(slide, 3.62, 0.84, 9.31, 0.44, fill_hex="#FFFFFF", border_hex="#D6E0EC", border_pt=0.75, radius=0.14, shadow=True, name="L2_takeaway_box")
-    add_rect(slide, 3.70, 0.92, 0.06, 0.28, fill_hex=roles["c2"], name="L2_takeaway_accent")
-    add_box_text(
-        slide, 3.84, 0.85, 8.96, 0.42,
-        spec.takeaway, size_pt=14.0, bold=False, color_hex=pal.ink,
-        highlight_phrase=spec.takeaway_highlight, highlight_color_hex=roles["alert"],
-        align=PP_ALIGN.LEFT, line_spacing=1.08, name="L3_takeaway", ea_font=ea_f, latin_font=lat_f,
-    )
+    # Row 3 (T:1.05..1.38): Clean Bold Takeaway directly on #FFFFFF canvas
+    if spec.takeaway_badge:
+        add_rounded_box(slide, 0.40, 1.07, 1.24, 0.30, fill_hex=roles["c1"], border_hex=None, radius=0.08, name="L2_takeaway_badge")
+        add_box_text(slide, 0.40, 1.07, 1.24, 0.30, spec.takeaway_badge, size_pt=14.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, name="L3_takeaway_badge", ea_font=ea_f, latin_font=lat_f)
+        add_box_text(
+            slide, 1.76, 1.04, 11.17, 0.36,
+            spec.takeaway, size_pt=14.5, bold=True, color_hex=pal.ink,
+            highlight_phrase=spec.takeaway_highlight, highlight_color_hex=roles["c2"],
+            align=PP_ALIGN.LEFT, line_spacing=1.08, name="L3_takeaway", ea_font=ea_f, latin_font=lat_f,
+        )
+    else:
+        add_box_text(
+            slide, 0.40, 1.04, 12.53, 0.36,
+            spec.takeaway, size_pt=14.5, bold=True, color_hex=pal.ink,
+            highlight_phrase=spec.takeaway_highlight, highlight_color_hex=roles["c2"],
+            align=PP_ALIGN.LEFT, line_spacing=1.08, name="L3_takeaway", ea_font=ea_f, latin_font=lat_f,
+        )
     return 1.42
 
 
@@ -626,17 +611,16 @@ def add_v5_bottom_banner(slide, spec: SlideSpec, deck: DeckSpec, pal: Scientific
         add_box_text(slide, 0.48, y + 0.07, 1.38, h - 0.14, badge, size_pt=14.0, bold=True, color_hex=pal.s1, align=PP_ALIGN.CENTER, ea_font=ea_f, latin_font=lat_f)
         add_box_text(slide, 2.02, y, 10.76, h, banner.get("text", spec.takeaway), size_pt=14.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.LEFT, ea_font=ea_f, latin_font=lat_f)
     else:
-        border_c = "#FECACA" if mode == "rose_quote" else "#D6E0EC"
         badge_c = "#B91C1C" if mode == "rose_quote" else pal.s1
-        add_rounded_box(slide, 0.40, y, 12.53, h, fill_hex="#FFFFFF", border_hex=border_c, border_pt=0.75, radius=0.16, shadow=True, name="L2_bottom_bar")
+        add_line(slide, 0.40, y - 0.06, 12.93, y - 0.06, color_hex="#CBD5E1", width_pt=0.85)
         badge = banner.get("badge", "核心总结")
-        add_rounded_box(slide, 0.48, y + 0.07, 1.44, h - 0.14, fill_hex=badge_c, border_hex=None, radius=0.18)
-        add_box_text(slide, 0.48, y + 0.07, 1.44, h - 0.14, badge, size_pt=14.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, ea_font=ea_f, latin_font=lat_f)
+        add_rounded_box(slide, 0.40, y + 0.04, 1.44, h - 0.08, fill_hex=badge_c, border_hex=None, radius=0.08, name="L2_bottom_bar")
+        add_box_text(slide, 0.40, y + 0.04, 1.44, h - 0.08, badge, size_pt=14.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, ea_font=ea_f, latin_font=lat_f)
         b_text = (banner.get("text") or "").strip()
         if not b_text or b_text == (spec.takeaway or "").strip():
             alt = next((ins.body for ins in reversed(spec.insights) if ins.body and ins.body.strip() != (spec.takeaway or "").strip()), "")
             b_text = alt or (f"核心结论：{spec.title}" if (spec.takeaway or "").strip() else spec.title)
-        add_box_text(slide, 2.08, y, 10.72, h, b_text, size_pt=14.0, bold=True, color_hex=pal.ink, align=PP_ALIGN.LEFT, ea_font=ea_f, latin_font=lat_f)
+        add_box_text(slide, 2.00, y, 10.93, h, b_text, size_pt=14.5, bold=True, color_hex=pal.ink, align=PP_ALIGN.LEFT, ea_font=ea_f, latin_font=lat_f)
 
     # Subtle bottom rule + citation + page counter footer (11.0 pt)
     disc_f = get_discipline(getattr(deck.meta, "discipline", None))

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { RefreshCw, Scissors, Upload } from "lucide-react";
+import { FlaskConical, RefreshCw, Scissors, Upload } from "lucide-react";
 import type {
   ArchetypeId,
   ArchetypeInfo,
@@ -25,6 +25,7 @@ interface FigureWorkbenchProps {
   busy: boolean;
   onRegenerate: () => Promise<void>;
   onOpenLiteratureSplitter?: () => void;
+  onOpenPaperFigure?: () => void;
   onRefineOrSwitch: (params: {
     asset_id?: string;
     selected_candidate_idx?: number;
@@ -89,6 +90,7 @@ export const FigureWorkbench: React.FC<FigureWorkbenchProps> = ({
   busy,
   onRegenerate,
   onOpenLiteratureSplitter,
+  onOpenPaperFigure,
   onRefineOrSwitch,
   onUploadReplacement,
 }) => {
@@ -732,12 +734,42 @@ export const FigureWorkbench: React.FC<FigureWorkbenchProps> = ({
                 >
                   <Scissors size={16} />
                 </div>
-                <div>
-                  <div style={{ fontSize: 12, fontWeight: 700, color: "#0F172A" }}>从论文 PDF / 原图拆分子图</div>
-                  <div style={{ fontSize: 11, color: "#64748B", marginTop: 2 }}>智能切分多 Panel 文献图并填充至当前插槽</div>
-                </div>
-              </button>
-            )}
+                  <div>
+                    <div style={{ fontSize: 12, fontWeight: 700, color: "#0F172A" }}>从论文 PDF / 原图拆分子图</div>
+                    <div style={{ fontSize: 11, color: "#64748B", marginTop: 2 }}>智能切分多 Panel 文献图并填充至当前插槽</div>
+                  </div>
+                </button>
+              )}
+
+              {onOpenPaperFigure && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={onOpenPaperFigure}
+                  className="studio-card"
+                  style={{ width: "100%", padding: 12, textAlign: "left", display: "flex", alignItems: "center", gap: 12, cursor: "pointer", borderColor: `${accentColor}40` }}
+                >
+                  <div
+                    style={{
+                      width: 34,
+                      height: 34,
+                      borderRadius: 8,
+                      background: accentColor,
+                      color: "#FFFFFF",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      flexShrink: 0,
+                    }}
+                  >
+                    <FlaskConical size={16} />
+                  </div>
+                  <div>
+                    <div style={{ fontSize: 12, fontWeight: 700, color: "#0F172A" }}>根据论文生成发表级配图 (Pro)</div>
+                    <div style={{ fontSize: 11, color: "#64748B", marginTop: 2 }}>生成机理图 / 600 DPI 统计图 / 3D 图形摘要并插页</div>
+                  </div>
+                </button>
+              )}
           </div>
         )}
       </div>

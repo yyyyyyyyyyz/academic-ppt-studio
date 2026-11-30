@@ -717,10 +717,14 @@ def _plot_nature_horizontal_ranked(fig: plt.Figure, palette: ScientificPalette, 
     ax.spines["right"].set_visible(False)
     ax.tick_params(top=False, right=False)
 
-    labels = list(data.get("labels") or ["Control", "Analog A", "Analog B", "Analog C", "YJ-402"])
+    labels = list(data.get("labels") or data.get("categories") or ["Control", "Analog A", "Analog B", "Analog C", "YJ-402"])
     values = [float(v) for v in (data.get("values") or [12.0, 28.0, 46.0, 69.0, 92.0])]
     errors = [float(e) for e in (data.get("errors") or [v * 0.08 for v in values])]
-    stars = list(data.get("stars") or ["ns", "*", "**", "***", "****"])
+    n_items = max(1, min(len(labels), len(values)))
+    labels = labels[:n_items]
+    values = values[:n_items]
+    errors = (errors + [0.0] * n_items)[:n_items]
+    stars = list(data.get("stars") or (["ns", "*", "**", "***", "****"][:n_items]))
 
     y = np.arange(len(labels), dtype=float)
     bar_cols = [blend_with_white(palette.s1, 0.45)] * max(0, len(labels) - 1) + [palette.s1]
