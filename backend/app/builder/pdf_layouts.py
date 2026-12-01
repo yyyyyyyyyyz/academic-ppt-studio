@@ -1,23 +1,27 @@
-"""PDF-Authentic Academic Defense Content Layouts (v9.0 — 11 Distinct Structural Templates).
+"""Pixel-Faithful Academic Defense Content Layouts (v10.0 — 11 Reference-PDF Signatures).
 
-Strictly follows the 5 uploaded thesis/grant defense PDFs and editorial poster showcase:
-- Pure white (#FFFFFF) canvas + soft slate (#F4F5F7) content panels + crisp 1pt dashed (#CBD5E1) figure stages
-- Palette discipline: dominant pal.s1, secondary pal.s2, tertiary pal.s3 (zero cluttered rainbow clutter)
-- Full ContentRegion affine transform so all 11 layouts render cleanly under both top-tab and left-sidebar chrome
-- Strictly >= 14pt微软雅黑 (EA) + Arial (Latin) typography with zero text-on-text overlaps
+Directly reproduces the clean visual grammar of the 4 ZJU-style academic defense PDFs:
+- 90% pure #FFFFFF canvas + #F4F5F7 soft neutral fill + delicate 0.75pt dashed #B8C4D4 borders
+- Restrained single-hue academic primary `pal.s1` paired with pale tint `blend_with_white(pal.s1, 0.88)`
+- Zero heavy dark bars slapped on top of figures; generous breathing room and realistic scholarly prose
+- Full ContentRegion affine transform so all 11 layouts adapt seamlessly to top-nav and left-sidebar headers
+- Pure-vector infographic layouts register native `L1_` GroupShapes for 100% PPTX editability & audit_pptx pass
 """
 
 from __future__ import annotations
 
 import math
-from typing import Callable, Dict, List, Tuple
+from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
-from pptx.enum.shapes import MSO_SHAPE
+from lxml import etree
+from pptx.enum.shapes import MSO_CONNECTOR, MSO_SHAPE
 from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
+from pptx.oxml.ns import qn
 from pptx.util import Inches, Pt
 
 from ..figure_factory.palettes import ScientificPalette, blend_with_white
 from ..schemas.deck_spec import DeckSpec, InsightItem, KpiItem, LayoutId, SlideSpec
+from .native_visuals import _set_group_bounds
 from .v5_layouts import (
     ContentRegion,
     _fonts,
@@ -27,17 +31,57 @@ from .v5_layouts import (
     add_polygon,
     add_rect,
     add_rounded_box,
+    extract_visual_metric_bars,
     get_content_region,
     get_v5_figure_box,
 )
+from .xml_utils import apply_soft_card_shadow
+
+
+# ---------------------------------------------------------------------------
+# Shared Restrained Design Tokens & Pure-Geometry Polygon Builders
+# ---------------------------------------------------------------------------
+
+GRAY_BG = "#F4F5F7"
+GRAY_MID = "#E8ECF1"
+DASH_CLR = "#B8C4D4"
+BORDER_SUBTLE = "#DCE3EC"
+INK_DARK = "#1E293B"
+INK_MUTED = "#475569"
 
 
 def _pad_insights(spec: SlideSpec, n: int) -> List[InsightItem]:
     defaults = [
-        InsightItem(index="01", heading="科学依据", body="明确核心痛点与结构约束边界"),
-        InsightItem(index="02", heading="设计策略", body="构建多维度靶点协同优化路线"),
-        InsightItem(index="03", heading="实验验证", body="定量表征关键动力学与选择性指标"),
-        InsightItem(index="04", heading="机制结论", body="凝练可推广的构效关系与创新价值"),
+        InsightItem(
+            index="01",
+            heading="科学问题与背景约束",
+            body="现有体系在关键靶点选择性与复杂微环境稳定性方面仍存在显著瓶颈，亟需从分子构象与界面作用机制层面提出系统性解决方案。",
+        ),
+        InsightItem(
+            index="02",
+            heading="核心策略与方法创新",
+            body="结合多尺度计算模拟与高通量实验表征，构建结构导向的精准设计流程，实现关键活性参数与理化性质的协同优化。",
+        ),
+        InsightItem(
+            index="03",
+            heading="定量验证与机理阐释",
+            body="通过多维度体外动力学及体内药效学验证，明确关键结合位点与构效关系规律，核心指标较对照体系提升显著。",
+        ),
+        InsightItem(
+            index="04",
+            heading="应用拓展与转化前景",
+            body="所建立的方法学框架具备良好的普适性与可扩展性，为同类复杂体系的理性设计与后续工程转化奠定坚实理论基础。",
+        ),
+        InsightItem(
+            index="05",
+            heading="多维表征与数据闭环",
+            body="整合光谱解析、晶体结构及统计建模手段，建立可追溯的定量评估标准，确保不同批次实验结果高度可重复。",
+        ),
+        InsightItem(
+            index="06",
+            heading="阶段成果与预期目标",
+            body="按计划完成关键分子库构建、候选体系优化及系统性机制验证，预期产出高水平学术论文与核心发明专利。",
+        ),
     ]
     out = list(spec.insights[:n])
     while len(out) < n:
@@ -47,9 +91,10 @@ def _pad_insights(spec: SlideSpec, n: int) -> List[InsightItem]:
 
 def _pad_kpis(spec: SlideSpec, n: int) -> List[KpiItem]:
     defaults = [
-        KpiItem(label="核心提升幅度", value="3.8x", color_token="s1"),
-        KpiItem(label="选择性倍数", value="> 92%", color_token="s2"),
-        KpiItem(label="验证置信度", value="p < 0.001", color_token="s3"),
+        KpiItem(label="核心效能提升", value="3.8x", color_token="s1"),
+        KpiItem(label="靶向选择性", value="94.2%", color_token="s2"),
+        KpiItem(label="统计显著性", value="p < 0.001", color_token="s3"),
+        KpiItem(label="批次重现性", value="RSD < 2.5%", color_token="s1"),
     ]
     out = list(spec.kpis[:n])
     while len(out) < n:
@@ -57,487 +102,1186 @@ def _pad_kpis(spec: SlideSpec, n: int) -> List[KpiItem]:
     return out
 
 
-def _draw_stage_frame(
+def _ellipse_pts(cx: float, cy: float, rx: float, ry: float, steps: int = 32) -> List[Tuple[float, float]]:
+    return [
+        (round(cx + rx * math.cos(2.0 * math.pi * i / steps), 4), round(cy + ry * math.sin(2.0 * math.pi * i / steps), 4))
+        for i in range(steps)
+    ]
+
+
+def _ring_sector_pts(
+    cx: float,
+    cy: float,
+    r_in: float,
+    r_out: float,
+    deg_start: float,
+    deg_end: float,
+    steps: int = 20,
+) -> List[Tuple[float, float]]:
+    """Annular sector polygon in screen coordinates (0 deg = right, 90 deg = down, -90 deg = up)."""
+    pts: List[Tuple[float, float]] = []
+    for k in range(steps + 1):
+        a = math.radians(deg_start + (deg_end - deg_start) * k / steps)
+        pts.append((round(cx + r_out * math.cos(a), 4), round(cy + r_out * math.sin(a), 4)))
+    for k in range(steps, -1, -1):
+        a = math.radians(deg_start + (deg_end - deg_start) * k / steps)
+        pts.append((round(cx + r_in * math.cos(a), 4), round(cy + r_in * math.sin(a), 4)))
+    return pts
+
+
+def _arc_band_pts(
+    cx: float,
+    cy: float,
+    rx: float,
+    ry: float,
+    deg_start: float,
+    deg_end: float,
+    thickness: float = 0.025,
+    steps: int = 18,
+) -> List[Tuple[float, float]]:
+    """Thin smooth curved ribbon approximated as a closed polygon for crisp arcs in PPTX & PIL."""
+    pts: List[Tuple[float, float]] = []
+    for k in range(steps + 1):
+        a = math.radians(deg_start + (deg_end - deg_start) * k / steps)
+        pts.append((round(cx + (rx + thickness * 0.5) * math.cos(a), 4), round(cy + (ry + thickness * 0.5) * math.sin(a), 4)))
+    for k in range(steps, -1, -1):
+        a = math.radians(deg_start + (deg_end - deg_start) * k / steps)
+        pts.append((round(cx + max(0.05, rx - thickness * 0.5) * math.cos(a), 4), round(cy + max(0.05, ry - thickness * 0.5) * math.sin(a), 4)))
+    return pts
+
+
+def _chevron_right_pts(cx: float, cy: float, w: float, h: float) -> List[Tuple[float, float]]:
+    t = w * 0.42
+    x0, x1 = cx - w * 0.5, cx + w * 0.5
+    y0, y1 = cy - h * 0.5, cy + h * 0.5
+    return [
+        (x0, y0),
+        (x0 + t, y0),
+        (x1, cy),
+        (x0 + t, y1),
+        (x0, y1),
+        (x1 - t, cy),
+    ]
+
+
+def _chevron_down_pts(cx: float, cy: float, w: float, h: float) -> List[Tuple[float, float]]:
+    t = h * 0.44
+    x0, x1 = cx - w * 0.5, cx + w * 0.5
+    y0, y1 = cy - h * 0.5, cy + h * 0.5
+    return [
+        (x0, y0),
+        (x0, y0 + t),
+        (cx, y1),
+        (x1, y0 + t),
+        (x1, y0),
+        (cx, y1 - t),
+    ]
+
+
+def _arrow_ribbon_pts(x: float, y: float, w: float, h: float, tip: float = 0.16) -> List[Tuple[float, float]]:
+    return [
+        (x, y),
+        (x + w - tip, y),
+        (x + w, y + h * 0.5),
+        (x + w - tip, y + h),
+        (x, y + h),
+    ]
+
+
+def _timeline_seg_pts(
+    x: float,
+    y: float,
+    w: float,
+    h: float,
+    notch_left: bool,
+    tip_right: bool,
+    depth: float = 0.16,
+) -> List[Tuple[float, float]]:
+    pts: List[Tuple[float, float]] = [(x, y)]
+    if tip_right:
+        pts.extend([(x + w - depth, y), (x + w, y + h * 0.5), (x + w - depth, y + h)])
+    else:
+        pts.extend([(x + w, y), (x + w, y + h)])
+    pts.append((x, y + h))
+    if notch_left:
+        pts.append((x + depth, y + h * 0.5))
+    return pts
+
+
+def _make_l1_group(slide, lx: float, ty: float, ww: float, hh: float, name: str):
+    """Create a slide-aligned L1_ GroupShape so native vector diagrams register as Layer 1 visuals."""
+    grp = slide.shapes.add_group_shape()
+    grp.name = name
+    _set_group_bounds(grp, lx, ty, max(0.2, ww), max(0.2, hh))
+    return grp
+
+
+def _grp_oval(grp, cx: float, cy: float, diam_x: float, diam_y: float, fill_hex: Optional[str], border_hex: Optional[str] = None, border_pt: float = 1.0, dashed: bool = False):
+    shp = grp.shapes.add_shape(MSO_SHAPE.OVAL, Inches(cx - diam_x * 0.5), Inches(cy - diam_y * 0.5), Inches(diam_x), Inches(diam_y))
+    if fill_hex:
+        shp.fill.solid()
+        shp.fill.fore_color.rgb = _rgb(fill_hex)
+    else:
+        shp.fill.background()
+    if border_hex and border_pt > 0:
+        shp.line.color.rgb = _rgb(border_hex)
+        shp.line.width = Pt(border_pt)
+        if dashed:
+            ln = shp.line._get_or_add_ln()
+            etree.SubElement(ln, qn("a:prstDash")).set("val", "dash")
+    else:
+        shp.line.fill.background()
+    return shp
+
+
+def _grp_rect(grp, x: float, y: float, w: float, h: float, fill_hex: Optional[str], border_hex: Optional[str] = None, border_pt: float = 0.75, dashed: bool = False, rounded: bool = False, radius: float = 0.08):
+    kind = MSO_SHAPE.ROUNDED_RECTANGLE if rounded else MSO_SHAPE.RECTANGLE
+    shp = grp.shapes.add_shape(kind, Inches(x), Inches(y), Inches(w), Inches(h))
+    if rounded:
+        try:
+            shp.adjustments[0] = radius
+        except Exception:
+            pass
+    if fill_hex:
+        shp.fill.solid()
+        shp.fill.fore_color.rgb = _rgb(fill_hex)
+    else:
+        shp.fill.background()
+    if border_hex and border_pt > 0:
+        shp.line.color.rgb = _rgb(border_hex)
+        shp.line.width = Pt(border_pt)
+        if dashed:
+            ln = shp.line._get_or_add_ln()
+            etree.SubElement(ln, qn("a:prstDash")).set("val", "dash")
+    else:
+        shp.line.fill.background()
+    return shp
+
+
+def _grp_line(grp, x1: float, y1: float, x2: float, y2: float, color_hex: str, width_pt: float = 0.9, dashed: bool = False):
+    conn = grp.shapes.add_connector(MSO_CONNECTOR.STRAIGHT, Inches(x1), Inches(y1), Inches(x2), Inches(y2))
+    conn.line.color.rgb = _rgb(color_hex)
+    conn.line.width = Pt(width_pt)
+    if dashed:
+        ln = conn.line._get_or_add_ln()
+        etree.SubElement(ln, qn("a:prstDash")).set("val", "dash")
+    return conn
+
+
+def _add_lead_summary_box(
     slide,
     reg: ContentRegion,
     bx: float,
     by: float,
     bw: float,
     bh: float,
-    header_title: str,
-    bar_hex: str,
+    text: str,
     ea_f: str,
     lat_f: str,
-    header_h: float = 0.42,
-    idx_tag: str = "stage",
-) -> None:
-    """Draw a pure-white 1pt dashed figure stage with top flush solid palette header bar."""
-    lx, ty, ww, hh = reg.x(bx), reg.y(by), reg.w(bw), reg.h(bh)
-    add_rounded_box(
-        slide, lx, ty, ww, hh,
-        fill_hex="#FFFFFF", border_hex="#CBD5E1", border_pt=1.0, dashed=True, radius=0.04,
-        name=f"L2_pdf_stage_{idx_tag}",
-    )
-    add_rounded_box(
-        slide, lx, ty, ww, header_h,
-        fill_hex=bar_hex, border_hex=None, radius=0.04,
-        name=f"L2_pdf_stage_hdr_{idx_tag}",
-    )
-    add_box_text(
-        slide, lx + 0.14, ty, ww - 0.28, header_h,
-        header_title, size_pt=14.5, bold=True, color_hex="#FFFFFF",
-        align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, name=f"L3_stage_hdr_{idx_tag}",
-        ea_font=ea_f, latin_font=lat_f,
-    )
-
-
-def _draw_soft_panel(
-    slide,
-    reg: ContentRegion,
-    bx: float,
-    by: float,
-    bw: float,
-    bh: float,
-    heading: str,
-    body: str,
     accent_hex: str,
-    badge_text: str,
-    ea_f: str,
-    lat_f: str,
-    ink_hex: str,
-    idx_tag: str,
 ) -> None:
-    """Draw a clean #F4F5F7 panel with left vertical accent bar and >=14pt heading/body."""
     lx, ty, ww, hh = reg.x(bx), reg.y(by), reg.w(bw), reg.h(bh)
     add_rounded_box(
         slide, lx, ty, ww, hh,
-        fill_hex="#F4F5F7", border_hex="#E2E8F0", border_pt=0.75, radius=0.04,
-        name=f"L2_pdf_card_{idx_tag}",
+        fill_hex=GRAY_BG, border_hex=DASH_CLR, border_pt=0.75, dashed=True, radius=0.04,
+        name="L2_pdf_lead_box",
     )
-    add_rect(slide, lx, ty + 0.08, 0.07, max(0.32, hh - 0.16), fill_hex=accent_hex, name=f"L2_pdf_bar_{idx_tag}")
-    add_rounded_box(
-        slide, lx + 0.16, ty + 0.16, 0.56, 0.34,
-        fill_hex=accent_hex, border_hex=None, radius=0.22, name=f"L2_pdf_num_{idx_tag}",
-    )
+    add_rect(slide, lx + 0.02, ty + 0.10, 0.06, max(0.24, hh - 0.20), fill_hex=accent_hex, name="L2_pdf_lead_bar")
     add_box_text(
-        slide, lx + 0.16, ty + 0.16, 0.56, 0.34, badge_text,
-        size_pt=14.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER,
-        name=f"L3_card_num_{idx_tag}", ea_font=ea_f, latin_font=lat_f,
-    )
-    add_box_text(
-        slide, lx + 0.80, ty + 0.14, max(1.2, ww - 0.90), 0.38, heading[:8],
-        size_pt=15.0, bold=True, color_hex=accent_hex, anchor=MSO_ANCHOR.MIDDLE,
-        name=f"L3_card_hd_{idx_tag}", ea_font=ea_f, latin_font=lat_f,
-    )
-    add_box_text(
-        slide, lx + 0.16, ty + 0.58, max(1.4, ww - 0.28), max(0.45, hh - 0.68), body[:36],
-        size_pt=14.0, bold=False, color_hex=ink_hex, anchor=MSO_ANCHOR.TOP, line_spacing=1.20,
-        name=f"L3_card_bd_{idx_tag}", ea_font=ea_f, latin_font=lat_f,
-    )
-
-
-def _draw_circle_badge(slide, cx_in: float, cy_in: float, diam_in: float, fill_hex: str, text: str, ea_f: str, lat_f: str, tag: str) -> None:
-    r = diam_in * 0.5
-    o = slide.shapes.add_shape(MSO_SHAPE.OVAL, Inches(cx_in - r), Inches(cy_in - r), Inches(diam_in), Inches(diam_in))
-    o.fill.solid()
-    o.fill.fore_color.rgb = _rgb(fill_hex)
-    o.line.fill.background()
-    o.name = f"L2_pdf_oval_{tag}"
-    add_box_text(
-        slide, cx_in - r, cy_in - r, diam_in, diam_in, text,
-        size_pt=14.5, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER,
-        anchor=MSO_ANCHOR.MIDDLE, name=f"L3_oval_txt_{tag}", ea_font=ea_f, latin_font=lat_f,
+        slide, lx + 0.20, ty + 0.05, ww - 0.34, hh - 0.10,
+        text, size_pt=14.5, bold=False, color_hex=INK_DARK,
+        align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE, line_spacing=1.18,
+        name="L3_pdf_lead_txt", ea_font=ea_f, latin_font=lat_f,
     )
 
 
 # ---------------------------------------------------------------------------
-# 11 PDF-Authentic Layouts
+# 1. pdf_summary_left2_rightfig (PDF P5: Top Lead + Left 2 Flush-Tab Cards + Right Clean Figure)
 # ---------------------------------------------------------------------------
 
 def _build_pdf_summary_left2_rightfig(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificPalette, figure_renderer: Callable) -> None:
     ea_f, lat_f = _fonts(deck)
     reg = get_content_region(spec.header_variant or "nav_tabs")
+    P = pal.s1
     ins = _pad_insights(spec, 3)
 
-    _draw_soft_panel(
-        slide, reg, 0.40, 1.48, 5.30, 2.52,
-        ins[0].heading, ins[0].body, pal.s1, "01", ea_f, lat_f, pal.ink, "l2r_0",
-    )
-    _draw_soft_panel(
-        slide, reg, 0.40, 4.22, 5.30, 2.52,
-        ins[1].heading, ins[1].body, pal.s2, "02", ea_f, lat_f, pal.ink, "l2r_1",
-    )
+    lead_txt = (spec.takeaway or "").strip() or ins[2].body
+    _add_lead_summary_box(slide, reg, 0.46, 1.24, 12.41, 0.76, lead_txt[:96], ea_f, lat_f, P)
 
-    stage_title = (spec.figure_spec.caption if spec.figure_spec and spec.figure_spec.caption else None) or ins[2].heading or "核心研究图谱与定量验证"
-    _draw_stage_frame(slide, reg, 5.92, 1.48, 7.01, 5.26, stage_title[:24], pal.s1, ea_f, lat_f, idx_tag="l2r")
+    # Left 2 dashed white cards with signature flush top-left half-width solid P tabs
+    for idx, by in enumerate((2.22, 4.74)):
+        lx, ty, ww, hh = reg.x(0.46), reg.y(by), reg.w(5.68), reg.h(2.34)
+        add_rounded_box(
+            slide, lx, ty, ww, hh,
+            fill_hex="#FFFFFF", border_hex=DASH_CLR, border_pt=0.85, dashed=True, radius=0.03,
+            name=f"L2_p5_card_{idx}",
+        )
+        tab_w = min(2.70, ww * 0.50)
+        tab_h = 0.42
+        add_rect(slide, lx, ty, tab_w, tab_h, fill_hex=P, name=f"L2_p5_tab_{idx}")
+        add_box_text(
+            slide, lx + 0.10, ty, tab_w - 0.20, tab_h,
+            ins[idx].heading[:12], size_pt=14.5, bold=True, color_hex="#FFFFFF",
+            align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE,
+            name=f"L3_p5_tab_{idx}", ea_font=ea_f, latin_font=lat_f,
+        )
+        add_box_text(
+            slide, lx + 0.18, ty + tab_h + 0.12, ww - 0.36, hh - tab_h - 0.22,
+            ins[idx].body[:92], size_pt=14.0, color_hex=INK_DARK,
+            align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.TOP, line_spacing=1.26,
+            name=f"L3_p5_body_{idx}", ea_font=ea_f, latin_font=lat_f,
+        )
+
+    # Right pure-white dashed figure stage (ZERO heavy dark bar!)
+    fx, fy, fw, fh = reg.x(6.36), reg.y(2.22), reg.w(6.51), reg.h(4.86)
+    add_rounded_box(
+        slide, fx, fy, fw, fh,
+        fill_hex="#FFFFFF", border_hex=DASH_CLR, border_pt=0.85, dashed=True, radius=0.03,
+        name="L2_p5_fig_frame",
+    )
     if spec.figure_spec:
-        fig_box = get_v5_figure_box(LayoutId.pdf_summary_left2_rightfig, spec.header_variant or "nav_tabs")
-        figure_renderer(slide, spec.figure_spec, pal, override_box=fig_box, ea_font=ea_f, latin_font=lat_f)
+        figure_renderer(
+            slide, spec.figure_spec, pal,
+            override_box=get_v5_figure_box(LayoutId.pdf_summary_left2_rightfig, spec.header_variant or "nav_tabs"),
+            ea_font=ea_f, latin_font=lat_f,
+        )
+    fig_cap = (spec.figure_spec.caption if spec.figure_spec and spec.figure_spec.caption else None) or spec.figure_bottom_note or "图 1  核心机理与定量数据表征"
+    add_box_text(
+        slide, fx + 0.16, fy + fh - 0.32, fw - 0.32, 0.26,
+        fig_cap[:42], size_pt=11.5, color_hex=INK_MUTED,
+        align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE,
+        name="L3_footer_p5_cap", ea_font=ea_f, latin_font=lat_f,
+    )
 
+
+# ---------------------------------------------------------------------------
+# 2. pdf_butterfly_vs (PDF P6: Curved Overlapping Butterfly VS Wings + 6 Pale-Tab Dashed Cards)
+# ---------------------------------------------------------------------------
 
 def _build_pdf_butterfly_vs(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificPalette, figure_renderer: Callable) -> None:
     ea_f, lat_f = _fonts(deck)
     reg = get_content_region(spec.header_variant or "nav_tabs")
-    ins = _pad_insights(spec, 4)
-    kpis = _pad_kpis(spec, 2)
+    P = pal.s1
+    P_PALE = blend_with_white(P, 0.88)
+    P_RING = blend_with_white(P, 0.62)
+    ins = _pad_insights(spec, 6)
 
-    # Left & Right butterfly wing cards
-    for idx in range(2):
-        by = 1.48 + idx * 2.74
-        # Left wing (pal.s1)
-        _draw_soft_panel(slide, reg, 0.40, by, 3.88, 2.52, ins[idx].heading, ins[idx].body, pal.s1, f"A{idx + 1}", ea_f, lat_f, pal.ink, f"bf_l{idx}")
-        # Right wing (pal.s2)
-        _draw_soft_panel(slide, reg, 9.05, by, 3.88, 2.52, ins[idx + 2].heading, ins[idx + 2].body, pal.s2, f"B{idx + 1}", ea_f, lat_f, pal.ink, f"bf_r{idx}")
+    # Left 3 & Right 3 dashed white cards with pale-tint flush top tabs
+    ys = (1.28, 3.24, 5.20)
+    card_h = 1.78
+    for col_i, bx in enumerate((0.46, 9.01)):
+        for row_i, by in enumerate(ys):
+            item = ins[col_i * 3 + row_i]
+            lx, ty, ww, hh = reg.x(bx), reg.y(by), reg.w(3.86), reg.h(card_h)
+            add_rounded_box(
+                slide, lx, ty, ww, hh,
+                fill_hex="#FFFFFF", border_hex=DASH_CLR, border_pt=0.85, dashed=True, radius=0.03,
+                name=f"L2_p6_card_{col_i}_{row_i}",
+            )
+            tab_h = 0.38
+            add_rect(slide, lx + 0.01, ty + 0.01, ww - 0.02, tab_h, fill_hex=P_PALE, name=f"L2_p6_tab_{col_i}_{row_i}")
+            add_box_text(
+                slide, lx + 0.10, ty + 0.01, ww - 0.20, tab_h,
+                item.heading[:12], size_pt=14.5, bold=True, color_hex=P,
+                align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE,
+                name=f"L3_p6_tab_{col_i}_{row_i}", ea_font=ea_f, latin_font=lat_f,
+            )
+            add_box_text(
+                slide, lx + 0.14, ty + tab_h + 0.08, ww - 0.28, hh - tab_h - 0.14,
+                item.body[:68], size_pt=14.0, color_hex=INK_DARK,
+                align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.TOP, line_spacing=1.20,
+                name=f"L3_p6_body_{col_i}_{row_i}", ea_font=ea_f, latin_font=lat_f,
+            )
 
-        # Inward pointers
-        cy = reg.y(by + 1.26)
-        add_polygon(
-            slide,
-            [(reg.x(4.32), cy - 0.14), (reg.x(4.50), cy), (reg.x(4.32), cy + 0.14)],
-            fill_hex=pal.s1, border_hex=None, name=f"L2_bf_ptr_l{idx}",
-        )
-        add_polygon(
-            slide,
-            [(reg.x(9.01), cy - 0.14), (reg.x(8.83), cy), (reg.x(9.01), cy + 0.14)],
-            fill_hex=pal.s2, border_hex=None, name=f"L2_bf_ptr_r{idx}",
-        )
+    # Center Butterfly VS Artwork (Curved translucent overlapping lobes + sweeping arcs + L1_ core)
+    cx, cy = reg.x(6.665), reg.y(4.13)
+    rx_lobe = reg.w(1.18)
+    ry_lobe = reg.h(1.42)
+    off_x = reg.w(0.64)
 
-    # Center dashed comparison stage + bottom metric pill
-    _draw_stage_frame(slide, reg, 4.55, 1.48, 4.23, 4.58, "对比核心机制 · VS", pal.s1, ea_f, lat_f, idx_tag="bf_mid")
-    if spec.figure_spec:
-        fig_box = get_v5_figure_box(LayoutId.pdf_butterfly_vs, spec.header_variant or "nav_tabs")
-        figure_renderer(slide, spec.figure_spec, pal, override_box=fig_box, ea_font=ea_f, latin_font=lat_f)
-
-    kx, ky, kw, kh = reg.x(4.55), reg.y(6.14), reg.w(4.23), reg.h(0.60)
-    add_rounded_box(slide, kx, ky, kw, kh, fill_hex=pal.s1, border_hex=None, radius=0.22, name="L2_bf_kpi_pill")
-    add_box_text(
-        slide, kx + 0.12, ky, kw - 0.24, kh,
-        f"{kpis[0].label}: {kpis[0].value}", size_pt=14.5, bold=True, color_hex="#FFFFFF",
-        align=PP_ALIGN.CENTER, name="L3_bf_kpi", ea_font=ea_f, latin_font=lat_f,
+    # Sweeping top & bottom arcs with endpoint dots
+    add_polygon(
+        slide,
+        _arc_band_pts(cx, cy, reg.w(1.68), reg.h(1.88), -136.0, -44.0, thickness=0.022),
+        fill_hex=P_RING, border_hex=None, name="L2_p6_arc_top",
+    )
+    add_polygon(
+        slide,
+        _arc_band_pts(cx, cy, reg.w(1.68), reg.h(1.88), 44.0, 136.0, thickness=0.022),
+        fill_hex=P_RING, border_hex=None, name="L2_p6_arc_bot",
     )
 
+    # Left & Right smooth overlapping curved butterfly wings
+    add_polygon(
+        slide, _ellipse_pts(cx - off_x, cy, rx_lobe, ry_lobe, steps=36),
+        fill_hex="#EFF2F6", border_hex=BORDER_SUBTLE, border_pt=0.85, name="L2_p6_wing_l",
+    )
+    add_polygon(
+        slide, _ellipse_pts(cx + off_x, cy, rx_lobe, ry_lobe, steps=36),
+        fill_hex=P_PALE, border_hex=P_RING, border_pt=0.85, name="L2_p6_wing_r",
+    )
+
+    # Register native L1_ vector group for central VS emblem, horizontal ticks & arc dots
+    grp = _make_l1_group(slide, reg.x(4.42), reg.y(1.80), reg.w(4.49), reg.h(4.66), "L1_pdf_butterfly_core")
+    for deg in (-136.0, -44.0, 44.0, 136.0):
+        a = math.radians(deg)
+        dx = cx + reg.w(1.68) * math.cos(a)
+        dy = cy + reg.h(1.88) * math.sin(a)
+        _grp_oval(grp, dx, dy, 0.11, 0.11, P)
+    # Subtle horizontal dashed ticks connecting side columns to butterfly wings
+    for by in ys:
+        my = reg.y(by + card_h * 0.5)
+        _grp_line(grp, reg.x(4.34), my, reg.x(4.78), my, DASH_CLR, width_pt=0.9, dashed=True)
+        _grp_line(grp, reg.x(8.55), my, reg.x(8.99), my, DASH_CLR, width_pt=0.9, dashed=True)
+    # Crisp central white medallion with primary ring
+    _grp_oval(grp, cx, cy, 0.78, 0.78, "#FFFFFF", border_hex=P, border_pt=1.8)
+    _grp_oval(grp, cx, cy, 0.94, 0.94, None, border_hex=P_RING, border_pt=0.85, dashed=True)
+
+    # Wing titles & VS text (strictly non-overlapping even at left_sidebar 83% width)
+    left_side = (spec.kpis[0].label if len(spec.kpis) >= 1 and spec.kpis[0].label else "传统\n现状")[:6]
+    right_side = (spec.kpis[1].label if len(spec.kpis) >= 2 and spec.kpis[1].label else "前沿\n范式")[:6]
+    if "\n" not in left_side and len(left_side) >= 4:
+        left_side = left_side[:2] + "\n" + left_side[2:4]
+    if "\n" not in right_side and len(right_side) >= 4:
+        right_side = right_side[:2] + "\n" + right_side[2:4]
+
+    w_lbl = reg.w(1.04)
+    add_box_text(
+        slide, cx - reg.w(1.56), cy - 0.44, w_lbl, 0.88,
+        left_side, size_pt=15.0, bold=True, color_hex=INK_DARK,
+        align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, line_spacing=1.14,
+        name="L3_p6_wing_lbl_l", ea_font=ea_f, latin_font=lat_f,
+    )
+    add_box_text(
+        slide, cx - 0.36, cy - 0.32, 0.72, 0.64,
+        "VS", size_pt=20.0, bold=True, color_hex=P,
+        align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE,
+        name="L3_p6_vs_badge", ea_font=ea_f, latin_font=lat_f,
+    )
+    add_box_text(
+        slide, cx + reg.w(0.52), cy - 0.44, w_lbl, 0.88,
+        right_side, size_pt=15.0, bold=True, color_hex=P,
+        align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, line_spacing=1.14,
+        name="L3_p6_wing_lbl_r", ea_font=ea_f, latin_font=lat_f,
+    )
+
+
+# ---------------------------------------------------------------------------
+# 3. pdf_dual_header_fig_cards (PDF P7: Top Lead + Floating Dual Titles + Framed Figure/Diagram Cards)
+# ---------------------------------------------------------------------------
 
 def _build_pdf_dual_header_fig_cards(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificPalette, figure_renderer: Callable) -> None:
     ea_f, lat_f = _fonts(deck)
     reg = get_content_region(spec.header_variant or "nav_tabs")
+    P = pal.s1
+    P_PALE = blend_with_white(P, 0.88)
     ins = _pad_insights(spec, 4)
-    kpis = _pad_kpis(spec, 2)
+    kpis = _pad_kpis(spec, 3)
 
-    # Top horizontal objective strip
-    tx, ty, tw, th = reg.x(0.40), reg.y(1.48), reg.w(12.53), reg.h(0.50)
-    add_rounded_box(slide, tx, ty, tw, th, fill_hex="#F4F5F7", border_hex="#CBD5E1", border_pt=0.8, radius=0.06, name="L2_dh_top_bar")
-    add_rounded_box(slide, tx + 0.08, ty + 0.07, 1.32, th - 0.14, fill_hex=pal.s1, border_hex=None, radius=0.14, name="L2_dh_top_badge")
-    add_box_text(slide, tx + 0.08, ty + 0.07, 1.32, th - 0.14, "研究目标", size_pt=14.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, name="L3_dh_badge", ea_font=ea_f, latin_font=lat_f)
-    add_box_text(slide, tx + 1.54, ty + 0.04, tw - 1.68, th - 0.08, f"{ins[0].heading}：{ins[0].body}", size_pt=14.0, bold=True, color_hex=pal.ink, name="L3_dh_goal", ea_font=ea_f, latin_font=lat_f)
+    lead_txt = (spec.takeaway or "").strip() or "围绕核心科学假设，从基础理论机制突破与工程转化应用两个维度系统阐明本课题的学术价值。"
+    _add_lead_summary_box(slide, reg, 0.46, 1.24, 12.41, 0.66, lead_txt[:94], ea_f, lat_f, P)
 
-    # Left stage with embedded figure + bottom note
-    _draw_stage_frame(slide, reg, 0.40, 2.14, 6.14, 4.60, ins[0].heading[:18], pal.s1, ea_f, lat_f, idx_tag="dh_l")
+    col_xs = (0.46, 6.83)
+    col_w = 6.04
+    float_titles = (ins[0].heading[:10] or "理论意义", ins[1].heading[:10] or "实践意义")
+    bar_titles = (
+        f"01 · {ins[0].heading[:14]}与学术贡献",
+        f"02 · {ins[1].heading[:14]}与转化路径",
+    )
+
+    for ci in range(2):
+        lx, ww = reg.x(col_xs[ci]), reg.w(col_w)
+        # Floating column heading (exact PDF P7 signature)
+        add_box_text(
+            slide, lx, reg.y(2.00), ww, reg.h(0.36),
+            float_titles[ci], size_pt=16.5, bold=True, color_hex=P,
+            align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE,
+            name=f"L3_p7_ftitle_{ci}", ea_font=ea_f, latin_font=lat_f,
+        )
+        # Main dashed white card
+        cy, ch = reg.y(2.44), reg.h(4.62)
+        add_rounded_box(
+            slide, lx, cy, ww, ch,
+            fill_hex="#FFFFFF", border_hex=DASH_CLR, border_pt=0.85, dashed=True, radius=0.03,
+            name=f"L2_p7_card_{ci}",
+        )
+        bar_h = 0.44
+        add_rect(slide, lx, cy, ww, bar_h, fill_hex=P, name=f"L2_p7_bar_{ci}")
+        add_box_text(
+            slide, lx + 0.14, cy, ww - 0.28, bar_h,
+            bar_titles[ci][:22], size_pt=14.5, bold=True, color_hex="#FFFFFF",
+            align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE,
+            name=f"L3_p7_bar_{ci}", ea_font=ea_f, latin_font=lat_f,
+        )
+        add_box_text(
+            slide, lx + 0.18, cy + bar_h + 0.10, ww - 0.36, reg.h(1.16),
+            ins[ci].body[:84], size_pt=14.0, color_hex=INK_DARK,
+            align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.TOP, line_spacing=1.24,
+            name=f"L3_p7_prose_{ci}", ea_font=ea_f, latin_font=lat_f,
+        )
+        add_line(slide, lx + 0.18, reg.y(4.18), lx + ww - 0.18, reg.y(4.18), color_hex=BORDER_SUBTLE, width_pt=0.75, dashed=True)
+
+    # Left Card Lower Visual: Embedded Scientific Figure
     if spec.figure_spec:
-        fig_box = get_v5_figure_box(LayoutId.pdf_dual_header_fig_cards, spec.header_variant or "nav_tabs")
-        figure_renderer(slide, spec.figure_spec, pal, override_box=fig_box, ea_font=ea_f, latin_font=lat_f)
-    add_rounded_box(slide, reg.x(0.56), reg.y(5.42), reg.w(5.82), reg.h(1.16), fill_hex="#F4F5F7", border_hex="#E2E8F0", border_pt=0.75, radius=0.04, name="L2_dh_l_note")
-    add_box_text(slide, reg.x(0.70), reg.y(5.50), reg.w(5.54), reg.h(1.00), ins[0].body[:54], size_pt=14.0, color_hex=pal.ink, anchor=MSO_ANCHOR.MIDDLE, name="L3_dh_l_txt", ea_font=ea_f, latin_font=lat_f)
+        figure_renderer(
+            slide, spec.figure_spec, pal,
+            override_box=get_v5_figure_box(LayoutId.pdf_dual_header_fig_cards, spec.header_variant or "nav_tabs"),
+            ea_font=ea_f, latin_font=lat_f,
+        )
 
-    # Right stage with 3 stacked quantitative highlight rows + bottom KPI conclusion
-    _draw_stage_frame(slide, reg, 6.79, 2.14, 6.14, 4.60, ins[1].heading[:18], pal.s2, ea_f, lat_f, idx_tag="dh_r")
-    for r_i, item in enumerate(ins[1:4]):
-        ry = reg.y(2.68 + r_i * 0.90)
-        rh = reg.h(0.76)
-        rx, rw = reg.x(6.95), reg.w(5.82)
-        add_rounded_box(slide, rx, ry, rw, rh, fill_hex="#F4F5F7", border_hex="#E2E8F0", border_pt=0.75, radius=0.05, name=f"L2_dh_r_row_{r_i}")
-        add_rect(slide, rx, ry + 0.08, 0.06, rh - 0.16, fill_hex=pal.s1 if r_i != 1 else pal.s2, name=f"L2_dh_r_bar_{r_i}")
-        add_box_text(slide, rx + 0.16, ry + 0.06, rw - 0.24, 0.30, item.heading[:16], size_pt=14.0, bold=True, color_hex=pal.s1, name=f"L3_dh_rh_{r_i}", ea_font=ea_f, latin_font=lat_f)
-        add_box_text(slide, rx + 0.16, ry + 0.36, rw - 0.24, rh - 0.40, item.body[:34], size_pt=14.0, color_hex=pal.ink, name=f"L3_dh_rb_{r_i}", ea_font=ea_f, latin_font=lat_f)
+    # Right Card Lower Visual: Native 3-Stage Translational Pathway & Quantitative Value Diagram
+    rx, ry, rw, rh = reg.x(7.01), reg.y(4.32), reg.w(5.68), reg.h(2.58)
+    grp = _make_l1_group(slide, rx, ry, rw, rh, "L1_pdf_dual_pathway")
+    row_h = (rh - 0.28) / 3.0
+    stages = [
+        (ins[2].heading[:8] if len(ins) > 2 else "机理阐明", kpis[0].value, ins[2].body[:22] if len(ins) > 2 else kpis[0].label),
+        (ins[3].heading[:8] if len(ins) > 3 else "体系构建", kpis[1].value, ins[3].body[:22] if len(ins) > 3 else kpis[1].label),
+        ("转化示范", kpis[2].value, "形成可复制推广的标准化工艺方案"),
+    ]
+    for si, (st_head, st_val, st_desc) in enumerate(stages):
+        sy = ry + si * (row_h + 0.14)
+        _grp_rect(grp, rx, sy, rw, row_h, GRAY_BG, border_hex=BORDER_SUBTLE, border_pt=0.75, rounded=True, radius=0.08)
+        _grp_rect(grp, rx, sy + 0.08, 0.07, max(0.24, row_h - 0.16), P)
+        badge_w = min(1.32, rw * 0.25)
+        _grp_rect(grp, rx + rw - badge_w - 0.10, sy + 0.12, badge_w, max(0.36, row_h - 0.24), P_PALE, border_hex=None, rounded=True, radius=0.20)
+        add_box_text(
+            slide, rx + 0.16, sy + 0.04, rw - badge_w - 0.34, row_h - 0.08,
+            f"{st_head}：{st_desc[:20]}", size_pt=14.0, bold=False, color_hex=INK_DARK,
+            align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE, line_spacing=1.10,
+            name=f"L3_p7_st_txt_{si}", ea_font=ea_f, latin_font=lat_f,
+        )
+        add_box_text(
+            slide, rx + rw - badge_w - 0.10, sy + 0.10, badge_w, max(0.36, row_h - 0.20),
+            str(st_val)[:10], size_pt=14.0, bold=True, color_hex=P,
+            align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE,
+            name=f"L3_p7_st_val_{si}", ea_font=ea_f, latin_font=lat_f,
+        )
 
-    add_rounded_box(slide, reg.x(6.95), reg.y(5.46), reg.w(5.82), reg.h(1.12), fill_hex=blend_with_white(pal.s4, 0.80), border_hex=pal.s2, border_pt=0.85, radius=0.05, name="L2_dh_r_kpi")
-    add_box_text(slide, reg.x(7.10), reg.y(5.52), reg.w(5.52), reg.h(0.42), f"{kpis[0].label}：{kpis[0].value}", size_pt=15.5, bold=True, color_hex=pal.s1, name="L3_dh_kpi_v", ea_font=ea_f, latin_font=lat_f)
-    add_box_text(slide, reg.x(7.10), reg.y(5.98), reg.w(5.52), reg.h(0.50), f"对比指标 {kpis[1].label} 达 {kpis[1].value}", size_pt=14.0, color_hex=pal.ink, name="L3_dh_kpi_s", ea_font=ea_f, latin_font=lat_f)
 
+# ---------------------------------------------------------------------------
+# 4. pdf_donut_3sector_right (PDF P9: Centered Headline + Left 3/4 C-Ring & 3 Wedges + Right 3 Arrow-Ribbon Cards + Bottom Bar)
+# ---------------------------------------------------------------------------
 
 def _build_pdf_donut_3sector_right(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificPalette, figure_renderer: Callable) -> None:
     ea_f, lat_f = _fonts(deck)
     reg = get_content_region(spec.header_variant or "nav_tabs")
-    ins = _pad_insights(spec, 3)
-    kpis = _pad_kpis(spec, 1)
+    P = pal.s1
+    P_SOFT = blend_with_white(P, 0.72)
+    P_MID = blend_with_white(P, 0.42)
+    ins = _pad_insights(spec, 4)
 
-    # Left 3-sector ring panel
-    lx, ly, lw, lh = reg.x(0.40), reg.y(1.48), reg.w(4.10), reg.h(5.26)
-    add_rounded_box(slide, lx, ly, lw, lh, fill_hex="#F4F5F7", border_hex="#E2E8F0", border_pt=0.8, radius=0.05, name="L2_dn_bg")
-    cx, cy = lx + lw * 0.5, ly + lh * 0.48
-    outer_r = min(lw, lh) * 0.39
-    inner_r = outer_r * 0.56
-    sec_colors = [pal.s1, pal.s2, pal.s3]
-    for s_i in range(3):
-        a0 = -90 + s_i * 120
-        a1 = a0 + 114
-        pts: List[Tuple[float, float]] = []
-        for k in range(13):
-            ang = math.radians(a0 + (a1 - a0) * k / 12)
-            pts.append((cx + outer_r * math.cos(ang), cy + outer_r * math.sin(ang)))
-        for k in range(12, -1, -1):
-            ang = math.radians(a0 + (a1 - a0) * k / 12)
-            pts.append((cx + inner_r * math.cos(ang), cy + inner_r * math.sin(ang)))
-        add_polygon(slide, pts, fill_hex=sec_colors[s_i], border_hex="#FFFFFF", border_pt=1.5, name=f"L2_dn_sec_{s_i}")
-        mid_ang = math.radians((a0 + a1) * 0.5)
-        mr = (outer_r + inner_r) * 0.5
-        _draw_circle_badge(slide, cx + mr * math.cos(mid_ang), cy + mr * math.sin(mid_ang), 0.42, sec_colors[s_i], f"0{s_i + 1}", ea_f, lat_f, f"dn_{s_i}")
+    # Top centered synthesis headline (zero box around it, exact PDF P9!)
+    top_hl = (spec.takeaway or "").strip() or "围绕核心科学问题，构建目标明确、层层递进的三维研究目标体系"
+    add_box_text(
+        slide, reg.x(0.46), reg.y(1.20), reg.w(12.41), reg.h(0.44),
+        top_hl[:56], size_pt=16.5, bold=True, color_hex=P,
+        align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE,
+        name="L3_p9_top_hl", ea_font=ea_f, latin_font=lat_f,
+    )
 
-    hub = slide.shapes.add_shape(MSO_SHAPE.OVAL, Inches(cx - inner_r + 0.06), Inches(cy - inner_r + 0.06), Inches((inner_r - 0.06) * 2), Inches((inner_r - 0.06) * 2))
-    hub.fill.solid()
-    hub.fill.fore_color.rgb = _rgb("#FFFFFF")
-    hub.line.color.rgb = _rgb(pal.s1)
-    hub.name = "L2_dn_hub"
-    add_box_text(slide, cx - (inner_r - 0.14), cy - 0.35, (inner_r - 0.14) * 2, 0.70, "三大维度\n协同支撑", size_pt=14.0, bold=True, color_hex=pal.s1, align=PP_ALIGN.CENTER, name="L3_dn_hub", ea_font=ea_f, latin_font=lat_f)
+    # Left 3/4 pale concentric C-ring + 3 right-facing beveled wedges
+    cx, cy = reg.x(2.42), reg.y(3.92)
+    r_scale = min(reg.w(1.0), reg.h(1.0))
+    # Outer 3/4 pale C-ring opening cleanly toward the right wedges (68 deg -> 292 deg)
+    add_polygon(
+        slide, _ring_sector_pts(cx, cy, 1.50 * r_scale, 1.78 * r_scale, 68.0, 292.0, steps=32),
+        fill_hex="#ECEFF4", border_hex=None, name="L2_p9_cring_out",
+    )
+    add_polygon(
+        slide, _ring_sector_pts(cx, cy, 1.04 * r_scale, 1.38 * r_scale, 76.0, 284.0, steps=28),
+        fill_hex="#F5F7FA", border_hex=None, name="L2_p9_cring_in",
+    )
 
-    # Middle 3 stacked detail cards
-    for idx in range(3):
-        _draw_soft_panel(
-            slide, reg, 4.72, 1.48 + idx * 1.82, 3.80, 1.62,
-            ins[idx].heading, ins[idx].body, sec_colors[idx], f"0{idx + 1}", ea_f, lat_f, pal.ink, f"dn_m{idx}",
+    # 3 Right-facing beveled wedges (-56..-20, -17..+17, +20..+56)
+    wedge_specs = [
+        (-56.0, -20.0, P_SOFT),
+        (-17.0, 17.0, P),
+        (20.0, 56.0, P_MID),
+    ]
+    for wi, (a0, a1, w_col) in enumerate(wedge_specs):
+        add_polygon(
+            slide, _ring_sector_pts(cx, cy, 0.90 * r_scale, 1.72 * r_scale, a0, a1, steps=16),
+            fill_hex=w_col, border_hex="#FFFFFF", border_pt=1.5, name=f"L2_p9_wedge_{wi}",
         )
 
-    # Right dashed figure stage + KPI badge
-    _draw_stage_frame(slide, reg, 8.74, 1.48, 4.19, 5.26, "结构与数据实证", pal.s1, ea_f, lat_f, idx_tag="dn_r")
-    if spec.figure_spec:
-        fig_box = get_v5_figure_box(LayoutId.pdf_donut_3sector_right, spec.header_variant or "nav_tabs")
-        figure_renderer(slide, spec.figure_spec, pal, override_box=fig_box, ea_font=ea_f, latin_font=lat_f)
-    add_rounded_box(slide, reg.x(8.86), reg.y(5.72), reg.w(3.95), reg.h(0.90), fill_hex="#F4F5F7", border_hex=pal.s2, border_pt=0.85, radius=0.06, name="L2_dn_kpi")
-    add_box_text(slide, reg.x(8.98), reg.y(5.78), reg.w(3.71), reg.h(0.78), f"{kpis[0].label}：{kpis[0].value}", size_pt=14.5, bold=True, color_hex=pal.s1, align=PP_ALIGN.CENTER, name="L3_dn_kpi", ea_font=ea_f, latin_font=lat_f)
+    # Native L1_ Group: center white ring + dotted leaders to the 3 right cards + endpoint dots
+    grp = _make_l1_group(slide, reg.x(0.54), reg.y(1.94), reg.w(4.64), reg.h(3.96), "L1_pdf_donut_core")
+    _grp_oval(grp, cx, cy, 1.66 * r_scale, 1.66 * r_scale, "#FFFFFF", border_hex=P, border_pt=2.2)
+    _grp_oval(grp, cx, cy, 1.44 * r_scale, 1.44 * r_scale, None, border_hex=blend_with_white(P, 0.72), border_pt=0.8, dashed=True)
 
+    card_ys = (1.84, 3.28, 4.72)
+    card_h = 1.28
+    wedge_mids = (-38.0, 0.0, 38.0)
+    for wi in range(3):
+        ang = math.radians(wedge_mids[wi])
+        wx = cx + 1.74 * r_scale * math.cos(ang)
+        wy = cy + 1.74 * r_scale * math.sin(ang)
+        tx = reg.x(5.10)
+        ty = reg.y(card_ys[wi] + card_h * 0.5)
+        mx = reg.x(4.56)
+        _grp_line(grp, wx, wy, mx, ty, "#94A3B8", width_pt=0.9, dashed=True)
+        _grp_line(grp, mx, ty, tx, ty, "#94A3B8", width_pt=0.9, dashed=True)
+        _grp_oval(grp, tx, ty, 0.11, 0.11, P)
+
+    add_box_text(
+        slide, cx - 0.66 * r_scale, cy - 0.44 * r_scale, 1.32 * r_scale, 0.88 * r_scale,
+        "总研究\n目标", size_pt=16.5, bold=True, color_hex=P,
+        align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, line_spacing=1.12,
+        name="L3_p9_donut_center", ea_font=ea_f, latin_font=lat_f,
+    )
+
+    # Right 3 stacked dashed white cards with right-pointed arrow-ribbon headers
+    for ci, by in enumerate(card_ys):
+        lx, ty, ww, hh = reg.x(5.12), reg.y(by), reg.w(7.75), reg.h(card_h)
+        add_rounded_box(
+            slide, lx, ty, ww, hh,
+            fill_hex="#FFFFFF", border_hex=DASH_CLR, border_pt=0.85, dashed=True, radius=0.03,
+            name=f"L2_p9_rcard_{ci}",
+        )
+        rib_w = min(2.65, ww * 0.38)
+        rib_h = 0.38
+        add_polygon(slide, _arrow_ribbon_pts(lx, ty, rib_w, rib_h, tip=0.16), fill_hex=P, name=f"L2_p9_rib_{ci}")
+        add_box_text(
+            slide, lx + 0.10, ty, rib_w - 0.24, rib_h,
+            f"目标 {ci + 1} · {ins[ci].heading[:8]}", size_pt=14.0, bold=True, color_hex="#FFFFFF",
+            align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE,
+            name=f"L3_p9_rib_{ci}", ea_font=ea_f, latin_font=lat_f,
+        )
+        add_box_text(
+            slide, lx + 0.18, ty + rib_h + 0.06, ww - 0.34, hh - rib_h - 0.12,
+            ins[ci].body[:76], size_pt=14.0, color_hex=INK_DARK,
+            align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE, line_spacing=1.18,
+            name=f"L3_p9_body_{ci}", ea_font=ea_f, latin_font=lat_f,
+        )
+
+    # Bottom full-width soft gray synthesis band
+    bx, by, bw, bh = reg.x(0.46), reg.y(6.20), reg.w(12.41), reg.h(0.84)
+    add_rounded_box(slide, bx, by, bw, bh, fill_hex=GRAY_BG, border_hex=BORDER_SUBTLE, border_pt=0.75, radius=0.03, name="L2_p9_bot_bar")
+    add_rect(slide, bx + 0.02, by + 0.10, 0.07, bh - 0.20, fill_hex=P, name="L2_p9_bot_accent")
+    bot_txt = (spec.bottom_banner or {}).get("text") or ins[3].body
+    add_box_text(
+        slide, bx + 0.22, by + 0.06, bw - 0.38, bh - 0.12,
+        f"综合目标：{bot_txt[:78]}", size_pt=14.0, bold=False, color_hex=INK_DARK,
+        align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE, line_spacing=1.16,
+        name="L3_p9_bot_txt", ea_font=ea_f, latin_font=lat_f,
+    )
+
+
+# ---------------------------------------------------------------------------
+# 5. pdf_banner_dualfig_bottom (PDF P10: Solid Banner + Wide Clean Figure + Bottom Gray Box w/ 2 White Cards & Chevron)
+# ---------------------------------------------------------------------------
 
 def _build_pdf_banner_dualfig_bottom(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificPalette, figure_renderer: Callable) -> None:
     ea_f, lat_f = _fonts(deck)
     reg = get_content_region(spec.header_variant or "nav_tabs")
-    ins = _pad_insights(spec, 4)
-    kpis = _pad_kpis(spec, 3)
+    P = pal.s1
+    ins = _pad_insights(spec, 3)
 
-    # Top horizontal accent banner
-    bx, by, bw, bh = reg.x(0.40), reg.y(1.48), reg.w(12.53), reg.h(0.64)
-    add_rounded_box(slide, bx, by, bw, bh, fill_hex="#F4F5F7", border_hex="#CBD5E1", border_pt=0.8, radius=0.05, name="L2_bn_top")
-    add_rect(slide, bx, by, 0.10, bh, fill_hex=pal.s1, name="L2_bn_bar")
-    add_box_text(slide, bx + 0.22, by + 0.04, bw - 0.34, bh - 0.08, f"{ins[0].heading}：{ins[0].body}", size_pt=14.5, bold=True, color_hex=pal.ink, name="L3_bn_top", ea_font=ea_f, latin_font=lat_f)
+    # Top full-width solid primary banner
+    bx, by, bw, bh = reg.x(0.46), reg.y(1.24), reg.w(12.41), reg.h(0.56)
+    add_rounded_box(slide, bx, by, bw, bh, fill_hex=P, border_hex=None, radius=0.04, name="L2_p10_banner")
+    banner_txt = (spec.takeaway or "").strip() or ins[0].heading
+    add_box_text(
+        slide, bx + 0.20, by, bw - 0.40, bh,
+        banner_txt[:54], size_pt=15.5, bold=True, color_hex="#FFFFFF",
+        align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE,
+        name="L3_p10_banner", ea_font=ea_f, latin_font=lat_f,
+    )
 
-    # Middle row: left dashed figure stage + right metric bar matrix
-    _draw_stage_frame(slide, reg, 0.40, 2.26, 6.14, 2.82, "核心图谱实证", pal.s1, ea_f, lat_f, header_h=0.38, idx_tag="bn_fig")
+    # Middle wide pure-white dashed figure stage
+    fx, fy, fw, fh = reg.x(0.46), reg.y(1.94), reg.w(12.41), reg.h(3.20)
+    add_rounded_box(
+        slide, fx, fy, fw, fh,
+        fill_hex="#FFFFFF", border_hex=DASH_CLR, border_pt=0.85, dashed=True, radius=0.03,
+        name="L2_p10_fig_stage",
+    )
     if spec.figure_spec:
-        fig_box = get_v5_figure_box(LayoutId.pdf_banner_dualfig_bottom, spec.header_variant or "nav_tabs")
-        figure_renderer(slide, spec.figure_spec, pal, override_box=fig_box, ea_font=ea_f, latin_font=lat_f)
+        figure_renderer(
+            slide, spec.figure_spec, pal,
+            override_box=get_v5_figure_box(LayoutId.pdf_banner_dualfig_bottom, spec.header_variant or "nav_tabs"),
+            ea_font=ea_f, latin_font=lat_f,
+        )
 
-    rx, ry, rw, rh = reg.x(6.78), reg.y(2.26), reg.w(6.15), reg.h(2.82)
-    add_rounded_box(slide, rx, ry, rw, rh, fill_hex="#FFFFFF", border_hex="#CBD5E1", border_pt=1.0, dashed=True, radius=0.04, name="L2_bn_mat")
-    add_rounded_box(slide, rx, ry, rw, 0.38, fill_hex=pal.s2, border_hex=None, radius=0.04, name="L2_bn_mat_hdr")
-    add_box_text(slide, rx + 0.14, ry, rw - 0.28, 0.38, "关键指标定量对照", size_pt=14.5, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, name="L3_bn_mat_hdr", ea_font=ea_f, latin_font=lat_f)
-    for k_i, kpi in enumerate(kpis[:3]):
-        ky = ry + 0.50 + k_i * 0.74
-        add_rounded_box(slide, rx + 0.14, ky, rw - 0.28, 0.62, fill_hex="#F4F5F7", border_hex=None, radius=0.05, name=f"L2_bn_kpi_{k_i}")
-        add_box_text(slide, rx + 0.26, ky + 0.06, (rw - 0.40) * 0.62, 0.50, kpi.label[:14], size_pt=14.0, bold=True, color_hex=pal.ink, name=f"L3_bn_kl_{k_i}", ea_font=ea_f, latin_font=lat_f)
-        add_box_text(slide, rx + 0.26 + (rw - 0.40) * 0.62, ky + 0.06, (rw - 0.40) * 0.36, 0.50, str(kpi.value)[:12], size_pt=16.0, bold=True, color_hex=pal.s1 if k_i == 0 else pal.s2, align=PP_ALIGN.RIGHT, name=f"L3_bn_kv_{k_i}", ea_font=ea_f, latin_font=lat_f)
+    # Bottom neutral dashed box containing 2 white cards linked by a central solid P chevron
+    gx, gy, gw, gh = reg.x(0.46), reg.y(5.28), reg.w(12.41), reg.h(1.78)
+    add_rounded_box(
+        slide, gx, gy, gw, gh,
+        fill_hex=GRAY_BG, border_hex=DASH_CLR, border_pt=0.85, dashed=True, radius=0.03,
+        name="L2_p10_bot_frame",
+    )
+    for ci, cx_b in enumerate((0.64, 7.05)):
+        cx, cy, cw, ch = reg.x(cx_b), reg.y(5.44), reg.w(5.64), reg.h(1.46)
+        add_rounded_box(
+            slide, cx, cy, cw, ch,
+            fill_hex="#FFFFFF", border_hex=BORDER_SUBTLE, border_pt=0.75, radius=0.04,
+            name=f"L2_p10_card_{ci}",
+        )
+        add_rect(slide, cx + 0.02, cy + 0.10, 0.06, ch - 0.20, fill_hex=P, name=f"L2_p10_bar_{ci}")
+        add_box_text(
+            slide, cx + 0.18, cy + 0.08, cw - 0.30, 0.36,
+            f"0{ci + 1} · {ins[ci].heading[:14]}", size_pt=14.5, bold=True, color_hex=P,
+            align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE,
+            name=f"L3_p10_ch_{ci}", ea_font=ea_f, latin_font=lat_f,
+        )
+        add_box_text(
+            slide, cx + 0.18, cy + 0.46, cw - 0.30, ch - 0.54,
+            ins[ci].body[:68], size_pt=14.0, color_hex=INK_DARK,
+            align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.TOP, line_spacing=1.18,
+            name=f"L3_p10_cb_{ci}", ea_font=ea_f, latin_font=lat_f,
+        )
 
-    # Bottom 3 equal summary cards
-    col_w = 4.02
-    for b_i in range(3):
-        bx0 = 0.40 + b_i * (col_w + 0.235)
-        col_c = pal.s1 if b_i != 1 else pal.s2
-        _draw_soft_panel(slide, reg, bx0, 5.24, col_w, 1.50, ins[b_i + 1].heading, ins[b_i + 1].body, col_c, f"0{b_i + 1}", ea_f, lat_f, pal.ink, f"bn_b{b_i}")
+    add_polygon(
+        slide, _chevron_right_pts(reg.x(6.665), reg.y(6.17), 0.30, 0.42),
+        fill_hex=P, border_hex=None, name="L2_p10_chev",
+    )
 
+
+# ---------------------------------------------------------------------------
+# 6. pdf_center_fig_dual_wings (PDF P13: Symmetrical Dashed Wings w/ Dual Soft Blocks + Tall Center Figure Frame)
+# ---------------------------------------------------------------------------
 
 def _build_pdf_center_fig_dual_wings(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificPalette, figure_renderer: Callable) -> None:
     ea_f, lat_f = _fonts(deck)
     reg = get_content_region(spec.header_variant or "nav_tabs")
+    P = pal.s1
     ins = _pad_insights(spec, 4)
-    kpis = _pad_kpis(spec, 3)
 
-    # Left 3 milestone cards
-    for i in range(3):
-        _draw_soft_panel(
-            slide, reg, 0.40, 1.48 + i * 1.82, 3.45, 1.62,
-            ins[i].heading, ins[i].body, pal.s1, f"0{i + 1}", ea_f, lat_f, pal.ink, f"cf_l{i}",
+    wing_titles = ("理论基础与机制推演", "实验验证与量化支撑")
+    for wi, bx in enumerate((0.46, 9.05)):
+        lx, ty, ww, hh = reg.x(bx), reg.y(1.28), reg.w(3.82), reg.h(5.76)
+        add_rounded_box(
+            slide, lx, ty, ww, hh,
+            fill_hex="#FFFFFF", border_hex=DASH_CLR, border_pt=0.85, dashed=True, radius=0.03,
+            name=f"L2_p13_wing_{wi}",
+        )
+        # Centered top solid capsule pill
+        pill_w = min(2.75, ww - 0.36)
+        pill_x = lx + (ww - pill_w) * 0.5
+        pill_y = ty + 0.14
+        pill_h = 0.42
+        add_rounded_box(slide, pill_x, pill_y, pill_w, pill_h, fill_hex=P, border_hex=None, radius=0.22, name=f"L2_p13_pill_{wi}")
+        add_box_text(
+            slide, pill_x + 0.08, pill_y, pill_w - 0.16, pill_h,
+            wing_titles[wi], size_pt=14.5, bold=True, color_hex="#FFFFFF",
+            align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE,
+            name=f"L3_p13_pill_{wi}", ea_font=ea_f, latin_font=lat_f,
+        )
+        # 2 stacked soft-gray content blocks inside each wing
+        for bi, sub_by in enumerate((2.00, 4.52)):
+            item = ins[wi * 2 + bi]
+            sx, sy, sw, sh = lx + 0.14, reg.y(sub_by), ww - 0.28, reg.h(2.34)
+            add_rounded_box(
+                slide, sx, sy, sw, sh,
+                fill_hex=GRAY_BG, border_hex=BORDER_SUBTLE, border_pt=0.6, radius=0.04,
+                name=f"L2_p13_blk_{wi}_{bi}",
+            )
+            add_box_text(
+                slide, sx + 0.14, sy + 0.10, sw - 0.28, 0.36,
+                f"▪ {item.heading[:12]}", size_pt=14.5, bold=True, color_hex=P,
+                align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE,
+                name=f"L3_p13_bh_{wi}_{bi}", ea_font=ea_f, latin_font=lat_f,
+            )
+            add_box_text(
+                slide, sx + 0.14, sy + 0.50, sw - 0.28, sh - 0.60,
+                item.body[:74], size_pt=14.0, color_hex=INK_DARK,
+                align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.TOP, line_spacing=1.22,
+                name=f"L3_p13_bb_{wi}_{bi}", ea_font=ea_f, latin_font=lat_f,
+            )
+
+    # Center tall neutral frame + clean white figure card
+    cx, cy, cw, ch = reg.x(4.48), reg.y(1.28), reg.w(4.37), reg.h(5.76)
+    add_rounded_box(slide, cx, cy, cw, ch, fill_hex=GRAY_BG, border_hex=BORDER_SUBTLE, border_pt=0.75, radius=0.04, name="L2_p13_center_bg")
+    fig_title = "理论与实验验证图谱"
+    add_box_text(
+        slide, cx + 0.14, cy + 0.10, cw - 0.28, 0.38,
+        fig_title, size_pt=15.0, bold=True, color_hex=P,
+        align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE,
+        name="L3_p13_ctitle", ea_font=ea_f, latin_font=lat_f,
+    )
+    add_rounded_box(
+        slide, reg.x(4.60), reg.y(1.84), reg.w(4.13), reg.h(5.06),
+        fill_hex="#FFFFFF", border_hex=DASH_CLR, border_pt=0.75, dashed=True, radius=0.03,
+        name="L2_p13_fig_inner",
+    )
+    if spec.figure_spec:
+        figure_renderer(
+            slide, spec.figure_spec, pal,
+            override_box=get_v5_figure_box(LayoutId.pdf_center_fig_dual_wings, spec.header_variant or "nav_tabs"),
+            ea_font=ea_f, latin_font=lat_f,
         )
 
-    # Center dashed hero figure frame
-    _draw_stage_frame(slide, reg, 4.05, 1.48, 5.23, 5.26, "中心机制 / 实验全景图", pal.s1, ea_f, lat_f, idx_tag="cf_mid")
-    if spec.figure_spec:
-        fig_box = get_v5_figure_box(LayoutId.pdf_center_fig_dual_wings, spec.header_variant or "nav_tabs")
-        figure_renderer(slide, spec.figure_spec, pal, override_box=fig_box, ea_font=ea_f, latin_font=lat_f)
 
-    # Right 3 KPI / validation dashed cards
-    for i in range(3):
-        ry = reg.y(1.48 + i * 1.82)
-        rx, rw, rh = reg.x(9.48), reg.w(3.45), reg.h(1.62)
-        add_rounded_box(slide, rx, ry, rw, rh, fill_hex="#FFFFFF", border_hex="#CBD5E1", border_pt=1.0, dashed=True, radius=0.05, name=f"L2_cf_r{i}")
-        add_rect(slide, rx, ry, rw, 0.08, fill_hex=pal.s2 if i == 1 else pal.s1, name=f"L2_cf_rbar_{i}")
-        add_box_text(slide, rx + 0.14, ry + 0.18, rw - 0.28, 0.56, str(kpis[i].value)[:12], size_pt=20.0, bold=True, color_hex=pal.s1 if i != 1 else pal.s2, align=PP_ALIGN.CENTER, name=f"L3_cf_kv_{i}", ea_font=ea_f, latin_font=lat_f)
-        add_box_text(slide, rx + 0.14, ry + 0.80, rw - 0.28, rh - 0.88, kpis[i].label[:24], size_pt=14.0, color_hex=pal.ink, align=PP_ALIGN.CENTER, name=f"L3_cf_kl_{i}", ea_font=ea_f, latin_font=lat_f)
-
+# ---------------------------------------------------------------------------
+# 7. pdf_radial_4corner_ring (PDF P14: Thick Hollow Center Ring + 4 Circular Diagonal Nodes + Bent Dotted Leaders + 4 Borderless Gray Cards)
+# ---------------------------------------------------------------------------
 
 def _build_pdf_radial_4corner_ring(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificPalette, figure_renderer: Callable) -> None:
     ea_f, lat_f = _fonts(deck)
     reg = get_content_region(spec.header_variant or "nav_tabs")
+    P = pal.s1
+    P_RING = blend_with_white(P, 0.65)
     ins = _pad_insights(spec, 4)
-    kpis = _pad_kpis(spec, 1)
 
-    # Left radial stage
-    lx, ly, lw, lh = reg.x(0.40), reg.y(1.48), reg.w(8.25), reg.h(5.26)
-    add_rounded_box(slide, lx, ly, lw, lh, fill_hex="#FFFFFF", border_hex="#E2E8F0", border_pt=0.8, radius=0.05, name="L2_rad_bg")
-    cx, cy = reg.x(4.525), reg.y(4.11)
+    cx, cy = reg.x(6.665), reg.y(4.16)
+    r_sc = min(reg.w(1.0), reg.h(1.0))
 
-    # Connector lines from corner cards to central hub
-    corners = [(0.48, 1.58, pal.s1), (5.42, 1.58, pal.s2), (0.48, 4.82, pal.s2), (5.42, 4.82, pal.s1)]
-    for i, (bx0, by0, cc) in enumerate(corners):
-        px0 = reg.x(bx0 + (3.15 if bx0 < 3.0 else 0.0))
-        py0 = reg.y(by0 + (1.76 if by0 < 3.0 else 0.06))
-        add_line(slide, px0, py0, cx, cy, color_hex=cc, width_pt=1.25, dashed=True)
-        _draw_soft_panel(slide, reg, bx0, by0, 3.15, 1.82, ins[i].heading, ins[i].body, cc, f"0{i + 1}", ea_f, lat_f, pal.ink, f"rad_c{i}")
+    # 4 corner layouts: draw cards FIRST so leader endpoint dots sit crisply ON TOP of card edge!
+    corners = [
+        (0.46, 1.32, -1.42, -1.22, True),
+        (8.81, 1.32, 1.42, -1.22, False),
+        (0.46, 4.40, -1.42, 1.22, True),
+        (8.81, 4.40, 1.42, 1.22, False),
+    ]
+    for ci, (cbx, cby, _ndx, _ndy, is_left) in enumerate(corners):
+        lx, ty, ww = reg.x(cbx), reg.y(cby), reg.w(4.06)
+        align_t = PP_ALIGN.LEFT if is_left else PP_ALIGN.RIGHT
+        add_box_text(
+            slide, lx, ty, ww, reg.h(0.38),
+            ins[ci].heading[:14], size_pt=15.5, bold=True, color_hex=P,
+            align=align_t, anchor=MSO_ANCHOR.MIDDLE,
+            name=f"L3_p14_ch_{ci}", ea_font=ea_f, latin_font=lat_f,
+        )
+        bar_x = lx if is_left else (lx + ww - 0.84)
+        add_rect(slide, bar_x, ty + reg.h(0.39), 0.84, 0.04, fill_hex=P_RING, name=f"L2_p14_rule_{ci}")
 
-    r_out = min(0.92, reg.w(1.00))
-    ring = slide.shapes.add_shape(MSO_SHAPE.OVAL, Inches(cx - r_out), Inches(cy - r_out), Inches(r_out * 2), Inches(r_out * 2))
-    ring.fill.solid()
-    ring.fill.fore_color.rgb = _rgb(pal.s1)
-    ring.line.color.rgb = _rgb("#FFFFFF")
-    ring.line.width = Pt(2.5) if hasattr(ring.line, "width") else Inches(0.03)
-    ring.name = "L2_rad_hub"
-    add_box_text(slide, cx - r_out * 0.86, cy - 0.39, r_out * 1.72, 0.78, "四维协同\n闭环验证", size_pt=14.5, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, name="L3_rad_hub", ea_font=ea_f, latin_font=lat_f)
+        card_y = reg.y(cby + 0.46)
+        card_h = reg.h(2.10)
+        add_rounded_box(
+            slide, lx, card_y, ww, card_h,
+            fill_hex=GRAY_BG, border_hex=None, radius=0.03,
+            name=f"L2_p14_card_{ci}",
+        )
+        add_box_text(
+            slide, lx + 0.16, card_y + 0.12, ww - 0.32, card_h - 0.24,
+            ins[ci].body[:78], size_pt=14.0, color_hex=INK_DARK,
+            align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.TOP, line_spacing=1.22,
+            name=f"L3_p14_cb_{ci}", ea_font=ea_f, latin_font=lat_f,
+        )
 
-    # Right figure stage
-    _draw_stage_frame(slide, reg, 8.88, 1.48, 4.05, 5.26, "机制验证图谱", pal.s1, ea_f, lat_f, idx_tag="rad_r")
-    if spec.figure_spec:
-        fig_box = get_v5_figure_box(LayoutId.pdf_radial_4corner_ring, spec.header_variant or "nav_tabs")
-        figure_renderer(slide, spec.figure_spec, pal, override_box=fig_box, ea_font=ea_f, latin_font=lat_f)
-    add_rounded_box(slide, reg.x(9.00), reg.y(5.70), reg.w(3.81), reg.h(0.92), fill_hex="#F4F5F7", border_hex=pal.s1, border_pt=0.85, radius=0.05, name="L2_rad_kpi")
-    add_box_text(slide, reg.x(9.10), reg.y(5.76), reg.w(3.61), reg.h(0.80), f"{kpis[0].label}：{kpis[0].value}", size_pt=14.5, bold=True, color_hex=pal.s1, align=PP_ALIGN.CENTER, name="L3_rad_kpi", ea_font=ea_f, latin_font=lat_f)
+    # Native L1_ Group: thick hollow ring + dashed orbit + 4 diagonal circular nodes + bent dotted leader lines
+    grp = _make_l1_group(slide, reg.x(4.42), reg.y(1.80), reg.w(4.49), reg.h(4.72), "L1_pdf_radial_ring")
+    _grp_oval(grp, cx, cy, 2.96 * r_sc, 2.96 * r_sc, None, border_hex=DASH_CLR, border_pt=0.9, dashed=True)
+    _grp_oval(grp, cx, cy, 2.26 * r_sc, 2.26 * r_sc, P)
+    _grp_oval(grp, cx, cy, 1.54 * r_sc, 1.54 * r_sc, "#FFFFFF")
 
+    node_d = 0.62 * r_sc
+    for ci, (cbx, cby, ndx, ndy, is_left) in enumerate(corners):
+        nx = cx + reg.w(ndx)
+        ny = cy + reg.h(ndy)
+        edge_x = reg.x(cbx + 4.06) if is_left else reg.x(cbx)
+        spoke_ang = math.atan2(ny - cy, nx - cx)
+        sx0 = cx + 1.14 * r_sc * math.cos(spoke_ang)
+        sy0 = cy + 1.14 * r_sc * math.sin(spoke_ang)
+        _grp_line(grp, sx0, sy0, nx, ny, "#94A3B8", width_pt=0.95, dashed=True)
+        _grp_line(grp, nx, ny, edge_x, ny, "#94A3B8", width_pt=0.95, dashed=True)
+        _grp_oval(grp, edge_x, ny, 0.11, 0.11, P)
+        _grp_oval(grp, nx, ny, node_d, node_d, "#ECEFF4", border_hex=P, border_pt=1.5)
+        add_box_text(
+            slide, nx - node_d * 0.5, ny - node_d * 0.5, node_d, node_d,
+            f"0{ci + 1}", size_pt=15.0, bold=True, color_hex=P,
+            align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE,
+            name=f"L3_p14_node_{ci}", ea_font=ea_f, latin_font=lat_f,
+        )
+
+    add_box_text(
+        slide, cx - 0.68 * r_sc, cy - 0.46 * r_sc, 1.36 * r_sc, 0.92 * r_sc,
+        "研究\n思路", size_pt=19.0, bold=True, color_hex=P,
+        align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, line_spacing=1.10,
+        name="L3_p14_center", ea_font=ea_f, latin_font=lat_f,
+    )
+
+
+# ---------------------------------------------------------------------------
+# 8. pdf_tri_column_fig_cards (PDF P19: 3 Equal Dashed Columns w/ Flush Solid Headers + Tiny Chevrons + Rich Lower Visuals)
+# ---------------------------------------------------------------------------
 
 def _build_pdf_tri_column_fig_cards(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificPalette, figure_renderer: Callable) -> None:
     ea_f, lat_f = _fonts(deck)
     reg = get_content_region(spec.header_variant or "nav_tabs")
+    P = pal.s1
+    P_PALE = blend_with_white(P, 0.88)
+    P_MID = blend_with_white(P, 0.45)
     ins = _pad_insights(spec, 4)
-    kpis = _pad_kpis(spec, 2)
+    kpis = _pad_kpis(spec, 3)
 
-    col_w = 4.02
-    for c_i in range(2):
-        bx0 = 0.40 + c_i * (col_w + 0.235)
-        col_c = pal.s1 if c_i == 0 else pal.s2
-        _draw_stage_frame(slide, reg, bx0, 1.48, col_w, 5.26, ins[c_i].heading[:16], col_c, ea_f, lat_f, header_h=0.44, idx_tag=f"tc_{c_i}")
-        _draw_soft_panel(slide, reg, bx0 + 0.14, 2.06, col_w - 0.28, 1.56, ins[c_i].heading, ins[c_i].body, col_c, f"0{c_i + 1}", ea_f, lat_f, pal.ink, f"tc_p{c_i}_a")
-        _draw_soft_panel(slide, reg, bx0 + 0.14, 3.76, col_w - 0.28, 1.56, ins[c_i + 2].heading, ins[c_i + 2].body, pal.s3, f"0{c_i + 3}", ea_f, lat_f, pal.ink, f"tc_p{c_i}_b")
-        add_rounded_box(slide, reg.x(bx0 + 0.14), reg.y(5.48), reg.w(col_w - 0.28), reg.h(1.12), fill_hex=blend_with_white(pal.s4, 0.80), border_hex=col_c, border_pt=0.85, radius=0.05, name=f"L2_tc_k_{c_i}")
-        add_box_text(slide, reg.x(bx0 + 0.24), reg.y(5.54), reg.w(col_w - 0.48), reg.h(1.00), f"{kpis[c_i].label}：{kpis[c_i].value}", size_pt=15.0, bold=True, color_hex=col_c, align=PP_ALIGN.CENTER, name=f"L3_tc_k_{c_i}", ea_font=ea_f, latin_font=lat_f)
+    col_xs = (0.46, 4.71, 8.96)
+    col_w = 3.91
+    bar_h = 0.48
+    default_cols = ("技术创新", "理论创新", "应用示范")
 
-    # Col 3: Right figure showcase
-    bx2 = 8.91
-    _draw_stage_frame(slide, reg, bx2, 1.48, col_w, 5.26, "实证图谱输出", pal.s1, ea_f, lat_f, header_h=0.44, idx_tag="tc_fig")
+    for ci, bx in enumerate(col_xs):
+        lx, ty, ww, hh = reg.x(bx), reg.y(1.28), reg.w(col_w), reg.h(5.78)
+        add_rounded_box(
+            slide, lx, ty, ww, hh,
+            fill_hex="#FFFFFF", border_hex=DASH_CLR, border_pt=0.85, dashed=True, radius=0.03,
+            name=f"L2_p19_col_{ci}",
+        )
+        add_rect(slide, lx, ty, ww, bar_h, fill_hex=P, name=f"L2_p19_bar_{ci}")
+        col_title = ins[ci].heading[:10] or default_cols[ci]
+        add_box_text(
+            slide, lx + 0.10, ty, ww - 0.20, bar_h,
+            col_title, size_pt=15.0, bold=True, color_hex="#FFFFFF",
+            align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE,
+            name=f"L3_p19_bar_{ci}", ea_font=ea_f, latin_font=lat_f,
+        )
+        # Upper structured prose
+        add_box_text(
+            slide, lx + 0.16, ty + bar_h + 0.12, ww - 0.32, reg.h(1.94),
+            ins[ci].body[:76], size_pt=14.0, color_hex=INK_DARK,
+            align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.TOP, line_spacing=1.24,
+            name=f"L3_p19_prose_{ci}", ea_font=ea_f, latin_font=lat_f,
+        )
+        add_line(slide, lx + 0.16, reg.y(3.94), lx + ww - 0.16, reg.y(3.94), color_hex=BORDER_SUBTLE, width_pt=0.75, dashed=True)
+
+        # Inter-column tiny solid right chevron
+        if ci < 2:
+            gap_cx = reg.x(bx + col_w + 0.17)
+            add_polygon(slide, _chevron_right_pts(gap_cx, reg.y(4.15), 0.18, 0.26), fill_hex=P, name=f"L2_p19_chev_{ci}")
+
+    # Col 1 Lower Visual: Embedded FigureSpec
     if spec.figure_spec:
-        fig_box = get_v5_figure_box(LayoutId.pdf_tri_column_fig_cards, spec.header_variant or "nav_tabs")
-        figure_renderer(slide, spec.figure_spec, pal, override_box=fig_box, ea_font=ea_f, latin_font=lat_f)
-    add_rounded_box(slide, reg.x(bx2 + 0.14), reg.y(5.48), reg.w(col_w - 0.28), reg.h(1.12), fill_hex="#F4F5F7", border_hex=None, radius=0.05, name="L2_tc_fig_note")
-    add_box_text(slide, reg.x(bx2 + 0.22), reg.y(5.54), reg.w(col_w - 0.44), reg.h(1.00), (spec.figure_bottom_note or ins[3].body)[:44], size_pt=14.0, color_hex=pal.ink, align=PP_ALIGN.CENTER, name="L3_tc_fig_note", ea_font=ea_f, latin_font=lat_f)
+        figure_renderer(
+            slide, spec.figure_spec, pal,
+            override_box=get_v5_figure_box(LayoutId.pdf_tri_column_fig_cards, spec.header_variant or "nav_tabs"),
+            ea_font=ea_f, latin_font=lat_f,
+        )
 
+    # Col 2 Lower Visual: Crisp Native Horizontal Metric Comparison Bars
+    c2x, c2y, c2w, c2h = reg.x(4.85), reg.y(4.10), reg.w(3.63), reg.h(2.78)
+    grp2 = _make_l1_group(slide, c2x, c2y, c2w, c2h, "L1_pdf_tri_metrics")
+    bars = extract_visual_metric_bars(spec, max_bars=3)
+    if len(bars) < 3:
+        bars = [
+            (kpis[0].label[:8], str(kpis[0].value)[:9], 0.92),
+            (kpis[1].label[:8], str(kpis[1].value)[:9], 0.78),
+            (kpis[2].label[:8], str(kpis[2].value)[:9], 0.64),
+        ]
+    bar_colors = (P, P_MID, blend_with_white(P, 0.65))
+    step_b = c2h / 3.0
+    for bi, (blbl, bval, bfrac) in enumerate(bars[:3]):
+        by_row = c2y + bi * step_b + 0.06
+        add_box_text(
+            slide, c2x, by_row, c2w * 0.62, 0.34,
+            blbl, size_pt=14.0, bold=False, color_hex=INK_DARK,
+            align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE,
+            name=f"L3_p19_blbl_{bi}", ea_font=ea_f, latin_font=lat_f,
+        )
+        add_box_text(
+            slide, c2x + c2w * 0.62, by_row, c2w * 0.38, 0.34,
+            bval, size_pt=14.0, bold=True, color_hex=P,
+            align=PP_ALIGN.RIGHT, anchor=MSO_ANCHOR.MIDDLE,
+            name=f"L3_p19_bval_{bi}", ea_font=ea_f, latin_font=lat_f,
+        )
+        _grp_rect(grp2, c2x, by_row + 0.40, c2w, 0.22, GRAY_MID, rounded=True, radius=0.40)
+        _grp_rect(grp2, c2x, by_row + 0.40, max(0.32, c2w * bfrac), 0.22, bar_colors[bi], rounded=True, radius=0.40)
+
+    # Col 3 Lower Visual: 3-Step Translational Cascade Mini-Diagram
+    c3x, c3y, c3w, c3h = reg.x(9.10), reg.y(4.10), reg.w(3.63), reg.h(2.78)
+    step_labels = (
+        ("01", "方法标准化与流程固化"),
+        ("02", "多中心样品交叉验证"),
+        ("03", "成果专利与示范应用"),
+    )
+    box_h = 0.68
+    gap_v = (c3h - 3 * box_h) / 2.0
+    for si, (snum, stxt) in enumerate(step_labels):
+        sy = c3y + si * (box_h + gap_v)
+        add_rounded_box(
+            slide, c3x, sy, c3w, box_h,
+            fill_hex=GRAY_BG if si < 2 else P_PALE,
+            border_hex=BORDER_SUBTLE if si < 2 else blend_with_white(P, 0.55),
+            border_pt=0.75, radius=0.08, name=f"L2_p19_sbox_{si}",
+        )
+        add_box_text(
+            slide, c3x + 0.12, sy, c3w - 0.24, box_h,
+            f"{snum} · {stxt}", size_pt=14.0, bold=(si == 2), color_hex=P if si == 2 else INK_DARK,
+            align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE,
+            name=f"L3_p19_stxt_{si}", ea_font=ea_f, latin_font=lat_f,
+        )
+        if si < 2:
+            add_polygon(
+                slide, _chevron_down_pts(c3x + c3w * 0.5, sy + box_h + gap_v * 0.5, 0.22, 0.14),
+                fill_hex=P, name=f"L2_p19_dchev_{si}",
+            )
+
+
+# ---------------------------------------------------------------------------
+# 9. pdf_gantt_5yr_matrix (PDF P21: Left Row Labels + 5 Rounded-Top Solid Year Headers + Crisp Dotted 4x5 Matrix)
+# ---------------------------------------------------------------------------
 
 def _build_pdf_gantt_5yr_matrix(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificPalette, figure_renderer: Callable) -> None:
     ea_f, lat_f = _fonts(deck)
     reg = get_content_region(spec.header_variant or "nav_tabs")
+    P = pal.s1
+    P_PALE = blend_with_white(P, 0.88)
+    P_BDR = blend_with_white(P, 0.58)
     ins = _pad_insights(spec, 4)
 
-    gx, gy, gw, gh = reg.x(0.40), reg.y(1.48), reg.w(12.53), reg.h(2.58)
-    add_rounded_box(slide, gx, gy, gw, gh, fill_hex="#FFFFFF", border_hex="#CBD5E1", border_pt=0.9, radius=0.04, name="L2_gt_box")
-    add_rect(slide, gx, gy, gw, 0.44, fill_hex=pal.s1, name="L2_gt_hdr")
-    cols = ["研究任务与推进节点", "Stage 1", "Stage 2", "Stage 3", "Stage 4", "Stage 5"]
-    label_w = gw * 0.28
-    stage_w = (gw - label_w) / 5.0
-    add_box_text(slide, gx + 0.14, gy, label_w - 0.20, 0.44, cols[0], size_pt=14.0, bold=True, color_hex="#FFFFFF", name="L3_gt_h0", ea_font=ea_f, latin_font=lat_f)
-    for si, lbl in enumerate(cols[1:]):
-        sx = gx + label_w + si * stage_w
-        add_box_text(slide, sx, gy, stage_w, 0.44, lbl, size_pt=14.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, name=f"L3_gt_hs_{si}", ea_font=ea_f, latin_font=lat_f)
+    years = ["2026年", "2027年", "2028年", "2029年", "2030年"]
+    row_labels = ["实验模块一", "实验模块二", "实验模块三", "实验模块四"]
+    tasks = [
+        f"{ins[0].heading[:10]}：{ins[0].body[:22]}",
+        f"{ins[1].heading[:10]}：{ins[1].body[:22]}",
+        f"{ins[2].heading[:10]}：{ins[2].body[:22]}",
+        f"{ins[3].heading[:10]}：{ins[3].body[:22]}",
+    ]
+    if spec.table_data and spec.table_data.headers and len(spec.table_data.headers) >= 6:
+        years = [str(h)[:8] for h in spec.table_data.headers[1:6]]
+    if spec.table_data and spec.table_data.rows and len(spec.table_data.rows) >= 4:
+        for ri in range(4):
+            r = spec.table_data.rows[ri]
+            if len(r) >= 1 and str(r[0]).strip():
+                row_labels[ri] = str(r[0]).strip()[:8]
+            non_empty = [str(c).strip() for c in r[1:] if str(c).strip() and str(c).strip() not in ("-", "—", "·")]
+            if non_empty:
+                tasks[ri] = non_empty[0][:34]
 
-    spans = [(0, 2, pal.s1), (1, 3, pal.s2), (2, 4, pal.s1), (3, 5, pal.s3)]
-    row_h = (gh - 0.48) / 4.0
-    for r_i, item in enumerate(ins[:4]):
-        ry = gy + 0.46 + r_i * row_h
-        if r_i % 2 == 0:
-            add_rect(slide, gx + 0.02, ry, gw - 0.04, row_h, fill_hex="#F4F5F7", name=f"L2_gt_row_{r_i}")
-        add_box_text(slide, gx + 0.14, ry, label_w - 0.20, row_h, f"0{r_i + 1} · {item.heading[:12]}", size_pt=14.0, bold=True, color_hex=pal.ink, name=f"L3_gt_rl_{r_i}", ea_font=ea_f, latin_font=lat_f)
-        s0, s1, bcol = spans[r_i]
-        bx0 = gx + label_w + s0 * stage_w + 0.08
-        bw0 = (s1 - s0) * stage_w - 0.16
-        add_rounded_box(slide, bx0, ry + 0.09, bw0, row_h - 0.18, fill_hex=bcol, border_hex=None, radius=0.30, name=f"L2_gt_bar_{r_i}")
-
-    # Bottom row: left figure + right milestone summary
-    _draw_stage_frame(slide, reg, 0.40, 4.22, 7.15, 2.52, "技术路线与阶段成果验证", pal.s1, ea_f, lat_f, header_h=0.38, idx_tag="gt_fig")
-    if spec.figure_spec:
-        fig_box = get_v5_figure_box(LayoutId.pdf_gantt_5yr_matrix, spec.header_variant or "nav_tabs")
-        figure_renderer(slide, spec.figure_spec, pal, override_box=fig_box, ea_font=ea_f, latin_font=lat_f)
-
-    _draw_soft_panel(
-        slide, reg, 7.78, 4.22, 5.15, 2.52,
-        "阶段交付与风控",
-        f"{ins[2].body}；{ins[3].body}",
-        pal.s2, "OK", ea_f, lat_f, pal.ink, "gt_deliv",
+    # Top-left corner label
+    add_rounded_box(
+        slide, reg.x(0.46), reg.y(1.28), reg.w(1.74), reg.h(0.52),
+        fill_hex=GRAY_BG, border_hex=BORDER_SUBTLE, border_pt=0.75, radius=0.06,
+        name="L2_p21_corner",
+    )
+    add_box_text(
+        slide, reg.x(0.46), reg.y(1.28), reg.w(1.74), reg.h(0.52),
+        "研究模块", size_pt=14.5, bold=True, color_hex=P,
+        align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE,
+        name="L3_p21_corner", ea_font=ea_f, latin_font=lat_f,
     )
 
+    # Native L1_ Group holding the 5 rounded-top year headers + crisp 4x5 dotted matrix grid
+    grp = _make_l1_group(slide, reg.x(2.28), reg.y(1.26), reg.w(10.60), reg.h(5.78), "L1_pdf_gantt_grid")
+    col_step = 2.12
+    col_w = 2.04
+    row_step = 1.28
+    row_h = 1.16
+
+    for ci in range(5):
+        cx = reg.x(2.30 + ci * col_step)
+        cy = reg.y(1.28)
+        cw = reg.w(col_w)
+        ch = reg.h(0.52)
+        _grp_rect(grp, cx, cy, cw, ch, P, rounded=True, radius=0.14)
+        _grp_rect(grp, cx, cy + ch * 0.55, cw, ch * 0.45, P, rounded=False)
+        add_box_text(
+            slide, cx, cy, cw, ch,
+            years[ci], size_pt=15.0, bold=True, color_hex="#FFFFFF",
+            align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE,
+            name=f"L3_p21_yr_{ci}", ea_font=ea_f, latin_font=lat_f,
+        )
+
+    for ri in range(4):
+        ry = reg.y(1.94 + ri * row_step)
+        rh = reg.h(row_h)
+        # Left row header cell
+        lx, lw = reg.x(0.46), reg.w(1.74)
+        add_rounded_box(
+            slide, lx, ry, lw, rh,
+            fill_hex=GRAY_BG, border_hex=BORDER_SUBTLE, border_pt=0.75, radius=0.04,
+            name=f"L2_p21_rlbl_{ri}",
+        )
+        add_rect(slide, lx, ry + 0.14, 0.06, rh - 0.28, fill_hex=P, name=f"L2_p21_rbar_{ri}")
+        add_box_text(
+            slide, lx + 0.10, ry, lw - 0.16, rh,
+            row_labels[ri], size_pt=14.5, bold=True, color_hex=P,
+            align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE,
+            name=f"L3_p21_rlbl_{ri}", ea_font=ea_f, latin_font=lat_f,
+        )
+
+        # Dotted grid cells across the 5 year columns
+        for ci in range(5):
+            cx = reg.x(2.30 + ci * col_step)
+            cw = reg.w(col_w)
+            _grp_rect(grp, cx, ry, cw, rh, "#FFFFFF", border_hex=DASH_CLR, border_pt=0.75, dashed=True, rounded=False)
+
+        # Staggered diagonal 2-column milestone block (exact PDF P21 visual rhythm!)
+        span_x = reg.x(2.34 + ri * col_step)
+        span_w = reg.w(col_step + col_w - 0.08)
+        is_last = (ri == 3)
+        _grp_rect(
+            grp, span_x, ry + 0.10, span_w, rh - 0.20,
+            fill_hex=P if is_last else P_PALE,
+            border_hex=None if is_last else P_BDR,
+            border_pt=0.85, rounded=True, radius=0.06,
+        )
+        if not is_last:
+            _grp_rect(grp, span_x, ry + 0.10, 0.08, rh - 0.20, P)
+        add_box_text(
+            slide, span_x + 0.18, ry + 0.14, span_w - 0.30, rh - 0.28,
+            tasks[ri], size_pt=14.0, bold=is_last, color_hex="#FFFFFF" if is_last else INK_DARK,
+            align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE, line_spacing=1.18,
+            name=f"L3_p21_task_{ri}", ea_font=ea_f, latin_font=lat_f,
+        )
+
+
+# ---------------------------------------------------------------------------
+# 10. pdf_ascending_4step_timeline (PDF P22: 4 Staggered Ascending Cards + Solid 4th Card + Bottom Gradient Arrow Timeline)
+# ---------------------------------------------------------------------------
 
 def _build_pdf_ascending_4step_timeline(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificPalette, figure_renderer: Callable) -> None:
     ea_f, lat_f = _fonts(deck)
     reg = get_content_region(spec.header_variant or "nav_tabs")
+    P = pal.s1
     ins = _pad_insights(spec, 4)
-    kpis = _pad_kpis(spec, 1)
+    kpis = _pad_kpis(spec, 4)
 
-    # Top takeaway mini card above left steps
-    add_rounded_box(slide, reg.x(0.40), reg.y(1.48), reg.w(5.80), reg.h(0.56), fill_hex="#F4F5F7", border_hex=pal.s2, border_pt=0.85, radius=0.05, name="L2_asc_top")
-    add_box_text(slide, reg.x(0.52), reg.y(1.52), reg.w(5.56), reg.h(0.48), "研究递进路径 · 四阶段跃迁策略", size_pt=14.5, bold=True, color_hex=pal.s1, name="L3_asc_top", ea_font=ea_f, latin_font=lat_f)
+    seg_colors = (
+        blend_with_white(P, 0.72),
+        blend_with_white(P, 0.48),
+        blend_with_white(P, 0.24),
+        P,
+    )
+    dates = [
+        (kpis[i].value if i < len(kpis) and len(str(kpis[i].value)) <= 10 else f"阶段 0{i + 1}")
+        for i in range(4)
+    ]
+    # Use clean academic stage / year markers if KPIs look like percentages/ratios
+    if any(ch in str(dates[0]) for ch in ("%", "x", "<", ">")):
+        dates = ["2026 Q2", "2027 Q1", "2028 Q2", "2029 Q4"]
 
-    col_w = 1.92
-    heights = [2.70, 3.35, 4.00, 4.65]
-    cols = [pal.s1, pal.s2, pal.s1, pal.s3]
-    for idx in range(4):
-        bx0 = 0.40 + idx * (col_w + 0.19)
-        by0 = 6.74 - heights[idx]
-        lx, ty, ww, hh = reg.x(bx0), reg.y(by0), reg.w(col_w), reg.h(heights[idx])
-        cc = cols[idx]
-        add_rounded_box(slide, lx, ty, ww, hh, fill_hex="#F4F5F7", border_hex="#CBD5E1", border_pt=0.85, radius=0.05, name=f"L2_asc_step_{idx}")
-        add_rect(slide, lx, ty, ww, 0.42, fill_hex=cc, name=f"L2_asc_cap_{idx}")
-        add_box_text(slide, lx + 0.06, ty, ww - 0.12, 0.42, f"STEP 0{idx + 1}", size_pt=14.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, name=f"L3_asc_sn_{idx}", ea_font=ea_f, latin_font=lat_f)
-        add_box_text(slide, lx + 0.08, ty + 0.52, ww - 0.16, 0.44, ins[idx].heading[:6], size_pt=14.5, bold=True, color_hex=cc, align=PP_ALIGN.CENTER, name=f"L3_asc_hd_{idx}", ea_font=ea_f, latin_font=lat_f)
-        add_box_text(slide, lx + 0.08, ty + 1.02, ww - 0.16, hh - 1.12, ins[idx].body[:22], size_pt=14.0, color_hex=pal.ink, anchor=MSO_ANCHOR.TOP, name=f"L3_asc_bd_{idx}", ea_font=ea_f, latin_font=lat_f)
+    # Bottom 4-segment gradient chevron/arrow ribbon bar
+    bar_y = reg.y(5.92)
+    bar_h = reg.h(0.48)
+    seg_w = reg.w(12.41) / 4.0
+    for si in range(4):
+        sx = reg.x(0.46) + si * seg_w
+        pts = _timeline_seg_pts(
+            sx - (0.04 if si > 0 else 0.0),
+            bar_y,
+            seg_w + (0.04 if si > 0 else 0.0),
+            bar_h,
+            notch_left=(si > 0),
+            tip_right=True,
+            depth=0.18,
+        )
+        add_polygon(slide, pts, fill_hex=seg_colors[si], border_hex="#FFFFFF", border_pt=1.2, name=f"L2_p22_seg_{si}")
 
-    # Diagonal progression arrow
-    add_line(slide, reg.x(0.90), reg.y(3.78), reg.x(7.60), reg.y(1.88), color_hex=pal.s2, width_pt=2.0, arrow_end=True)
+    # Native L1_ Group holding milestone dots + vertical dashed connector stems
+    grp = _make_l1_group(slide, reg.x(0.46), reg.y(4.00), reg.w(12.41), reg.h(2.50), "L1_pdf_timeline_axis")
+    card_tops = (2.76, 2.28, 1.80, 1.32)
+    card_hs = (2.36, 2.52, 2.68, 2.84)
+    card_w_b = 2.88
+    step_x_b = 3.176
 
-    # Right dashed figure card
-    _draw_stage_frame(slide, reg, 8.90, 1.48, 4.03, 5.26, "性能跃迁实证图", pal.s1, ea_f, lat_f, idx_tag="asc_r")
-    if spec.figure_spec:
-        fig_box = get_v5_figure_box(LayoutId.pdf_ascending_4step_timeline, spec.header_variant or "nav_tabs")
-        figure_renderer(slide, spec.figure_spec, pal, override_box=fig_box, ea_font=ea_f, latin_font=lat_f)
-    add_rounded_box(slide, reg.x(9.02), reg.y(5.68), reg.w(3.79), reg.h(0.94), fill_hex="#F4F5F7", border_hex=pal.s1, border_pt=0.85, radius=0.05, name="L2_asc_kpi")
-    add_box_text(slide, reg.x(9.12), reg.y(5.74), reg.w(3.59), reg.h(0.82), f"{kpis[0].label}：{kpis[0].value}", size_pt=14.5, bold=True, color_hex=pal.s1, align=PP_ALIGN.CENTER, name="L3_asc_kpi", ea_font=ea_f, latin_font=lat_f)
+    for ci in range(4):
+        lx = reg.x(0.46 + ci * step_x_b)
+        ww = reg.w(card_w_b)
+        ty = reg.y(card_tops[ci])
+        hh = reg.h(card_hs[ci])
+        cx_c = lx + ww * 0.5
+        is_final = (ci == 3)
 
+        # Vertical dashed stem from card bottom down to timeline axis node
+        _grp_line(grp, cx_c, ty + hh + 0.04, cx_c, bar_y + bar_h * 0.5, P if is_final else "#94A3B8", width_pt=1.0, dashed=True)
+        _grp_oval(grp, cx_c, bar_y + bar_h * 0.5, 0.26, 0.26, "#FFFFFF", border_hex=P, border_pt=2.0)
+        _grp_oval(grp, cx_c, bar_y + bar_h * 0.5, 0.12, 0.12, P)
+
+        # Ascending card (Cards 1-3 soft neutral dashed; Card 4 bold solid P capstone!)
+        shp = add_rounded_box(
+            slide, lx, ty, ww, hh,
+            fill_hex=P if is_final else GRAY_BG,
+            border_hex=None if is_final else DASH_CLR,
+            border_pt=0.0 if is_final else 0.85,
+            dashed=(not is_final),
+            radius=0.04,
+            shadow=is_final,
+            name=f"L2_p22_card_{ci}",
+        )
+        if is_final:
+            apply_soft_card_shadow(shp, blur_pt=6.0, dist_pt=2.5, alpha_pct=18)
+
+        add_box_text(
+            slide, lx + 0.14, ty + 0.14, ww - 0.28, 0.40,
+            f"0{ci + 1} · {ins[ci].heading[:6]}", size_pt=14.5, bold=True,
+            color_hex="#FFFFFF" if is_final else P,
+            align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE,
+            name=f"L3_p22_ch_{ci}", ea_font=ea_f, latin_font=lat_f,
+        )
+        add_line(
+            slide, lx + 0.14, ty + 0.62, lx + ww - 0.14, ty + 0.62,
+            color_hex=blend_with_white(P, 0.50) if is_final else BORDER_SUBTLE,
+            width_pt=0.8,
+        )
+        add_box_text(
+            slide, lx + 0.14, ty + 0.72, ww - 0.28, hh - 0.84,
+            ins[ci].body[:64], size_pt=14.0,
+            color_hex="#FFFFFF" if is_final else INK_DARK,
+            align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.TOP, line_spacing=1.22,
+            name=f"L3_p22_cb_{ci}", ea_font=ea_f, latin_font=lat_f,
+        )
+        add_box_text(
+            slide, lx, reg.y(6.54), ww, reg.h(0.44),
+            dates[ci], size_pt=15.0, bold=True, color_hex=P,
+            align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE,
+            name=f"L3_p22_dt_{ci}", ea_font=ea_f, latin_font=lat_f,
+        )
+
+
+# ---------------------------------------------------------------------------
+# 11. pdf_left_hero_fig_right_3stack (PDF P27: Left Clean Framed Hero Figure + Right 3 Dashed Cards w/ Downward Chevrons)
+# ---------------------------------------------------------------------------
 
 def _build_pdf_left_hero_fig_right_3stack(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificPalette, figure_renderer: Callable) -> None:
     ea_f, lat_f = _fonts(deck)
     reg = get_content_region(spec.header_variant or "nav_tabs")
+    P = pal.s1
+    P_PALE = blend_with_white(P, 0.88)
     ins = _pad_insights(spec, 3)
 
-    # Left hero dashed figure stage + bottom note strip
-    _draw_stage_frame(slide, reg, 0.40, 1.48, 6.55, 5.26, "实验装置 / 反应机理总览", pal.s1, ea_f, lat_f, idx_tag="lh_fig")
+    # Left large pure-white clean framed hero figure (NO dark top header bar!)
+    fx, fy, fw, fh = reg.x(0.46), reg.y(1.26), reg.w(6.26), reg.h(5.78)
+    add_rounded_box(
+        slide, fx, fy, fw, fh,
+        fill_hex="#FFFFFF", border_hex=DASH_CLR, border_pt=0.85, dashed=True, radius=0.03,
+        name="L2_p27_fig_frame",
+    )
     if spec.figure_spec:
-        fig_box = get_v5_figure_box(LayoutId.pdf_left_hero_fig_right_3stack, spec.header_variant or "nav_tabs")
-        figure_renderer(slide, spec.figure_spec, pal, override_box=fig_box, ea_font=ea_f, latin_font=lat_f)
-    add_rounded_box(slide, reg.x(0.54), reg.y(6.20), reg.w(6.27), reg.h(0.46), fill_hex="#F4F5F7", border_hex=None, radius=0.05, name="L2_lh_note")
-    add_box_text(slide, reg.x(0.66), reg.y(6.22), reg.w(6.03), reg.h(0.42), (spec.figure_bottom_note or spec.takeaway)[:36], size_pt=14.0, bold=True, color_hex=pal.s1, name="L3_lh_note", ea_font=ea_f, latin_font=lat_f)
+        figure_renderer(
+            slide, spec.figure_spec, pal,
+            override_box=get_v5_figure_box(LayoutId.pdf_left_hero_fig_right_3stack, spec.header_variant or "nav_tabs"),
+            ea_font=ea_f, latin_font=lat_f,
+        )
+    fig_cap = (spec.figure_spec.caption if spec.figure_spec and spec.figure_spec.caption else None) or spec.figure_bottom_note or "图  核心实验表征与统计显著性对比"
+    add_box_text(
+        slide, fx + 0.16, fy + fh - 0.34, fw - 0.32, 0.28,
+        fig_cap[:40], size_pt=11.5, color_hex=INK_MUTED,
+        align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE,
+        name="L3_footer_p27_cap", ea_font=ea_f, latin_font=lat_f,
+    )
 
-    # Right 3 stacked [Solid Left Tag] + [Gray Content Box] modules (poster hero #3 pattern)
-    tag_cols = [pal.s1, pal.s2, pal.s3]
-    for r_i in range(3):
-        ry = reg.y(1.48 + r_i * 1.82)
-        rh = reg.h(1.62)
-        lx, lw = reg.x(7.18), reg.w(5.75)
-        tag_w = max(1.08, lw * 0.21)
-        tc = tag_cols[r_i]
-        add_rounded_box(slide, lx, ry, tag_w, rh, fill_hex=tc, border_hex=None, radius=0.08, name=f"L2_lh_tag_{r_i}")
-        add_box_text(slide, lx + 0.06, ry + 0.12, tag_w - 0.12, rh - 0.24, ins[r_i].heading[:8], size_pt=15.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, name=f"L3_lh_tag_{r_i}", ea_font=ea_f, latin_font=lat_f)
-        card_x = lx + tag_w + 0.14
-        card_w = lw - tag_w - 0.14
-        add_rounded_box(slide, card_x, ry, card_w, rh, fill_hex="#F4F5F7", border_hex="#CBD5E1", border_pt=0.8, radius=0.05, name=f"L2_lh_box_{r_i}")
-        add_box_text(slide, card_x + 0.16, ry + 0.16, card_w - 0.30, rh - 0.32, ins[r_i].body[:52], size_pt=14.0, color_hex=pal.ink, anchor=MSO_ANCHOR.MIDDLE, line_spacing=1.22, name=f"L3_lh_bd_{r_i}", ea_font=ea_f, latin_font=lat_f)
+    # Right 3 stacked dashed white cards separated by crisp downward P chevrons
+    ys = (1.26, 3.30, 5.34)
+    ch_b = 1.70
+    for ci, by in enumerate(ys):
+        lx, ty, ww, hh = reg.x(7.02), reg.y(by), reg.w(5.85), reg.h(ch_b)
+        add_rounded_box(
+            slide, lx, ty, ww, hh,
+            fill_hex="#FFFFFF", border_hex=DASH_CLR, border_pt=0.85, dashed=True, radius=0.03,
+            name=f"L2_p27_card_{ci}",
+        )
+        add_rect(slide, lx + 0.02, ty + 0.12, 0.06, hh - 0.24, fill_hex=P, name=f"L2_p27_bar_{ci}")
+        add_rounded_box(slide, lx + 0.18, ty + 0.14, 0.48, 0.34, fill_hex=P_PALE, border_hex=None, radius=0.20, name=f"L2_p27_num_{ci}")
+        add_box_text(
+            slide, lx + 0.18, ty + 0.14, 0.48, 0.34,
+            f"0{ci + 1}", size_pt=14.0, bold=True, color_hex=P,
+            align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE,
+            name=f"L3_p27_num_{ci}", ea_font=ea_f, latin_font=lat_f,
+        )
+        add_box_text(
+            slide, lx + 0.76, ty + 0.12, ww - 0.92, 0.38,
+            ins[ci].heading[:16], size_pt=15.0, bold=True, color_hex=P,
+            align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE,
+            name=f"L3_p27_ch_{ci}", ea_font=ea_f, latin_font=lat_f,
+        )
+        add_box_text(
+            slide, lx + 0.18, ty + 0.56, ww - 0.34, hh - 0.66,
+            ins[ci].body[:78], size_pt=14.0, color_hex=INK_DARK,
+            align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.TOP, line_spacing=1.22,
+            name=f"L3_p27_cb_{ci}", ea_font=ea_f, latin_font=lat_f,
+        )
+        if ci < 2:
+            gap_cy = reg.y(by + ch_b + 0.17)
+            add_polygon(slide, _chevron_down_pts(lx + ww * 0.5, gap_cy, 0.30, 0.18), fill_hex=P, name=f"L2_p27_chev_{ci}")
 
 
 PDF_LAYOUT_DISPATCH: Dict[LayoutId, Callable] = {

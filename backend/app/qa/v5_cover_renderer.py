@@ -158,7 +158,7 @@ def render_v5_cover_preview(
         if show_l3:
             _draw_text_box(draw, 2.00, 1.66, 9.33, 0.44, scen_txt, size_pt=18.5, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
             _draw_text_box(draw, 0.80, 2.24, 11.73, 1.32, title, size_pt=40.0, bold=True, color_hex="#FFFFFF", align="center", line_spacing=1.15, ea_font=ea_f, latin_font=lat_f)
-            _draw_text_box(draw, 1.40, 3.68, 10.53, 0.44, subtitle.upper()[:64], size_pt=14.0, color_hex=blend_with_white(pal.s5, 0.45), align="center", ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 1.40, 3.68, 10.53, 0.44, subtitle.upper()[:64], size_pt=14.0, color_hex=blend_with_white(pal.s1, 0.80), align="center", ea_font=ea_f, latin_font=lat_f)
         for idx, txt in enumerate((f"答辩人：{author}", f"导师：{advisor}", f"学科：{major_lbl}", f"时间：{date_str}")):
             cx = 1.05 + idx * 2.90
             if show_l2:
@@ -200,7 +200,7 @@ def render_v5_cover_preview(
         if show_l3:
             _draw_text_box(draw, 2.00, 1.56, 9.33, 0.42, scen_txt, size_pt=18.5, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
             _draw_text_box(draw, 0.90, 2.08, 11.53, 1.24, title, size_pt=40.0, bold=True, color_hex="#FFFFFF", align="center", line_spacing=1.15, ea_font=ea_f, latin_font=lat_f)
-            _draw_text_box(draw, 1.40, 3.44, 10.53, 0.44, subtitle.upper()[:64], size_pt=14.0, color_hex=blend_with_white(pal.s5, 0.45), align="center", ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 1.40, 3.44, 10.53, 0.44, subtitle.upper()[:64], size_pt=14.0, color_hex=blend_with_white(pal.s1, 0.80), align="center", ea_font=ea_f, latin_font=lat_f)
         pills = [f"答辩人：{author}", f"导师：{advisor}", f"专业：{major_lbl}", f"时间：{date_str}"]
         pw, gap = 2.48, 0.24
         start_x = 6.667 - (len(pills) * pw + (len(pills) - 1) * gap) * 0.5

@@ -1155,7 +1155,7 @@ def _load_or_build_gallery_deck(req: TemplatePreviewRequest):
     pack = get_template_pack(req.template_pack_id)
     pal_id = (req.palette_id or "").strip() or pack.recommended_palette_id
     safe_pal = re.sub(r"[^A-Za-z0-9_-]", "_", pal_id)[:40]
-    cache_dir = _deck_dir("template_gallery") / f"v9_{pack.id.value}__{safe_pal}__{req.discipline}"
+    cache_dir = _deck_dir("template_gallery") / f"v10_{pack.id.value}__{safe_pal}__{req.discipline}"
     cache_dir.mkdir(parents=True, exist_ok=True)
     deck_json = cache_dir / "deck_spec.json"
 

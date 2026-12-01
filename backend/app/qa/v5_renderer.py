@@ -19,6 +19,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 from ..builder.v5_layouts import (
     _clean_section_heading,
+    _rounded_trapezoid_pts,
     _split_bilingual,
     extract_visual_metric_bars,
     get_v5_figure_box,
@@ -256,7 +257,12 @@ def _draw_polygon(
     poly = [(_px(x), _px(y)) for x, y in pts_in]
     fill_rgba = (*hex_to_rgb(fill_hex), 255) if fill_hex else None
     out_rgba = (*hex_to_rgb(border_hex), 255) if (border_hex and border_px > 0) else None
-    draw.polygon(poly, fill=fill_rgba, outline=out_rgba)
+    if fill_rgba:
+        draw.polygon(poly, fill=fill_rgba, outline=out_rgba if border_px <= 1 else None)
+    elif out_rgba and border_px <= 1:
+        draw.polygon(poly, fill=None, outline=out_rgba)
+    if out_rgba and border_px > 1:
+        draw.line(poly + [poly[0]], fill=out_rgba, width=border_px, joint="curve")
 
 
 def _draw_vector_crest_mini(
@@ -580,119 +586,127 @@ def render_v5_toc_preview(
     items = items[:6]
 
     if pack == TemplatePackId.modular_defense:
+        # Suite 2 (PDF #1 P3): Left solid panel + centered 目录 / CONTENTS + Right soft-gray rounded capsule pills
         if show_l2:
-            _draw_polygon(draw, [(0.42, 0.56), (0.62, 0.36), (0.82, 0.56), (0.62, 0.76)], pal.s1)
-            _draw_polygon(draw, [(0.68, 0.56), (0.88, 0.36), (1.08, 0.56), (0.88, 0.76)], pal.s2)
-            draw.line([_px(0.42), _px(0.96), _px(12.91), _px(0.96)], fill=hex_to_rgb(pal.s1), width=3)
+            draw.rectangle([0, 0, _px(3.50), 1080], fill=hex_to_rgb(pal.s1))
+            draw.line([_px(0.90), _px(4.02), _px(2.60), _px(4.02)], fill=hex_to_rgb(blend_with_white(pal.s1, 0.55)), width=2)
         if show_l3:
-            _draw_text_box(draw, 1.24, 0.34, 5.20, 0.44, "目  录  ·  CONTENTS", size_pt=24.0, bold=True, color_hex=pal.s1, ea_font=ea_f, latin_font=lat_f)
-            _draw_text_box(draw, 7.20, 0.40, 5.72, 0.34, f"{aff_toc} · {deck.meta.date_str}", size_pt=12.0, color_hex="#64748B", align="right", ea_font=ea_f, latin_font=lat_f)
-        wm_hex = blend_with_white(pal.s3, 0.72)
-        for idx, raw in enumerate(items[:4]):
-            cx = 0.42 + idx * 3.18
-            col_w = 2.95
-            accent_c = pal.s1 if idx % 2 == 0 else pal.s2
-            cn, en = _split_bilingual(raw, idx)
+            _draw_text_box(draw, 0.40, 2.50, 2.70, 1.05, "目录", size_pt=54.0, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 0.40, 4.34, 2.70, 0.44, "C O N T E N T S", size_pt=16.0, bold=False, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
+        _draw_vector_crest_mini(draw, 9.64, 0.54, 0.46, pal.s1, disc_toc.monogram, ea_f, lat_f, show_l2=show_l2, show_l3=show_l3)
+        if show_l3:
+            _draw_text_box(draw, 9.98, 0.32, 3.00, 0.44, aff_toc, size_pt=14.0, bold=True, color_hex=pal.s1, ea_font=ea_f, latin_font=lat_f)
+
+        n = len(items)
+        pill_h = 0.80 if n <= 4 else 0.70
+        step_y = 1.18 if n <= 4 else (1.02 if n == 5 else 0.90)
+        start_y = max(1.06, 3.92 - ((n - 1) * step_y + pill_h) * 0.5)
+        for idx, raw in enumerate(items):
+            ry = start_y + idx * step_y
+            cn, _ = _split_bilingual(raw, idx)
             cn_clean = re.sub(r"^\d{1,2}\s*", "", cn).strip() or cn
             if show_l2:
-                _draw_rounded_box(draw, cx, 1.38, col_w, 5.36, fill_hex="#F4F5F7", border_hex="#CBD5E1", border_px=2, radius=0.05)
-                draw.rectangle([_px(cx), _px(1.38), _px(cx + col_w), _px(1.52)], fill=hex_to_rgb(accent_c))
-                _draw_text_box(draw, cx + 0.18, 1.72, col_w - 0.36, 1.15, f"{idx + 1:02d}", size_pt=56.0, bold=True, color_hex=wm_hex, align="left", ea_font=ea_f, latin_font=lat_f)
-                draw.rectangle([_px(cx + 0.22), _px(3.04), _px(cx + 0.86), _px(3.10)], fill=hex_to_rgb(accent_c))
-                _draw_rounded_box(draw, cx + 0.22, 5.88, 1.36, 0.42, fill_hex="#FFFFFF", border_hex=accent_c, border_px=2, radius=0.30)
+                _draw_rounded_box(draw, 5.00, ry, 5.18, pill_h, fill_hex="#F2F3F5", border_hex=None, radius=0.50)
             if show_l3:
-                _draw_text_box(draw, cx + 0.22, 3.24, col_w - 0.44, 0.96, cn_clean, size_pt=20.0, bold=True, color_hex=pal.ink, valign="top", line_spacing=1.20, ea_font=ea_f, latin_font=lat_f)
-                if en:
-                    _draw_text_box(draw, cx + 0.22, 4.30, col_w - 0.44, 0.64, en, size_pt=11.5, color_hex="#64748B", valign="top", ea_font=ea_f, latin_font=lat_f)
-                _draw_text_box(draw, cx + 0.22, 5.88, 1.36, 0.42, f"PART {idx + 1:02d}", size_pt=11.5, bold=True, color_hex=accent_c, align="center", ea_font=ea_f, latin_font=lat_f)
+                _draw_text_box(draw, 5.36, ry, 0.88, pill_h, f"{idx + 1:02d}", size_pt=24.0, bold=True, color_hex=pal.s1, align="center", ea_font=ea_f, latin_font=lat_f)
+                _draw_text_box(draw, 6.32, ry, 3.68, pill_h, cn_clean, size_pt=21.0, bold=True, color_hex=pal.ink, ea_font=ea_f, latin_font=lat_f)
         out_p = Path(output_png)
         out_p.parent.mkdir(parents=True, exist_ok=True)
         canvas.convert("RGB").save(str(out_p), format="PNG")
         return out_p
 
     if pack == TemplatePackId.executive_minimal:
+        # Suite 3 (PDF #2 P3): Left solid deep panel w/ 3-bar icon + white vertical trim + Right offset-shadow squares & dotted lines
         if show_l2:
-            draw.rectangle([0, 0, 1920, _px(0.12)], fill=hex_to_rgb(pal.s1))
-            _draw_polygon(draw, [(4.30, 0.12), (9.03, 0.12), (8.55, 1.02), (4.78, 1.02)], pal.s1)
+            draw.rectangle([0, 0, _px(4.22), 1080], fill=hex_to_rgb(pal.s1))
+            draw.line([_px(4.10), 0, _px(4.10), 1080], fill=(255, 255, 255), width=3)
+            for mi in range(3):
+                my = 0.36 + mi * 0.09
+                draw.rectangle([_px(0.36), _px(my), _px(0.64), _px(my + 0.03)], fill=(255, 255, 255))
         if show_l3:
-            _draw_text_box(draw, 4.82, 0.16, 3.69, 0.80, "目 录 · CONTENTS", size_pt=24.0, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
-            _draw_text_box(draw, 0.56, 0.34, 3.60, 0.42, deck.meta.deck_title[:18], size_pt=14.0, bold=True, color_hex=pal.s1, ea_font=ea_f, latin_font=lat_f)
-            _draw_text_box(draw, 9.20, 0.34, 3.58, 0.42, aff_toc, size_pt=12.0, color_hex="#64748B", align="right", ea_font=ea_f, latin_font=lat_f)
-        for idx, raw in enumerate(items[:4]):
-            ry = 1.46 + idx * 1.34
-            row_c = pal.s1 if idx % 2 == 0 else pal.s2
-            cn, en = _split_bilingual(raw, idx)
+            _draw_text_box(draw, 0.50, 2.58, 3.10, 1.15, "目录", size_pt=58.0, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 0.50, 4.24, 3.10, 0.44, "C O N T E N T S", size_pt=17.0, bold=False, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
+        _draw_vector_crest_mini(draw, 9.64, 0.54, 0.46, pal.s1, disc_toc.monogram, ea_f, lat_f, show_l2=show_l2, show_l3=show_l3)
+        if show_l3:
+            _draw_text_box(draw, 9.98, 0.32, 3.00, 0.44, aff_toc, size_pt=14.0, bold=True, color_hex=pal.s1, ea_font=ea_f, latin_font=lat_f)
+
+        n = len(items)
+        sq = 0.74 if n <= 4 else 0.66
+        step_y = 1.24 if n <= 4 else (1.06 if n == 5 else 0.94)
+        start_y = max(1.06, 3.96 - ((n - 1) * step_y + sq) * 0.5)
+        sh_hex = blend_with_white(pal.s1, 0.78)
+        for idx, raw in enumerate(items):
+            ry = start_y + idx * step_y
+            cn, _ = _split_bilingual(raw, idx)
             cn_clean = re.sub(r"^\d{1,2}\s*", "", cn).strip() or cn
             if show_l2:
-                _draw_rounded_box(draw, 0.90, ry, 11.53, 1.06, fill_hex="#F4F5F7", border_hex="#CBD5E1", border_px=2, radius=0.06)
-                _draw_polygon(draw, [(0.90, ry), (2.78, ry), (3.12, ry + 0.53), (2.78, ry + 1.06), (0.90, ry + 1.06)], row_c)
+                _draw_rounded_box(draw, 5.46, ry + 0.05, sq, sq, fill_hex=sh_hex, border_hex=None, radius=0.16)
+                _draw_rounded_box(draw, 5.40, ry, sq, sq, fill_hex=pal.s1, border_hex=None, radius=0.16)
+                _draw_dashed_line(draw, _px(6.56), _px(ry + sq - 0.02), _px(10.90), _px(ry + sq - 0.02), hex_to_rgb("#B8C4D4"), width=2, dash=4, gap=4)
             if show_l3:
-                _draw_text_box(draw, 1.02, ry + 0.10, 1.76, 0.86, f"PART 0{idx + 1}", size_pt=18.0, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
-                _draw_text_box(draw, 3.42, ry + 0.12, 6.80, 0.46, cn_clean, size_pt=21.0, bold=True, color_hex=pal.ink, ea_font=ea_f, latin_font=lat_f)
-                if en:
-                    _draw_text_box(draw, 3.42, ry + 0.62, 6.80, 0.30, en, size_pt=11.5, color_hex="#64748B", ea_font=ea_f, latin_font=lat_f)
-                _draw_text_box(draw, 10.60, ry + 0.32, 1.56, 0.42, f"SECTION 0{idx + 1}", size_pt=11.5, bold=True, color_hex=row_c, align="right", ea_font=ea_f, latin_font=lat_f)
+                _draw_text_box(draw, 5.40, ry, sq, sq, f"{idx + 1:02d}", size_pt=24.0, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
+                _draw_text_box(draw, 6.56, ry + 0.04, 4.80, sq - 0.10, cn_clean, size_pt=21.0, bold=True, color_hex=pal.ink, ea_font=ea_f, latin_font=lat_f)
         out_p = Path(output_png)
         out_p.parent.mkdir(parents=True, exist_ok=True)
         canvas.convert("RGB").save(str(out_p), format="PNG")
         return out_p
 
     if pack == TemplatePackId.journal_2026_tabs:
+        # Suite 4 (PDF #3 P3): Left solid panel + pale vertical trim + Vertical 目录/CONTENTS + Right crisp white outlined pill bars
         if show_l2:
-            draw.rectangle([0, 0, 1920, _px(1.38)], fill=hex_to_rgb(pal.s1))
-            draw.rectangle([0, _px(1.38), 1920, _px(1.44)], fill=hex_to_rgb(pal.s2))
-            _draw_rounded_box(draw, 9.76, 0.44, 3.00, 0.50, fill_hex="#FFFFFF", border_hex=None, radius=0.35)
+            draw.rectangle([0, 0, _px(3.34), 1080], fill=hex_to_rgb(pal.s1))
+            draw.rectangle([_px(3.34), 0, _px(3.48), 1080], fill=hex_to_rgb(blend_with_white(pal.s1, 0.62)))
         if show_l3:
-            _draw_text_box(draw, 0.56, 0.24, 3.60, 0.32, "2026 · ACADEMIC CONTENTS", size_pt=12.0, bold=True, color_hex=blend_with_white(pal.s4, 0.65), ea_font=ea_f, latin_font=lat_f)
-            _draw_text_box(draw, 0.56, 0.58, 8.80, 0.58, "汇报内容纲要 · CONTENTS", size_pt=26.0, bold=True, color_hex="#FFFFFF", ea_font=ea_f, latin_font=lat_f)
-            _draw_text_box(draw, 9.84, 0.44, 2.84, 0.50, aff_toc, size_pt=12.0, bold=True, color_hex=pal.s1, align="center", ea_font=ea_f, latin_font=lat_f)
-        for idx, raw in enumerate(items[:4]):
-            col_i, row_i = idx % 2, idx // 2
-            cx, cy = 0.56 + col_i * 6.26, 1.88 + row_i * 2.52
-            card_c = pal.s1 if idx in (0, 3) else pal.s2
-            cn, en = _split_bilingual(raw, idx)
+            _draw_text_box(draw, 0.68, 2.24, 1.30, 3.00, "目\n录", size_pt=64.0, bold=True, color_hex="#FFFFFF", align="center", line_spacing=1.05, ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 2.02, 2.38, 0.56, 2.75, "C\nO\nN\nT\nE\nN\nT\nS", size_pt=14.0, bold=True, color_hex="#FFFFFF", align="center", line_spacing=1.18, ea_font=ea_f, latin_font=lat_f)
+        _draw_vector_crest_mini(draw, 9.64, 0.54, 0.46, pal.s1, disc_toc.monogram, ea_f, lat_f, show_l2=show_l2, show_l3=show_l3)
+        if show_l3:
+            _draw_text_box(draw, 9.98, 0.32, 3.00, 0.44, aff_toc, size_pt=14.0, bold=True, color_hex=pal.s1, ea_font=ea_f, latin_font=lat_f)
+
+        n = len(items)
+        pill_h = 0.80 if n <= 4 else 0.70
+        step_y = 1.18 if n <= 4 else (1.02 if n == 5 else 0.90)
+        start_y = max(1.06, 3.92 - ((n - 1) * step_y + pill_h) * 0.5)
+        for idx, raw in enumerate(items):
+            ry = start_y + idx * step_y
+            cn, _ = _split_bilingual(raw, idx)
             cn_clean = re.sub(r"^\d{1,2}\s*", "", cn).strip() or cn
             if show_l2:
-                _draw_elevated_box(canvas, cx, cy, 5.95, 2.24, fill_hex="#F4F5F7", border_hex="#CBD5E1", border_px=2, radius=0.06)
-                draw = ImageDraw.Draw(canvas)
-                _draw_rounded_box(draw, cx, cy, 5.95, 0.54, fill_hex=card_c, border_hex=None, radius=0.06)
+                _draw_rounded_box(draw, 5.04, ry, 5.14, pill_h, fill_hex="#FFFFFF", border_hex="#CBD5E1", border_px=2, radius=0.50)
             if show_l3:
-                _draw_text_box(draw, cx + 0.24, cy + 0.06, 2.60, 0.42, f"CHAPTER 0{idx + 1}", size_pt=14.0, bold=True, color_hex="#FFFFFF", ea_font=ea_f, latin_font=lat_f)
-                _draw_text_box(draw, cx + 4.30, cy + 0.08, 1.40, 0.38, f"P.{idx + 3:02d}+", size_pt=12.0, bold=True, color_hex="#FFFFFF", align="right", ea_font=ea_f, latin_font=lat_f)
-                _draw_text_box(draw, cx + 0.28, cy + 0.74, 5.38, 0.58, cn_clean, size_pt=21.0, bold=True, color_hex=pal.ink, ea_font=ea_f, latin_font=lat_f)
-                if en:
-                    _draw_text_box(draw, cx + 0.28, cy + 1.42, 5.38, 0.42, en, size_pt=12.0, color_hex="#64748B", ea_font=ea_f, latin_font=lat_f)
+                _draw_text_box(draw, 5.42, ry, 0.86, pill_h, f"{idx + 1:02d}", size_pt=24.0, bold=True, color_hex=pal.s1, align="center", ea_font=ea_f, latin_font=lat_f)
+                _draw_text_box(draw, 6.36, ry, 3.64, pill_h, cn_clean, size_pt=21.0, bold=True, color_hex=pal.ink, ea_font=ea_f, latin_font=lat_f)
         out_p = Path(output_png)
         out_p.parent.mkdir(parents=True, exist_ok=True)
         canvas.convert("RGB").save(str(out_p), format="PNG")
         return out_p
 
     if pack == TemplatePackId.sidebar_arch_curve:
-        sub_tint = blend_with_white(pal.s4, 0.62)
+        # Suite 5 (PDF #4 P3): Left solid deep panel + pale vertical trim + Right home-plate chevron bars
         if show_l2:
-            draw.rectangle([0, 0, _px(3.88), 1080], fill=hex_to_rgb(pal.s1))
-            _draw_polygon(draw, [(3.88, 0.0), (4.26, 0.0), (3.88, 7.50)], pal.s2)
-            draw.rectangle([_px(0.52), _px(4.02), _px(1.70), _px(4.09)], fill=(255, 255, 255))
-        _draw_vector_crest_mini(draw, 0.90, 0.72, 0.62, "#FFFFFF", disc_toc.monogram, ea_f, lat_f, show_l2=show_l2, show_l3=show_l3)
+            draw.rectangle([0, 0, _px(3.48), 1080], fill=hex_to_rgb(pal.s1))
+            draw.rectangle([_px(3.54), 0, _px(3.64), 1080], fill=hex_to_rgb(blend_with_white(pal.s1, 0.72)))
         if show_l3:
-            _draw_text_box(draw, 1.32, 0.46, 2.34, 0.52, aff_toc, size_pt=12.0, bold=True, color_hex="#FFFFFF", ea_font=ea_f, latin_font=lat_f)
-            _draw_text_box(draw, 0.52, 2.24, 2.84, 1.56, "目 录\nCONTENTS", size_pt=38.0, bold=True, color_hex="#FFFFFF", line_spacing=1.18, ea_font=ea_f, latin_font=lat_f)
-            _draw_text_box(draw, 0.52, 4.34, 2.84, 1.10, deck.meta.deck_title, size_pt=14.0, color_hex=sub_tint, valign="top", line_spacing=1.22, ea_font=ea_f, latin_font=lat_f)
-        for idx, raw in enumerate(items[:4]):
-            ry = 1.24 + idx * 1.44
-            rx = 4.64 + (idx % 2) * 0.34
-            row_c = pal.s1 if idx % 2 == 0 else pal.s2
-            cn, en = _split_bilingual(raw, idx)
+            _draw_text_box(draw, 0.76, 2.24, 1.30, 3.00, "目\n录", size_pt=64.0, bold=True, color_hex="#FFFFFF", align="center", line_spacing=1.05, ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 2.12, 2.38, 0.56, 2.75, "C\nO\nN\nT\nE\nN\nT\nS", size_pt=14.0, bold=True, color_hex="#FFFFFF", align="center", line_spacing=1.18, ea_font=ea_f, latin_font=lat_f)
+        _draw_vector_crest_mini(draw, 9.64, 0.54, 0.46, pal.s1, disc_toc.monogram, ea_f, lat_f, show_l2=show_l2, show_l3=show_l3)
+        if show_l3:
+            _draw_text_box(draw, 9.98, 0.32, 3.00, 0.44, aff_toc, size_pt=14.0, bold=True, color_hex=pal.s1, ea_font=ea_f, latin_font=lat_f)
+
+        n = len(items)
+        bar_h = 0.76 if n <= 4 else 0.68
+        step_y = 1.22 if n <= 4 else (1.04 if n == 5 else 0.92)
+        start_y = max(1.06, 3.92 - ((n - 1) * step_y + bar_h) * 0.5)
+        for idx, raw in enumerate(items):
+            ry = start_y + idx * step_y
+            cn, _ = _split_bilingual(raw, idx)
             cn_clean = re.sub(r"^\d{1,2}\s*", "", cn).strip() or cn
             if show_l2:
-                _draw_rounded_box(draw, rx, ry, 7.80, 1.12, fill_hex="#F4F5F7", border_hex="#CBD5E1", border_px=2, radius=0.45)
-                draw.ellipse([_px(rx + 0.16), _px(ry + 0.15), _px(rx + 0.98), _px(ry + 0.97)], fill=hex_to_rgb(row_c))
+                draw.rectangle([_px(5.10), _px(ry), _px(11.02), _px(ry + bar_h)], fill=hex_to_rgb("#F6F7F9"), outline=hex_to_rgb("#E5E7EB"), width=1)
+                _draw_polygon(draw, [(5.10, ry), (5.92, ry), (6.12, ry + bar_h * 0.5), (5.92, ry + bar_h), (5.10, ry + bar_h)], pal.s1)
             if show_l3:
-                _draw_text_box(draw, rx + 0.16, ry + 0.15, 0.82, 0.82, f"0{idx + 1}", size_pt=22.0, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
-                _draw_text_box(draw, rx + 1.18, ry + 0.14, 5.20, 0.46, cn_clean, size_pt=20.0, bold=True, color_hex=pal.ink, ea_font=ea_f, latin_font=lat_f)
-                if en:
-                    _draw_text_box(draw, rx + 1.18, ry + 0.62, 5.20, 0.32, en, size_pt=11.5, color_hex="#64748B", ea_font=ea_f, latin_font=lat_f)
-                _draw_text_box(draw, rx + 6.46, ry + 0.34, 1.06, 0.40, f"P.{idx + 3:02d}", size_pt=12.0, bold=True, color_hex=row_c, align="right", ea_font=ea_f, latin_font=lat_f)
+                _draw_text_box(draw, 5.14, ry, 0.80, bar_h, f"{idx + 1:02d}", size_pt=22.0, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
+                _draw_text_box(draw, 6.46, ry, 4.40, bar_h, cn_clean, size_pt=21.0, bold=True, color_hex=pal.s1, ea_font=ea_f, latin_font=lat_f)
         out_p = Path(output_png)
         out_p.parent.mkdir(parents=True, exist_ok=True)
         canvas.convert("RGB").save(str(out_p), format="PNG")
@@ -784,114 +798,102 @@ def render_v5_slide_preview(
     draw = ImageDraw.Draw(canvas)
 
     # 1. Header Chrome (1:1 synced with v5_layouts.py)
+    is_pdf = spec.layout_id.value.startswith("pdf_")
     variant = spec.header_variant or "nav_tabs"
-    tabs_raw = (spec.nav_sections or [s.section_name for s in deck.slides if s.section_name] or ["背景与意义", "内容与目的", "方法与思路", "难点与创新", "总结与展望"])[:5]
+    tabs_raw = (spec.nav_sections or [s.section_name for s in deck.slides if s.section_name] or ["背景与意义", "内容与目的", "方法与思路", "难点与创新", "进度与安排", "结果与分析"])[:6]
     active_idx = max(0, min(spec.active_nav_idx, len(tabs_raw) - 1))
+    sec_raw = (spec.section_name or spec.title or "研究内容").strip()
     sec_heading = _clean_section_heading(spec)
     sec_short = sec_heading.split("：")[0].split("·")[0][:10]
+    aff_hdr = (deck.meta.affiliation or "").strip()
+    if not aff_hdr or aff_hdr in ("School of Pharmaceutical Sciences", "药学院计算与合成实验室"):
+        aff_hdr = disc.default_affiliation
 
     if variant == "diamond_minimal":
-        _draw_vector_crest_mini(draw, 0.62, 0.44, 0.42, pal.s1, disc.monogram, ea_f, lat_f, show_l2=show_l2, show_l3=show_l3)
         if show_l2:
-            _draw_polygon(draw, [(0.92, 0.44), (1.06, 0.30), (1.20, 0.44), (1.06, 0.58)], pal.s1)
-            _draw_polygon(draw, [(1.08, 0.44), (1.22, 0.30), (1.36, 0.44), (1.22, 0.58)], pal.s2)
-            _draw_rounded_box(draw, 10.38, 0.26, 2.55, 0.36, fill_hex="#F4F5F7", border_hex="#CBD5E1", border_px=1, radius=0.35)
-            draw.line([_px(0.40), _px(0.76), _px(12.93), _px(0.76)], fill=hex_to_rgb(pal.s1), width=2)
-            _draw_rounded_box(draw, 0.40, 0.88, 1.24, 0.34, fill_hex=pal.s1, border_hex=None, radius=0.14)
-            draw.line([_px(0.40), _px(1.34), _px(12.93), _px(1.34)], fill=hex_to_rgb("#CBD5E1"), width=2)
+            _draw_polygon(draw, [(0.42, 0.42), (0.60, 0.22), (0.78, 0.42), (0.60, 0.62)], pal.s1)
+            _draw_polygon(draw, [(0.52, 0.42), (0.70, 0.22), (0.88, 0.42), (0.70, 0.62)], None, border_hex=pal.s1, border_px=2)
+            draw.line([_px(0.38), _px(0.74), _px(12.95), _px(0.74)], fill=hex_to_rgb(pal.s1), width=2)
+            if not is_pdf:
+                draw.line([_px(0.40), _px(1.34), _px(12.93), _px(1.34)], fill=hex_to_rgb("#CBD5E1"), width=2)
+        _draw_vector_crest_mini(draw, 9.64, 0.42, 0.44, pal.s1, disc.monogram, ea_f, lat_f, show_l2=show_l2, show_l3=show_l3)
         if show_l3:
-            _draw_text_box(draw, 1.50, 0.22, 8.70, 0.44, sec_heading, size_pt=20.0, bold=True, color_hex=pal.s1, ea_font=ea_f, latin_font=lat_f)
-            _draw_text_box(draw, 10.46, 0.26, 2.39, 0.36, f"{sec_short} · {spec.slide_no:02d}/{total:02d}", size_pt=11.0, bold=True, color_hex=pal.s1, align="center", ea_font=ea_f, latin_font=lat_f)
-            _draw_text_box(draw, 0.40, 0.88, 1.24, 0.34, spec.takeaway_badge or "核心结论", size_pt=14.0, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
-            _draw_text_box(draw, 1.78, 0.85, 11.15, 0.40, spec.takeaway, size_pt=14.5, bold=True, color_hex=pal.ink, highlight_phrase=spec.takeaway_highlight, highlight_color_hex=c2, ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 1.04, 0.20, 8.30, 0.44, sec_raw if is_pdf else sec_heading, size_pt=21.5, bold=True, color_hex=pal.s1, ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 9.96, 0.20, 2.98, 0.44, aff_hdr, size_pt=14.0, bold=True, color_hex=pal.s1, ea_font=ea_f, latin_font=lat_f)
+            if not is_pdf:
+                _draw_text_box(draw, 0.40, 0.86, 12.53, 0.42, spec.takeaway, size_pt=14.5, bold=True, color_hex=pal.ink, highlight_phrase=spec.takeaway_highlight, highlight_color_hex=c2, ea_font=ea_f, latin_font=lat_f)
     elif variant == "trapezoid_hang":
         if show_l2:
-            draw.rectangle([0, 0, 1920, _px(0.10)], fill=hex_to_rgb(pal.s1))
-            draw.line([_px(0.40), _px(0.56), _px(12.22), _px(0.56)], fill=hex_to_rgb("#CBD5E1"), width=2)
-        tab_w = 11.78 / max(len(tabs_raw), 1)
+            draw.rectangle([0, 0, 1920, _px(0.58)], fill=hex_to_rgb("#F3F4F6"))
+        tab_w = 11.76 / max(len(tabs_raw), 1)
         for t_i, raw_tab in enumerate(tabs_raw):
-            tx = 0.40 + t_i * tab_w
+            tx = 0.28 + t_i * tab_w
             cn_lbl, _ = _split_bilingual(raw_tab, t_i, en_subs=pl.get("en_subs"))
             if t_i == active_idx:
                 if show_l2:
-                    _draw_polygon(draw, [(tx + 0.02, 0.10), (tx + tab_w - 0.02, 0.10), (tx + tab_w - 0.18, 0.60), (tx + 0.18, 0.60)], pal.s1)
+                    _draw_polygon(draw, _rounded_trapezoid_pts(tx - 0.06, 0.0, tab_w + 0.12, 0.66, inset=0.16, r=0.14), pal.s1)
                 if show_l3:
-                    _draw_text_box(draw, tx + 0.16, 0.12, tab_w - 0.32, 0.44, cn_lbl, size_pt=14.0, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
+                    _draw_text_box(draw, tx + 0.08, 0.06, tab_w - 0.16, 0.52, cn_lbl, size_pt=15.0, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
             else:
                 if show_l3:
-                    _draw_text_box(draw, tx + 0.06, 0.12, tab_w - 0.12, 0.42, cn_lbl, size_pt=14.0, color_hex="#475569", align="center", ea_font=ea_f, latin_font=lat_f)
+                    _draw_text_box(draw, tx + 0.04, 0.06, tab_w - 0.08, 0.46, cn_lbl, size_pt=14.5, bold=True, color_hex=pal.s1, align="center", ea_font=ea_f, latin_font=lat_f)
                 if show_l2 and t_i < len(tabs_raw) - 1 and t_i + 1 != active_idx:
-                    draw.line([_px(tx + tab_w), _px(0.20), _px(tx + tab_w), _px(0.44)], fill=hex_to_rgb("#CBD5E1"), width=2)
-        _draw_vector_crest_mini(draw, 12.66, 0.34, 0.42, pal.s1, disc.monogram, ea_f, lat_f, show_l2=show_l2, show_l3=show_l3)
-        if show_l2:
-            draw.rectangle([_px(0.40), _px(0.70), _px(0.46), _px(0.96)], fill=hex_to_rgb(pal.s2))
-            draw.line([_px(0.40), _px(1.02), _px(12.93), _px(1.02)], fill=hex_to_rgb("#CBD5E1"), width=2)
+                    draw.line([_px(tx + tab_w), _px(0.16), _px(tx + tab_w), _px(0.42)], fill=hex_to_rgb("#94A3B8"), width=2)
+        _draw_vector_crest_mini(draw, 12.56, 0.30, 0.46, pal.s1, disc.monogram, ea_f, lat_f, show_l2=show_l2, show_l3=show_l3)
         if show_l3:
-            _draw_text_box(draw, 0.54, 0.66, 9.40, 0.34, sec_heading, size_pt=18.5, bold=True, color_hex=pal.s1, ea_font=ea_f, latin_font=lat_f)
-            _draw_text_box(draw, 10.10, 0.70, 2.83, 0.26, f"{sec_short} · {spec.slide_no:02d}/{total:02d}", size_pt=11.0, color_hex="#64748B", align="right", ea_font=ea_f, latin_font=lat_f)
-            _draw_text_box(draw, 0.40, 1.06, 12.53, 0.36, spec.takeaway, size_pt=14.5, bold=True, color_hex=pal.ink, highlight_phrase=spec.takeaway_highlight, highlight_color_hex=c2, ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 0.46, 0.72, 11.40, 0.40, sec_raw if is_pdf else sec_heading, size_pt=21.0, bold=True, color_hex=pal.s1, ea_font=ea_f, latin_font=lat_f)
+            if not is_pdf:
+                _draw_text_box(draw, 0.46, 1.08, 12.41, 0.34, spec.takeaway, size_pt=14.5, bold=True, color_hex=pal.ink, highlight_phrase=spec.takeaway_highlight, highlight_color_hex=c2, ea_font=ea_f, latin_font=lat_f)
     elif variant == "top_tab_cards":
-        if show_l2:
-            _draw_rounded_box(draw, 0.40, 0.12, 12.53, 0.48, fill_hex="#F4F5F7", border_hex="#E2E8F0", border_px=1, radius=0.30)
-        tab_w = 11.58 / max(len(tabs_raw), 1)
+        gap = 0.12
+        tab_w = (11.68 - gap * (len(tabs_raw) - 1)) / max(len(tabs_raw), 1)
         for t_i, raw_tab in enumerate(tabs_raw):
-            tx = 0.46 + t_i * tab_w
+            tx = 0.46 + t_i * (tab_w + gap)
             cn_lbl, _ = _split_bilingual(raw_tab, t_i, en_subs=pl.get("en_subs"))
             if t_i == active_idx:
                 if show_l2:
-                    _draw_rounded_box(draw, tx + 0.03, 0.15, tab_w - 0.06, 0.42, fill_hex=pal.s1, border_hex=None, radius=0.28)
+                    _draw_rounded_box(draw, tx, 0.12, tab_w, 0.54, fill_hex=pal.s1, border_hex=None, radius=0.14)
+                    draw.rectangle([_px(tx), _px(0.52), _px(tx + tab_w), _px(0.66)], fill=hex_to_rgb(pal.s1))
                 if show_l3:
-                    _draw_text_box(draw, tx + 0.06, 0.15, tab_w - 0.12, 0.42, cn_lbl, size_pt=14.0, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
+                    _draw_text_box(draw, tx + 0.04, 0.14, tab_w - 0.08, 0.50, cn_lbl, size_pt=15.0, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
             else:
+                if show_l2:
+                    _draw_rounded_box(draw, tx, 0.12, tab_w, 0.54, fill_hex="#F3F4F6", border_hex=None, radius=0.14)
+                    draw.rectangle([_px(tx), _px(0.52), _px(tx + tab_w), _px(0.66)], fill=hex_to_rgb("#F3F4F6"))
                 if show_l3:
-                    _draw_text_box(draw, tx + 0.06, 0.15, tab_w - 0.12, 0.42, cn_lbl, size_pt=14.0, color_hex="#334155", align="center", ea_font=ea_f, latin_font=lat_f)
-                if show_l2 and t_i < len(tabs_raw) - 1 and t_i + 1 != active_idx:
-                    draw.line([_px(tx + tab_w), _px(0.24), _px(tx + tab_w), _px(0.48)], fill=hex_to_rgb("#CBD5E1"), width=2)
+                    _draw_text_box(draw, tx + 0.04, 0.14, tab_w - 0.08, 0.50, cn_lbl, size_pt=14.5, bold=True, color_hex=pal.s1, align="center", ea_font=ea_f, latin_font=lat_f)
+        _draw_vector_crest_mini(draw, 12.56, 0.38, 0.46, pal.s1, disc.monogram, ea_f, lat_f, show_l2=show_l2, show_l3=show_l3)
         if show_l2:
-            _draw_rounded_box(draw, 12.14, 0.17, 0.72, 0.38, fill_hex="#FFFFFF", border_hex=pal.s1, border_px=1, radius=0.30)
-            draw.rectangle([_px(0.40), _px(0.72), _px(0.48), _px(0.96)], fill=hex_to_rgb(pal.s1))
-            draw.line([_px(0.40), _px(1.03), _px(12.93), _px(1.03)], fill=hex_to_rgb("#CBD5E1"), width=2)
-            _draw_rounded_box(draw, 0.40, 1.08, 1.24, 0.30, fill_hex=pal.s2, border_hex=None, radius=0.22)
+            draw.line([_px(0.38), _px(0.66), _px(12.95), _px(0.66)], fill=hex_to_rgb(pal.s1), width=2)
         if show_l3:
-            _draw_text_box(draw, 12.14, 0.17, 0.72, 0.38, disc.monogram, size_pt=10.0, bold=True, color_hex=pal.s1, align="center", ea_font=ea_f, latin_font=lat_f)
-            _draw_text_box(draw, 0.56, 0.67, 9.40, 0.34, sec_heading, size_pt=18.5, bold=True, color_hex=pal.s1, ea_font=ea_f, latin_font=lat_f)
-            _draw_text_box(draw, 10.10, 0.70, 2.83, 0.26, f"P.{spec.slide_no:02d} / {total:02d}", size_pt=11.0, bold=True, color_hex=pal.s2, align="right", ea_font=ea_f, latin_font=lat_f)
-            _draw_text_box(draw, 0.40, 1.08, 1.24, 0.30, spec.takeaway_badge or "核心要点", size_pt=14.0, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
-            _draw_text_box(draw, 1.76, 1.05, 11.17, 0.36, spec.takeaway, size_pt=14.5, bold=True, color_hex=pal.ink, highlight_phrase=spec.takeaway_highlight, highlight_color_hex=c2, ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 0.46, 0.74, 11.60, 0.40, sec_raw if is_pdf else sec_heading, size_pt=21.0, bold=True, color_hex=pal.s1, ea_font=ea_f, latin_font=lat_f)
+            if not is_pdf:
+                _draw_text_box(draw, 0.46, 1.08, 12.41, 0.34, spec.takeaway, size_pt=14.5, bold=True, color_hex=pal.ink, highlight_phrase=spec.takeaway_highlight, highlight_color_hex=c2, ea_font=ea_f, latin_font=lat_f)
     elif variant == "left_sidebar":
         if show_l2:
-            draw.rectangle([0, 0, _px(2.35), 1080], fill=hex_to_rgb(pal.s1))
-            draw.rectangle([_px(2.35), 0, _px(2.41), 1080], fill=hex_to_rgb(pal.s2))
-            draw.line([_px(0.22), _px(0.90), _px(2.13), _px(0.90)], fill=hex_to_rgb(blend_with_white(pal.s3, 0.35)), width=1)
-        _draw_vector_crest_mini(draw, 0.56, 0.50, 0.44, "#FFFFFF", disc.monogram, ea_f, lat_f, show_l2=show_l2, show_l3=show_l3)
-        aff_sb = (deck.meta.affiliation or disc.default_affiliation)[:16]
+            draw.rectangle([0, 0, _px(2.38), 1080], fill=hex_to_rgb(pal.s1))
+            draw.ellipse([_px(0.50), _px(0.24), _px(1.88), _px(1.62)], outline=(255, 255, 255), width=3)
+            draw.ellipse([_px(0.62), _px(0.36), _px(1.76), _px(1.50)], outline=(255, 255, 255), width=2)
         if show_l3:
-            _draw_text_box(draw, 0.86, 0.28, 1.40, 0.44, aff_sb, size_pt=10.5, bold=True, color_hex="#FFFFFF", ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 0.56, 0.44, 1.26, 0.96, disc.monogram, size_pt=24.0, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
+        step_y = 0.80
+        start_y = 1.98
         for t_i, raw_tab in enumerate(tabs_raw):
-            ty = 1.16 + t_i * 0.88
+            ty = start_y + t_i * step_y
             cn_lbl, _ = _split_bilingual(raw_tab, t_i, en_subs=pl.get("en_subs"))
             if t_i == active_idx:
                 if show_l2:
-                    _draw_rounded_box(draw, 0.16, ty, 2.22, 0.68, fill_hex="#FFFFFF", border_hex=None, radius=0.18)
-                    draw.rectangle([_px(0.16), _px(ty + 0.12), _px(0.23), _px(ty + 0.56)], fill=hex_to_rgb(pal.s2))
+                    _draw_elevated_box(canvas, 0.0, ty, 2.46, 0.66, fill_hex="#FFFFFF", border_hex=None, border_px=0, radius=0.0)
+                    draw = ImageDraw.Draw(canvas)
                 if show_l3:
-                    _draw_text_box(draw, 0.30, ty + 0.04, 1.94, 0.60, cn_lbl, size_pt=14.0, bold=True, color_hex=pal.s1, align="center", ea_font=ea_f, latin_font=lat_f)
+                    _draw_text_box(draw, 0.12, ty + 0.04, 2.22, 0.58, cn_lbl, size_pt=16.0, bold=True, color_hex=pal.s1, align="center", ea_font=ea_f, latin_font=lat_f)
             else:
                 if show_l3:
-                    _draw_text_box(draw, 0.24, ty + 0.04, 1.90, 0.60, cn_lbl, size_pt=14.0, color_hex="#E2E8F0", align="center", ea_font=ea_f, latin_font=lat_f)
-                if show_l2:
-                    draw.line([_px(0.34), _px(ty + 0.74), _px(2.04), _px(ty + 0.74)], fill=hex_to_rgb(blend_with_white(pal.s3, 0.28)), width=1)
-        if show_l2:
-            draw.rectangle([_px(2.62), _px(0.24), _px(2.69), _px(0.60)], fill=hex_to_rgb(pal.s1))
-            _draw_rounded_box(draw, 11.72, 0.24, 1.25, 0.34, fill_hex="#F4F5F7", border_hex="#CBD5E1", border_px=1, radius=0.35)
-            draw.line([_px(2.62), _px(0.72), _px(12.97), _px(0.72)], fill=hex_to_rgb("#CBD5E1"), width=2)
-            _draw_rounded_box(draw, 2.62, 0.80, 1.22, 0.32, fill_hex=pal.s1, border_hex=None, radius=0.14)
+                    _draw_text_box(draw, 0.12, ty + 0.04, 2.14, 0.58, cn_lbl, size_pt=15.5, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
+                if show_l2 and t_i < len(tabs_raw) - 1 and t_i + 1 != active_idx:
+                    _draw_dashed_line(draw, _px(0.48), _px(ty + 0.72), _px(1.90), _px(ty + 0.72), hex_to_rgb(blend_with_white(pal.s1, 0.45)), width=2, dash=4, gap=4)
         if show_l3:
-            _draw_text_box(draw, 0.20, 6.22, 1.95, 0.92, deck.meta.deck_title[:24], size_pt=10.5, color_hex=blend_with_white(pal.s4, 0.60), line_spacing=1.18, ea_font=ea_f, latin_font=lat_f)
-            _draw_text_box(draw, 2.78, 0.20, 8.70, 0.44, sec_heading, size_pt=18.5, bold=True, color_hex=pal.s1, ea_font=ea_f, latin_font=lat_f)
-            _draw_text_box(draw, 11.72, 0.24, 1.25, 0.34, f"{spec.slide_no:02d} / {total:02d}", size_pt=11.0, bold=True, color_hex=pal.s1, align="center", ea_font=ea_f, latin_font=lat_f)
-            _draw_text_box(draw, 2.62, 0.80, 1.22, 0.32, spec.takeaway_badge or "核心结论", size_pt=14.0, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
-            _draw_text_box(draw, 3.94, 0.78, 9.03, 0.38, spec.takeaway, size_pt=14.0, bold=True, color_hex=pal.ink, highlight_phrase=spec.takeaway_highlight, highlight_color_hex=c2, ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 2.66, 0.28, 9.80, 0.46, sec_raw if is_pdf else sec_heading, size_pt=21.5, bold=True, color_hex=pal.s1, ea_font=ea_f, latin_font=lat_f)
     elif variant == "editorial":
         if show_l2:
             for si in range(5):
@@ -920,46 +922,46 @@ def render_v5_slide_preview(
             _draw_text_box(draw, 1.76, 0.76, 11.17, 0.40, spec.takeaway, size_pt=14.5, bold=True, color_hex=pal.ink, highlight_phrase=spec.takeaway_highlight, highlight_color_hex=c2, ea_font=ea_f, latin_font=lat_f)
     else:
         if show_l2:
-            draw.rectangle([0, 0, 1920, _px(0.58)], fill=hex_to_rgb(pal.s1))
-            draw.line([0, _px(0.58), 1920, _px(0.58)], fill=hex_to_rgb("#E2E8F0"), width=2)
-            draw.ellipse([_px(12.46), _px(0.07), _px(12.90), _px(0.51)], outline=(255, 255, 255), width=2)
-            draw.ellipse([_px(12.53), _px(0.14), _px(12.83), _px(0.44)], outline=(255, 255, 255), width=1)
+            draw.rectangle([0, 0, 1920, _px(0.56)], fill=hex_to_rgb(pal.s1))
+            draw.line([0, _px(0.56), 1920, _px(0.56)], fill=hex_to_rgb("#E2E8F0"), width=2)
+            draw.ellipse([_px(12.46), _px(0.06), _px(12.90), _px(0.50)], outline=(255, 255, 255), width=2)
+            draw.ellipse([_px(12.53), _px(0.13), _px(12.83), _px(0.43)], outline=(255, 255, 255), width=1)
         if show_l3:
-            _draw_text_box(draw, 12.46, 0.07, 0.44, 0.44, disc.monogram, size_pt=9.2 if len(disc.monogram) >= 3 else 10.2, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 12.46, 0.06, 0.44, 0.44, disc.monogram, size_pt=9.2 if len(disc.monogram) >= 3 else 10.2, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
 
-        tabs_raw = (spec.nav_sections or [s.section_name for s in deck.slides if s.section_name] or ["背景与意义", "内容与目的", "方法与思路", "难点与创新", "总结与展望"])[:6]
         tab_w = 11.82 / max(len(tabs_raw), 1)
-        active_idx = max(0, min(spec.active_nav_idx, len(tabs_raw) - 1))
         for t_i, raw_tab in enumerate(tabs_raw):
             tx = 0.40 + t_i * tab_w
             cn_lbl, _ = _split_bilingual(raw_tab, t_i, en_subs=pl.get("en_subs"))
             if t_i == active_idx:
                 if show_l2:
-                    draw.rectangle([_px(tx + 0.02), 0, _px(tx + tab_w - 0.02), _px(0.58)], fill=(255, 255, 255))
-                    draw.rectangle([_px(tx + 0.02), _px(0.54), _px(tx + tab_w - 0.02), _px(0.58)], fill=hex_to_rgb(pal.s2))
+                    draw.rectangle([_px(tx + 0.02), 0, _px(tx + tab_w - 0.02), _px(0.56)], fill=(255, 255, 255))
+                    draw.rectangle([_px(tx + 0.02), _px(0.52), _px(tx + tab_w - 0.02), _px(0.56)], fill=hex_to_rgb(pal.s2))
                 if show_l3:
-                    _draw_text_box(draw, tx + 0.06, 0.06, tab_w - 0.12, 0.46, cn_lbl, size_pt=14.5, bold=True, color_hex=pal.s1, align="center", ea_font=ea_f, latin_font=lat_f)
+                    _draw_text_box(draw, tx + 0.06, 0.05, tab_w - 0.12, 0.46, cn_lbl, size_pt=14.5, bold=True, color_hex=pal.s1, align="center", ea_font=ea_f, latin_font=lat_f)
             else:
                 if show_l3:
-                    _draw_text_box(draw, tx + 0.06, 0.06, tab_w - 0.12, 0.46, cn_lbl, size_pt=14.0, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
+                    _draw_text_box(draw, tx + 0.06, 0.05, tab_w - 0.12, 0.46, cn_lbl, size_pt=14.0, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
                 if show_l2 and t_i < len(tabs_raw) - 1 and t_i + 1 != active_idx:
-                    draw.line([_px(tx + tab_w), _px(0.16), _px(tx + tab_w), _px(0.42)], fill=hex_to_rgb(blend_with_white(pal.s4, 0.35)), width=2)
+                    draw.line([_px(tx + tab_w), _px(0.15), _px(tx + tab_w), _px(0.41)], fill=hex_to_rgb(blend_with_white(pal.s4, 0.35)), width=2)
 
-        sec_heading = _clean_section_heading(spec)
-        sec_short = sec_heading.split("：")[0].split("·")[0][:10]
-        if show_l2:
-            draw.rectangle([_px(0.40), _px(0.70), _px(0.46), _px(0.94)], fill=hex_to_rgb(c1))
-            draw.line([_px(0.40), _px(1.01), _px(12.93), _px(1.01)], fill=hex_to_rgb("#CBD5E1"), width=2)
-            if spec.takeaway_badge:
-                _draw_rounded_box(draw, 0.40, 1.07, 1.24, 0.30, fill_hex=c1, border_hex=None, radius=0.08)
-        if show_l3:
-            _draw_text_box(draw, 0.54, 0.65, 9.20, 0.34, sec_heading, size_pt=18.5, bold=True, color_hex=c1, ea_font=ea_f, latin_font=lat_f)
-            _draw_text_box(draw, 9.90, 0.69, 3.03, 0.26, f"{sec_short} · {spec.slide_no:02d} / {total:02d}", size_pt=11.0, color_hex="#64748B", align="right", ea_font=ea_f, latin_font=lat_f)
-            if spec.takeaway_badge:
-                _draw_text_box(draw, 0.40, 1.07, 1.24, 0.30, spec.takeaway_badge, size_pt=14.0, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
-                _draw_text_box(draw, 1.76, 1.04, 11.17, 0.36, spec.takeaway, size_pt=14.5, bold=True, color_hex=pal.ink, highlight_phrase=spec.takeaway_highlight, highlight_color_hex=c2, ea_font=ea_f, latin_font=lat_f)
-            else:
-                _draw_text_box(draw, 0.40, 1.04, 12.53, 0.36, spec.takeaway, size_pt=14.5, bold=True, color_hex=pal.ink, highlight_phrase=spec.takeaway_highlight, highlight_color_hex=c2, ea_font=ea_f, latin_font=lat_f)
+        if is_pdf:
+            if show_l3:
+                _draw_text_box(draw, 0.46, 0.68, 11.60, 0.42, sec_raw, size_pt=21.0, bold=True, color_hex=pal.s1, ea_font=ea_f, latin_font=lat_f)
+        else:
+            if show_l2:
+                draw.rectangle([_px(0.40), _px(0.70), _px(0.46), _px(0.94)], fill=hex_to_rgb(c1))
+                draw.line([_px(0.40), _px(1.01), _px(12.93), _px(1.01)], fill=hex_to_rgb("#CBD5E1"), width=2)
+                if spec.takeaway_badge:
+                    _draw_rounded_box(draw, 0.40, 1.07, 1.24, 0.30, fill_hex=c1, border_hex=None, radius=0.08)
+            if show_l3:
+                _draw_text_box(draw, 0.54, 0.65, 9.20, 0.34, sec_heading, size_pt=18.5, bold=True, color_hex=c1, ea_font=ea_f, latin_font=lat_f)
+                _draw_text_box(draw, 9.90, 0.69, 3.03, 0.26, f"{sec_short} · {spec.slide_no:02d} / {total:02d}", size_pt=11.0, color_hex="#64748B", align="right", ea_font=ea_f, latin_font=lat_f)
+                if spec.takeaway_badge:
+                    _draw_text_box(draw, 0.40, 1.07, 1.24, 0.30, spec.takeaway_badge, size_pt=14.0, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
+                    _draw_text_box(draw, 1.76, 1.04, 11.17, 0.36, spec.takeaway, size_pt=14.5, bold=True, color_hex=pal.ink, highlight_phrase=spec.takeaway_highlight, highlight_color_hex=c2, ea_font=ea_f, latin_font=lat_f)
+                else:
+                    _draw_text_box(draw, 0.40, 1.04, 12.53, 0.36, spec.takeaway, size_pt=14.5, bold=True, color_hex=pal.ink, highlight_phrase=spec.takeaway_highlight, highlight_color_hex=c2, ea_font=ea_f, latin_font=lat_f)
 
     # 2. Body Layout Dispatch
     fig_box = get_v5_figure_box(spec.layout_id, spec.header_variant or "nav_tabs")
@@ -2060,7 +2062,7 @@ def render_v5_slide_preview(
                     b_text = alt or (f"核心结论：{spec.title}" if (spec.takeaway or "").strip() else spec.title)
                 _draw_text_box(draw, 2.00, y, 10.93, h, b_text, size_pt=14.5, bold=True, color_hex=pal.ink, ea_font=ea_f, latin_font=lat_f)
 
-    if show_l3:
+    if not is_pdf and show_l3:
         aff_foot = deck.meta.affiliation
         if not aff_foot or aff_foot in ("School of Pharmaceutical Sciences", "药学院计算与合成实验室"):
             aff_foot = disc.default_affiliation
