@@ -23,9 +23,49 @@ jobs:
             echo "Skipping ECS deploy: configure ECS_HOST and ECS_SSH_KEY repository secrets first."
             exit 0
           fi
-          USER_NAME="${ECS_USER:-root}"
+
+          HOST_CLEAN="$(printf '%s' "$ECS_HOST" | tr -d ' \t\r\n' | sed 's#^https\?://##; s#/.*##')"
+          USER_NAME="$(printf '%s' "${ECS_USER:-root}" | tr -d ' \t\r\n')"
+          [ -z "$USER_NAME" ] && USER_NAME="root"
+
           mkdir -p ~/.ssh
           chmod 700 ~/.ssh
-          printf '%s\n' "$ECS_SSH_KEY" | tr -d '\r' > ~/.ssh/deploy_key
+
+          # Strip CRLF and any stray wrapper text outside BEGIN..END PRIVATE KEY block
+          printf '%s\n' "$ECS_SSH_KEY" | tr -d '\r' | awk '/-----BEGIN .*PRIVATE KEY-----/,/-----END .*PRIVATE KEY-----/' > ~/.ssh/deploy_key
+          if [ ! -s ~/.ssh/deploy_key ]; then
+            if printf '%s' "$ECS_SSH_KEY" | grep -q '^ssh-'; then
+              echo "::error::ECS_SSH_KEY contains a PUBLIC key (ssh-ed25519/ssh-rsa) instead of the PRIVATE key."
+            else
+              echo "::error::ECS_SSH_KEY is missing the -----BEGIN ... PRIVATE KEY----- block."
+            fi
+            exit 1
+          fi
           chmod 600 ~/.ssh/deploy_key
-          ssh -o StrictHostKeyChecking=no -o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=30 -i ~/.ssh/deploy_key "${USER_NAME}@${ECS_HOST}" "bash /opt/academic-ppt-studio/deploy/update.sh"
+
+          if ! ssh-keygen -y -f ~/.ssh/deploy_key >/dev/null 2>&1; then
+            echo "::error::ECS_SSH_KEY failed OpenSSH key validation (likely truncated lines or missing newlines)."
+            exit 1
+          fi
+
+          set +e
+          ssh -o StrictHostKeyChecking=no \
+              -o BatchMode=yes \
+              -o IdentitiesOnly=yes \
+              -o ConnectTimeout=20 \
+              -o ServerAliveInterval=30 \
+              -i ~/.ssh/deploy_key \
+              "${USER_NAME}@${HOST_CLEAN}" \
+              "bash /opt/academic-ppt-studio/deploy/update.sh" 2>&1 | tee /tmp/ssh_deploy.log
+          RC=${PIPESTATUS[0]}
+          set -e
+
+          if [ "$RC" -ne 0 ]; then
+            ERR_LINE="$(grep -E 'Permission denied|Could not resolve|Connection timed out|Connection refused|Host key|Load key|No route|fatal:' /tmp/ssh_deploy.log | tail -n 3 | tr '\n' ' ')"
+            if [ -n "$ERR_LINE" ]; then
+              echo "::error::SSH deploy failed (rc=$RC): $ERR_LINE"
+            else
+              echo "::error::SSH deploy failed (rc=$RC): $(tail -n 3 /tmp/ssh_deploy.log | tr '\n' ' ')"
+            fi
+            exit "$RC"
+          fi
