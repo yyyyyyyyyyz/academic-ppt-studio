@@ -26,6 +26,6 @@ jobs:
           USER_NAME="${ECS_USER:-root}"
           mkdir -p ~/.ssh
           chmod 700 ~/.ssh
-          printf '%s\n' "$ECS_SSH_KEY" > ~/.ssh/deploy_key
+          printf '%s\n' "$ECS_SSH_KEY" | tr -d '\r' > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
-          ssh -o StrictHostKeyChecking=no -o ServerAliveInterval=30 -i ~/.ssh/deploy_key "${USER_NAME}@${ECS_HOST}" "bash /opt/academic-ppt-studio/deploy/update.sh"
+          ssh -o StrictHostKeyChecking=no -o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=30 -i ~/.ssh/deploy_key "${USER_NAME}@${ECS_HOST}" "bash /opt/academic-ppt-studio/deploy/update.sh"
