@@ -1167,7 +1167,7 @@ def _load_or_build_gallery_deck(req: TemplatePreviewRequest):
             palette_id=pal_id,
             discipline=req.discipline,
             deck_id="template_gallery",
-            render_placeholders_dir=_deck_dir("template_gallery") / "slot_cache",
+            render_placeholders_dir=_deck_dir("template_gallery") / "slot_cache_v10",
         )
         deck_json.write_text(deck.model_dump_json(by_alias=True, indent=2), encoding="utf-8")
     return pack, pal_id, cache_dir, deck
