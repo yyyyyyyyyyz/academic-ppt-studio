@@ -119,9 +119,9 @@ export const SlideCanvasPreview: React.FC<SlideCanvasPreviewProps> = ({
           padding: "8px 12px",
           background: "#FFFFFF",
           borderRadius: 12,
-          border: "1px solid #E2E8F0",
+          border: "1px solid var(--rule-hairline)",
           borderTop: `2px solid ${accentColor}`,
-          boxShadow: "0 1px 2px rgba(15, 23, 42, 0.04)",
+          boxShadow: "var(--shadow-xs)",
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", fontSize: 12 }}>

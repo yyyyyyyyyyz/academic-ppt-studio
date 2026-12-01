@@ -83,6 +83,7 @@ def render_v5_cover_preview(
 
     pal: ScientificPalette = get_palette(deck.meta.palette_id)
     disc = get_discipline(getattr(deck.meta, "discipline", None))
+    mono = (getattr(deck.meta, "monogram", None) or "").strip() or disc.monogram
     fonts = deck.locked_standards.fonts or {}
     ea_f = fonts.get("ea", "微软雅黑")
     lat_f = fonts.get("latin", "Arial")
@@ -90,128 +91,127 @@ def render_v5_cover_preview(
 
     title, subtitle, author, affiliation, advisor, date_str = _cover_meta_fields(spec, deck)
     scen_txt = _SCENARIO_LABELS.get(deck.meta.scenario.value, "学术答辩")
-    major_lbl = disc.panel_labels.get("major_label", "科学研究")
+    major_lbl = (getattr(deck.meta, "major_label", None) or "").strip() or disc.panel_labels.get("major_label", "跨学科前沿研究")
 
     canvas = Image.new("RGBA", (1920, 1080), (255, 255, 255, 255))
     draw = ImageDraw.Draw(canvas)
 
     if tpl == CoverTemplateId.hero_band_bottom_bar:
         if show_l2:
-            draw.rectangle([0, 0, 1920, _px(5.92)], fill=(255, 255, 255))
-            draw.rectangle([0, _px(5.92), 1920, _px(6.04)], fill=hex_to_rgb(blend_with_white(pal.s3, 0.48)))
+            draw.rectangle([0, 0, 1920, _px(5.96)], fill=hex_to_rgb("#FAFAF8"))
+            _draw_rounded_box(draw, 0.36, 0.24, 12.61, 5.44, fill_hex="#FFFFFF", border_hex="#DCE2EA", border_px=2, radius=0.02)
+            draw.rectangle([0, _px(5.96), 1920, _px(6.04)], fill=hex_to_rgb(pal.s2))
             draw.rectangle([0, _px(6.04), 1920, 1080], fill=hex_to_rgb(pal.s1))
             for mi in range(3):
-                draw.rectangle([_px(0.38), _px(0.40 + mi * 0.09), _px(0.66), _px(0.435 + mi * 0.09)], fill=hex_to_rgb(pal.s1))
-            _draw_rounded_box(draw, 4.56, 1.24, 4.21, 0.42, fill_hex=pal.s6, border_hex=blend_with_white(pal.s3, 0.42), border_px=1, radius=0.45)
-            draw.line([_px(3.60), _px(3.32), _px(9.73), _px(3.32)], fill=hex_to_rgb(pal.s2), width=3)
-        _draw_crest(draw, 9.40, 0.56, 0.50, pal.s1, ea_f, lat_f, monogram=disc.monogram, show_l2=show_l2, show_l3=show_l3)
+                draw.rectangle([_px(0.62), _px(0.48 + mi * 0.08), _px(0.88), _px(0.508 + mi * 0.08)], fill=hex_to_rgb(pal.s1))
+            draw.line([_px(4.40), _px(3.30), _px(8.93), _px(3.30)], fill=hex_to_rgb(pal.s2), width=2)
+        _draw_crest(draw, 9.26, 0.60, 0.46, pal.s1, ea_f, lat_f, monogram=mono, show_l2=show_l2, show_l3=show_l3)
         if show_l3:
-            _draw_text_box(draw, 9.74, 0.34, 3.22, 0.44, affiliation, size_pt=16.0, bold=True, color_hex=pal.s1, align="left", ea_font=ea_f, latin_font=lat_f)
-            _draw_text_box(draw, 4.62, 1.24, 4.09, 0.42, scen_txt, size_pt=14.0, bold=True, color_hex=pal.s1, align="center", ea_font=ea_f, latin_font=lat_f)
-            _draw_text_box(draw, 1.10, 1.84, 11.13, 1.36, title, size_pt=36.0, bold=True, color_hex=pal.s1, align="center", line_spacing=1.18, ea_font=ea_f, latin_font=lat_f)
-            _draw_text_box(draw, 1.60, 3.46, 10.13, 0.72, subtitle, size_pt=15.0, bold=True, color_hex=pal.s2, align="center", valign="top", line_spacing=1.24, ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 9.58, 0.38, 3.16, 0.44, affiliation, size_pt=15.0, bold=True, color_hex=pal.s1, align="left", ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 2.40, 1.24, 8.53, 0.38, scen_txt, size_pt=14.5, bold=True, color_hex=pal.s2, align="center", ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 1.10, 1.82, 11.13, 1.32, title, size_pt=38.0, bold=True, color_hex=pal.s1, align="center", line_spacing=1.18, ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 1.60, 3.48, 10.13, 0.68, subtitle, size_pt=14.0, color_hex="#5A6577", align="center", valign="top", line_spacing=1.24, ea_font=ea_f, latin_font=lat_f)
 
-        pills = [f"汇报人：{author}", f"导师：{advisor}" if advisor else f"方向：{scen_txt}", f"专业：{major_lbl}", f"时间：{date_str}"]
-        pw, gap = 2.48, 0.24
-        start_x = 6.667 - (len(pills) * pw + (len(pills) - 1) * gap) * 0.5
-        for idx, lbl in enumerate(pills):
-            px = start_x + idx * (pw + gap)
-            if show_l2:
-                _draw_rounded_box(draw, px, 4.44, pw, 0.48, fill_hex="#F3F6FA", border_hex="#DCE4F0", border_px=1, radius=0.45)
+        cols = [f"汇报人：{author}", f"导  师：{advisor}" if advisor else f"类  别：{scen_txt}", f"方  向：{major_lbl}", f"日  期：{date_str}"]
+        cw, start_x = 2.86, 0.94
+        for idx, lbl in enumerate(cols):
+            px = start_x + idx * cw
+            if show_l2 and idx > 0:
+                draw.line([_px(px - 0.06), _px(6.50), _px(px - 0.06), _px(7.02)], fill=hex_to_rgb(blend_with_white(pal.s1, 0.45)), width=2)
             if show_l3:
-                _draw_text_box(draw, px + 0.08, 4.44, pw - 0.16, 0.48, lbl, size_pt=14.0, bold=True, color_hex=pal.s1, align="center", ea_font=ea_f, latin_font=lat_f)
+                _draw_text_box(draw, px + 0.04, 6.46, cw - 0.14, 0.60, lbl, size_pt=14.0, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
 
     elif tpl == CoverTemplateId.floating_rounded_hero_card:
         if show_l2:
             draw.rectangle([0, _px(5.10), 1920, 1080], fill=hex_to_rgb(pal.s1))
-            _draw_rounded_box(draw, 0.0, -0.30, 13.333, 5.72, fill_hex="#FFFFFF", border_hex=None, border_px=0, radius=0.055)
+            draw.rectangle([0, _px(5.10), 1920, _px(5.15)], fill=hex_to_rgb(pal.s2))
+            _draw_rounded_box(draw, 0.0, -0.30, 13.333, 5.66, fill_hex="#FFFFFF", border_hex=None, border_px=0, radius=0.045)
             for mi in range(3):
-                draw.rectangle([_px(0.38), _px(0.40 + mi * 0.09), _px(0.66), _px(0.435 + mi * 0.09)], fill=hex_to_rgb(pal.s1))
-            draw.line([_px(2.75), _px(3.92), _px(10.58), _px(3.92)], fill=hex_to_rgb(pal.s1), width=3)
-        _draw_crest(draw, 9.40, 0.56, 0.50, pal.s1, ea_f, lat_f, monogram=disc.monogram, show_l2=show_l2, show_l3=show_l3)
+                draw.rectangle([_px(0.42), _px(0.42 + mi * 0.08), _px(0.68), _px(0.448 + mi * 0.08)], fill=hex_to_rgb(pal.s1))
+            draw.line([_px(3.60), _px(3.92), _px(9.73), _px(3.92)], fill=hex_to_rgb(blend_with_white(pal.s1, 0.62)), width=2)
+        _draw_crest(draw, 9.26, 0.56, 0.46, pal.s1, ea_f, lat_f, monogram=mono, show_l2=show_l2, show_l3=show_l3)
         if show_l3:
-            _draw_text_box(draw, 9.74, 0.34, 3.22, 0.44, affiliation, size_pt=16.0, bold=True, color_hex=pal.s1, align="left", ea_font=ea_f, latin_font=lat_f)
-            _draw_text_box(draw, 2.00, 1.32, 9.33, 0.44, scen_txt, size_pt=18.0, bold=True, color_hex=pal.ink, align="center", ea_font=ea_f, latin_font=lat_f)
-            _draw_text_box(draw, 0.85, 1.90, 11.63, 1.24, title, size_pt=40.0, bold=True, color_hex=pal.s1, align="center", line_spacing=1.15, ea_font=ea_f, latin_font=lat_f)
-            _draw_text_box(draw, 1.20, 3.22, 10.93, 0.44, subtitle, size_pt=15.0, color_hex=pal.ink, align="center", ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 9.58, 0.34, 3.24, 0.44, affiliation, size_pt=15.0, bold=True, color_hex=pal.s1, align="left", ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 2.00, 1.32, 9.33, 0.42, scen_txt, size_pt=16.5, bold=True, color_hex=pal.s2, align="center", ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 0.85, 1.88, 11.63, 1.24, title, size_pt=39.0, bold=True, color_hex=pal.s1, align="center", line_spacing=1.15, ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 1.20, 3.24, 10.93, 0.42, subtitle, size_pt=14.0, color_hex="#5A6577", align="center", ea_font=ea_f, latin_font=lat_f)
 
         meta_grid = [
-            ("人", f"答辩人：{author}", 2.78, 5.76),
-            ("师", f"导  师：{advisor}", 7.12, 5.76),
-            ("题", f"专  业：{major_lbl}", 2.78, 6.46),
-            ("期", f"日  期：{date_str}", 7.12, 6.46),
+            ("人", f"答辩人：{author}", 2.78, 5.74),
+            ("师", f"导  师：{advisor}", 7.12, 5.74),
+            ("题", f"方  向：{major_lbl}", 2.78, 6.44),
+            ("期", f"日  期：{date_str}", 7.12, 6.44),
         ]
         for ico, lbl, mx, my in meta_grid:
             if show_l2:
-                _draw_rounded_box(draw, mx, my, 0.38, 0.38, fill_hex="#FFFFFF", border_hex=None, radius=0.18)
+                _draw_rounded_box(draw, mx, my, 0.36, 0.36, fill_hex=None, border_hex=blend_with_white(pal.s1, 0.70), border_px=2, radius=0.14)
             if show_l3:
-                _draw_text_box(draw, mx, my, 0.38, 0.38, ico, size_pt=14.0, bold=True, color_hex=pal.s1, align="center", ea_font=ea_f, latin_font=lat_f)
-                _draw_text_box(draw, mx + 0.50, my - 0.02, 3.60, 0.42, lbl, size_pt=15.0, color_hex="#FFFFFF", align="left", ea_font=ea_f, latin_font=lat_f)
+                _draw_text_box(draw, mx, my, 0.36, 0.36, ico, size_pt=14.0, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
+                _draw_text_box(draw, mx + 0.48, my - 0.02, 3.68, 0.40, lbl, size_pt=14.5, color_hex="#FFFFFF", align="left", ea_font=ea_f, latin_font=lat_f)
 
     elif tpl == CoverTemplateId.top_bottom_bands_framed:
         if show_l2:
-            draw.rectangle([0, 0, 1920, _px(5.18)], fill=hex_to_rgb(pal.s1))
-            draw.rectangle([0, _px(5.18), 1920, _px(5.26)], fill=(255, 255, 255))
-            draw.rectangle([0, _px(5.26), 1920, _px(5.34)], fill=hex_to_rgb(pal.s2))
-            draw.rectangle([0, _px(5.34), 1920, 1080], fill=(255, 255, 255))
-        _draw_crest(draw, 6.667, 0.96, 0.96, "#FFFFFF", ea_f, lat_f, monogram=disc.monogram, show_l2=show_l2, show_l3=show_l3)
+            draw.rectangle([0, 0, 1920, _px(5.20)], fill=hex_to_rgb(pal.s1))
+            _draw_rounded_box(draw, 0.44, 0.34, 12.45, 4.52, fill_hex=None, border_hex=blend_with_white(pal.s1, 0.60), border_px=2, radius=0.015)
+            draw.rectangle([0, _px(5.20), 1920, _px(5.26)], fill=(255, 255, 255))
+            draw.rectangle([0, _px(5.26), 1920, _px(5.32)], fill=hex_to_rgb(pal.s2))
+            draw.rectangle([0, _px(5.32), 1920, 1080], fill=hex_to_rgb("#FAFAF8"))
+        _draw_crest(draw, 6.667, 1.06, 0.88, "#FFFFFF", ea_f, lat_f, monogram=mono, show_l2=show_l2, show_l3=show_l3)
         if show_l3:
-            _draw_text_box(draw, 2.00, 1.66, 9.33, 0.44, scen_txt, size_pt=18.5, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
-            _draw_text_box(draw, 0.80, 2.24, 11.73, 1.32, title, size_pt=40.0, bold=True, color_hex="#FFFFFF", align="center", line_spacing=1.15, ea_font=ea_f, latin_font=lat_f)
-            _draw_text_box(draw, 1.40, 3.68, 10.53, 0.44, subtitle.upper()[:64], size_pt=14.0, color_hex=blend_with_white(pal.s1, 0.80), align="center", ea_font=ea_f, latin_font=lat_f)
-        for idx, txt in enumerate((f"答辩人：{author}", f"导师：{advisor}", f"学科：{major_lbl}", f"时间：{date_str}")):
-            cx = 1.05 + idx * 2.90
+            _draw_text_box(draw, 2.00, 1.72, 9.33, 0.42, scen_txt, size_pt=17.0, color_hex=blend_with_white(pal.s1, 0.85), align="center", ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 0.90, 2.26, 11.53, 1.24, title, size_pt=39.0, bold=True, color_hex="#FFFFFF", align="center", line_spacing=1.15, ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 1.40, 3.68, 10.53, 0.42, subtitle.upper()[:64], size_pt=14.0, color_hex=blend_with_white(pal.s1, 0.78), align="center", ea_font=ea_f, latin_font=lat_f)
+        for idx, txt in enumerate((f"答辩人：{author}", f"导师：{advisor}", f"方向：{major_lbl}", f"时间：{date_str}")):
+            cx = 0.96 + idx * 2.92
             if show_l2:
                 draw.rectangle([_px(cx), _px(6.26), _px(cx + 0.04), _px(6.56)], fill=hex_to_rgb(pal.s1))
             if show_l3:
-                _draw_text_box(draw, cx + 0.12, 6.18, 2.61, 0.46, txt, size_pt=15.0, color_hex=pal.ink, align="left", ea_font=ea_f, latin_font=lat_f)
+                _draw_text_box(draw, cx + 0.14, 6.18, 2.64, 0.46, txt, size_pt=14.5, color_hex="#242E3C", align="left", ea_font=ea_f, latin_font=lat_f)
 
     elif tpl == CoverTemplateId.left_aligned_rounded_panel:
         if show_l2:
             draw.rectangle([0, 0, 1920, _px(0.96)], fill=(255, 255, 255))
-            draw.rectangle([0, _px(0.96), 1920, _px(4.18)], fill=hex_to_rgb(pal.s1))
-            draw.rectangle([0, _px(4.18), 1920, 1080], fill=(255, 255, 255))
-            draw.rectangle([_px(1.02), _px(4.62), _px(1.08), _px(5.58)], fill=hex_to_rgb(pal.s1))
-        _draw_crest(draw, 9.40, 0.48, 0.50, pal.s1, ea_f, lat_f, monogram=disc.monogram, show_l2=show_l2, show_l3=show_l3)
+            draw.rectangle([0, _px(0.96), 1920, _px(4.20)], fill=hex_to_rgb(pal.s1))
+            draw.rectangle([0, _px(4.20), 1920, _px(4.26)], fill=hex_to_rgb(pal.s2))
+            draw.rectangle([0, _px(4.26), 1920, 1080], fill=hex_to_rgb("#FAFAF8"))
+            draw.rectangle([_px(1.02), _px(4.68), _px(1.07), _px(5.60)], fill=hex_to_rgb(pal.s1))
+            draw.line([_px(1.02), _px(6.02), _px(12.31), _px(6.02)], fill=hex_to_rgb("#DCE2EA"), width=2)
+        _draw_crest(draw, 9.26, 0.48, 0.46, pal.s1, ea_f, lat_f, monogram=mono, show_l2=show_l2, show_l3=show_l3)
         if show_l3:
-            _draw_text_box(draw, 9.74, 0.26, 3.22, 0.44, affiliation, size_pt=16.0, bold=True, color_hex=pal.s1, align="left", ea_font=ea_f, latin_font=lat_f)
-            _draw_text_box(draw, 0.98, 1.34, 7.20, 2.38, title, size_pt=38.0, bold=True, color_hex="#FFFFFF", align="left", line_spacing=1.18, ea_font=ea_f, latin_font=lat_f)
-            _draw_text_box(draw, 8.32, 2.24, 4.58, 1.90, "2026", size_pt=84.0, bold=True, color_hex="#FFFFFF", align="right", valign="bottom", line_spacing=0.95, ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 9.58, 0.26, 3.24, 0.44, affiliation, size_pt=15.0, bold=True, color_hex=pal.s1, align="left", ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 0.98, 1.32, 7.60, 2.38, title, size_pt=38.0, bold=True, color_hex="#FFFFFF", align="left", line_spacing=1.18, ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 8.50, 2.26, 4.40, 1.88, "2026", size_pt=84.0, bold=True, color_hex=blend_with_white(pal.s1, 0.28), align="right", valign="bottom", line_spacing=0.95, ea_font=ea_f, latin_font=lat_f)
             _draw_text_box(
-                draw, 1.24, 4.60, 11.10, 1.02,
-                f"{subtitle}\n聚焦科学问题、关键技术方案与定量实证成果，系统汇报研究进展与学术创新点。",
-                size_pt=14.5, color_hex=pal.ink, align="left", line_spacing=1.35, ea_font=ea_f, latin_font=lat_f,
+                draw, 1.24, 4.64, 11.10, 1.00,
+                f"{subtitle}\n聚焦核心科学问题、方法论架构与定量实证成果，系统呈现研究脉络与原创贡献。",
+                size_pt=14.0, color_hex="#334155", align="left", line_spacing=1.35, ea_font=ea_f, latin_font=lat_f,
             )
-        pills = [f"答辩人：{author}", f"导师：{advisor}", f"专业：{major_lbl}", f"时间：{date_str}"]
-        pw, gap = 2.48, 0.24
-        start_x = 6.667 - (len(pills) * pw + (len(pills) - 1) * gap) * 0.5
-        for idx, lbl in enumerate(pills):
-            px = start_x + idx * (pw + gap)
-            if show_l2:
-                _draw_rounded_box(draw, px, 6.24, pw, 0.48, fill_hex="#F2F4F7", border_hex=None, radius=0.45)
+        cols = [f"答辩人：{author}", f"导  师：{advisor}", f"方  向：{major_lbl}", f"日  期：{date_str}"]
+        for idx, lbl in enumerate(cols):
+            px = 1.02 + idx * 2.82
             if show_l3:
-                _draw_text_box(draw, px + 0.08, 6.24, pw - 0.16, 0.48, lbl, size_pt=14.0, bold=True, color_hex=pal.s1, align="center", ea_font=ea_f, latin_font=lat_f)
+                _draw_text_box(draw, px, 6.24, 2.70, 0.44, lbl, size_pt=14.0, bold=True, color_hex=pal.s1, align="left", ea_font=ea_f, latin_font=lat_f)
 
     else:  # chevron_v_cut_banner (Suite 5 · Sweeping arch dome)
         if show_l2:
-            draw.polygon(_px_pts(_arch_dome_rim_pts(3.62, 4.94, thickness=0.12)), fill=hex_to_rgb(blend_with_white(pal.s3, 0.56)))
-            draw.polygon(_px_pts(_arch_dome_polygon_pts(3.62, 4.94)), fill=hex_to_rgb(pal.s1))
-        _draw_crest(draw, 6.667, 0.92, 0.92, "#FFFFFF", ea_f, lat_f, monogram=disc.monogram, show_l2=show_l2, show_l3=show_l3)
+            draw.rectangle([0, 0, 1920, 1080], fill=hex_to_rgb("#FAFAF8"))
+            draw.polygon(_px_pts(_arch_dome_rim_pts(3.62, 4.92, thickness=0.10)), fill=hex_to_rgb(pal.s2))
+            draw.polygon(_px_pts(_arch_dome_polygon_pts(3.62, 4.92)), fill=hex_to_rgb(pal.s1))
+        _draw_crest(draw, 6.667, 0.94, 0.88, "#FFFFFF", ea_f, lat_f, monogram=mono, show_l2=show_l2, show_l3=show_l3)
         if show_l3:
-            _draw_text_box(draw, 2.00, 1.56, 9.33, 0.42, scen_txt, size_pt=18.5, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
-            _draw_text_box(draw, 0.90, 2.08, 11.53, 1.24, title, size_pt=40.0, bold=True, color_hex="#FFFFFF", align="center", line_spacing=1.15, ea_font=ea_f, latin_font=lat_f)
-            _draw_text_box(draw, 1.40, 3.44, 10.53, 0.44, subtitle.upper()[:64], size_pt=14.0, color_hex=blend_with_white(pal.s1, 0.80), align="center", ea_font=ea_f, latin_font=lat_f)
-        pills = [f"答辩人：{author}", f"导师：{advisor}", f"专业：{major_lbl}", f"时间：{date_str}"]
-        pw, gap = 2.48, 0.24
-        start_x = 6.667 - (len(pills) * pw + (len(pills) - 1) * gap) * 0.5
-        for idx, lbl in enumerate(pills):
-            px = start_x + idx * (pw + gap)
-            if show_l2:
-                _draw_rounded_box(draw, px, 5.58, pw, 0.46, fill_hex="#F2F4F7", border_hex=None, radius=0.45)
+            _draw_text_box(draw, 2.00, 1.58, 9.33, 0.42, scen_txt, size_pt=17.0, color_hex=blend_with_white(pal.s1, 0.82), align="center", ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 0.90, 2.08, 11.53, 1.24, title, size_pt=39.0, bold=True, color_hex="#FFFFFF", align="center", line_spacing=1.15, ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 1.40, 3.44, 10.53, 0.42, subtitle.upper()[:64], size_pt=14.0, color_hex=blend_with_white(pal.s1, 0.78), align="center", ea_font=ea_f, latin_font=lat_f)
+        cols = [f"答辩人：{author}", f"导  师：{advisor}", f"方  向：{major_lbl}", f"日  期：{date_str}"]
+        cw, start_x = 2.86, 0.94
+        for idx, lbl in enumerate(cols):
+            px = start_x + idx * cw
+            if show_l2 and idx > 0:
+                draw.line([_px(px - 0.06), _px(5.64), _px(px - 0.06), _px(6.02)], fill=hex_to_rgb("#CBD5E1"), width=2)
             if show_l3:
-                _draw_text_box(draw, px + 0.08, 5.58, pw - 0.16, 0.46, lbl, size_pt=14.0, bold=True, color_hex=pal.s1, align="center", ea_font=ea_f, latin_font=lat_f)
+                _draw_text_box(draw, px + 0.04, 5.58, cw - 0.14, 0.48, lbl, size_pt=14.5, bold=True, color_hex=pal.s1, align="center", ea_font=ea_f, latin_font=lat_f)
         if show_l3:
-            _draw_text_box(draw, 1.60, 6.26, 10.13, 0.72, f"{affiliation} · 聚焦科学假说验证、核心表征机制与定量成果转化", size_pt=14.0, color_hex=pal.muted, align="center", line_spacing=1.25, ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 1.60, 6.32, 10.13, 0.58, f"{affiliation} · 聚焦科学假说验证、方法论深化与定量成果转化", size_pt=14.0, color_hex="#5A6577", align="center", line_spacing=1.22, ea_font=ea_f, latin_font=lat_f)
 
     out_p = Path(output_png)
     out_p.parent.mkdir(parents=True, exist_ok=True)
@@ -255,7 +255,7 @@ def render_v5_part_divider_preview(
             draw.rectangle([0, 0, _px(3.45), _px(2.24)], fill=hex_to_rgb(pal.s1))
             draw.rectangle([0, _px(2.24), _px(3.45), _px(5.26)], fill=(255, 255, 255))
             draw.rectangle([0, _px(5.26), _px(3.45), 1080], fill=hex_to_rgb(pal.s1))
-        _draw_crest(draw, 9.40, 0.56, 0.50, pal.s1, ea_f, lat_f, monogram=disc.monogram, show_l2=show_l2, show_l3=show_l3)
+        _draw_crest(draw, 9.40, 0.56, 0.50, pal.s1, ea_f, lat_f, monogram=((getattr(deck.meta, "monogram", None) or "").strip() or disc.monogram), show_l2=show_l2, show_l3=show_l3)
         if show_l3:
             _draw_text_box(draw, 0.25, 2.50, 2.95, 2.50, f"PART\n{part_pill_txt.split()[-1]}", size_pt=38.0, bold=True, color_hex=pal.s1, align="center", line_spacing=1.22, ea_font=ea_f, latin_font=lat_f)
             _draw_text_box(draw, 9.74, 0.34, 3.22, 0.44, aff_div, size_pt=15.0, bold=True, color_hex=pal.s1, align="left", ea_font=ea_f, latin_font=lat_f)
@@ -266,7 +266,7 @@ def render_v5_part_divider_preview(
                 _draw_text_box(draw, 5.56, 4.02 + idx * 0.56, 6.80, 0.46, f"•   {ch_txt}", size_pt=17.5, color_hex=pal.ink, align="left", ea_font=ea_f, latin_font=lat_f)
 
     elif pack == TemplatePackId.executive_minimal:
-        _draw_crest(draw, 9.40, 0.56, 0.50, pal.s1, ea_f, lat_f, monogram=disc.monogram, show_l2=show_l2, show_l3=show_l3)
+        _draw_crest(draw, 9.40, 0.56, 0.50, pal.s1, ea_f, lat_f, monogram=((getattr(deck.meta, "monogram", None) or "").strip() or disc.monogram), show_l2=show_l2, show_l3=show_l3)
         if show_l2:
             draw.rectangle([0, _px(1.32), 1920, _px(1.40)], fill=hex_to_rgb(pal.s4))
             draw.rectangle([0, _px(1.44), 1920, _px(5.74)], fill=hex_to_rgb(pal.s1))
@@ -288,7 +288,7 @@ def render_v5_part_divider_preview(
             _draw_rounded_box(draw, 5.56, 2.36, 2.21, 0.40, fill_hex="#F2F4F7", border_hex=None, radius=0.45)
             draw.rectangle([0, _px(5.88), 1920, _px(6.02)], fill=hex_to_rgb(blend_with_white(pal.s3, 0.52)))
             draw.rectangle([0, _px(6.02), 1920, 1080], fill=hex_to_rgb(pal.s1))
-        _draw_crest(draw, 9.40, 0.56, 0.50, pal.s1, ea_f, lat_f, monogram=disc.monogram, show_l2=show_l2, show_l3=show_l3)
+        _draw_crest(draw, 9.40, 0.56, 0.50, pal.s1, ea_f, lat_f, monogram=((getattr(deck.meta, "monogram", None) or "").strip() or disc.monogram), show_l2=show_l2, show_l3=show_l3)
         if show_l3:
             _draw_text_box(draw, 9.74, 0.34, 3.22, 0.44, aff_div, size_pt=15.0, bold=True, color_hex=pal.s1, align="left", ea_font=ea_f, latin_font=lat_f)
             _draw_text_box(draw, 5.56, 2.36, 2.21, 0.40, part_pill_txt, size_pt=15.0, bold=True, color_hex=pal.s1, align="center", ea_font=ea_f, latin_font=lat_f)
@@ -306,7 +306,7 @@ def render_v5_part_divider_preview(
             _draw_rounded_box(draw, 5.56, 2.36, 2.21, 0.40, fill_hex="#F2F4F7", border_hex=None, radius=0.45)
             draw.polygon(_px_pts(_cusp_footer_rim_pts(5.06, 5.92, lift=0.09)), fill=hex_to_rgb(blend_with_white(pal.s3, 0.52)))
             draw.polygon(_px_pts(_cusp_footer_polygon_pts(5.06, 5.92)), fill=hex_to_rgb(pal.s1))
-        _draw_crest(draw, 9.40, 0.56, 0.50, pal.s1, ea_f, lat_f, monogram=disc.monogram, show_l2=show_l2, show_l3=show_l3)
+        _draw_crest(draw, 9.40, 0.56, 0.50, pal.s1, ea_f, lat_f, monogram=((getattr(deck.meta, "monogram", None) or "").strip() or disc.monogram), show_l2=show_l2, show_l3=show_l3)
         if show_l3:
             _draw_text_box(draw, 9.74, 0.34, 3.22, 0.44, aff_div, size_pt=15.0, bold=True, color_hex=pal.s1, align="left", ea_font=ea_f, latin_font=lat_f)
             _draw_text_box(draw, 5.56, 2.36, 2.21, 0.40, part_pill_txt, size_pt=15.0, bold=True, color_hex=pal.s1, align="center", ea_font=ea_f, latin_font=lat_f)
@@ -320,7 +320,7 @@ def render_v5_part_divider_preview(
         deep_emboss = darken_hex(roles["c1"], 0.34)
         chip_fill = darken_hex(roles["c1"], 0.24)
         chip_border = blend_with_white(roles["c3"], 0.35)
-        _draw_crest(draw, 9.40, 0.56, 0.50, pal.s1, ea_f, lat_f, monogram=disc.monogram, show_l2=show_l2, show_l3=show_l3)
+        _draw_crest(draw, 9.40, 0.56, 0.50, pal.s1, ea_f, lat_f, monogram=((getattr(deck.meta, "monogram", None) or "").strip() or disc.monogram), show_l2=show_l2, show_l3=show_l3)
         if show_l3:
             _draw_text_box(draw, 9.74, 0.34, 3.22, 0.44, aff_div, size_pt=15.0, bold=True, color_hex=pal.s1, align="left", ea_font=ea_f, latin_font=lat_f)
         if show_l2:
@@ -371,7 +371,7 @@ def render_v5_closing_preview(
 
     c_title, c_sub, author, affiliation, advisor, date_str = _closing_fields(spec, deck)
     scen_kicker = _SCENARIO_LABELS.get(deck.meta.scenario.value, "硕士研究生学位论文开题答辩")
-    major_lbl = disc.panel_labels.get("major_label", "科学研究")
+    major_lbl = (getattr(deck.meta, "major_label", None) or "").strip() or disc.panel_labels.get("major_label", "跨学科前沿研究")
 
     canvas = Image.new("RGBA", (1920, 1080), (255, 255, 255, 255))
     draw = ImageDraw.Draw(canvas)
@@ -383,7 +383,7 @@ def render_v5_closing_preview(
             draw.rectangle([0, _px(6.04), 1920, 1080], fill=hex_to_rgb(pal.s1))
             for mi in range(3):
                 draw.rectangle([_px(0.38), _px(0.40 + mi * 0.09), _px(0.66), _px(0.435 + mi * 0.09)], fill=hex_to_rgb(pal.s1))
-        _draw_crest(draw, 9.40, 0.56, 0.50, pal.s1, ea_f, lat_f, monogram=disc.monogram, show_l2=show_l2, show_l3=show_l3)
+        _draw_crest(draw, 9.40, 0.56, 0.50, pal.s1, ea_f, lat_f, monogram=((getattr(deck.meta, "monogram", None) or "").strip() or disc.monogram), show_l2=show_l2, show_l3=show_l3)
         if show_l3:
             _draw_text_box(draw, 9.74, 0.34, 3.22, 0.44, affiliation, size_pt=16.0, bold=True, color_hex=pal.s1, align="left", ea_font=ea_f, latin_font=lat_f)
             _draw_text_box(draw, 2.40, 1.54, 8.53, 0.44, scen_kicker, size_pt=17.0, color_hex=pal.ink, align="center", ea_font=ea_f, latin_font=lat_f)
@@ -409,7 +409,7 @@ def render_v5_closing_preview(
             for mi in range(3):
                 draw.rectangle([_px(0.38), _px(0.40 + mi * 0.09), _px(0.66), _px(0.435 + mi * 0.09)], fill=hex_to_rgb(pal.s1))
             draw.line([_px(2.75), _px(4.10), _px(10.58), _px(4.10)], fill=hex_to_rgb(pal.s1), width=3)
-        _draw_crest(draw, 9.40, 0.56, 0.50, pal.s1, ea_f, lat_f, monogram=disc.monogram, show_l2=show_l2, show_l3=show_l3)
+        _draw_crest(draw, 9.40, 0.56, 0.50, pal.s1, ea_f, lat_f, monogram=((getattr(deck.meta, "monogram", None) or "").strip() or disc.monogram), show_l2=show_l2, show_l3=show_l3)
         if show_l3:
             _draw_text_box(draw, 9.74, 0.34, 3.22, 0.44, affiliation, size_pt=16.0, bold=True, color_hex=pal.s1, align="left", ea_font=ea_f, latin_font=lat_f)
             _draw_text_box(draw, 2.00, 1.48, 9.33, 0.44, scen_kicker, size_pt=18.0, bold=True, color_hex=pal.ink, align="center", ea_font=ea_f, latin_font=lat_f)
@@ -428,7 +428,7 @@ def render_v5_closing_preview(
             draw.rectangle([0, _px(5.18), 1920, _px(5.26)], fill=(255, 255, 255))
             draw.rectangle([0, _px(5.26), 1920, _px(5.34)], fill=hex_to_rgb(pal.s2))
             draw.rectangle([0, _px(5.34), 1920, 1080], fill=(255, 255, 255))
-        _draw_crest(draw, 6.667, 0.96, 0.96, "#FFFFFF", ea_f, lat_f, monogram=disc.monogram, show_l2=show_l2, show_l3=show_l3)
+        _draw_crest(draw, 6.667, 0.96, 0.96, "#FFFFFF", ea_f, lat_f, monogram=((getattr(deck.meta, "monogram", None) or "").strip() or disc.monogram), show_l2=show_l2, show_l3=show_l3)
         if show_l3:
             _draw_text_box(draw, 2.00, 1.68, 9.33, 0.44, scen_kicker, size_pt=18.5, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
             _draw_text_box(draw, 0.80, 2.26, 11.73, 1.24, c_title, size_pt=42.0, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
@@ -446,7 +446,7 @@ def render_v5_closing_preview(
             draw.rectangle([0, _px(0.96), 1920, _px(4.18)], fill=hex_to_rgb(pal.s1))
             draw.rectangle([0, _px(4.18), 1920, 1080], fill=(255, 255, 255))
             draw.rectangle([_px(1.02), _px(4.62), _px(1.08), _px(5.58)], fill=hex_to_rgb(pal.s1))
-        _draw_crest(draw, 9.40, 0.48, 0.50, pal.s1, ea_f, lat_f, monogram=disc.monogram, show_l2=show_l2, show_l3=show_l3)
+        _draw_crest(draw, 9.40, 0.48, 0.50, pal.s1, ea_f, lat_f, monogram=((getattr(deck.meta, "monogram", None) or "").strip() or disc.monogram), show_l2=show_l2, show_l3=show_l3)
         if show_l3:
             _draw_text_box(draw, 9.74, 0.26, 3.22, 0.44, affiliation, size_pt=16.0, bold=True, color_hex=pal.s1, align="left", ea_font=ea_f, latin_font=lat_f)
             _draw_text_box(draw, 0.98, 1.38, 7.20, 2.30, c_title, size_pt=40.0, bold=True, color_hex="#FFFFFF", align="left", ea_font=ea_f, latin_font=lat_f)
@@ -466,7 +466,7 @@ def render_v5_closing_preview(
         if show_l2:
             draw.polygon(_px_pts(_arch_dome_rim_pts(3.62, 4.94, thickness=0.12)), fill=hex_to_rgb(blend_with_white(pal.s3, 0.56)))
             draw.polygon(_px_pts(_arch_dome_polygon_pts(3.62, 4.94)), fill=hex_to_rgb(pal.s1))
-        _draw_crest(draw, 6.667, 0.92, 0.92, "#FFFFFF", ea_f, lat_f, monogram=disc.monogram, show_l2=show_l2, show_l3=show_l3)
+        _draw_crest(draw, 6.667, 0.92, 0.92, "#FFFFFF", ea_f, lat_f, monogram=((getattr(deck.meta, "monogram", None) or "").strip() or disc.monogram), show_l2=show_l2, show_l3=show_l3)
         if show_l3:
             _draw_text_box(draw, 2.00, 1.56, 9.33, 0.42, scen_kicker, size_pt=18.5, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
             _draw_text_box(draw, 0.90, 2.10, 11.53, 1.24, c_title, size_pt=42.0, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)

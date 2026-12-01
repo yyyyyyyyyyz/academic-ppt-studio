@@ -1,12 +1,10 @@
-"""Full-Deck Academic PPT Template Packs (v9.0 — 5 PDF-Faithful 20-Page Suites).
+"""Full-Deck Academic PPT Template Packs (v11.0 — 5 Low-Saturation Morandi Cross-Disciplinary Suites).
 
-Provides 5 strongly differentiated 20-page academic presentation suites modeled
-after the 5 reference academic thesis/grant defense PDFs on crisp #FFFFFF canvases:
-1. editorial_precision — 开题答辩 · 典藏蓝 (Lancet Deep Blue + Top Nav Tabs + Split TOC)
-2. modular_defense   — 硕博答辩 · 菱徽极简白 (Science Indigo + Dual-Diamond Minimal Header + 4-Col Watermark TOC)
-3. executive_minimal — 课题汇报 · 倒梯形顶栏 (NEJM Crimson + Hanging Inverted Trapezoid Tabs + Chevron TOC)
-4. journal_2026_tabs — 顶刊 2026 · 胶囊页签 (Nature Navy/Teal + Soft Capsule Top Nav + 2x2 Framed TOC)
-5. sidebar_arch_curve— 学位汇报 · 拱顶侧栏 (JCO Steel/Amber + Full Left Sidebar + Arch Dome Cover)
+Provides 5 strongly differentiated 20-page academic presentation suites with:
+- 5 curated low-saturation Morandi editorial palettes (calm, refined, publication-grade)
+- Universal cross-disciplinary scholarly copy by default (`general`), PLUS full domain adaptation
+  across all 6 disciplines (生物生命 / 临床医学 / 材料能源 / 计算机工程 / 社科经管 / 药学化学)
+- 11 pixel-faithful reference-PDF content layouts + 5 distinct Cover / TOC / Divider / Header architectures
 """
 
 from __future__ import annotations
@@ -23,7 +21,6 @@ from .disciplines import get_discipline, resolve_discipline
 from .figure_factory.chemdraw_engine import render_molecule
 from .figure_factory.cylview3d_engine import render_cylview3d
 from .figure_factory.origin_engine import render_origin_plot
-from .figure_factory.palettes import get_palette
 from .figure_factory.sci3d_art_engine import generate_sci3d_candidates
 from .figure_factory.vector_mech import render_vector_mechanism
 from .providers.llm_image_provider import ModelProvider
@@ -34,6 +31,7 @@ from .schemas.deck_spec import (
     DeckMeta,
     DeckSpec,
     DesignStyle,
+    DisciplineId,
     EngineType,
     FigureAsset,
     FigureSpec,
@@ -58,8 +56,8 @@ class SkeletonSlotSpec:
     layout_id: Optional[LayoutId] = None
     part_no: str = "01"
     part_en: str = "SECTION OVERVIEW"
-    badge: str = "核心排版"
-    highlight: str = "结构示例"
+    badge: str = "核心要点"
+    highlight: str = ""
     insights: Tuple[Tuple[str, str, str], ...] = ()
     kpis: Tuple[Tuple[str, str, str], ...] = ()
 
@@ -72,7 +70,7 @@ class TemplatePackProfile:
     subtitle: str
     description: str
     cover_template: CoverTemplateId
-    header_variant: str  # "nav_tabs" | "solid_bar" | "editorial"
+    header_variant: str
     design_style: DesignStyle
     recommended_palette_id: str
     canvas_bg_hex: str = "#FFFFFF"
@@ -89,147 +87,256 @@ _PURE_VECTOR_PDF_LAYOUTS = frozenset({
     LayoutId.pdf_ascending_4step_timeline,
 })
 
-# Authentic, zero-repetition scholarly insights & KPIs keyed by LayoutId (45-68 char realistic prose)
-_LAYOUT_ACADEMIC_COPY: Dict[LayoutId, Tuple[Tuple[Tuple[str, str, str], ...], Tuple[Tuple[str, str, str], ...]]] = {
+
+# ---------------------------------------------------------------------------
+# Universal Cross-Disciplinary Scholarly Copy (Default for All 5 Suites)
+# ---------------------------------------------------------------------------
+
+_UNIVERSAL_LAYOUT_COPY: Dict[LayoutId, Tuple[Tuple[Tuple[str, str, str], ...], Tuple[Tuple[str, str, str], ...]]] = {
     LayoutId.pdf_summary_left2_rightfig: (
         (
-            ("核心科学痛点", "现有催化与识别体系在复杂微环境下易发生活性位点失活与副反应竞争，导致关键目标产物的选择性受限，难以满足高纯度制备及临床转化标准。", "选择性瓶颈"),
-            ("本课题切入路径", "引入构象预组织配体与双功能界面调控策略，通过精确控制过渡态空间位阻与电子效应，在温和条件下同步实现高转化率与低脱靶风险。", "构象预组织"),
-            ("定量验证图谱", "多尺度表征与动力学测试结果证实，优化体系较传统对照组活性提升 3.8 倍且批次重现性 RSD 低于 2.4%。", "3.8倍提升"),
+            ("核心研究瓶颈", "现有方法在复杂多变量场景下普遍面临精度与泛化能力难以兼顾的瓶颈，关键系统边界条件缺乏统一量化表征，制约了长期稳定性与推广价值。", "精度与泛化"),
+            ("本课题创新路径", "提出多尺度特征耦合与自适应约束优化框架，在不显著增加计算与实验成本的前提下，实现核心指标的协同跃升与跨场景稳健收敛。", "多尺度协同"),
+            ("定量实证图谱", "多组对照实验结果显示，优化方案较传统基准方法在关键评价维度提升 3.8 倍，重复实验变异系数低于 2.4%。", "3.8倍提升"),
         ),
-        (("活性提升", "3.8x", "s1"), ("选择性", "94.6%", "s2"), ("显著性", "p < 0.001", "s3")),
+        (("综合增益", "3.8x", "s1"), ("核心准确率", "94.6%", "s2"), ("统计显著性", "p < 0.001", "s3")),
     ),
     LayoutId.pdf_butterfly_vs: (
         (
-            ("研究方向", "传统研究多聚焦于高温热回流与单一均相体系，依赖贵金属配体维持转化效率，整体反应窗口较窄。", "均相贵金属"),
-            ("研究热点", "近年来虽尝试引入光/电辅助活化，但在复杂官能团兼容度与放大过程稳定性方面仍存在显著波动。", "兼容性局限"),
-            ("应用现状", "规模化制备中金属残留纯化成本高、废液排放量大，尚缺乏可连续运行的绿色高效工艺示范。", "纯化成本高"),
-            ("前沿范式", "本课题构建非贵金属双核协同催化框架，在室温常压下实现选择性 C–H 活化与定向组装。", "非贵金属协同"),
-            ("机制突破", "结合原位光谱与 DFT 能垒计算阐明低能垒双环氢转移机制，将关键步骤活化能降低 24.5 kJ/mol。", "低能垒通道"),
-            ("转化潜力", "体系可循环复用 10 次以上且活性保持率超 92%，兼具优异的原子经济性与中试放大可行性。", "循环稳定性"),
+            ("研究视角", "传统研究多聚焦于单因素静态分析与经验参数设定，对高维耦合变量间的非线性交互作用刻画不足。", "静态单因素"),
+            ("前沿热点", "近年来虽引入数据驱动与模型融合手段，但在小样本泛化、噪声鲁棒性及可解释性方面仍存在明显短板。", "泛化局限"),
+            ("应用现状", "实际工程与科研落地中常面临迁移成本高、跨批次一致性差等难题，亟需标准化可复现的技术范式。", "迁移成本高"),
+            ("本课题范式", "构建机理约束与数据建模深度融合的双驱动框架，在复杂真实条件下实现高精度预测与动态自适应调节。", "双驱动框架"),
+            ("方法突破", "提出分层特征解耦与不确定性量化策略，将核心误差指标较国际主流基线降低 34.2%（p < 0.001）。", "误差降幅"),
+            ("推广价值", "框架具备模块化可扩展特征，已完成多场景跨平台交叉验证，综合稳定性与运行效率显著优于对照方案。", "跨场景验证"),
         ),
-        (("传统\n现状", "旧范式", "s1"), ("前沿\n范式", "新突破", "s2")),
+        (("传统\n范式", "旧范式", "s1"), ("前沿\n突破", "新范式", "s2")),
     ),
     LayoutId.pdf_dual_header_fig_cards: (
         (
-            ("理论意义", "揭示配体微环境电子分布与反应选择性之间的定量构效关系，完善复杂分子体系构象锁定与界面协同催化理论模型，为理性设计提供普适依据。", "构效关系"),
-            ("实践意义", "建立低能耗、高原子经济性的标准化制备与检测流程，显著降低关键中间体合成成本与三废排放，加快科研成果向工程与临床场景转化。", "工程转化"),
-            ("机理阐明", "完成多模态原位谱学解析与过渡态能量曲线标定，明确决速步调控因子。", "原位表征"),
-            ("示范应用", "完成百克级放大验证与多批次质量一致性评估，核心指标达到行业先进水平。", "放大验证"),
+            ("理论意义", "厘清复杂系统中关键控制变量与宏观响应之间的定量因果机制，完善跨尺度耦合建模理论框架，为该领域的理性设计与机理推演提供普适依据。", "因果机制"),
+            ("实践意义", "建立低成本、高可复现性的标准化实验与评估工作流，显著缩短研发迭代周期并提升跨场景部署稳定性，加速基础研究成果向实际应用转化。", "标准转化"),
+            ("机理验证", "完成多维度对照实验与敏感性分析，明确主导影响因子与边界阈值。", "主导因子"),
+            ("示范应用", "在多组独立数据集与真实测试环境中完成跨批次复核，指标全面达标。", "跨批复核"),
         ),
-        (("能垒降幅", "-24.5 kJ", "s1"), ("原子经济性", "93.4%", "s2"), ("放大收率", "89.2%", "s3")),
+        (("误差降幅", "-34.2%", "s1"), ("综合效能", "93.4%", "s2"), ("复现精度", "96.8%", "s3")),
     ),
     LayoutId.pdf_donut_3sector_right: (
         (
-            ("分子精准构筑", "设计并合成 3 类含可调电子效应基团的新型配体库，建立结构参数与结合亲和力的高通量筛选映射模型。", "配体库构建"),
-            ("界面机理阐明", "联合原位红外、同步辐射吸收谱与量子化学计算，捕获关键活性中间体并定量解析反应动力学路径。", "原位机理"),
-            ("效能综合验证", "在多底物体系与模拟真实工况中系统评测稳定性、选择性及抗干扰能力，形成标准化评估规范。", "多维验证"),
-            ("总体目标凝练", "贯通分子设计、机理深化与工程示范三大环节，形成具有自主知识产权的核心方法学与高质量学术成果。", "闭环体系"),
+            ("理论框架构建", "系统梳理领域关键科学瓶颈，建立兼顾物理/逻辑可解释性与统计表达能力的统一分析模型与评价指标体系。", "理论框架"),
+            ("核心机制解析", "融合多模态观测数据与控制变量实验，定量揭示关键子模块对整体性能的边际贡献及交互演化规律。", "机制解析"),
+            ("系统验证转化", "在多组公开基准与真实应用场景中开展全面消融与鲁棒性评测，形成可复现、可迁移的开源/标准化方案。", "系统验证"),
+            ("总体目标凝练", "贯通科学假说、方法构建与实证验证三大环节，产出具有原创学术价值的高水平论文与关键核心技术成果。", "学术闭环"),
         ),
-        (("候选结构", "48 个", "s1"), ("验证周期", "12 个月", "s2"), ("目标产出", "3 篇顶刊", "s3")),
+        (("基准数据集", "6 组", "s1"), ("核心指标", "+38%", "s2"), ("预期产出", "3 篇顶刊", "s3")),
     ),
     LayoutId.pdf_banner_dualfig_bottom: (
         (
-            ("构象调控与界面协同机制", "通过调控核心骨架扭转角与氢键网络分布，使目标分子在活性口袋内形成稳定低能构象，显著增强特异性识别亲和力与抗代谢稳定性。", "构象锁定"),
-            ("多维定量表征与统计互证", "平行测定不同浓度梯度与温度条件下的动力学响应曲线，三组独立重复实验显示目标体系核心性能指标提升 3.8 倍（p < 0.001）。", "定量互证"),
-            ("综合结论", "结构表征与性能实测高度吻合，证实所提出的双位点协同调控假说具备严谨的实验支撑。", "实验闭环"),
+            ("结构设计与核心优化机制", "通过引入多层次协同约束与自适应权重分配，有效消除复杂干扰导致的系统漂移，在全测试区间内保持高度一致的响应线性度与稳健性。", "协同约束"),
+            ("多维定量表征与统计互证", "平行开展三轮独立重复测试与交叉验证，实验组在关键性能指标上较传统基准提升 3.8 倍，单因素方差分析呈现极显著差异（p < 0.001）。", "统计互证"),
+            ("综合结论", "理论推演与定量实测高度一致，证实所提出的新方法具备扎实的科学依据与显著性能优势。", "闭环支撑"),
         ),
-        (("IC50 改善", "4.2x", "s1"), ("选择性比", "> 120", "s2"), ("重复精度", "RSD 1.8%", "s3")),
+        (("性能增益", "3.8x", "s1"), ("拟合优度", "0.992", "s2"), ("重现精度", "RSD 1.8%", "s3")),
     ),
     LayoutId.pdf_center_fig_dual_wings: (
         (
-            ("电子结构推演", "前线分子轨道分析表明，引入吸电子取代基可有效降低 LUMO 能级并增强亲核进攻位点极化度，为低温活化提供热力学驱动力。", "轨道调控"),
-            ("立体选择性预测", "构象搜索与 NCI 弱相互作用可视化揭示关键位阻屏障对异构体过渡态的差异化稳定作用，理论预测 ee 值达 96%。", "立体控制"),
-            ("动力学同位素验证", "平行与竞争 KIE 实验测得 kH/kD = 3.1，直接证实碳氢键断裂参与反应决速步骤，与 DFT 自由能剖面高度一致。", "KIE 实证"),
-            ("多批次稳定性复核", "连续 5 轮循环放大测试表明催化体系晶相结构无显著团聚，表面活性位点保留率稳定维持在 94% 以上。", "循环稳健"),
+            ("理论模型推演", "基于边界条件分析与数学推导，明确核心参数变化对系统稳态性能的定量调控区间，提前锁定最优设计空间。", "理论推演"),
+            ("鲁棒性边界预测", "开展多维度扰动模拟与极端工况压力测试，预测体系在噪声干扰下的衰减斜率较传统方法平缓 52%。", "抗扰边界"),
+            ("关键消融实证", "逐项剥离核心创新模块开展对照评测，证实主干调控机制贡献了 68.4% 的核心性能增益，与理论预测高度吻合。", "消融实证"),
+            ("多批次复核验证", "连续 5 轮独立采样与盲测复核显示，关键指标标准差控制在 1.6% 以内，确保实验结论高度可靠可重复。", "盲测复核"),
         ),
-        (("对映选择性", "96.2% ee", "s1"), ("KIE 比值", "3.1", "s2"), ("保留率", "94.5%", "s3")),
+        (("核心增益", "+68.4%", "s1"), ("方差控制", "< 1.6%", "s2"), ("信度水平", "99.5%", "s3")),
     ),
     LayoutId.pdf_radial_4corner_ring: (
         (
-            ("痛点凝练与假说提出", "基于文献计量与预实验数据，梳理传统体系选择性与稳定性难以兼顾的根本矛盾，确立双环协同调控核心假说。", "假说确立"),
-            ("计算导向理性设计", "构建分子描述符特征空间并结合机器学习代理模型，快速筛选兼具高活性与低合成复杂度的候选结构。", "代理筛选"),
-            ("多模态原位表征解析", "整合电镜形貌、光谱指纹与动力学追踪手段，原位捕捉关键活性中间体演变规律，持续反馈修正理论计算模型。", "原位追踪"),
-            ("工艺优化与场景验证", "针对目标应用场景完成条件鲁棒性测试、成本核算与放大验证，形成可复制推广的技术标准与成果输出。", "落地转化"),
+            ("痛点凝练与假说确立", "基于系统文献计量与前期探索实验，定位传统范式在精度、效率与可解释性之间的深层权衡矛盾，提出核心研究假说。", "假说确立"),
+            ("多维建模与理性设计", "构建结构化特征表征空间与定量优化目标函数，高效收敛候选方案并建立清晰的对照评价基准。", "理性设计"),
+            ("多模态实证与机理解析", "整合高精度表征数据、控制变量实验与统计归因手段，全面验证关键假设并持续反馈迭代理论模型。", "实证迭代"),
+            ("鲁棒评测与转化示范", "在跨平台、多批次真实场景下完成稳定性检验与成本效益分析，凝练可推广的学术规范与技术成果。", "示范推广"),
         ),
-        (("候选收敛", "Top 6", "s1"), ("模型精度", "R2 = 0.94", "s2"), ("验证批次", "n = 18", "s3")),
+        (("评估维度", "4 大类", "s1"), ("模型精度", "R2 = 0.95", "s2"), ("验证样本", "n = 120", "s3")),
     ),
     LayoutId.pdf_tri_column_fig_cards: (
         (
-            ("技术创新", "开发一体化连续微流控合成与在线监测联用策略，将关键步骤反应时间由 12 h 缩短至 45 min，显著提升传质传热均匀性。", "微流控联用"),
-            ("理论创新", "首次揭示界面微溶剂化层对反应能垒的非对称调控规律，建立可定量预测多组分体系选择性的半经验能量方程。", "微溶剂化"),
-            ("应用示范", "在复杂生物基质与模拟工业废液体系中完成双场景实测，展现出优异的抗干扰能力与长期运行经济性。", "双场景实测"),
+            ("方法创新", "提出分层解耦与动态自适应优化架构，将核心处理与实验迭代周期缩短 65% 以上，同时保持高置信度定量输出。", "分层解耦"),
+            ("理论创新", "首次建立跨尺度关键变量与系统输出之间的定量映射规律，突破传统黑箱经验模型缺乏机理解释的瓶颈。", "定量映射"),
+            ("应用示范", "在多组复杂真实基准与典型应用场景中完成系统验证，兼具优异的抗干扰鲁棒性与长期规模化应用潜力。", "真实示范"),
         ),
-        (("反应提速", "16.0x", "s1"), ("目标收率", "94.2%", "s2"), ("能耗降幅", "-62.5%", "s3")),
+        (("效率提升", "3.2x", "s1"), ("综合准确率", "94.2%", "s2"), ("误差降幅", "-34.2%", "s3")),
     ),
     LayoutId.pdf_gantt_5yr_matrix: (
         (
-            ("文献调研与模型构建", "完成前沿文献梳理、基准数据集整理与多尺度理论计算框架搭建。", "基线建模"),
-            ("核心体系合成与筛选", "开展三类候选配体与功能材料定向合成，完成高通量活性与稳定性初筛。", "定向筛选"),
-            ("原位表征与机理深化", "完成同步辐射、原位光谱及动力学同位素验证，发表阶段性高水平论文。", "机理深化"),
-            ("放大验证与论文撰写", "完成工况鲁棒性评估、专利申报、博士/硕士学位论文撰写与答辩准备。", "结题答辩"),
+            ("文献调研与基线搭建", "完成前沿脉络梳理、基准数据集整理与核心评价指标体系构建。", "基线建模"),
+            ("核心模型与方案构建", "完成关键算法/实验体系设计、多组参数敏感性筛选与初步验证。", "方案构建"),
+            ("多维实证与机理深化", "完成全量对照消融、多模态表征分析与高水平期刊论文撰写投稿。", "机理深化"),
+            ("系统示范与学位结题", "完成跨场景鲁棒性复核、核心成果固化、学位论文定稿与答辩。", "结题答辩"),
         ),
-        (("总周期", "5 年", "s1"), ("核心模块", "4 项", "s2"), ("里程碑", "8 个", "s3")),
+        (("总周期", "5 年", "s1"), ("核心模块", "4 项", "s2"), ("关键节点", "8 个", "s3")),
     ),
     LayoutId.pdf_ascending_4step_timeline: (
         (
-            ("体系立项验证", "完成国内外研究脉络梳理、实验平台搭建及传统基线工艺复现，明确关键定量考核指标与误差边界。", "基线确立"),
-            ("核心结构优化", "完成 3 轮构效迭代与正交实验设计，锁定最优配体与工艺窗口，目标产物选择性突破 92%。", "参数锁定"),
-            ("原位机理互证", "结合原位表征技术与理论计算阐明协同催化路径，完成同行评议期刊核心论文投稿与修回。", "机理闭环"),
-            ("放大示范结题", "完成百克级放大工艺验证、核心发明专利布局及学位论文终稿审定，形成高质量学术交付。", "成果交付"),
+            ("立项调研基准", "完成国内外前沿文献综述、实验平台搭建与主流基线复现，确立清晰定量考核指标与误差边界。", "基线确立"),
+            ("核心方案优化", "完成三轮方法迭代与正交参数调优，锁定最优配置窗口，核心性能指标较基准提升超 30%。", "方案锁定"),
+            ("多维机理互证", "联合定量实证、消融归因与理论推演形成严谨证据闭环，完成顶刊核心论文投稿与同行评议修回。", "机理闭环"),
+            ("示范应用结题", "完成跨场景泛化验证、核心专利/代码交付及学位论文终稿审定，形成完整高质量学术成果。", "成果交付"),
         ),
         (("阶段一", "2026 Q2", "s1"), ("阶段二", "2027 Q1", "s2"), ("阶段三", "2028 Q2", "s3"), ("阶段四", "2029 Q4", "s1")),
     ),
     LayoutId.pdf_left_hero_fig_right_3stack: (
         (
-            ("关键定量趋势解读", "定量曲线表明，优化体系在全测试区间内均显著优于传统基准组，核心响应指标提升 3.8 倍且线性相关系数达 0.996。", "趋势显著"),
-            ("微观机理与结构归因", "结合特征峰位移与半峰宽变化可知，界面配位键重构有效抑制了活性中心失活，维持了稳定的电子传输通道。", "位点稳定"),
-            ("统计置信与边界结论", "三组独立平行测试经单因素方差分析验证具有极显著统计学差异（p < 0.001），证实优化策略具备高可重复性。", "高可重复"),
+            ("定量趋势与主效应解读", "实验曲线显示，本课题优化方案在全测试区间均显著领先基准对照组，核心指标提升 3.8 倍且线性拟合优度达 0.994。", "趋势显著"),
+            ("机制归因与敏感性分析", "结合多维度消融与误差分解结果可知，核心耦合模块有效抑制了高扰动条件下的性能衰减，维持了稳健输出特性。", "机制稳健"),
+            ("统计置信与边界结论", "三组独立重复实验经方差分析验证呈极显著差异（p < 0.001），证实该方法在多场景下具备优异的泛化与可重复性。", "高可重复"),
         ),
-        (("响应增益", "3.8x", "s1"), ("拟合优度", "0.996", "s2"), ("置信水平", "p < 0.001", "s3")),
+        (("综合增益", "3.8x", "s1"), ("拟合优度", "0.994", "s2"), ("置信水平", "p < 0.001", "s3")),
     ),
+}
+
+# Domain-specific metadata & high-impact copy adaptations for all 6 explicit disciplines
+_DISCIPLINE_META: Dict[str, Dict[str, Any]] = {
+    "general": {
+        "monogram": "AC",
+        "affiliation": "研究生学术研究与创新中心",
+        "major_label": "跨学科前沿研究",
+        "gantt_rows": [
+            ["阶段模块一", "前沿文献综述、基准模型复现与评价指标体系搭建", "", "", "", ""],
+            ["阶段模块二", "", "核心方法设计与多维度控制变量实验筛选", "", "", ""],
+            ["阶段模块三", "", "", "多模态定量表征、机理归因与期刊论文投稿", "", ""],
+            ["阶段模块四", "", "", "", "跨场景泛化验证、成果专利固化与学位答辩", ""],
+        ],
+    },
+    "bio_life": {
+        "monogram": "Bio",
+        "affiliation": "生命科学学院细胞与分子生物学实验室",
+        "major_label": "生物学 / 生命科学",
+        "lead_override": {
+            LayoutId.pdf_summary_left2_rightfig: "解析肿瘤免疫微环境关键调控通路，揭示效应 T 细胞耗竭逆转的分子机制",
+            LayoutId.pdf_left_hero_fig_right_3stack: "单细胞转录组与流式定量证实靶向干预显著重塑免疫微环境并提升应答率",
+        },
+        "gantt_rows": [
+            ["组学筛选", "单细胞 RNA-seq 测序、差异基因富集与候选靶点锁定", "", "", "", ""],
+            ["机制解析", "", "CRISPR 敲除株构建、ChIP-seq 与下游信号通路验证", "", "", ""],
+            ["动物药效", "", "", "多模型小鼠抑瘤评测与免疫浸润多色流式定量分析", "", ""],
+            ["转化总结", "", "", "", "临床队列相关性复核、高水平论文发表与学位答辩", ""],
+        ],
+    },
+    "clinical_med": {
+        "monogram": "Med",
+        "affiliation": "附属医院临床医学研究中心",
+        "major_label": "临床医学",
+        "lead_override": {
+            LayoutId.pdf_summary_left2_rightfig: "基于多中心前瞻性队列构建精准预后分层模型，显著改善高危患者生存获益",
+            LayoutId.pdf_left_hero_fig_right_3stack: "Kaplan-Meier 生存分析与多因素 Cox 回归证实联合方案显著降低不良事件风险",
+        },
+        "gantt_rows": [
+            ["队列入组", "多中心伦理审批、临床基线采集与生物样本库建立", "", "", "", ""],
+            ["标志物筛选", "", "多组学血浆标志物筛选与预测列线图模型构建", "", "", ""],
+            ["随访验证", "", "", "中位 36 个月生存随访、外部队列验证与亚组森林图分析", "", ""],
+            ["指南转化", "", "", "", "临床路径规范撰写、顶刊论著发表与成果推广答辩", ""],
+        ],
+    },
+    "materials_energy": {
+        "monogram": "Mat",
+        "affiliation": "材料科学与新能源研究院",
+        "major_label": "材料科学与工程",
+        "lead_override": {
+            LayoutId.pdf_summary_left2_rightfig: "构筑高比能异质结界面电极材料，协同突破载流子传输迟缓与长循环衰减瓶颈",
+            LayoutId.pdf_left_hero_fig_right_3stack: "电化学阻抗与原位 XPS 表征揭示界面电子重构显著降低反应过电位",
+        },
+        "gantt_rows": [
+            ["材料构筑", "前驱体可控合成、异质结界面调控与晶体结构表征", "", "", "", ""],
+            ["电化学评测", "", "半电池/全电池循环寿命、倍率性能与界面阻抗测试", "", "", ""],
+            ["原位机理", "", "", "原位 XRD/XPS 演化追踪与 DFT 吸附能垒理论计算", "", ""],
+            ["器件放大", "", "", "", "软包电芯工艺放大、稳定性评估与学位论文答辩", ""],
+        ],
+    },
+    "cs_engineering": {
+        "monogram": "CS",
+        "affiliation": "计算机科学与智能系统实验室",
+        "major_label": "计算机科学 / 人工智能",
+        "lead_override": {
+            LayoutId.pdf_summary_left2_rightfig: "面向多模态长程推理需求，提出轻量稀疏注意力与跨模态对齐协同架构",
+            LayoutId.pdf_left_hero_fig_right_3stack: "六大公开基准与全量消融实验证实所提模型兼顾 SOTA 精度与低推理延迟",
+        },
+        "gantt_rows": [
+            ["架构设计", "多模态表征统一框架设计、基准数据集清洗与复现", "", "", "", ""],
+            ["训练优化", "", "稀疏注意力算子实现、分布式预训练与指令微调", "", "", ""],
+            ["基准评测", "", "", "六大权威榜单 SOTA 对比、消融实验与延迟压测", "", ""],
+            ["开源部署", "", "", "", "边缘端量化部署、代码权重开源与顶会论文答辩", ""],
+        ],
+    },
+    "social_econ": {
+        "monogram": "Eco",
+        "affiliation": "经济与管理科学研究院",
+        "major_label": "经济学 / 管理科学",
+        "lead_override": {
+            LayoutId.pdf_summary_left2_rightfig: "基于多期双重差分与面板数据模型，定量识别核心政策冲击对全要素生产率的净效应",
+            LayoutId.pdf_left_hero_fig_right_3stack: "平行趋势检验、安慰剂测试与机制异质性回归证实实证结论稳健可靠",
+        },
+        "gantt_rows": [
+            ["理论假设", "制度背景梳理、博弈/均衡理论建模与研究假说提出", "", "", "", ""],
+            ["面板构建", "", "多源宏观与微观企业面板数据匹配、变量测度构建", "", "", ""],
+            ["因果识别", "", "", "多期 DID 基准回归、工具变量内生性与稳健性检验", "", ""],
+            ["政策建议", "", "", "", "异质性机制阐释、政策模拟报告撰写与论文答辩", ""],
+        ],
+    },
+    "chem_pharma": {
+        "monogram": "Rx",
+        "affiliation": "药学院计算与合成实验室",
+        "major_label": "药物化学",
+        "lead_override": {
+            LayoutId.pdf_summary_left2_rightfig: "聚焦难成药靶点选择性瓶颈，提出构象预组织先导优化与绿色催化合成新路径",
+            LayoutId.pdf_left_hero_fig_right_3stack: "构效关系定量表征与动力学互证证实优选化合物活性提升 3.8 倍且脱靶风险显著降低",
+        },
+        "gantt_rows": [
+            ["虚拟筛选", "靶点口袋构象分析、药效团建模与候选分子库初筛", "", "", "", ""],
+            ["合成优化", "", "先导骨架定向合成、多轮构效关系迭代与理化性质优化", "", "", ""],
+            ["活性机理", "", "", "酶学 IC50 测定、细胞选择性及共晶/动力学机理互证", "", ""],
+            ["成药评估", "", "", "", "体内药代动力学评估、发明专利申报与学位答辩", ""],
+        ],
+    },
 }
 
 
 # Section title & lead sentence strictly aligned with each PDF layout's exact visual semantics
 _LAYOUT_SECTION_META: Dict[LayoutId, List[Tuple[str, str, str]]] = {
     LayoutId.pdf_summary_left2_rightfig: [
-        ("研究背景与科学问题", "RESEARCH BACKGROUND", "聚焦核心科学瓶颈，提出构象预组织与双功能界面协同调控新路径"),
-        ("关键问题深化与实证定位", "PROBLEM ANALYSIS", "结合预实验定量表征，精准锚定高选择性优化的关键调控变量"),
+        ("研究背景与核心科学问题", "RESEARCH BACKGROUND", "聚焦领域核心科学瓶颈，提出多尺度协同优化与定量验证新路径"),
+        ("关键问题深化与实证定位", "PROBLEM ANALYSIS", "结合预实验定量表征结果，精准锚定核心性能提升的关键调控变量"),
     ],
     LayoutId.pdf_butterfly_vs: [
-        ("国内外研究现状对比", "STATE OF ART VS", "系统对照传统均相工艺局限与本课题非贵金属协同新范式的综合优势"),
+        ("国内外研究现状与范式对比", "STATE OF ART VS", "系统对照传统方法局限与本课题双驱动新范式的综合性能优势"),
     ],
     LayoutId.pdf_dual_header_fig_cards: [
-        ("课题研究的理论与实践意义", "SIGNIFICANCE", "从基础构效理论突破与工程放大转化两个维度系统阐述课题核心价值"),
-        ("实验方案与转化路径验证", "TRANSLATION", "联动多模态表征数据与三阶转化路径，验证体系稳定性与放大可行性"),
+        ("课题研究的理论与实践意义", "SIGNIFICANCE", "从基础机理理论突破与标准化应用转化两个维度系统阐明课题价值"),
+        ("实验方案与转化路径验证", "TRANSLATION", "联动定量表征数据与三阶转化路径，验证体系鲁棒性与规模化可行性"),
     ],
     LayoutId.pdf_donut_3sector_right: [
-        ("总体研究目标体系", "RESEARCH OBJECTIVES", "围绕核心科学假说，构建分子构筑—界面机理—效能验证三维递进目标"),
+        ("总体研究目标体系", "RESEARCH OBJECTIVES", "围绕核心科学假说，构建理论框架—机制解析—系统验证三维递进目标"),
     ],
     LayoutId.pdf_banner_dualfig_bottom: [
-        ("核心研究内容与技术方案", "RESEARCH CONTENT", "面向高选择性与高稳定性需求，构建多尺度结构设计与定量表征闭环"),
-        ("关键机理验证与多维表征", "MECHANISM PROOF", "联用谱学解析与动力学测试，从微观位点层面证实双环协同催化机制"),
+        ("核心研究内容与技术方案", "RESEARCH CONTENT", "面向高精度与强泛化需求，构建结构优化与多维定量表征验证闭环"),
+        ("关键机制验证与多维表征", "MECHANISM PROOF", "联用控制变量实验与定量统计分析，从微观层面证实核心协同规律"),
     ],
     LayoutId.pdf_center_fig_dual_wings: [
-        ("理论依据与实验支撑", "THEORETICAL BASIS", "左右对称梳理理论计算推演与动力学实验互证，形成严谨证据闭环"),
+        ("理论依据与实验支撑", "THEORETICAL BASIS", "左右对称梳理理论模型推演与关键消融实验互证，形成严谨证据链"),
     ],
     LayoutId.pdf_radial_4corner_ring: [
-        ("总体研究思路与技术闭环", "RESEARCH STRATEGY", "以核心科学假说为轴心，辐射痛点凝练、理性设计、原位表征与场景验证四维闭环"),
+        ("总体研究思路与技术闭环", "RESEARCH STRATEGY", "以核心科学假说为轴心，辐射痛点凝练、理性设计、实证解析与转化示范"),
     ],
     LayoutId.pdf_tri_column_fig_cards: [
-        ("课题创新点与量化对标", "KEY INNOVATIONS", "从技术创新、理论创新与应用示范三大维度定量呈现核心突破幅度"),
-        ("多维成果对比与推广价值", "IMPACT SUMMARY", "整合实测表征图谱、性能提升指标与三阶转化路径验证应用前景"),
+        ("核心创新点与量化对标", "KEY INNOVATIONS", "从方法创新、理论创新与应用示范三大维度定量呈现核心突破幅度"),
+        ("多维成果对比与推广价值", "IMPACT SUMMARY", "整合实测表征图谱、性能增益指标与三阶转化路径验证推广潜力"),
     ],
     LayoutId.pdf_gantt_5yr_matrix: [
-        ("研究进度安排与里程碑计划", "SCHEDULE MATRIX", "明确 2026—2030 年四大核心实验模块的交叉推进节奏与阶段交付节点"),
+        ("研究进度安排与里程碑计划", "SCHEDULE MATRIX", "明确 2026—2030 年四大核心研究模块的交叉推进节奏与交付节点"),
     ],
     LayoutId.pdf_ascending_4step_timeline: [
-        ("阶段递进目标与预期成果", "PHASED MILESTONES", "沿四个关键时间节点递进推进研究深度，最终完成高水平论文与放大示范交付"),
+        ("阶段递进目标与预期成果", "PHASED MILESTONES", "沿四个关键时间节点递进推进研究深度，最终完成顶刊论文与示范交付"),
     ],
     LayoutId.pdf_left_hero_fig_right_3stack: [
-        ("核心实验结果与机理讨论", "RESULTS & DISCUSSION", "以定量表征图谱为核心锚点，逐层递进阐释趋势特征、微观机理与统计置信度"),
-        ("综合结论与未来研究展望", "CONCLUSION & OUTLOOK", "系统总结核心数据支撑的科学发现，明确下一阶段体系拓展与转化方向"),
+        ("核心实验结果与机理讨论", "RESULTS & DISCUSSION", "以定量表征图谱为核心锚点，逐层递进阐释主效应趋势、归因机制与置信度"),
+        ("综合结论与未来研究展望", "CONCLUSION & OUTLOOK", "系统总结核心实证支撑的科学发现，明确下一阶段拓展与转化方向"),
     ],
 }
 
@@ -238,15 +345,14 @@ def _content_blueprint(
     pack_title: str,
     pack_subtitle: str,
     layouts: List[LayoutId],
-    focus_labels: List[Tuple[str, str, str]],
 ) -> List[SkeletonSlotSpec]:
     """Assemble an exact 20-page academic presentation blueprint:
     Cover(1) + TOC(1) + Part1(1)+3C + Part2(1)+3C + Part3(1)+4C + Part4(1)+3C + Closing(1) = 20 pages.
     """
     parts = [
         ("01", "研究背景与科学问题", "BACKGROUND & SCIENTIFIC HYPOTHESIS", 3),
-        ("02", "总体方案与多维筛选", "METHODOLOGY & SCREENING WORKFLOW", 3),
-        ("03", "核心实验与机理深化", "MECHANISM & QUANTITATIVE EVIDENCE", 4),
+        ("02", "总体方案与核心方法", "METHODOLOGY & RESEARCH DESIGN", 3),
+        ("03", "核心实验与机理深化", "QUANTITATIVE EVIDENCE & MECHANISM", 4),
         ("04", "综合讨论与未来展望", "CONCLUSION & FUTURE PERSPECTIVES", 3),
     ]
     slots: List[SkeletonSlotSpec] = [
@@ -254,7 +360,7 @@ def _content_blueprint(
             kind="cover",
             section_name="学术汇报封面",
             eyebrow="ACADEMIC DEFENSE",
-            title=f"{pack_title} · 学术汇报",
+            title=pack_title,
             takeaway=pack_subtitle,
         ),
         SkeletonSlotSpec(
@@ -283,22 +389,16 @@ def _content_blueprint(
             lid = layouts[c_idx % len(layouts)]
             occ = seen_layout_counts.get(lid, 0)
             seen_layout_counts[lid] = occ + 1
-            meta_list = _LAYOUT_SECTION_META.get(lid)
-            if meta_list:
-                base_title, label_eye, label_take = meta_list[occ % len(meta_list)]
-                label_title = f"{part_i}.{sub_i} {base_title}"
-            else:
-                label_title, label_eye, label_take = focus_labels[c_idx % len(focus_labels)]
-            ins_pack, kpi_pack = _LAYOUT_ACADEMIC_COPY.get(
-                lid,
-                _LAYOUT_ACADEMIC_COPY[LayoutId.pdf_summary_left2_rightfig],
-            )
+            meta_list = _LAYOUT_SECTION_META[lid]
+            base_title, label_eye, label_take = meta_list[occ % len(meta_list)]
+            label_title = f"{part_i}.{sub_i} {base_title}"
+            ins_pack, kpi_pack = _UNIVERSAL_LAYOUT_COPY[lid]
             slots.append(
                 SkeletonSlotSpec(
                     kind="content",
                     section_name=label_title,
                     eyebrow=f"PART {p_no} · {label_eye}",
-                    title=f"{label_title}",
+                    title=label_title,
                     takeaway=label_take,
                     layout_id=lid,
                     badge="核心要点",
@@ -321,87 +421,6 @@ def _content_blueprint(
     assert len(slots) == 20, f"Template blueprint must have 20 slides, got {len(slots)}"
     return slots
 
-
-_FOCUS_QINGLAN: List[Tuple[str, str, str]] = [
-    ("1.1 研究背景（绪论）", "RESEARCH BACKGROUND", "聚焦核心科学瓶颈与绿色原子经济性新路径构建"),
-    ("1.2 文献脉络与研究空白", "LIT SYNTHESIS", "综述国内外前沿节点，精准定位非贵金属协同空白"),
-    ("1.3 多维因果实证定位", "CAUSE ANALYSIS", "从工艺、体系、机理与成本四维溯源传统路线局限"),
-    ("2.1 总体实验技术路线", "TECH ROADMAP", "背景立项 → 体系调控 → 谱学表征 → 应用转化全流程闭环"),
-    ("2.2 预期协同催化机理", "MECHANISM LOOP", "界面活化驱动关键中间体演化与双环协同氢转移"),
-    ("2.3 多维漏斗靶向筛选", "FUNNEL SCREENING", "逐级压缩反应条件与构效边界，锁定最优高活性体系"),
-    ("3.1 实验方案与参数优化", "PARAM MATRIX", "控制变量筛选配体、基质与力学参数并设平行对照"),
-    ("3.2 定量表征与统计看板", "DATA DASHBOARD", "原生可编辑三线表联动 600 DPI 谱学及绿色量化对比"),
-    ("3.3 性能跃迁柱梯对比", "STEP EVOLUTION", "对比传统基准工艺与优化体系的原子经济性与废液降幅"),
-    ("3.4 关键难点与风险对策", "RISK MATRIX", "围绕催化剂失活、能垒失衡与传质瓶颈建立对策矩阵"),
-    ("4.1 方案优劣势对照分析", "PARADIGM VS", "系统对照传统热回流工艺与新型协同策略的综合优势"),
-    ("4.2 三步闭环动力学互证", "3-STEP CHAIN", "同位素 KIE、分子探针与固态谱学联合验证核心机理"),
-    ("4.3 课题特色与创新贡献", "THREE HIGHLIGHTS", "凝练方法学创新、界面机制阐明与实际转化应用潜力"),
-]
-
-_FOCUS_YAOSHI: List[Tuple[str, str, str]] = [
-    ("1.1 立题痛点与筛选漏斗", "FUNNEL TRIAGE", "四级收敛漏斗联动准入判据，快速明确研究聚焦边界"),
-    ("1.2 领域全景与多维指标", "PANORAMA BOARD", "整合主视觉图谱、核心 KPI 带与四维拆解节点总览课题"),
-    ("1.3 性能演化阶梯对比", "STEP EVOLUTION", "竖向递进柱梯高亮关键参数从基线到稳态最优的跃迁幅度"),
-    ("2.1 多维因果鱼骨拆解", "FISHBONE ROOT", "上下四因分枝汇聚核心靶心，揭示影响体系性能的关键变量"),
-    ("2.2 阶段研究甘特泳道", "SWIMLANE TRACKS", "基础/核心/验证三泳道纵贯四阶段研究进度与里程碑节点"),
-    ("2.3 三层同心靶点架构", "CONCENTRIC CORE", "科学内核向方法层与场景层逐层辐射，同步实证证据链"),
-    ("3.1 核心瓶颈箭头拆解", "PAIN POINTS", "左图锚定微观瓶颈，右侧三组高对比箭头卡逐项给出破局方案"),
-    ("3.2 传统路线 vs 本课题", "DUAL COMPARE", "双栏清晰对照传统路线局限与本课题实测性能增益"),
-    ("3.3 分层实施技术矩阵", "LAYERED ROADMAP", "自顶向下拆解研究内容、实施路径与可考核定量指标"),
-    ("3.4 定量实证对照看板", "METRICS BOARD", "实测三线表联动高分辨表征曲线，强化答辩数据说服力"),
-    ("3.5 结构与机理三柱流", "MECHANISM FLOW", "构象表征结合反应路径实现跨尺度机理与能量演化阐明"),
-    ("4.1 中心辐射研究闭环", "HUB & SPOKE", "中心假说辐射外围四大子课题模块，形成严谨课题逻辑闭环"),
-    ("4.2 三大核心亮点总结", "THREE HIGHLIGHTS", "三栏等高立柱对比呈现理论深度、普适边界与工程转化前景"),
-]
-
-_FOCUS_ZHUSHA: List[Tuple[str, str, str]] = [
-    ("1.1 研究周期与里程碑轴", "SWIMLANE PLAN", "瑞士极简四阶段轴线联动三轨交错里程碑，一目了然项目排期"),
-    ("1.2 三层同心科学架构", "CONCENTRIC MODEL", "同心靶环映射科学假说内核、方法底座与跨学科应用场景"),
-    ("1.3 多维因果归因矩阵", "CAUSE MATRIX", "结构化因果树状分支梳理实验归因，精准指向核心科学假设"),
-    ("2.1 阶段成果复合总览", "PANORAMA SUMMARY", "高对比网格集成三 KPI、四象限子卡与底部四步推进条"),
-    ("2.2 关键指标成熟度梯", "TRL LADDER", "四级递进柱梯明确各阶段里程碑阈值与基线跃升对比"),
-    ("2.3 四级质控筛选看板", "FUNNEL METRICS", "递进漏斗联合留存百分比与右三列准入判据实现透明质控"),
-    ("3.1 双维四象限决策图", "QUADRANT ANALYSIS", "双轴四象限定位关键矛盾、可控变量与风险规避优先级"),
-    ("3.2 研究范式对照双翼", "PARADIGM VS", "极简双翼对照突出传统策略瓶颈与新范式定量收益"),
-    ("3.3 文献演化双栏综述", "LIT EVOLUTION", "综述卡配机理图谱高效展示前人工作脉络与本课题空白"),
-    ("3.4 双卡实验定量验证", "DUAL VALIDATION", "双栏镜像卡片配合定量指示条形成紧凑实验对比闭环"),
-    ("4.1 五阶箭头推进时序", "PHASE TIMELINE", "横向箭头流梳理年度推进目标并联动实验表征节奏"),
-    ("4.2 关键表征与统计表", "METRICS TABLE", "简洁三线表与双解析卡集中汇报高置信度统计结果"),
-    ("4.3 图表驱动三步推演", "EVIDENCE CHAIN", "左侧核心实证图像驱动右侧三步逻辑递进结论"),
-]
-
-
-_FOCUS_2026_TABS: List[Tuple[str, str, str]] = [
-    ("1.1 课题背景与研究目标", "RESEARCH TARGET", "面向高选择性探测需求，突破传统器件光谱与偏振复用局限"),
-    ("1.2 国内外前沿对比分析", "STATE OF ART", "系统梳理多国前沿进展与核心材料器件演化路线"),
-    ("1.3 核心科学问题分解", "TASK BREAKDOWN", "聚焦样本前处理、信号降噪与系统级增益三大瓶颈"),
-    ("2.1 三维协同设计原则", "DESIGN LOGIC", "构建材料筛选、表面修饰与芯片集成三维协同优化框架"),
-    ("2.2 单片集成制造工艺", "FABRICATION", "离子注入结合快速热处理调控载流子寿命与响应带宽"),
-    ("2.3 多模态定量表征体系", "CHARACTERIZATION", "联合电子调谐、光学增强与双偏振成像建立验证闭环"),
-    ("3.1 五阶段里程碑规划", "GANTT SCHEDULE", "明确基础制备、单元验证、集成联调与临床测试时间表"),
-    ("3.2 关键指标参数矩阵", "METRICS MATRIX", "对比零偏置响应率、灵敏度与稳定性等核心量化指标"),
-    ("3.3 阶段递进跃迁成效", "TRL EVOLUTION", "四级技术成熟度跃升实现探测灵敏度数量级突破"),
-    ("3.4 四维协同创新内核", "RADIAL SYNERGY", "结构、工艺、算法与封装四维协同保障器件高可靠性"),
-    ("4.1 实验装置与系统联调", "SYSTEM DEMO", "集成太赫兹片上光学系统完成高信噪比生物样本检测"),
-    ("4.2 三大核心理论突破", "INNOVATIONS", "在物理机制、器件架构与检测范式层面形成原创成果"),
-    ("4.3 成果推广与转化展望", "OUTLOOK", "具备向片上多通道光谱传感与无标记诊断延伸的应用潜力"),
-]
-
-_FOCUS_SIDEBAR_ARCH: List[Tuple[str, str, str]] = [
-    ("1.1 研究背景与立项依据", "BACKGROUND", "围绕重大前沿科学问题凝练立项紧迫性与工程应用需求"),
-    ("1.2 技术范式优劣势对照", "PARADIGM VS", "双翼对比传统工艺局限与本课题新策略定量综合收益"),
-    ("1.3 领域文献脉络与缺口", "GAP ANALYSIS", "以问题分解树梳理现有方法在信噪比与稳定性上的短板"),
-    ("2.1 总体研究技术路线图", "TECH ROADMAP", "自上而下构建假说提出—筛选优化—表征互证完整闭环"),
-    ("2.2 三维结构协同设计圈", "THREE SECTORS", "从分子/材料设计、表界面调控到系统验证建立三环支撑"),
-    ("2.3 四阶段研究内容递进", "4-STEP TIMELINE", "阶梯式推进关键参数优化并设定清晰阶段考核阈值"),
-    ("3.1 核心合成与表征突破", "SYNTHESIS", "结合高分辨表征曲线与结构图谱验证预期活性位点"),
-    ("3.2 多维性能跃迁对照柱", "BENCHMARK", "定量柱状对照揭示核心指标相对基线提升 3.8 倍"),
-    ("3.3 反应/传输机理实证图", "MECHANISM", "中心机理全景图联动左右六项定量参数证实反应路径"),
-    ("3.4 五年研究进度甘特表", "GANTT MATRIX", "条带式甘特图清晰展示各阶段任务交叉并行与交付节点"),
-    ("4.1 关键难点与解决对策", "SOLUTIONS", "针对性拆解样本处理、算法降噪与系统优化三大对策"),
-    ("4.2 创新点与学术贡献", "CONTRIBUTIONS", "总结方法学创新、原位机理突破与高水平论文发表产出"),
-    ("4.3 研究总结与未来展望", "FUTURE PLAN", "凝练博士/硕士阶段工作全貌并提出下一阶段拓展方向"),
-]
 
 _EDITORIAL_LAYOUTS = [
     LayoutId.pdf_summary_left2_rightfig,
@@ -489,100 +508,95 @@ TEMPLATE_PACKS: Dict[TemplatePackId, TemplatePackProfile] = {
         id=TemplatePackId.editorial_precision,
         name="开题答辩 · 典藏蓝",
         short_title="典藏蓝",
-        subtitle="顶部反白章节导航 + 左栏拼贴目录 + 纯白高阶研究版式 · 开题答辩经典",
-        description="复刻标准高校开题答辩规范：纯白留白画布配顶部反白章节导航栏、左栏竖排版目录与深海蓝阶，逻辑清晰、端庄学术。",
+        subtitle="雾岚低饱和灰蓝 · 顶部反白章节导航 · 左栏拼贴目录 · 全学科开题经典",
+        description="复刻高校高规格开题答辩规范：低饱和雾岚深蓝配纯白留白画布、顶部反白导航栏与左栏竖排目录，克制沉稳、全学科通用。",
         cover_template=CoverTemplateId.hero_band_bottom_bar,
         header_variant="nav_tabs",
         design_style=DesignStyle.defense_modular,
-        recommended_palette_id="lancet",
+        recommended_palette_id="custom_2E475D_7D96A8",
         canvas_bg_hex="#FFFFFF",
-        theme_tags=["顶部章节导航", "左栏竖排目录", "开题/学位首选"],
+        theme_tags=["低饱和雾岚蓝", "顶部章节导航", "全学科开题首选"],
         content_layouts=_EDITORIAL_LAYOUTS,
         blueprint=_content_blueprint(
-            "开题答辩 · 典藏蓝",
-            "顶部反白章节导航 + 左栏拼贴目录 + 柳叶刀深海蓝阶",
+            "研究生学位开题答辩",
+            "GRADUATE THESIS PROPOSAL · METHODOLOGY & QUANTITATIVE EVIDENCE",
             _EDITORIAL_LAYOUTS,
-            _FOCUS_QINGLAN,
         ),
     ),
     TemplatePackId.modular_defense: TemplatePackProfile(
         id=TemplatePackId.modular_defense,
         name="硕博答辩 · 菱徽极简白",
         short_title="菱徽极简白",
-        subtitle="双菱角极简顶栏 + 四列水印柱目录 + 悬浮卡片封面 · 现代极简学术风",
-        description="吸收蓝色版式1精华：双菱形几何页眉徽标配全通栏分割线、四列大字水印序号目录与分段式 PART ONE 过渡页，清透利落。",
+        subtitle="烟岚低饱和黛青 · 双菱角极简顶栏 · 柔灰胶囊目录 · 现代极简学术风",
+        description="低饱和烟岚黛青搭配双倾斜菱形几何页眉、柔灰圆角胶囊目录与分段式 PART ONE 过渡页，清透克制、呼吸感十足。",
         cover_template=CoverTemplateId.floating_rounded_hero_card,
         header_variant="diamond_minimal",
         design_style=DesignStyle.defense_modular,
-        recommended_palette_id="science",
+        recommended_palette_id="custom_465169_8F97AD",
         canvas_bg_hex="#FFFFFF",
-        theme_tags=["双菱角页眉", "四列水印目录", "极简答辩首选"],
+        theme_tags=["低饱和烟岚青", "双菱角极简栏", "硕博答辩首选"],
         content_layouts=_MODULAR_LAYOUTS,
         blueprint=_content_blueprint(
-            "硕博答辩 · 菱徽极简白",
-            "双菱角极简顶栏 + 四列水印柱目录 + 悬浮卡片封面",
+            "硕士 / 博士学位论文答辩",
+            "DOCTORAL & MASTER DISSERTATION · INSIGHTS & INNOVATION",
             _MODULAR_LAYOUTS,
-            _FOCUS_YAOSHI,
         ),
     ),
     TemplatePackId.executive_minimal: TemplatePackProfile(
         id=TemplatePackId.executive_minimal,
         name="课题汇报 · 倒梯形顶栏",
         short_title="倒梯形顶栏",
-        subtitle="悬垂倒梯形导航 + 箭尾分段目录 + 双框对称封面 · 基金结题/答辩风",
-        description="吸收蓝色版式2精华：顶部细线悬垂实心倒梯形当前章节标签、箭尾条带目录与双细线框标题过渡页，结构感极强。",
+        subtitle="檀棕低饱和绛灰 · 悬垂倒梯形导航 · 错位阴影目录 · 基金结题/评审风",
+        description="低饱和玫瑰檀棕配顶部柔灰通栏悬垂倒梯形标签、错位阴影序号目录与典雅双框封面，庄重有建筑秩序感。",
         cover_template=CoverTemplateId.top_bottom_bands_framed,
         header_variant="trapezoid_hang",
         design_style=DesignStyle.consulting_editorial,
-        recommended_palette_id="nejm",
+        recommended_palette_id="custom_7A4A48_B08A7E",
         canvas_bg_hex="#FFFFFF",
-        theme_tags=["悬垂倒梯形", "箭尾分段目录", "结题/评审首选"],
+        theme_tags=["低饱和檀棕灰", "悬垂倒梯形", "基金结题首选"],
         content_layouts=_EXECUTIVE_LAYOUTS,
         blueprint=_content_blueprint(
-            "课题汇报 · 倒梯形顶栏",
-            "悬垂倒梯形导航 + 箭尾分段目录 + 双框对称封面",
+            "科研课题进展与结题汇报",
+            "RESEARCH GRANT PROGRESS · EVALUATION & MILESTONES",
             _EXECUTIVE_LAYOUTS,
-            _FOCUS_ZHUSHA,
         ),
     ),
     TemplatePackId.journal_2026_tabs: TemplatePackProfile(
         id=TemplatePackId.journal_2026_tabs,
         name="顶刊 2026 · 胶囊页签",
         short_title="胶囊页签",
-        subtitle="2026 扁平胶囊导航 + 2×2 圆角目录 + 浅灰实证卡片 · 高颜科研风",
-        description="吸收蓝色版式4精华：顶栏浅灰通道内嵌实心圆角胶囊页签、2026 大号水印封面与上下双拼虚线框实证页，直接适配论文插图。",
+        subtitle="苍松低饱和雾绿 · 2026 顶栏圆角页签 · 白底描边目录 · 顶刊论文风",
+        description="低饱和苍松桉叶灰绿配 6 枚独立圆顶页签、2026 杂志大字水印封面与白底细描边目录，直接适配各学科顶刊插图。",
         cover_template=CoverTemplateId.left_aligned_rounded_panel,
         header_variant="top_tab_cards",
         design_style=DesignStyle.defense_modular,
-        recommended_palette_id="cell",
+        recommended_palette_id="custom_3A5B56_7E9E97",
         canvas_bg_hex="#FFFFFF",
-        theme_tags=["2026顶栏页签", "白底描边目录", "论文素材直嵌"],
+        theme_tags=["低饱和苍松绿", "2026顶栏页签", "论文插图直嵌"],
         content_layouts=_JOURNAL_2026_LAYOUTS,
         blueprint=_content_blueprint(
-            "顶刊 2026 · 胶囊页签",
-            "2026 顶栏圆角页签 + 竖排白框目录 + 纯白实证卡片",
+            "前沿学术成果专题报告",
+            "FRONTIER RESEARCH SYMPOSIUM · DATA & METHODOLOGY",
             _JOURNAL_2026_LAYOUTS,
-            _FOCUS_2026_TABS,
         ),
     ),
     TemplatePackId.sidebar_arch_curve: TemplatePackProfile(
         id=TemplatePackId.sidebar_arch_curve,
         name="学位汇报 · 拱顶侧栏",
         short_title="拱顶侧栏",
-        subtitle="全高左侧竖向导航 + 穹顶弧线封面 + 尖峰过渡页 · 博士大论文首选",
-        description="吸收蓝色版式5精华：左侧常驻深色章节侧栏配合自适应右侧内容栅格、穹顶弧形封面与双弧尖峰过渡页，层级感无可替代。",
+        subtitle="石墨砚蓝×暖砂金 · 全高左侧常驻导航 · 穹顶弧线封面 · 博士大论文首选",
+        description="低饱和石墨砚蓝配暖砂金细边、左侧全高常驻章节导航与穹顶弧线封面，长报告章节脉络一目了然。",
         cover_template=CoverTemplateId.chevron_v_cut_banner,
         header_variant="left_sidebar",
         design_style=DesignStyle.defense_modular,
-        recommended_palette_id="diverging",
+        recommended_palette_id="custom_364654_8D7B68",
         canvas_bg_hex="#FFFFFF",
-        theme_tags=["左侧常驻导航", "穹顶弧线封面", "博士答辩首选"],
+        theme_tags=["低饱和石墨金", "左侧常驻导航", "博士大论文首选"],
         content_layouts=_SIDEBAR_ARCH_LAYOUTS,
         blueprint=_content_blueprint(
-            "学位汇报 · 拱顶侧栏",
-            "全高左侧竖向导航 + 穹顶弧线封面 + 尖峰过渡页",
+            "博士学位论文综合答辩",
+            "COMPREHENSIVE ACADEMIC DEFENSE · ARCHITECTURE & EVIDENCE",
             _SIDEBAR_ARCH_LAYOUTS,
-            _FOCUS_SIDEBAR_ARCH,
         ),
     ),
 }
@@ -617,111 +631,138 @@ def _render_template_visual_asset(
     box_h_in: float,
     discipline: str,
 ) -> Tuple[str, EngineType, ArchetypeId]:
-    """Generate distinct publication-grade 300/600 DPI scientific visuals across the 13 skeleton content pages."""
+    """Generate distinct publication-grade scientific visuals matched to discipline (universal by default)."""
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    disc_prof = get_discipline(discipline)
-    supports_mol = disc_prof.supports_molecules
+    is_general = discipline in ("general", "auto", "")
+    disc_prof = get_discipline(None if is_general else discipline)
+    supports_mol = (not is_general) and disc_prof.supports_molecules
 
-    # Diverse non-repeating sequence across the 13 content slides
-    if discipline == "bio_life":
-        recipe = [
-            ("origin", "bio_volcano_plot"),
-            ("mech", "bio_signaling_pathway"),
-            ("origin", "nature_grouped_bar"),
-            ("mech", "roadmap_4stage"),
-            ("origin", "nature_horizontal_ranked"),
-            ("origin", "kinetics_spline"),
-            ("mech", "sunburst_pathway"),
-            ("origin", "paired_gain_bar"),
-            ("mech", "gap_quadrant"),
-            ("origin", "nature_step_drop_zoom"),
-            ("mech", "dual_cycle"),
-            ("origin", "cs_ablation_bar"),
-            ("art3d", "A01"),
+    plot_data_override: Optional[Dict[str, Any]] = None
+    if is_general:
+        # Universal cross-disciplinary quantitative charts (zero domain-specific jargon!)
+        universal_recipe: List[Tuple[str, str, Optional[Dict[str, Any]]]] = [
+            ("origin", "nature_grouped_bar", {
+                "categories": ["Stage I", "Stage II", "Stage III", "Stage IV"],
+                "series": [
+                    {"name": "Baseline", "values": [2.1, 2.8, 3.5, 4.1], "errors": [0.22, 0.26, 0.30, 0.34]},
+                    {"name": "Proposed", "values": [2.6, 4.7, 7.1, 9.2], "errors": [0.24, 0.38, 0.45, 0.52]},
+                ],
+                "ylabel": "Performance Index",
+            }),
+            ("origin", "kinetics_spline", {
+                "x": [0, 10, 20, 30, 45, 60, 90, 120],
+                "series": [
+                    {"name": "Proposed", "y": [0, 30, 58, 78, 90, 94, 96, 96], "marker": "o", "hollow": False},
+                    {"name": "Baseline", "y": [0, 15, 31, 43, 54, 61, 67, 69], "marker": "s", "hollow": True},
+                    {"name": "Control", "y": [0, 5, 9, 13, 17, 20, 22, 24], "marker": "^", "hollow": True},
+                ],
+                "xlabel": "Iteration / Time (min)",
+                "ylabel": "Convergence Score (%)",
+                "peak_note": "96% at t = 45",
+            }),
+            ("origin", "paired_gain_bar", {
+                "categories": ["Group A", "Group B", "Group C", "Group D"],
+                "control": [44.0, 61.5, 49.2, 52.8],
+                "this_work": [88.4, 92.1, 86.5, 85.2],
+                "control_label": "Baseline",
+                "work_label": "Proposed",
+                "ylabel": "Evaluation Metric (%)",
+            }),
+            ("origin", "nature_horizontal_ranked", {
+                "labels": ["Baseline", "Method A", "Method B", "Method C", "Proposed"],
+                "values": [18.0, 36.0, 54.0, 74.0, 94.0],
+                "xlabel": "Normalized Efficiency (%)",
+            }),
+            ("origin", "cs_roc_curve", {
+                "labels": ["Proposed (AUC = 0.962)", "Model B (AUC = 0.914)", "Model A (AUC = 0.878)", "Linear (AUC = 0.821)"],
+            }),
+            ("origin", "benchmark_scatter", {
+                "xlabel": "Relative Complexity / Cost",
+                "ylabel": "Overall Accuracy (%)",
+            }),
+            ("origin", "social_radar_profile", {
+                "dimensions": ["Accuracy", "Robustness", "Efficiency", "Scalability", "Interpretability", "Generalization"],
+                "series": [
+                    {"name": "Proposed Framework", "values": [92, 90, 88, 91, 89, 93], "ls": "-"},
+                    {"name": "Benchmark SOTA", "values": [76, 74, 72, 75, 70, 73], "ls": "--"},
+                    {"name": "Classical Baseline", "values": [58, 60, 62, 56, 61, 57], "ls": ":"},
+                ],
+            }),
+            ("origin", "nature_step_drop_zoom", {
+                "categories": ["Raw", "Ablation 1", "Ablation 2", "Ablation 3", "Opt A", "Opt B"],
+                "ylabel": "Residual Error Rate (%)",
+            }),
         ]
-    elif discipline == "clinical_med":
-        recipe = [
-            ("origin", "clinical_km_survival"),
-            ("mech", "clinical_consort_flow"),
-            ("origin", "clinical_forest_plot"),
-            ("mech", "roadmap_4stage"),
-            ("origin", "nature_grouped_bar"),
-            ("origin", "paired_gain_bar"),
-            ("mech", "sunburst_pathway"),
-            ("origin", "nature_horizontal_ranked"),
-            ("mech", "gap_quadrant"),
-            ("origin", "kinetics_spline"),
-            ("mech", "dual_cycle"),
-            ("origin", "nature_step_drop_zoom"),
-            ("art3d", "A01"),
-        ]
-    elif discipline == "materials_energy":
-        recipe = [
-            ("origin", "electrochem_suite"),
-            ("mech", "dual_cycle"),
-            ("origin", "xps_deconv"),
-            ("mech", "roadmap_4stage"),
-            ("origin", "dft_energy_profile"),
-            ("origin", "nature_grouped_bar"),
-            ("mech", "delta_g_concept"),
-            ("origin", "dft_slab_bader_link"),
-            ("mech", "gap_quadrant"),
-            ("origin", "kinetics_spline"),
-            ("mech", "sunburst_pathway"),
-            ("origin", "paired_gain_bar"),
-            ("art3d", "A07"),
-        ]
-    elif discipline == "cs_engineering":
-        recipe = [
-            ("origin", "cs_ablation_bar"),
-            ("mech", "cs_system_architecture"),
-            ("origin", "cs_roc_curve"),
-            ("mech", "roadmap_4stage"),
-            ("origin", "cs_confusion_matrix"),
-            ("origin", "ml_parity_kde"),
-            ("mech", "sunburst_pathway"),
-            ("origin", "benchmark_scatter"),
-            ("mech", "gap_quadrant"),
-            ("origin", "nature_grouped_bar"),
-            ("mech", "dual_cycle"),
-            ("origin", "nature_horizontal_ranked"),
-            ("art3d", "A08"),
-        ]
-    elif discipline == "social_econ":
-        recipe = [
-            ("origin", "social_coef_plot"),
-            ("mech", "social_sem_framework"),
-            ("origin", "social_radar_profile"),
-            ("mech", "roadmap_4stage"),
-            ("origin", "nature_grouped_bar"),
-            ("origin", "paired_gain_bar"),
-            ("mech", "sunburst_pathway"),
-            ("origin", "nature_horizontal_ranked"),
-            ("mech", "gap_quadrant"),
-            ("origin", "kinetics_spline"),
-            ("mech", "dual_cycle"),
-            ("origin", "nature_step_drop_zoom"),
-            ("art3d", "A03"),
-        ]
+        kind, param, plot_data_override = universal_recipe[slot_idx % len(universal_recipe)]
     else:
-        # chem_pharma (default) — crisp scientific plots & 2D/3D structures matched to clean academic boxes
-        recipe = [
-            ("origin", "nature_grouped_bar"),
-            ("origin", "kinetics_spline"),
-            ("origin", "paired_gain_bar"),
-            ("chem2d", "Cc1ccc(NC(=O)c2ccc(CN3CCN(C)CC3)cc2)cc1Nc4nccc(n4)c5cccnc5"),
-            ("origin", "dft_energy_profile"),
-            ("origin", "nature_horizontal_ranked"),
-            ("chem3d", "C[C@@H]1CC[C@H]2[C@@H](C)C(=O)O[C@@H]3O[C@@]4(C)CC[C@@H]1[C@@]23OO4"),
-            ("origin", "nature_step_drop_zoom"),
-            ("mech", "roadmap_4stage"),
-            ("mech", "dual_cycle"),
-            ("mech", "gap_quadrant"),
-            ("mech", "pd_coupling_cycle"),
-            ("art3d", "A01"),
-        ]
-
-    kind, param = recipe[slot_idx % len(recipe)]
+        if discipline == "bio_life":
+            recipe = [
+                ("origin", "bio_volcano_plot"),
+                ("origin", "nature_grouped_bar"),
+                ("origin", "kinetics_spline"),
+                ("origin", "paired_gain_bar"),
+                ("origin", "nature_horizontal_ranked"),
+                ("mech", "bio_signaling_pathway"),
+                ("origin", "nature_step_drop_zoom"),
+                ("origin", "cs_ablation_bar"),
+            ]
+        elif discipline == "clinical_med":
+            recipe = [
+                ("origin", "clinical_km_survival"),
+                ("origin", "clinical_forest_plot"),
+                ("origin", "nature_grouped_bar"),
+                ("origin", "paired_gain_bar"),
+                ("origin", "nature_horizontal_ranked"),
+                ("mech", "clinical_consort_flow"),
+                ("origin", "kinetics_spline"),
+                ("origin", "nature_step_drop_zoom"),
+            ]
+        elif discipline == "materials_energy":
+            recipe = [
+                ("origin", "electrochem_suite"),
+                ("origin", "xps_deconv"),
+                ("origin", "dft_energy_profile"),
+                ("origin", "nature_grouped_bar"),
+                ("origin", "kinetics_spline"),
+                ("origin", "paired_gain_bar"),
+                ("origin", "nature_horizontal_ranked"),
+                ("origin", "dft_slab_bader_link"),
+            ]
+        elif discipline == "cs_engineering":
+            recipe = [
+                ("origin", "cs_ablation_bar"),
+                ("origin", "cs_roc_curve"),
+                ("origin", "cs_confusion_matrix"),
+                ("origin", "benchmark_scatter"),
+                ("origin", "ml_parity_kde"),
+                ("mech", "cs_system_architecture"),
+                ("origin", "nature_grouped_bar"),
+                ("origin", "nature_horizontal_ranked"),
+            ]
+        elif discipline == "social_econ":
+            recipe = [
+                ("origin", "social_coef_plot"),
+                ("origin", "social_radar_profile"),
+                ("origin", "nature_grouped_bar"),
+                ("origin", "paired_gain_bar"),
+                ("origin", "nature_horizontal_ranked"),
+                ("mech", "social_sem_framework"),
+                ("origin", "kinetics_spline"),
+                ("origin", "benchmark_scatter"),
+            ]
+        else:
+            # chem_pharma (only when explicitly chosen!)
+            recipe = [
+                ("origin", "nature_grouped_bar"),
+                ("origin", "kinetics_spline"),
+                ("origin", "paired_gain_bar"),
+                ("chem2d", "Cc1ccc(NC(=O)c2ccc(CN3CCN(C)CC3)cc2)cc1Nc4nccc(n4)c5cccnc5"),
+                ("origin", "dft_energy_profile"),
+                ("origin", "nature_horizontal_ranked"),
+                ("chem3d", "C[C@@H]1CC[C@H]2[C@@H](C)C(=O)O[C@@H]3O[C@@]4(C)CC[C@@H]1[C@@]23OO4"),
+                ("origin", "nature_step_drop_zoom"),
+            ]
+        kind, param = recipe[slot_idx % len(recipe)]
 
     if out_path.is_file():
         eng_map = {
@@ -742,6 +783,7 @@ def _render_template_visual_asset(
             box_width_in=max(4.4, box_w_in),
             box_height_in=max(2.9, box_h_in),
             dpi=220,
+            plot_data=plot_data_override,
         )
         return str(out_path), EngineType.origin_plot, ArchetypeId.A06
 
@@ -797,28 +839,27 @@ def build_template_skeleton_deck(
     template_pack_id: TemplatePackId | str,
     *,
     palette_id: Optional[str] = None,
-    discipline: str = "chem_pharma",
+    discipline: str = "general",
     deck_id: Optional[str] = None,
     render_placeholders_dir: Optional[Path] = None,
 ) -> DeckSpec:
-    """Construct a complete 20-page structural skeleton DeckSpec for any template pack."""
+    """Construct a complete 20-page academic DeckSpec for any template pack (universal cross-disciplinary by default)."""
     pack = get_template_pack(template_pack_id)
     pal_id = (palette_id or "").strip() or pack.recommended_palette_id
-    resolved_disc = resolve_discipline(discipline)
-    disc_prof = get_discipline(resolved_disc)
+    disc_key = (discipline or "general").strip().lower()
+    if disc_key in ("", "auto", "general"):
+        disc_key = "general"
+        meta_disc = DisciplineId.cs_engineering
+    else:
+        meta_disc = resolve_discipline(disc_key)
+        disc_key = meta_disc.value
+
+    dmeta = _DISCIPLINE_META.get(disc_key, _DISCIPLINE_META["general"])
     final_deck_id = deck_id or f"template_skeleton_{pack.id.value}"
 
     cache_root = render_placeholders_dir or (Path(__file__).resolve().parents[1] / "data" / "template_cache")
     director = ArtDirectorAgent()
     slides: List[SlideSpec] = []
-
-    en_subs = disc_prof.panel_labels.get("en_subs") or [
-        "Background & Rationale",
-        "Screening & Strategy",
-        "Mechanism & Evidence",
-        "Validation & Metrics",
-        "Summary & Prospects",
-    ]
 
     content_slot_counter = 0
     for s_no, slot in enumerate(pack.blueprint, start=1):
@@ -833,7 +874,7 @@ def build_template_skeleton_deck(
                 takeaway=slot.takeaway,
                 speaker_notes="封面模板页：支持一键替换主标题、汇报人、导师及机构徽章。",
             )
-            director.direct_slide(sl, palette_id=pal_id, is_proposal=False, discipline=resolved_disc)
+            director.direct_slide(sl, palette_id=pal_id, is_proposal=False, discipline=meta_disc)
             slides.append(sl)
         elif slot.kind == "toc":
             sl = SlideSpec(
@@ -846,8 +887,8 @@ def build_template_skeleton_deck(
                 takeaway=slot.takeaway,
                 toc_items=[
                     "01 研究背景与科学问题|Background & Rationale",
-                    "02 总体方案与多维筛选|Methodology & Screening",
-                    "03 核心实验与机理深化|Mechanism & Evidence",
+                    "02 总体方案与核心方法|Methodology & Design",
+                    "03 核心实验与机理深化|Evidence & Mechanism",
                     "04 综合讨论与未来展望|Summary & Perspectives",
                 ],
                 speaker_notes="目录总览页：随整套模板切换呈现截然不同的版式架构。",
@@ -886,29 +927,17 @@ def build_template_skeleton_deck(
             ]
             kpis = [KpiItem(label=lb, value=val, color_token=tok) for lb, val, tok in slot.kpis]
             table_data = None
-            if lid == LayoutId.data_dashboard_table:
-                table_data = TableData(
-                    headers=["对比组 / 条件", "核心指标 A", "关键性能 B", "统计学显著性"],
-                    rows=[
-                        ["对照组 (Ctrl)", "42.1%", "1.0x", "—"],
-                        ["先导结构 A", "78.4%", "2.4x", "p < 0.01"],
-                        ["优化体系 B", "94.2%", "3.8x", "p < 0.001"],
-                    ],
-                )
-            elif lid == LayoutId.pdf_gantt_5yr_matrix:
+            if lid == LayoutId.pdf_gantt_5yr_matrix:
                 table_data = TableData(
                     headers=["研究模块", "2026年", "2027年", "2028年", "2029年", "2030年"],
-                    rows=[
-                        ["实验一", "文献综述、基准模型建立与反应边界调研", "", "", "", ""],
-                        ["实验二", "", "新型候选配体/材料库构建与高通量定向筛选", "", "", ""],
-                        ["实验三", "", "", "原位谱学表征、动力学同位素与机理阐明", "", ""],
-                        ["实验四", "", "", "", "百克级放大验证、专利申报与学位论文答辩", ""],
-                    ],
+                    rows=[list(r) for r in dmeta["gantt_rows"]],
                 )
+
+            takeaway_txt = (dmeta.get("lead_override") or {}).get(lid) or slot.takeaway
 
             fig_spec_obj = None
             if lid not in _PURE_VECTOR_PDF_LAYOUTS:
-                pal_hash = hashlib.md5(f"{pal_id}_{resolved_disc}".encode("utf-8")).hexdigest()[:8]
+                pal_hash = hashlib.md5(f"{pal_id}_{disc_key}_v11".encode("utf-8")).hexdigest()[:8]
                 box_tag = f"{int(round(fig_box.width * 10))}x{int(round(fig_box.height * 10))}"
                 vis_path = cache_root / pal_hash / f"vis_{content_slot_counter:02d}_{lid.value}_{box_tag}.png"
                 ph_path, eng_used, arch_used = _render_template_visual_asset(
@@ -918,7 +947,7 @@ def build_template_skeleton_deck(
                     lid,
                     fig_box.width,
                     fig_box.height,
-                    resolved_disc,
+                    disc_key,
                 )
                 fig_spec_obj = FigureSpec(
                     figure_id=f"fig_tpl_{s_no:02d}",
@@ -930,17 +959,16 @@ def build_template_skeleton_deck(
                             asset_id=f"fig_tpl_{s_no:02d}_slot",
                             engine=eng_used,
                             png_path=str(ph_path),
-                            qa_result=AssetQAResult(vlm_aesthetic_score=9.4, passed=True),
+                            qa_result=AssetQAResult(vlm_aesthetic_score=9.5, passed=True),
                             label="",
                         )
                     ],
                     caption=f"Fig. {s_no}  {slot.section_name}",
-                    overall_qa_score=9.4,
+                    overall_qa_score=9.5,
                     qa_passed=True,
                 )
                 content_slot_counter += 1
 
-            # Determine active top nav index by Part number in slot.section_name ("1.1 ..." -> 0, etc.)
             sec_part = 0
             if slot.section_name and slot.section_name[0].isdigit():
                 sec_part = max(0, min(5, int(slot.section_name[0]) - 1))
@@ -953,7 +981,7 @@ def build_template_skeleton_deck(
                 section_name=slot.section_name,
                 eyebrow=slot.eyebrow,
                 title=slot.title,
-                takeaway=slot.takeaway,
+                takeaway=takeaway_txt,
                 takeaway_badge=slot.badge,
                 takeaway_highlight=slot.highlight,
                 kpis=kpis,
@@ -971,35 +999,36 @@ def build_template_skeleton_deck(
     if content_slides:
         nav_tabs = [
             "背景与意义|Background & Significance",
-            "内容与目的|Content & Objectives",
+            "内容与目标|Content & Objectives",
             "方法与思路|Methods & Design",
             "难点与创新|Challenges & Novelty",
             "进度与安排|Schedule & Plan",
             "结果与分析|Results & Metrics",
         ]
-        for idx, sl in enumerate(content_slides):
+        for sl in content_slides:
             sl.nav_sections = nav_tabs
-            # Keep part-based nav sync from section numbering 1.x->0, 2.x->1, 3.x->2, 4.x->3
             part_m = sl.section_name[0] if sl.section_name and sl.section_name[0].isdigit() else "1"
             sl.active_nav_idx = max(0, min(5, int(part_m) - 1))
 
     return DeckSpec(
         meta=DeckMeta(
             deck_id=final_deck_id,
-            deck_title=f"{pack.name} · 学术答辩汇报",
-            deck_subtitle=pack.subtitle,
-            author="张明（博士生）",
-            affiliation=disc_prof.default_affiliation,
-            advisor="李华 教授",
+            deck_title=pack.blueprint[0].title,
+            deck_subtitle=pack.blueprint[0].takeaway,
+            author="林知行（研究生）",
+            affiliation=str(dmeta["affiliation"]),
+            advisor="陈明远 教授",
             date_str="2026 年 11 月",
             scenario=ScenarioType.defense,
             target_slide_count=len(slides),
             palette_id=pal_id,
-            discipline=resolved_disc,
+            discipline=meta_disc,
             is_proposal=False,
             design_style=pack.design_style,
             cover_template=pack.cover_template,
             template_pack_id=pack.id,
+            monogram=str(dmeta["monogram"]),
+            major_label=str(dmeta["major_label"]),
         ),
         slides=slides,
     )
@@ -1019,7 +1048,7 @@ def apply_template_pack_to_deck(deck: DeckSpec, template_pack_id: TemplatePackId
         if sl.slide_type != SlideType.content:
             continue
         sl.header_variant = pack.header_variant
-        if sl.table_data is not None and len(sl.table_data.rows) >= 2:
+        if sl.table_data is not None and len(sl.table_data.rows) >= 2 and sl.layout_id != LayoutId.pdf_gantt_5yr_matrix:
             target_layout = LayoutId.data_dashboard_table
         else:
             target_layout = pack.content_layouts[content_idx % len(pack.content_layouts)]

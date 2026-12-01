@@ -81,8 +81,8 @@ const VIEW_PRESETS_3D: Array<{ label: string; deg: number[] }> = [
 type InspectorTab = "style" | "params" | "replace";
 
 export const FigureWorkbench: React.FC<FigureWorkbenchProps> = ({
-  discipline = "chem_pharma",
-  accentColor = "#00468B",
+  discipline = "cs_engineering",
+  accentColor = "#2E475D",
   slide,
   originPresets,
   mechModes,

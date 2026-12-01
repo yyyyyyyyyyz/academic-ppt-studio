@@ -573,6 +573,7 @@ def render_v5_toc_preview(
     draw = ImageDraw.Draw(canvas)
     pack = getattr(deck.meta, "template_pack_id", TemplatePackId.editorial_precision)
     disc_toc = get_discipline(getattr(deck.meta, "discipline", None))
+    mono_toc = (getattr(deck.meta, "monogram", None) or "").strip() or disc_toc.monogram
     aff_toc = (deck.meta.affiliation or "").strip()
     if not aff_toc or aff_toc in ("School of Pharmaceutical Sciences", "药学院计算与合成实验室"):
         aff_toc = disc_toc.default_affiliation
@@ -593,7 +594,7 @@ def render_v5_toc_preview(
         if show_l3:
             _draw_text_box(draw, 0.40, 2.50, 2.70, 1.05, "目录", size_pt=54.0, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
             _draw_text_box(draw, 0.40, 4.34, 2.70, 0.44, "C O N T E N T S", size_pt=16.0, bold=False, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
-        _draw_vector_crest_mini(draw, 9.64, 0.54, 0.46, pal.s1, disc_toc.monogram, ea_f, lat_f, show_l2=show_l2, show_l3=show_l3)
+        _draw_vector_crest_mini(draw, 9.64, 0.54, 0.46, pal.s1, mono_toc, ea_f, lat_f, show_l2=show_l2, show_l3=show_l3)
         if show_l3:
             _draw_text_box(draw, 9.98, 0.32, 3.00, 0.44, aff_toc, size_pt=14.0, bold=True, color_hex=pal.s1, ea_font=ea_f, latin_font=lat_f)
 
@@ -626,7 +627,7 @@ def render_v5_toc_preview(
         if show_l3:
             _draw_text_box(draw, 0.50, 2.58, 3.10, 1.15, "目录", size_pt=58.0, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
             _draw_text_box(draw, 0.50, 4.24, 3.10, 0.44, "C O N T E N T S", size_pt=17.0, bold=False, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
-        _draw_vector_crest_mini(draw, 9.64, 0.54, 0.46, pal.s1, disc_toc.monogram, ea_f, lat_f, show_l2=show_l2, show_l3=show_l3)
+        _draw_vector_crest_mini(draw, 9.64, 0.54, 0.46, pal.s1, mono_toc, ea_f, lat_f, show_l2=show_l2, show_l3=show_l3)
         if show_l3:
             _draw_text_box(draw, 9.98, 0.32, 3.00, 0.44, aff_toc, size_pt=14.0, bold=True, color_hex=pal.s1, ea_font=ea_f, latin_font=lat_f)
 
@@ -659,7 +660,7 @@ def render_v5_toc_preview(
         if show_l3:
             _draw_text_box(draw, 0.68, 2.24, 1.30, 3.00, "目\n录", size_pt=64.0, bold=True, color_hex="#FFFFFF", align="center", line_spacing=1.05, ea_font=ea_f, latin_font=lat_f)
             _draw_text_box(draw, 2.02, 2.38, 0.56, 2.75, "C\nO\nN\nT\nE\nN\nT\nS", size_pt=14.0, bold=True, color_hex="#FFFFFF", align="center", line_spacing=1.18, ea_font=ea_f, latin_font=lat_f)
-        _draw_vector_crest_mini(draw, 9.64, 0.54, 0.46, pal.s1, disc_toc.monogram, ea_f, lat_f, show_l2=show_l2, show_l3=show_l3)
+        _draw_vector_crest_mini(draw, 9.64, 0.54, 0.46, pal.s1, mono_toc, ea_f, lat_f, show_l2=show_l2, show_l3=show_l3)
         if show_l3:
             _draw_text_box(draw, 9.98, 0.32, 3.00, 0.44, aff_toc, size_pt=14.0, bold=True, color_hex=pal.s1, ea_font=ea_f, latin_font=lat_f)
 
@@ -689,7 +690,7 @@ def render_v5_toc_preview(
         if show_l3:
             _draw_text_box(draw, 0.76, 2.24, 1.30, 3.00, "目\n录", size_pt=64.0, bold=True, color_hex="#FFFFFF", align="center", line_spacing=1.05, ea_font=ea_f, latin_font=lat_f)
             _draw_text_box(draw, 2.12, 2.38, 0.56, 2.75, "C\nO\nN\nT\nE\nN\nT\nS", size_pt=14.0, bold=True, color_hex="#FFFFFF", align="center", line_spacing=1.18, ea_font=ea_f, latin_font=lat_f)
-        _draw_vector_crest_mini(draw, 9.64, 0.54, 0.46, pal.s1, disc_toc.monogram, ea_f, lat_f, show_l2=show_l2, show_l3=show_l3)
+        _draw_vector_crest_mini(draw, 9.64, 0.54, 0.46, pal.s1, mono_toc, ea_f, lat_f, show_l2=show_l2, show_l3=show_l3)
         if show_l3:
             _draw_text_box(draw, 9.98, 0.32, 3.00, 0.44, aff_toc, size_pt=14.0, bold=True, color_hex=pal.s1, ea_font=ea_f, latin_font=lat_f)
 
@@ -714,6 +715,7 @@ def render_v5_toc_preview(
 
     # Suite 1 (开题答辩 · 典藏蓝): Reference PDF Page 2 Split-Panel TOC
     disc_toc = get_discipline(getattr(deck.meta, "discipline", None))
+    mono_toc = (getattr(deck.meta, "monogram", None) or "").strip() or disc_toc.monogram
     aff_toc = (deck.meta.affiliation or "").strip()
     if not aff_toc or aff_toc in ("School of Pharmaceutical Sciences", "药学院计算与合成实验室"):
         aff_toc = disc_toc.default_affiliation
@@ -723,7 +725,8 @@ def render_v5_toc_preview(
         draw.rectangle([0, 0, _px(3.45), 1080], fill=hex_to_rgb(roles["c1"]))
         draw.ellipse([_px(9.40 - 0.22), _px(0.54 - 0.22), _px(9.40 + 0.22), _px(0.54 + 0.22)], outline=hex_to_rgb(roles["c1"]), width=2)
     if show_l3:
-        _draw_text_box(draw, 0.34, 0.36, 2.82, 0.30, disc_toc.en_kicker or "ACADEMIC REPORT", size_pt=10.5, bold=True, color_hex=sub_tint, ea_font=ea_f, latin_font=lat_f)
+        toc_kicker = "ACADEMIC RESEARCH · THESIS DEFENSE" if getattr(deck.meta, "monogram", None) == "AC" else (disc_toc.en_kicker or "ACADEMIC REPORT")
+        _draw_text_box(draw, 0.34, 0.36, 2.82, 0.30, toc_kicker, size_pt=10.5, bold=True, color_hex=sub_tint, ea_font=ea_f, latin_font=lat_f)
         _draw_text_box(draw, 0.56, 1.88, 1.10, 2.95, "目\n录", size_pt=72.0, bold=True, color_hex="#FFFFFF", align="center", line_spacing=1.02, ea_font=ea_f, latin_font=lat_f)
 
         tw, th = _px(1.60), _px(0.44)
@@ -739,7 +742,7 @@ def render_v5_toc_preview(
         _draw_text_box(draw, 0.34, 6.02, 2.82, 0.68, deck.meta.deck_title, size_pt=11.0, bold=True, color_hex="#FFFFFF", valign="bottom", line_spacing=1.15, ea_font=ea_f, latin_font=lat_f)
         if deck.meta.deck_subtitle:
             _draw_text_box(draw, 0.34, 6.76, 2.82, 0.38, deck.meta.deck_subtitle, size_pt=9.5, color_hex=sub_tint, valign="top", line_spacing=1.1, ea_font=ea_f, latin_font=lat_f)
-        _draw_text_box(draw, 9.40 - 0.22, 0.54 - 0.22, 0.44, 0.44, disc_toc.monogram, size_pt=9.5, bold=True, color_hex=roles["c1"], align="center", ea_font=ea_f, latin_font=lat_f)
+        _draw_text_box(draw, 9.40 - 0.22, 0.54 - 0.22, 0.44, 0.44, mono_toc, size_pt=9.5, bold=True, color_hex=roles["c1"], align="center", ea_font=ea_f, latin_font=lat_f)
         _draw_text_box(draw, 9.74, 0.32, 3.22, 0.42, aff_toc, size_pt=14.0, bold=True, color_hex=roles["c1"], align="left", ea_font=ea_f, latin_font=lat_f)
 
     n = len(items)
@@ -783,6 +786,7 @@ def render_v5_slide_preview(
 
     pal = get_palette(deck.meta.palette_id)
     disc = get_discipline(getattr(deck.meta, "discipline", None))
+    disc_mono = (getattr(deck.meta, "monogram", None) or "").strip() or disc.monogram
     pl = disc.panel_labels
     roles = pal.slide_roles()
     accents, tints, borders = roles["accents"], roles["tints"], roles["borders"]
@@ -816,7 +820,7 @@ def render_v5_slide_preview(
             draw.line([_px(0.38), _px(0.74), _px(12.95), _px(0.74)], fill=hex_to_rgb(pal.s1), width=2)
             if not is_pdf:
                 draw.line([_px(0.40), _px(1.34), _px(12.93), _px(1.34)], fill=hex_to_rgb("#CBD5E1"), width=2)
-        _draw_vector_crest_mini(draw, 9.64, 0.42, 0.44, pal.s1, disc.monogram, ea_f, lat_f, show_l2=show_l2, show_l3=show_l3)
+        _draw_vector_crest_mini(draw, 9.64, 0.42, 0.44, pal.s1, disc_mono, ea_f, lat_f, show_l2=show_l2, show_l3=show_l3)
         if show_l3:
             _draw_text_box(draw, 1.04, 0.20, 8.30, 0.44, sec_raw if is_pdf else sec_heading, size_pt=21.5, bold=True, color_hex=pal.s1, ea_font=ea_f, latin_font=lat_f)
             _draw_text_box(draw, 9.96, 0.20, 2.98, 0.44, aff_hdr, size_pt=14.0, bold=True, color_hex=pal.s1, ea_font=ea_f, latin_font=lat_f)
@@ -839,7 +843,7 @@ def render_v5_slide_preview(
                     _draw_text_box(draw, tx + 0.04, 0.06, tab_w - 0.08, 0.46, cn_lbl, size_pt=14.5, bold=True, color_hex=pal.s1, align="center", ea_font=ea_f, latin_font=lat_f)
                 if show_l2 and t_i < len(tabs_raw) - 1 and t_i + 1 != active_idx:
                     draw.line([_px(tx + tab_w), _px(0.16), _px(tx + tab_w), _px(0.42)], fill=hex_to_rgb("#94A3B8"), width=2)
-        _draw_vector_crest_mini(draw, 12.56, 0.30, 0.46, pal.s1, disc.monogram, ea_f, lat_f, show_l2=show_l2, show_l3=show_l3)
+        _draw_vector_crest_mini(draw, 12.56, 0.30, 0.46, pal.s1, disc_mono, ea_f, lat_f, show_l2=show_l2, show_l3=show_l3)
         if show_l3:
             _draw_text_box(draw, 0.46, 0.72, 11.40, 0.40, sec_raw if is_pdf else sec_heading, size_pt=21.0, bold=True, color_hex=pal.s1, ea_font=ea_f, latin_font=lat_f)
             if not is_pdf:
@@ -862,7 +866,7 @@ def render_v5_slide_preview(
                     draw.rectangle([_px(tx), _px(0.52), _px(tx + tab_w), _px(0.66)], fill=hex_to_rgb("#F3F4F6"))
                 if show_l3:
                     _draw_text_box(draw, tx + 0.04, 0.14, tab_w - 0.08, 0.50, cn_lbl, size_pt=14.5, bold=True, color_hex=pal.s1, align="center", ea_font=ea_f, latin_font=lat_f)
-        _draw_vector_crest_mini(draw, 12.56, 0.38, 0.46, pal.s1, disc.monogram, ea_f, lat_f, show_l2=show_l2, show_l3=show_l3)
+        _draw_vector_crest_mini(draw, 12.56, 0.38, 0.46, pal.s1, disc_mono, ea_f, lat_f, show_l2=show_l2, show_l3=show_l3)
         if show_l2:
             draw.line([_px(0.38), _px(0.66), _px(12.95), _px(0.66)], fill=hex_to_rgb(pal.s1), width=2)
         if show_l3:
@@ -875,7 +879,7 @@ def render_v5_slide_preview(
             draw.ellipse([_px(0.50), _px(0.24), _px(1.88), _px(1.62)], outline=(255, 255, 255), width=3)
             draw.ellipse([_px(0.62), _px(0.36), _px(1.76), _px(1.50)], outline=(255, 255, 255), width=2)
         if show_l3:
-            _draw_text_box(draw, 0.56, 0.44, 1.26, 0.96, disc.monogram, size_pt=24.0, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 0.56, 0.44, 1.26, 0.96, disc_mono, size_pt=24.0, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
         step_y = 0.80
         start_y = 1.98
         for t_i, raw_tab in enumerate(tabs_raw):
@@ -927,7 +931,7 @@ def render_v5_slide_preview(
             draw.ellipse([_px(12.46), _px(0.06), _px(12.90), _px(0.50)], outline=(255, 255, 255), width=2)
             draw.ellipse([_px(12.53), _px(0.13), _px(12.83), _px(0.43)], outline=(255, 255, 255), width=1)
         if show_l3:
-            _draw_text_box(draw, 12.46, 0.06, 0.44, 0.44, disc.monogram, size_pt=9.2 if len(disc.monogram) >= 3 else 10.2, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 12.46, 0.06, 0.44, 0.44, disc_mono, size_pt=9.2 if len(disc_mono) >= 3 else 10.2, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
 
         tab_w = 11.82 / max(len(tabs_raw), 1)
         for t_i, raw_tab in enumerate(tabs_raw):

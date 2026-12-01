@@ -191,6 +191,8 @@ class DeckMeta(BaseModel):
     design_style: DesignStyle = DesignStyle.zero_fill_frameless
     cover_template: Optional[CoverTemplateId] = None
     template_pack_id: TemplatePackId = TemplatePackId.editorial_precision
+    monogram: Optional[str] = None
+    major_label: Optional[str] = None
 
 
 class FigureBoxIn(BaseModel):

@@ -62,12 +62,12 @@ def _configure_origin_rcparams(latin_font: str = "Arial", ea_font: str = "微软
     })
 
 
-def _style_origin_axes(ax: plt.Axes, border_color: str = "#162032") -> None:
+def _style_origin_axes(ax: plt.Axes, border_color: str = "#334155") -> None:
     ax.set_facecolor("#FFFFFF")
     ax.grid(False)
     for spine in ("top", "bottom", "left", "right"):
         ax.spines[spine].set_visible(True)
-        ax.spines[spine].set_linewidth(0.95)
+        ax.spines[spine].set_linewidth(0.85)
         ax.spines[spine].set_color(border_color)
     ax.tick_params(
         axis="both",
@@ -224,13 +224,13 @@ def _plot_paired_gain_bar(fig: plt.Figure, palette: ScientificPalette, data: Dic
 
     bars_c = ax.bar(
         x - w / 2 - 0.015, ctrl_vals, width=w,
-        facecolor="#CFE0F5",
-        edgecolor="#4A7BB0", linewidth=1.0, hatch="///",
+        facecolor=blend_with_white(palette.s2, 0.58),
+        edgecolor=palette.s2, linewidth=1.0, hatch="///",
         label=ctrl_label, zorder=3,
     )
     bars_w = ax.bar(
         x + w / 2 + 0.015, work_vals, width=w,
-        facecolor=palette.s1, edgecolor="#002F61", linewidth=0.9,
+        facecolor=palette.s1, edgecolor=palette.s1, linewidth=0.9,
         label=work_label, zorder=3,
     )
 
@@ -404,53 +404,66 @@ def _plot_xps_deconv(fig: plt.Figure, palette: ScientificPalette, data: Dict[str
 
 
 def _plot_dft_energy_profile(fig: plt.Figure, palette: ScientificPalette, data: Dict[str, Any]) -> None:
-    ax = fig.add_axes([0.13, 0.17, 0.82, 0.74])
+    compact = fig.get_figheight() < 3.15 or fig.get_figwidth() < 5.0
+    ax = fig.add_axes([0.16 if compact else 0.14, 0.18 if compact else 0.16, 0.80, 0.72])
     _style_origin_axes(ax, palette.ink)
+    ax.spines["top"].set_visible(False)
+    ax.spines["right"].set_visible(False)
+    ax.tick_params(top=False, right=False)
 
     states = data.get("states", ["IS", "IM1", "TS1", "IM2", "FS"])
     e_ctrl = data.get("control", [0.00, -0.22, 1.18, -0.35, -0.68])
     e_cat = data.get("this_work", [0.00, -0.34, 0.42, -0.58, -0.92])
+    fs_val = 10.5 if compact else 12.5
+    fs_ax = 11.5 if compact else 13.5
+    ax.tick_params(axis="both", labelsize=fs_ax)
 
-    ax.axhline(0.0, color=palette.line, lw=1.1, ls=":")
-    plat_w = 0.28
+    ax.axhline(0.0, color=palette.line, lw=1.0, ls=":")
+    plat_w = 0.27
 
     for label, vals, col, ls, offset_y in (
-        (data.get("control_label", "Unassisted"), e_ctrl, palette.muted, "--", 0.08),
-        (data.get("work_label", "Catalyst Synergy"), e_cat, palette.s1, "-", -0.14),
+        (data.get("control_label", "Baseline"), e_ctrl, palette.muted, "--", 0.08),
+        (data.get("work_label", "Heterojunction"), e_cat, palette.s1, "-", -0.14),
     ):
         for i, val in enumerate(vals):
             x0, x1 = i - plat_w, i + plat_w
-            ax.plot([x0, x1], [val, val], color=col, lw=3.2, solid_capstyle="butt", zorder=4)
+            ax.plot(
+                [x0, x1], [val, val], color=col, lw=2.8 if compact else 3.2,
+                solid_capstyle="butt", zorder=4, label=label if i == 0 else None,
+            )
             if i < len(vals) - 1:
-                ax.plot([x1, (i + 1) - plat_w], [val, vals[i + 1]], color=col, lw=1.5, ls="--", zorder=3)
-            # Direct label
+                ax.plot([x1, (i + 1) - plat_w], [val, vals[i + 1]], color=col, lw=1.35, ls="--", zorder=3)
             va = "bottom" if offset_y > 0 else "top"
-            dy = 0.05 if offset_y > 0 else -0.06
+            dy = 0.06 if offset_y > 0 else -0.07
             if col == palette.s1 and i == 2:
-                va, dy = "bottom", 0.05
+                va, dy = "top", -0.08
             ax.text(
                 i, val + dy, f"{val:+.2f}",
-                ha="center", va=va, fontsize=14.0,
+                ha="center", va=va, fontsize=fs_val,
                 fontweight="bold" if col == palette.s1 else "normal",
                 color=col,
             )
 
-        # Inline end label
-        ax.text(len(vals) - 1 + plat_w + 0.08, vals[-1], label, fontsize=14.0, fontweight="bold" if col == palette.s1 else "normal", color=col, va="center")
-
-    # Barrier reduction annotation
+    # Barrier reduction annotation (cleanly positioned to right of TS1 without touching values)
     ax.annotate(
-        "", xy=(2, e_cat[2]), xytext=(2, e_ctrl[2]),
-        arrowprops=dict(arrowstyle="<->", color=palette.alert, lw=1.8),
+        "", xy=(2.0, e_cat[2] + 0.04), xytext=(2.0, e_ctrl[2] - 0.04),
+        arrowprops=dict(arrowstyle="<->", color=palette.alert, lw=1.6),
     )
-    ax.text(2.12, 0.5 * (e_cat[2] + e_ctrl[2]), r"$\Delta\Delta G^\ddagger = -0.76$ eV", fontsize=14.0, fontweight="bold", color=palette.alert, va="center")
+    ax.text(
+        2.32, 0.52 * (e_cat[2] + e_ctrl[2]), r"$\Delta\Delta G^\ddagger = -0.76$ eV",
+        fontsize=fs_val, fontweight="bold", color=palette.alert, va="center",
+    )
 
     ax.set_xticks(range(len(states)))
-    ax.set_xticklabels(states, fontsize=14.0, fontweight="bold", color=palette.ink)
-    ax.set_xlim(-0.55, len(states) - 0.1 + 1.4)
+    ax.set_xticklabels(states, fontsize=fs_ax, fontweight="bold", color=palette.ink)
+    ax.set_xlim(-0.55, len(states) - 0.35)
     all_e = e_ctrl + e_cat
-    ax.set_ylim(min(all_e) - 0.35, max(all_e) + 0.38)
-    ax.set_ylabel(r"Relative Free Energy $\Delta G$ (eV)", fontsize=14.0, fontweight="bold", color=palette.ink)
+    ax.set_ylim(min(all_e) - 0.42, max(all_e) + 0.45)
+    ax.set_ylabel(r"Relative Free Energy $\Delta G$ (eV)", fontsize=fs_ax, fontweight="bold", color=palette.ink)
+    ax.legend(
+        loc="lower center", bbox_to_anchor=(0.5, 1.01),
+        ncol=2, frameon=False, fontsize=fs_val, handlelength=1.6, columnspacing=1.4,
+    )
 
 
 def _plot_dft_slab_bader_link(fig: plt.Figure, palette: ScientificPalette, data: Dict[str, Any]) -> None:
@@ -901,7 +914,7 @@ def _plot_cs_ablation_bar(fig: plt.Figure, palette: ScientificPalette, data: Dic
     """CS / AI: Progressive Ablation Study Grouped Bar Chart."""
     roles = palette.slide_roles()
     cols = [roles["c3"], roles["c2"], roles["c1"], roles["alert"]]
-    ax = fig.add_axes([0.13, 0.16, 0.82, 0.72])
+    ax = fig.add_axes([0.14, 0.14, 0.82, 0.68])
     _style_origin_axes(ax, palette.ink)
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
@@ -924,13 +937,22 @@ def _plot_cs_ablation_bar(fig: plt.Figure, palette: ScientificPalette, data: Dic
         offset = (idx - (n_s - 1) * 0.5) * w
         bars = ax.bar(x + offset, vals, width=w * 0.90, color=cols[idx % 4], edgecolor="#FFFFFF", linewidth=0.8, label=ser.get("name", f"M{idx+1}"), zorder=3)
         for b, v in zip(bars, vals):
-            ax.text(b.get_x() + b.get_width() * 0.5, v + 0.8, f"{v:.1f}", ha="center", va="bottom", fontsize=12.0, fontweight="bold", color=cols[idx % 4])
+            ax.text(b.get_x() + b.get_width() * 0.5, v + 0.8, f"{v:.1f}", ha="center", va="bottom", fontsize=11.5, fontweight="bold", color=cols[idx % 4])
 
     ax.set_xticks(x)
-    ax.set_xticklabels([str(c)[:16] for c in categories], fontsize=14.0, fontweight="bold", color=palette.ink)
-    ax.set_ylabel(str(data.get("ylabel", "Benchmark Score (%)")), fontsize=14.0, fontweight="bold", color=palette.ink)
+    ax.set_xticklabels([str(c)[:16] for c in categories], fontsize=13.5, fontweight="bold", color=palette.ink)
+    ax.set_ylabel(str(data.get("ylabel", "Benchmark Score (%)")), fontsize=13.5, fontweight="bold", color=palette.ink)
     ax.set_ylim(max(0.0, min(all_v) * 0.78) if all_v else 60.0, max(all_v) * 1.12 if all_v else 102.0)
-    ax.legend(frameon=False, loc="upper center", bbox_to_anchor=(0.5, 1.14), ncol=n_s, fontsize=13.0)
+    leg_cols = 2 if n_s > 2 else n_s
+    ax.legend(
+        frameon=False,
+        loc="lower center",
+        bbox_to_anchor=(0.5, 1.02),
+        ncol=leg_cols,
+        fontsize=12.0,
+        columnspacing=1.5,
+        handlelength=1.4,
+    )
 
 
 def _plot_cs_roc_curve(fig: plt.Figure, palette: ScientificPalette, data: Dict[str, Any]) -> None:

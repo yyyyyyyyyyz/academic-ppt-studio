@@ -15,7 +15,7 @@ interface DeckOutlinePanelProps {
 export const DeckOutlinePanel: React.FC<DeckOutlinePanelProps> = ({
   slides,
   selectedSlideNo,
-  accentColor = "#00468B",
+  accentColor = "#2E475D",
   onSelectSlide,
   onAddContentSlide,
   onAddDividerSlide,
@@ -26,7 +26,7 @@ export const DeckOutlinePanel: React.FC<DeckOutlinePanelProps> = ({
       style={{
         width: 248,
         background: "#FFFFFF",
-        borderRight: "1px solid #E2E8F0",
+        borderRight: "1px solid var(--rule-hairline)",
         borderTop: `2px solid ${accentColor}`,
         display: "flex",
         flexDirection: "column",
@@ -39,7 +39,7 @@ export const DeckOutlinePanel: React.FC<DeckOutlinePanelProps> = ({
         style={{
           height: 44,
           padding: "0 14px",
-          borderBottom: "1px solid #E2E8F0",
+          borderBottom: "1px solid var(--rule-hairline)",
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
@@ -47,8 +47,8 @@ export const DeckOutlinePanel: React.FC<DeckOutlinePanelProps> = ({
         }}
       >
         <div style={{ display: "flex", alignItems: "baseline", gap: 6 }}>
-          <span style={{ fontSize: 12.5, fontWeight: 700, color: "#0F172A" }}>幻灯片大纲</span>
-          <span className="font-mono" style={{ fontSize: 11, color: "#94A3B8" }}>
+          <span style={{ fontSize: 12.5, fontWeight: 700, color: "var(--ink-primary)" }}>幻灯片大纲</span>
+          <span className="font-mono" style={{ fontSize: 11, color: "var(--ink-muted)" }}>
             ({slides.length} 页)
           </span>
         </div>

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Check, Sparkles, X } from "lucide-react";
 import {
   buildCustomHexRamp,
+  MORANDI_EDITORIAL_PRESETS,
   parsePaletteIdMeta,
   resolvePaletteAccent,
 } from "../types/deckSpec";
@@ -26,10 +27,10 @@ export const PaletteSelector: React.FC<PaletteSelectorProps> = ({
   onClose,
   onApplyPalette,
 }) => {
-  const [customPrimary, setCustomPrimary] = useState<string>("#1B5E7A");
-  const [primaryInput, setPrimaryInput] = useState<string>("#1B5E7A");
-  const [customAlert, setCustomAlert] = useState<string>("#D95F02");
-  const [alertInput, setAlertInput] = useState<string>("#D95F02");
+  const [customPrimary, setCustomPrimary] = useState<string>("#2E475D");
+  const [primaryInput, setPrimaryInput] = useState<string>("#2E475D");
+  const [customAlert, setCustomAlert] = useState<string>("#7D96A8");
+  const [alertInput, setAlertInput] = useState<string>("#7D96A8");
   const [catFilter, setCatFilter] = useState<string>("classic");
 
   useEffect(() => {
@@ -70,16 +71,16 @@ export const PaletteSelector: React.FC<PaletteSelectorProps> = ({
     <div className="studio-modal-backdrop" onClick={onClose}>
       <div
         className="studio-modal-shell editorial-fade-in"
-        style={{ maxWidth: 980, maxHeight: "88vh", borderTop: `3px solid ${topBorderColor}` }}
+        style={{ maxWidth: 1000, maxHeight: "89vh", borderTop: `3px solid ${topBorderColor}` }}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="studio-modal-header">
           <div>
-            <div style={{ fontSize: 14, fontWeight: 700, color: "#0F172A" }}>
-              5 色学术配色方案 · 主色调 + 点缀色自由切换
+            <div style={{ fontSize: 15, fontWeight: 700, color: "var(--ink-primary)", letterSpacing: "-0.01em" }}>
+              学术色彩工坊 · 低饱和莫兰迪高定 & 15 套顶刊配色
             </div>
-            <div style={{ fontSize: 11, color: "#64748B", marginTop: 1 }}>
-              每套配色含 5 个协调学术色：点击卡片直接应用，或点击卡片内任意色点将其设为主色调
+            <div style={{ fontSize: 11.5, color: "var(--ink-muted)", marginTop: 2 }}>
+              优先选用低饱和莫兰迪色系呈现克制高级感；亦可自由切换期刊配色或自定义双色 HEX
             </div>
           </div>
           <button type="button" onClick={onClose} className="studio-icon-btn" title="关闭">
@@ -91,16 +92,106 @@ export const PaletteSelector: React.FC<PaletteSelectorProps> = ({
           style={{
             flex: 1,
             overflowY: "auto",
-            background: "#F8FAFC",
-            padding: 18,
+            background: "var(--paper-bg)",
+            padding: 20,
             display: "flex",
             flexDirection: "column",
-            gap: 14,
+            gap: 18,
           }}
         >
+          {/* Featured Section: 5 Curated Low-Saturation Morandi Editorial Palettes */}
+          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <span className="kicker" style={{ color: "var(--morandi-slate)" }}>
+                  MORANDI EDITORIAL · 推荐首选
+                </span>
+                <span style={{ fontSize: 11.5, color: "var(--ink-muted)" }}>
+                  5 套低饱和度高定学术灰调（全学科通用）
+                </span>
+              </div>
+            </div>
+
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fill, minmax(175px, 1fr))",
+                gap: 10,
+              }}
+            >
+              {MORANDI_EDITORIAL_PRESETS.map((mp) => {
+                const isSelected = activePaletteId.toLowerCase() === mp.id.toLowerCase();
+                return (
+                  <button
+                    key={mp.id}
+                    type="button"
+                    disabled={busy}
+                    onClick={() => onApplyPalette(mp.id)}
+                    className={`studio-card ${isSelected ? "active" : ""}`}
+                    style={{
+                      padding: "13px 14px",
+                      textAlign: "left",
+                      cursor: busy ? "wait" : "pointer",
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: 9,
+                      borderColor: isSelected ? mp.primary : undefined,
+                      boxShadow: isSelected ? `0 0 0 1px ${mp.primary}, var(--shadow-sm)` : undefined,
+                    }}
+                  >
+                    {/* 5-band continuous Morandi color bar */}
+                    <div
+                      style={{
+                        display: "flex",
+                        height: 22,
+                        borderRadius: 6,
+                        overflow: "hidden",
+                        border: "1px solid rgba(26, 32, 41, 0.08)",
+                      }}
+                    >
+                      {mp.swatches.map((hex, i) => (
+                        <div key={`${mp.id}_${i}`} style={{ flex: i === 0 ? 1.5 : 1, background: hex }} title={hex} />
+                      ))}
+                    </div>
+
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
+                      <span style={{ fontSize: 13, fontWeight: 700, color: "var(--ink-primary)" }}>
+                        {mp.shortName}
+                      </span>
+                      {isSelected ? (
+                        <span
+                          style={{
+                            width: 18,
+                            height: 18,
+                            borderRadius: 99,
+                            background: mp.primary,
+                            color: "#FFFFFF",
+                            display: "inline-flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                          }}
+                        >
+                          <Check size={11} />
+                        </span>
+                      ) : (
+                        <span className="font-mono" style={{ fontSize: 10, color: "var(--ink-muted)" }}>
+                          {mp.primary}
+                        </span>
+                      )}
+                    </div>
+
+                    <div style={{ fontSize: 11, color: "var(--ink-muted)", lineHeight: 1.4 }}>
+                      {mp.desc}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           {/* Dual Custom Primary + Accent Strip */}
           <div
-            className={`studio-card ${isCustomActive ? "active" : ""}`}
+            className="studio-card"
             style={{
               padding: "12px 16px",
               display: "flex",
@@ -108,11 +199,12 @@ export const PaletteSelector: React.FC<PaletteSelectorProps> = ({
               alignItems: "center",
               justifyContent: "space-between",
               gap: 12,
+              background: "#FFFFFF",
             }}
           >
             <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 16 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <span style={{ fontSize: 12, fontWeight: 700, color: "#1E293B" }}>主色调 Primary</span>
+                <span style={{ fontSize: 12, fontWeight: 600, color: "var(--ink-primary)" }}>自定义主色</span>
                 <input
                   type="color"
                   value={customPrimary}
@@ -122,7 +214,7 @@ export const PaletteSelector: React.FC<PaletteSelectorProps> = ({
                     setPrimaryInput(v);
                   }}
                   aria-label="选择自定义主色调"
-                  style={{ width: 32, height: 28, padding: 1, border: "1px solid #CBD5E1", borderRadius: 6, background: "#FFFFFF", cursor: "pointer" }}
+                  style={{ width: 32, height: 28, padding: 1, border: "1px solid var(--rule-hairline)", borderRadius: 6, background: "#FFFFFF", cursor: "pointer" }}
                 />
                 <input
                   type="text"
@@ -130,12 +222,12 @@ export const PaletteSelector: React.FC<PaletteSelectorProps> = ({
                   onChange={(e) => handleHexInputChange(e.target.value, setCustomPrimary, setPrimaryInput)}
                   maxLength={7}
                   className="font-mono"
-                  style={{ width: 78, height: 28, padding: "0 8px", borderRadius: 6, border: "1px solid #CBD5E1", fontSize: 12 }}
+                  style={{ width: 78, height: 28, padding: "0 8px", borderRadius: 6, border: "1px solid var(--rule-hairline)", fontSize: 12, color: "var(--ink-primary)" }}
                 />
               </div>
 
               <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <span style={{ fontSize: 12, fontWeight: 700, color: "#1E293B" }}>点缀色 Accent</span>
+                <span style={{ fontSize: 12, fontWeight: 600, color: "var(--ink-primary)" }}>点缀辅色</span>
                 <input
                   type="color"
                   value={customAlert}
@@ -145,7 +237,7 @@ export const PaletteSelector: React.FC<PaletteSelectorProps> = ({
                     setAlertInput(v);
                   }}
                   aria-label="选择自定义点缀色"
-                  style={{ width: 32, height: 28, padding: 1, border: "1px solid #CBD5E1", borderRadius: 6, background: "#FFFFFF", cursor: "pointer" }}
+                  style={{ width: 32, height: 28, padding: 1, border: "1px solid var(--rule-hairline)", borderRadius: 6, background: "#FFFFFF", cursor: "pointer" }}
                 />
                 <input
                   type="text"
@@ -153,7 +245,7 @@ export const PaletteSelector: React.FC<PaletteSelectorProps> = ({
                   onChange={(e) => handleHexInputChange(e.target.value, setCustomAlert, setAlertInput)}
                   maxLength={7}
                   className="font-mono"
-                  style={{ width: 78, height: 28, padding: "0 8px", borderRadius: 6, border: "1px solid #CBD5E1", fontSize: 12 }}
+                  style={{ width: 78, height: 28, padding: "0 8px", borderRadius: 6, border: "1px solid var(--rule-hairline)", fontSize: 12, color: "var(--ink-primary)" }}
                 />
               </div>
             </div>
@@ -181,13 +273,13 @@ export const PaletteSelector: React.FC<PaletteSelectorProps> = ({
             </div>
           </div>
 
-          {/* Filter Bar */}
+          {/* Filter Bar for 15 Classic & Scientific Journal Palettes */}
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
             <div className="studio-pill-group">
               {[
                 { id: "classic", label: `顶刊经典 (${palettes.filter((p) => !p.id.startsWith("sci_") && p.id !== "custom_user").length})` },
                 { id: "sci", label: `科研专题 (${palettes.filter((p) => p.id.startsWith("sci_")).length || 5})` },
-                { id: "all", label: `全部方案 (${palettes.length})` },
+                { id: "all", label: `全部期刊色 (${palettes.length})` },
               ].map((cf) => (
                 <button
                   key={cf.id}
@@ -199,8 +291,8 @@ export const PaletteSelector: React.FC<PaletteSelectorProps> = ({
                 </button>
               ))}
             </div>
-            <span style={{ fontSize: 11, color: "#64748B" }}>
-              小圆点代表全套 5 色，点击任意色点可设其为主色调
+            <span style={{ fontSize: 11, color: "var(--ink-muted)" }}>
+              点击卡片直接应用，或点击任意圆点设为主色调
             </span>
           </div>
 
@@ -237,22 +329,22 @@ export const PaletteSelector: React.FC<PaletteSelectorProps> = ({
                   >
                     <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 8 }}>
                       <div style={{ minWidth: 0 }}>
-                        <div style={{ fontSize: 12.5, fontWeight: 700, color: "#0F172A", display: "flex", alignItems: "center", gap: 6 }}>
+                        <div style={{ fontSize: 12.5, fontWeight: 700, color: "var(--ink-primary)", display: "flex", alignItems: "center", gap: 6 }}>
                           <span style={{ width: 9, height: 9, borderRadius: 99, backgroundColor: cardPrimaryHex, flexShrink: 0 }} />
                           <span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{pal.name}</span>
                         </div>
-                        <div style={{ fontSize: 11, color: "#64748B", marginTop: 3, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                        <div style={{ fontSize: 11, color: "var(--ink-muted)", marginTop: 3, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                           {pal.description || pal.category}
                         </div>
                       </div>
                       <div style={{ display: "flex", alignItems: "center", gap: 4, flexShrink: 0 }}>
                         {isRec && (
-                          <span style={{ padding: "2px 6px", borderRadius: 5, background: "#FEF3C7", border: "1px solid #FDE68A", color: "#B45309", fontSize: 10, fontWeight: 600 }}>
-                            学科推荐
+                          <span style={{ padding: "2px 6px", borderRadius: 5, background: "#F4EFE6", border: "1px solid #DFD4C0", color: "#6E5A3E", fontSize: 10, fontWeight: 600 }}>
+                            期刊经典
                           </span>
                         )}
                         {isSelected && (
-                          <span style={{ width: 18, height: 18, borderRadius: 99, background: "#0F172A", color: "#FFFFFF", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                          <span style={{ width: 18, height: 18, borderRadius: 99, background: "var(--ink-primary)", color: "#FFFFFF", display: "flex", alignItems: "center", justifyContent: "center" }}>
                             <Check size={11} />
                           </span>
                         )}
@@ -260,7 +352,7 @@ export const PaletteSelector: React.FC<PaletteSelectorProps> = ({
                     </div>
 
                     {/* Interactive 5-swatch primary selector */}
-                    <div style={{ marginTop: 12, paddingTop: 10, borderTop: "1px solid #F1F5F9", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                    <div style={{ marginTop: 12, paddingTop: 10, borderTop: "1px solid var(--surface-tint)", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
                       <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
                         {fiveSwatches.map((hx, idx) => {
                           const isPrimaryDot = isSelected && activeSwatchIdx === idx;
@@ -281,7 +373,7 @@ export const PaletteSelector: React.FC<PaletteSelectorProps> = ({
                           );
                         })}
                       </div>
-                      <span className="font-mono" style={{ fontSize: 10, color: "#94A3B8" }}>
+                      <span className="font-mono" style={{ fontSize: 10, color: "var(--ink-muted)" }}>
                         {isSelected && activeSwatchIdx > 0 ? `主色#${activeSwatchIdx + 1}` : cardPrimaryHex}
                       </span>
                     </div>

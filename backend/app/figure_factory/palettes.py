@@ -528,13 +528,22 @@ _HEX6_PAT = re.compile(r"^[0-9A-Fa-f]{6}$")
 _SWATCH_ROT_PAT = re.compile(r"^([a-z0-9_]+)__p([0-4])$")
 
 
+MORANDI_EDITORIAL_PRESETS: Dict[str, Tuple[str, str]] = {
+    "custom_2E475D_7D96A8": ("莫兰迪 · 雾岚深蓝", "低饱和北欧灰蓝与雾蓝层次，克制沉稳、通透高级，全学科答辩首选"),
+    "custom_465169_8F97AD": ("莫兰迪 · 烟岚黛青", "低饱和烟灰黛青配鸽羽紫灰，清雅理性，适配硕博极简汇报"),
+    "custom_7A4A48_B08A7E": ("莫兰迪 · 檀棕绛灰", "哑光玫瑰檀棕与暖陶灰调，质感温润庄重，适配评审结题与人文医学"),
+    "custom_3A5B56_7E9E97": ("莫兰迪 · 苍松雾绿", "低饱和桉叶灰绿配青瓷雾色，清新不刺眼，适配生医材料与顶刊展示"),
+    "custom_364654_8D7B68": ("莫兰迪 · 石墨砂金", "深邃石墨砚蓝配暖砂香槟金，奢雅出版质感，适配博士大论文与重点汇报"),
+}
+
+
 def build_custom_palette(hex_primary: str, hex_alert: Optional[str] = None) -> ScientificPalette:
     """Build a harmonious 6-step academic palette from user Primary HEX and optional Accent HEX."""
     clean = (hex_primary or "").strip().lstrip("#")
-    h1 = clean.upper() if _HEX6_PAT.match(clean) else "00468B"
+    h1 = clean.upper() if _HEX6_PAT.match(clean) else "2E475D"
     raw_hex = f"#{h1}"
     r, g, b = hex_to_rgb(raw_hex)
-    luma = (0.299 * r + 0.587 * g + 0.114 * b) / 255.0
+    luma = (0.299 * r + 587 * g / 1000.0 + 0.114 * b) / 255.0
     s1 = darken_hex(raw_hex, 0.25) if luma > 0.72 else raw_hex
 
     clean_alert = (hex_alert or "").strip().lstrip("#")
@@ -542,21 +551,25 @@ def build_custom_palette(hex_primary: str, hex_alert: Optional[str] = None) -> S
         h2 = clean_alert.upper()
         accent_raw = f"#{h2}"
         s2 = _ensure_legible_accent(accent_raw, max_luma=0.58)
-        s3 = blend_with_white(s1, 0.28)
-        s4 = blend_with_white(s2, 0.28)
-        s5 = darken_hex(s1, 0.22) if luma < 0.65 else "#334155"
+        s3 = blend_with_white(s1, 0.34)
+        s4 = blend_with_white(s2, 0.36)
+        s5 = blend_with_white(s1, 0.74)
         s6 = blend_with_white(s1, 0.92)
         alert = s2
         pid = f"custom_{h1}_{h2}"
-        name = f"自定义 · #{h1} + #{h2}"
-        desc = f"基于主色 #{h1} 与点缀色 #{h2} 构建的双色科研配色方案"
+        named = MORANDI_EDITORIAL_PRESETS.get(pid)
+        if named:
+            name, desc = named
+        else:
+            name = f"自定义 · #{h1} + #{h2}"
+            desc = f"基于主色 #{h1} 与点缀色 #{h2} 构建的双色科研配色方案"
     else:
         s2 = blend_with_white(s1, 0.18)
         s3 = blend_with_white(s1, 0.38)
         s4 = blend_with_white(s1, 0.60)
         s5 = blend_with_white(s1, 0.80)
         s6 = blend_with_white(s1, 0.92)
-        alert = "#00468B" if (r > 160 and r > b + 40) else "#B91C1C"
+        alert = "#2E475D" if (r > 160 and r > b + 40) else "#7A4A48"
         pid = f"custom_{h1}"
         name = f"自定义 · #{h1}"
         desc = f"基于主色 #{h1} 自动生成的 6 阶单色学术渐变配色方案"

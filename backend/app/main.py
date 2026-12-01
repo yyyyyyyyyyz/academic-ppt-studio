@@ -452,7 +452,7 @@ def api_disciplines() -> Dict[str, object]:
 
 @app.get("/api/showcase/plates")
 def api_showcase_plates() -> Dict[str, object]:
-    from docker_entrypoint import ensure_discipline_showcase_plates
+    from docker_entrypoint import _DISCIPLINE_SPECIMENS, ensure_discipline_showcase_plates
 
     plate_map = ensure_discipline_showcase_plates(settings.artifacts_root)
     build_sha = os.environ.get("APP_BUILD_SHA", "local")
@@ -460,15 +460,16 @@ def api_showcase_plates() -> Dict[str, object]:
     for d in list_disciplines():
         did = str(d["id"])
         p = plate_map.get(did)
-        url = _with_cache_bust(_to_artifact_url(str(p)), build_sha) if p and p.is_file() else None
+        spec_meta = _DISCIPLINE_SPECIMENS.get(did, {})
+        url = _with_cache_bust(_to_artifact_url(str(p)), f"{build_sha}_v11r2") if p and p.is_file() else None
         plates.append(
             {
                 "discipline_id": did,
                 "name": d["name"],
                 "short_name": d["short_name"],
                 "monogram": d["monogram"],
-                "palette_id": d["default_palette_id"],
-                "caption": d.get("sample_title") or d["description"],
+                "palette_id": spec_meta.get("palette_id") or d["default_palette_id"],
+                "caption": spec_meta.get("title") or d.get("sample_title") or d["description"],
                 "preview_url": url,
             }
         )
@@ -1106,7 +1107,7 @@ def api_literature_build_deck(req: LiteratureBuildDeckRequest, request: Request)
 class TemplatePreviewRequest(BaseModel):
     template_pack_id: TemplatePackId = TemplatePackId.editorial_precision
     palette_id: Optional[str] = None
-    discipline: str = "chem_pharma"
+    discipline: str = "general"
 
 
 class TemplateApplyRequest(BaseModel):
@@ -1155,7 +1156,7 @@ def _load_or_build_gallery_deck(req: TemplatePreviewRequest):
     pack = get_template_pack(req.template_pack_id)
     pal_id = (req.palette_id or "").strip() or pack.recommended_palette_id
     safe_pal = re.sub(r"[^A-Za-z0-9_-]", "_", pal_id)[:40]
-    cache_dir = _deck_dir("template_gallery") / f"v10_{pack.id.value}__{safe_pal}__{req.discipline}"
+    cache_dir = _deck_dir("template_gallery") / f"v11r2_{pack.id.value}__{safe_pal}__{req.discipline}"
     cache_dir.mkdir(parents=True, exist_ok=True)
     deck_json = cache_dir / "deck_spec.json"
 
@@ -1167,7 +1168,7 @@ def _load_or_build_gallery_deck(req: TemplatePreviewRequest):
             palette_id=pal_id,
             discipline=req.discipline,
             deck_id="template_gallery",
-            render_placeholders_dir=_deck_dir("template_gallery") / "slot_cache_v10",
+            render_placeholders_dir=_deck_dir("template_gallery") / "slot_cache_v11r2",
         )
         deck_json.write_text(deck.model_dump_json(by_alias=True, indent=2), encoding="utf-8")
     return pack, pal_id, cache_dir, deck

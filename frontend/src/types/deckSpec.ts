@@ -420,6 +420,8 @@ export interface DeckMeta {
   target_slide_count: number;
   palette_id: string;
   discipline?: DisciplineId;
+  monogram?: string | null;
+  major_label?: string | null;
   is_proposal: boolean;
   design_style?: DesignStyle;
   cover_template?: CoverTemplateId;
@@ -478,7 +480,77 @@ export interface AssetUrlBundle {
   }>;
 }
 
-function normalizeHex6(raw: string, fallback = "00468B"): string {
+export interface MorandiPreset {
+  id: string;
+  name: string;
+  shortName: string;
+  primary: string;
+  accent: string;
+  desc: string;
+  swatches: string[];
+}
+
+export const MORANDI_EDITORIAL_PRESETS: MorandiPreset[] = [
+  {
+    id: "custom_2E475D_7D96A8",
+    name: "莫兰迪 · 雾岚深蓝",
+    shortName: "雾岚深蓝",
+    primary: "#2E475D",
+    accent: "#7D96A8",
+    desc: "沉静低饱和雾蓝 · 理性答辩与开题首选",
+    swatches: ["#2E475D", "#4E687E", "#7D96A8", "#B5C5D1", "#E7EDF2"],
+  },
+  {
+    id: "custom_465169_8F97AD",
+    name: "莫兰迪 · 烟岚黛青",
+    shortName: "烟岚黛青",
+    primary: "#465169",
+    accent: "#8F97AD",
+    desc: "清雅靛灰质感 · 顶刊图表与极简叙事",
+    swatches: ["#465169", "#657089", "#8F97AD", "#C2C7D6", "#ECEEF4"],
+  },
+  {
+    id: "custom_7A4A48_B08A7E",
+    name: "莫兰迪 · 檀棕绛灰",
+    shortName: "檀棕绛灰",
+    primary: "#7A4A48",
+    accent: "#B08A7E",
+    desc: "温润豆沙檀棕 · 临床医学与人文沉稳表达",
+    swatches: ["#7A4A48", "#966964", "#B08A7E", "#D6BEB6", "#F4ECE9"],
+  },
+  {
+    id: "custom_3A5B56_7E9E97",
+    name: "莫兰迪 · 苍松雾绿",
+    shortName: "苍松雾绿",
+    primary: "#3A5B56",
+    accent: "#7E9E97",
+    desc: "松烟青黛雾绿 · 生命科学与前沿探索",
+    swatches: ["#3A5B56", "#597A74", "#7E9E97", "#B8CCC7", "#EAF1EF"],
+  },
+  {
+    id: "custom_364654_8D7B68",
+    name: "莫兰迪 · 石墨砂金",
+    shortName: "石墨砂金",
+    primary: "#364654",
+    accent: "#8D7B68",
+    desc: "冷石墨配暖砂金 · 材料工程与博士论文质感",
+    swatches: ["#364654", "#556674", "#8D7B68", "#C6BAAD", "#F1EEEA"],
+  },
+];
+
+export const DISCIPLINE_SPECIMEN_PACK_MAP: Record<
+  DisciplineId,
+  { packId: TemplatePackId; paletteId: string }
+> = {
+  cs_engineering: { packId: "journal_2026_tabs", paletteId: "custom_465169_8F97AD" },
+  bio_life: { packId: "modular_defense", paletteId: "custom_3A5B56_7E9E97" },
+  clinical_med: { packId: "executive_minimal", paletteId: "custom_7A4A48_B08A7E" },
+  materials_energy: { packId: "sidebar_arch_curve", paletteId: "custom_364654_8D7B68" },
+  social_econ: { packId: "editorial_precision", paletteId: "custom_2E475D_7D96A8" },
+  chem_pharma: { packId: "editorial_precision", paletteId: "custom_2E475D_7D96A8" },
+};
+
+function normalizeHex6(raw: string, fallback = "2E475D"): string {
   const clean = (raw || "").trim().replace(/^#/, "");
   return /^[0-9A-Fa-f]{6}$/.test(clean) ? clean.toUpperCase() : fallback;
 }
@@ -500,10 +572,10 @@ export function parsePaletteIdMeta(paletteId: string): {
   customPrimary?: string;
   customAlert?: string;
 } {
-  const raw = (paletteId || "lancet").trim();
+  const raw = (paletteId || "custom_2E475D_7D96A8").trim();
   if (raw.toLowerCase().startsWith("custom_")) {
     const parts = raw.slice(7).split("_").filter(Boolean);
-    const pHex = parts[0] && /^[0-9A-Fa-f]{6}$/.test(parts[0]) ? `#${parts[0].toUpperCase()}` : "#00468B";
+    const pHex = parts[0] && /^[0-9A-Fa-f]{6}$/.test(parts[0]) ? `#${parts[0].toUpperCase()}` : "#2E475D";
     const aHex = parts[1] && /^[0-9A-Fa-f]{6}$/.test(parts[1]) ? `#${parts[1].toUpperCase()}` : undefined;
     return { baseId: raw, primaryIdx: 0, customPrimary: pHex, customAlert: aHex };
   }
@@ -542,9 +614,9 @@ export function resolvePaletteAccent(paletteId: string, palettes: PaletteInfo[])
     return buildCustomHexRamp(meta.customPrimary, meta.customAlert)[0];
   }
   const found = palettes.find((p) => p.id === meta.baseId);
-  if (!found) return "#00468B";
-  const seq = found.series?.length ? found.series : [found.tokens?.s1 || "#00468B"];
-  return seq[meta.primaryIdx % seq.length] || found.tokens?.s1 || "#00468B";
+  if (!found) return "#2E475D";
+  const seq = found.series?.length ? found.series : [found.tokens?.s1 || "#2E475D"];
+  return seq[meta.primaryIdx % seq.length] || found.tokens?.s1 || "#2E475D";
 }
 
 export function resolvePaletteTint(paletteId: string, palettes: PaletteInfo[]): string {
@@ -553,11 +625,14 @@ export function resolvePaletteTint(paletteId: string, palettes: PaletteInfo[]): 
     return buildCustomHexRamp(meta.customPrimary, meta.customAlert)[3];
   }
   const found = palettes.find((p) => p.id === meta.baseId);
-  return found?.tokens?.s4 || "#72A6D5";
+  return found?.tokens?.s4 || "#9DB2C2";
 }
 
 export function formatPaletteLabel(paletteId: string, palettes: PaletteInfo[]): string {
-  const meta = parsePaletteIdMeta(paletteId);
+  const normalized = (paletteId || "").trim();
+  const morandi = MORANDI_EDITORIAL_PRESETS.find((m) => m.id.toLowerCase() === normalized.toLowerCase());
+  if (morandi) return morandi.name;
+  const meta = parsePaletteIdMeta(normalized);
   if (meta.customPrimary) {
     return meta.customAlert ? `${meta.customPrimary} + ${meta.customAlert}` : meta.customPrimary;
   }

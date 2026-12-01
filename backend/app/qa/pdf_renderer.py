@@ -120,19 +120,31 @@ def render_pdf_layout_preview(
     # 1. pdf_summary_left2_rightfig (PDF P5)
     if lid == LayoutId.pdf_summary_left2_rightfig:
         ins = _pad_insights(spec, 3)
+        kpis = _pad_kpis(spec, 2)
         lead_txt = (spec.takeaway or "").strip() or ins[2].body
         _draw_lead_box(draw, reg, 0.46, 1.24, 12.41, 0.76, lead_txt[:96], ea_font, latin_font, P, show_l2, show_l3)
 
+        p_pale_soft = blend_with_white(P, 0.90)
         for idx, by in enumerate((2.22, 4.74)):
             lx, ty, ww, hh = reg.x(0.46), reg.y(by), reg.w(5.68), reg.h(2.34)
             tab_w = min(2.70, ww * 0.50)
-            tab_h = 0.42
+            tab_h = 0.40
+            strip_h = 0.42
+            sy = ty + hh - strip_h - 0.02
+            val_w = min(1.38, ww * 0.28)
+            hl_tag = (ins[idx].highlight or kpis[idx].label or "关键指标")[:10]
             if show_l2:
-                _draw_rounded_box(draw, lx, ty, ww, hh, fill_hex="#FFFFFF", border_hex=DASH_CLR, border_px=2, dashed=True, radius=0.03)
+                _draw_elevated_box(canvas, lx, ty, ww, hh, fill_hex="#FFFFFF", border_hex=BORDER_SUBTLE, border_px=2, radius=0.03)
+                draw = ImageDraw.Draw(canvas)
                 draw.rectangle([_px(lx), _px(ty), _px(lx + tab_w), _px(ty + tab_h)], fill=hex_to_rgb(P))
+                draw.rectangle([_px(lx + 0.02), _px(sy), _px(lx + ww - 0.02), _px(sy + strip_h)], fill=hex_to_rgb(GRAY_BG))
+                draw.line([_px(lx + 0.02), _px(sy), _px(lx + ww - 0.02), _px(sy)], fill=hex_to_rgb(BORDER_SUBTLE), width=1)
+                _draw_rounded_box(draw, lx + ww - val_w - 0.12, sy + 0.06, val_w, strip_h - 0.12, fill_hex=p_pale_soft, border_hex=None, radius=0.18)
             if show_l3:
                 _draw_text_box(draw, lx + 0.10, ty, tab_w - 0.20, tab_h, ins[idx].heading[:12], size_pt=14.5, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_font, latin_font=latin_font)
-                _draw_text_box(draw, lx + 0.18, ty + tab_h + 0.12, ww - 0.36, hh - tab_h - 0.22, ins[idx].body[:92], size_pt=14.0, color_hex=INK_DARK, valign="top", line_spacing=1.26, ea_font=ea_font, latin_font=latin_font)
+                _draw_text_box(draw, lx + 0.18, ty + tab_h + 0.10, ww - 0.36, hh - tab_h - strip_h - 0.22, ins[idx].body[:92], size_pt=14.0, color_hex=INK_DARK, valign="top", line_spacing=1.24, ea_font=ea_font, latin_font=latin_font)
+                _draw_text_box(draw, lx + 0.18, sy, ww - val_w - 0.36, strip_h, f"▪ 核心锚点 · {hl_tag}", size_pt=14.0, color_hex=INK_MUTED, ea_font=ea_font, latin_font=latin_font)
+                _draw_text_box(draw, lx + ww - val_w - 0.12, sy + 0.04, val_w, strip_h - 0.08, str(kpis[idx].value)[:10], size_pt=14.0, bold=True, color_hex=P, align="center", ea_font=ea_font, latin_font=latin_font)
 
         fx, fy, fw, fh = reg.x(6.36), reg.y(2.22), reg.w(6.51), reg.h(4.86)
         if show_l2:
@@ -374,9 +386,13 @@ def render_pdf_layout_preview(
             card_y, card_h = reg.y(cby + 0.46), reg.h(2.10)
             bar_x = lx if is_left else (lx + ww - 0.84)
 
+            foot_h = 0.40
+            fy_line = card_y + card_h - foot_h - 0.04
+            hl_c = (ins[ci].highlight or f"关键阶段 0{ci + 1}")[:10]
             if show_l2:
                 draw.rectangle([_px(bar_x), _px(ty + reg.h(0.39)), _px(bar_x + 0.84), _px(ty + reg.h(0.39) + 0.04)], fill=hex_to_rgb(P_RING))
-                _draw_rounded_box(draw, lx, card_y, ww, card_h, fill_hex=GRAY_BG, border_hex=None, radius=0.03)
+                _draw_rounded_box(draw, lx, card_y, ww, card_h, fill_hex=GRAY_BG, border_hex=BORDER_SUBTLE, border_px=1, radius=0.03)
+                draw.line([_px(lx + 0.16), _px(fy_line), _px(lx + ww - 0.16), _px(fy_line)], fill=hex_to_rgb(BORDER_SUBTLE), width=1)
             if show_l1 or show_l2:
                 _draw_dashed_line(draw, _px(sx0), _px(sy0), _px(nx), _px(ny), hex_to_rgb("#94A3B8"), width=2, dash=5, gap=4)
                 _draw_dashed_line(draw, _px(nx), _px(ny), _px(edge_x), _px(ny), hex_to_rgb("#94A3B8"), width=2, dash=5, gap=4)
@@ -385,7 +401,8 @@ def render_pdf_layout_preview(
             if show_l3:
                 _draw_text_box(draw, nx - node_d * 0.5, ny - node_d * 0.5, node_d, node_d, f"0{ci + 1}", size_pt=15.0, bold=True, color_hex=P, align="center", ea_font=ea_font, latin_font=latin_font)
                 _draw_text_box(draw, lx, ty, ww, reg.h(0.38), ins[ci].heading[:14], size_pt=15.5, bold=True, color_hex=P, align="left" if is_left else "right", ea_font=ea_font, latin_font=latin_font)
-                _draw_text_box(draw, lx + 0.16, card_y + 0.12, ww - 0.32, card_h - 0.24, ins[ci].body[:78], size_pt=14.0, color_hex=INK_DARK, valign="top", line_spacing=1.22, ea_font=ea_font, latin_font=latin_font)
+                _draw_text_box(draw, lx + 0.16, card_y + 0.10, ww - 0.32, card_h - foot_h - 0.22, ins[ci].body[:78], size_pt=14.0, color_hex=INK_DARK, valign="top", line_spacing=1.20, ea_font=ea_font, latin_font=latin_font)
+                _draw_text_box(draw, lx + 0.16, fy_line + 0.02, ww - 0.32, foot_h - 0.02, f"▪ 核心锚点 · {hl_c}", size_pt=14.0, bold=True, color_hex=P, align="left" if is_left else "right", ea_font=ea_font, latin_font=latin_font)
 
         if show_l3:
             _draw_text_box(draw, cx - 0.68 * r_sc, cy - 0.46 * r_sc, 1.36 * r_sc, 0.92 * r_sc, "研究\n思路", size_pt=19.0, bold=True, color_hex=P, align="center", line_spacing=1.10, ea_font=ea_font, latin_font=latin_font)
@@ -566,7 +583,8 @@ def render_pdf_layout_preview(
         for ci, by in enumerate(ys):
             lx, ty, ww, hh = reg.x(7.02), reg.y(by), reg.w(5.85), reg.h(ch_b)
             if show_l2:
-                _draw_rounded_box(draw, lx, ty, ww, hh, fill_hex="#FFFFFF", border_hex=DASH_CLR, border_px=2, dashed=True, radius=0.03)
+                _draw_elevated_box(canvas, lx, ty, ww, hh, fill_hex="#FFFFFF" if ci % 2 == 0 else "#FAFBFD", border_hex=BORDER_SUBTLE, border_px=2, radius=0.03)
+                draw = ImageDraw.Draw(canvas)
                 draw.rectangle([_px(lx + 0.02), _px(ty + 0.12), _px(lx + 0.08), _px(ty + hh - 0.12)], fill=hex_to_rgb(P))
                 _draw_rounded_box(draw, lx + 0.18, ty + 0.14, 0.48, 0.34, fill_hex=P_PALE, border_hex=None, radius=0.20)
                 if ci < 2:

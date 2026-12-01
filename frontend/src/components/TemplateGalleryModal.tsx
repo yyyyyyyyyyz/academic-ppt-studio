@@ -9,7 +9,7 @@ import type {
   TemplatePosterResult,
   TemplatePreviewPage,
 } from "../types/deckSpec";
-import { formatPaletteLabel } from "../types/deckSpec";
+import { formatPaletteLabel, MORANDI_EDITORIAL_PRESETS } from "../types/deckSpec";
 import {
   applyTemplatePack,
   fetchTemplatePacks,
@@ -36,6 +36,16 @@ interface TemplateGalleryModalProps {
     asset_urls: Record<string, AssetUrlBundle>;
   }) => void;
 }
+
+const GALLERY_DISCIPLINE_TABS: Array<{ id: string; label: string; badge: string }> = [
+  { id: "general", label: "全学科通用", badge: "AC" },
+  { id: "cs_engineering", label: "计算机 AI", badge: "AI" },
+  { id: "bio_life", label: "生命科学", badge: "Bio" },
+  { id: "clinical_med", label: "临床医学", badge: "MD" },
+  { id: "materials_energy", label: "材料能源", badge: "Mat" },
+  { id: "social_econ", label: "经管社科", badge: "SS" },
+  { id: "chem_pharma", label: "药学化学", badge: "Rx" },
+];
 
 const LAYOUT_SHORT_ZH: Record<string, string> = {
   cover: "封面首页",
@@ -87,7 +97,10 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
   const [packs, setPacks] = useState<TemplatePackInfo[]>([]);
   const [posters, setPosters] = useState<Partial<Record<TemplatePackId, TemplatePosterResult>>>({});
   const [paletteMode, setPaletteMode] = useState<"recommended" | "override">("recommended");
-  const [overridePaletteId, setOverridePaletteId] = useState<string>(currentPaletteId || "lancet");
+  const [overridePaletteId, setOverridePaletteId] = useState<string>(
+    currentPaletteId || "custom_2E475D_7D96A8",
+  );
+  const [selectedDisc, setSelectedDisc] = useState<string>("general");
   const [loadingPosters, setLoadingPosters] = useState(false);
 
   // Drill-down 20-page inspection for a single pack
@@ -99,13 +112,13 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
   const [zoomPage, setZoomPage] = useState<TemplatePreviewPage | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const resolvedDisc = discipline === "auto" ? "chem_pharma" : discipline;
-
   useEffect(() => {
     if (!open) return;
     setDrillPackId(null);
-    setOverridePaletteId(activeDeck?.meta.palette_id || currentPaletteId || "lancet");
-  }, [open]);
+    setOverridePaletteId(activeDeck?.meta.palette_id || currentPaletteId || "custom_2E475D_7D96A8");
+    const initDisc = !discipline || discipline === "auto" ? "general" : discipline;
+    setSelectedDisc(initDisc);
+  }, [open, activeDeck?.meta.palette_id, currentPaletteId, discipline]);
 
   useEffect(() => {
     if (!open) return;
@@ -122,7 +135,7 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
         const entries = await Promise.all(
           list.map(async (pk) => {
             const palId = paletteMode === "override" ? overridePaletteId : pk.recommended_palette_id;
-            const res = await fetchTemplatePoster(pk.id, palId, resolvedDisc);
+            const res = await fetchTemplatePoster(pk.id, palId, selectedDisc);
             return [pk.id, res] as const;
           }),
         );
@@ -144,7 +157,7 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [open, paletteMode, overridePaletteId, resolvedDisc]);
+  }, [open, paletteMode, overridePaletteId, selectedDisc]);
 
   useEffect(() => {
     if (!zoomPage) return;
@@ -163,7 +176,7 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
     setErrorMsg(null);
     try {
       const palId = paletteMode === "override" ? overridePaletteId : pk.recommended_palette_id;
-      const res = await previewTemplatePack(pk.id, palId, resolvedDisc);
+      const res = await previewTemplatePack(pk.id, palId, selectedDisc);
       setDrillPages(res.pages || []);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : String(err));
@@ -177,7 +190,7 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
     setApplyingPackId(`sk_${pk.id}`);
     setErrorMsg(null);
     try {
-      const res = await loadTemplateSkeleton(pk.id, palId, resolvedDisc);
+      const res = await loadTemplateSkeleton(pk.id, palId, selectedDisc);
       onSkeletonLoaded(res);
       onClose();
     } catch (err) {
@@ -214,18 +227,18 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
     <div className="studio-modal-backdrop" onClick={onClose}>
       <div
         className="studio-modal-shell editorial-fade-in"
-        style={{ maxWidth: 1240, height: "90vh" }}
+        style={{ maxWidth: 1260, height: "91vh" }}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Header Bar */}
-        <div className="studio-modal-header" style={{ padding: "12px 20px" }}>
+        <div className="studio-modal-header" style={{ padding: "12px 22px" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
             <div
               style={{
                 width: 34,
                 height: 34,
                 borderRadius: 9,
-                background: "#0F172A",
+                background: "var(--morandi-slate)",
                 color: "#FFFFFF",
                 display: "flex",
                 alignItems: "center",
@@ -235,56 +248,30 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
               <LayoutGrid size={17} />
             </div>
             <div>
-              <div style={{ fontSize: 15, fontWeight: 700, color: "#0F172A" }}>
-                学术模板海报陈列馆 · 5 套完整 20 页答辩体系
+              <div style={{ fontSize: 15, fontWeight: 700, color: "var(--ink-primary)", letterSpacing: "-0.01em" }}>
+                高定学术模板陈列馆 · 5 套低饱和莫兰迪 20 页答辩体系
               </div>
-              <div style={{ fontSize: 11.5, color: "#64748B", marginTop: 1 }}>
-                无需点击即刻直览 8 页结构缩略带 + 3 张主展示图；点击任意幻灯片可 1:1 放大检视
+              <div style={{ fontSize: 11.5, color: "var(--ink-muted)", marginTop: 1 }}>
+                默认全学科通用内容与徽标，可一键切换 6 大学科内容语境；点击任意幻灯片 1:1 高清检视
               </div>
             </div>
           </div>
 
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <div
-              style={{
-                display: "inline-flex",
-                background: "#F1F5F9",
-                borderRadius: 8,
-                padding: 2,
-                border: "1px solid #E2E8F0",
-              }}
-            >
+            <div className="studio-pill-group">
               <button
                 type="button"
                 onClick={() => setPaletteMode("recommended")}
-                style={{
-                  border: "none",
-                  borderRadius: 6,
-                  padding: "4px 10px",
-                  fontSize: 11.5,
-                  fontWeight: 600,
-                  cursor: "pointer",
-                  background: paletteMode === "recommended" ? "#FFFFFF" : "transparent",
-                  color: paletteMode === "recommended" ? "#0F172A" : "#64748B",
-                  boxShadow: paletteMode === "recommended" ? "0 1px 2px rgba(15,23,42,0.08)" : "none",
-                }}
+                className={`studio-pill-btn ${paletteMode === "recommended" ? "active" : ""}`}
+                style={{ height: 28, fontSize: 11.5 }}
               >
-                各套原配顶刊配色
+                各套原配莫兰迪配色
               </button>
               <button
                 type="button"
                 onClick={() => setPaletteMode("override")}
-                style={{
-                  border: "none",
-                  borderRadius: 6,
-                  padding: "4px 10px",
-                  fontSize: 11.5,
-                  fontWeight: 600,
-                  cursor: "pointer",
-                  background: paletteMode === "override" ? "#FFFFFF" : "transparent",
-                  color: paletteMode === "override" ? "#0F172A" : "#64748B",
-                  boxShadow: paletteMode === "override" ? "0 1px 2px rgba(15,23,42,0.08)" : "none",
-                }}
+                className={`studio-pill-btn ${paletteMode === "override" ? "active" : ""}`}
+                style={{ height: 28, fontSize: 11.5 }}
               >
                 统一指定配色
               </button>
@@ -294,17 +281,22 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
               <select
                 value={overridePaletteId}
                 onChange={(e) => setOverridePaletteId(e.target.value)}
+                className="editorial-select"
                 style={{
-                  height: 30,
+                  width: "auto",
+                  height: 32,
                   padding: "0 10px",
-                  borderRadius: 8,
-                  border: "1px solid #CBD5E1",
                   fontSize: 12,
-                  color: "#0F172A",
-                  background: "#FFFFFF",
-                  maxWidth: 195,
+                  maxWidth: 205,
                 }}
               >
+                <optgroup label="莫兰迪低饱和高定 (推荐)">
+                  {MORANDI_EDITORIAL_PRESETS.map((mp) => (
+                    <option key={mp.id} value={mp.id}>
+                      {mp.name}
+                    </option>
+                  ))}
+                </optgroup>
                 <optgroup label="10 大顶刊经典配色">
                   {palettes
                     .filter((p) => !p.id.startsWith("sci_") && p.id !== "custom_user")
@@ -334,55 +326,90 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
           </div>
         </div>
 
-        {/* Quick Jump Sub-Bar */}
-        {!drillPackId && packs.length > 0 && (
+        {/* Discipline Context + Quick Jump Bar */}
+        {!drillPackId && (
           <div
             style={{
               display: "flex",
               alignItems: "center",
               justifyContent: "space-between",
-              padding: "8px 20px",
-              background: "#F8FAFC",
-              borderBottom: "1px solid #E2E8F0",
-              gap: 10,
+              padding: "9px 22px",
+              background: "var(--surface-subtle)",
+              borderBottom: "1px solid var(--rule-hairline)",
+              gap: 12,
               flexWrap: "wrap",
             }}
           >
+            {/* Cross-Disciplinary Content Context Switcher */}
             <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-              <span style={{ fontSize: 11, fontWeight: 700, color: "#64748B", marginRight: 4 }}>
-                快速定位体系:
+              <span style={{ fontSize: 11, fontWeight: 700, color: "var(--ink-muted)", marginRight: 2 }}>
+                示例学科语境:
               </span>
-              {packs.map((pk, idx) => (
-                <button
-                  key={pk.id}
-                  type="button"
-                  onClick={() => scrollToPoster(pk.id)}
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: 6,
-                    padding: "4px 10px",
-                    borderRadius: 999,
-                    border: "1px solid #CBD5E1",
-                    background: "#FFFFFF",
-                    fontSize: 11.5,
-                    fontWeight: 600,
-                    color: "#0F172A",
-                    cursor: "pointer",
-                  }}
-                >
-                  <span style={{ color: pk.signature_colors?.[0] || "#1D4ED8", fontWeight: 700 }}>
-                    0{idx + 1}
-                  </span>
-                  <span>{pk.short_title}</span>
-                </button>
-              ))}
+              {GALLERY_DISCIPLINE_TABS.map((tab) => {
+                const active = selectedDisc === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setSelectedDisc(tab.id)}
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 5,
+                      padding: "4px 10px",
+                      borderRadius: 999,
+                      border: `1px solid ${active ? "var(--ink-primary)" : "var(--rule-hairline)"}`,
+                      background: active ? "var(--ink-primary)" : "#FFFFFF",
+                      color: active ? "#FFFFFF" : "var(--ink-secondary)",
+                      fontSize: 11.5,
+                      fontWeight: active ? 600 : 500,
+                      cursor: "pointer",
+                      transition: "all 140ms ease",
+                    }}
+                  >
+                    <span className="font-mono" style={{ fontSize: 9.5, opacity: active ? 0.85 : 0.65 }}>
+                      {tab.badge}
+                    </span>
+                    <span>{tab.label}</span>
+                  </button>
+                );
+              })}
             </div>
-            {loadingPosters && (
-              <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 11.5, color: "#2563EB" }}>
-                <Loader2 size={13} className="spin" /> 同步 5 套高清海报样本…
-              </span>
-            )}
+
+            {/* Suite Quick Jump or Sync Indicator */}
+            <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+              {loadingPosters ? (
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 11.5, color: "var(--morandi-slate)", fontWeight: 600 }}>
+                  <Loader2 size={13} className="spin" /> 同步 5 套高清海报样本…
+                </span>
+              ) : (
+                packs.map((pk, idx) => (
+                  <button
+                    key={pk.id}
+                    type="button"
+                    onClick={() => scrollToPoster(pk.id)}
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 5,
+                      padding: "3px 9px",
+                      borderRadius: 999,
+                      border: "1px solid var(--rule-hairline)",
+                      background: "#FFFFFF",
+                      fontSize: 11,
+                      fontWeight: 600,
+                      color: "var(--ink-primary)",
+                      cursor: "pointer",
+                    }}
+                  >
+                    <span className="font-mono" style={{ color: pk.signature_colors?.[0] || "var(--morandi-slate)", fontWeight: 700 }}>
+                      0{idx + 1}
+                    </span>
+                    <span>{pk.short_title}</span>
+                  </button>
+                ))
+              )}
+            </div>
           </div>
         )}
 
@@ -391,21 +418,21 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
           style={{
             flex: 1,
             overflowY: "auto",
-            padding: "18px 20px 26px",
-            background: "#F1F5F9",
+            padding: "20px 22px 28px",
+            background: "var(--paper-bg)",
             display: "flex",
             flexDirection: "column",
-            gap: 22,
+            gap: 24,
           }}
         >
           {errorMsg && (
             <div
               style={{
-                padding: "8px 12px",
-                borderRadius: 8,
-                background: "#FEF2F2",
-                border: "1px solid #FECACA",
-                color: "#B91C1C",
+                padding: "9px 14px",
+                borderRadius: 9,
+                background: "#FAF1F0",
+                border: "1px solid #DFC2BF",
+                color: "#7A3B39",
                 fontSize: 12,
               }}
             >
@@ -422,9 +449,12 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                   alignItems: "center",
                   justifyContent: "space-between",
                   background: "#FFFFFF",
-                  padding: "12px 16px",
+                  padding: "13px 18px",
                   borderRadius: 12,
-                  border: "1px solid #CBD5E1",
+                  border: "1px solid var(--rule-hairline)",
+                  boxShadow: "var(--shadow-xs)",
+                  flexWrap: "wrap",
+                  gap: 10,
                 }}
               >
                 <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
@@ -432,15 +462,14 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                     type="button"
                     onClick={() => setDrillPackId(null)}
                     className="studio-btn-ghost"
-                    style={{ height: 32, display: "inline-flex", alignItems: "center", gap: 6 }}
                   >
                     <ArrowLeft size={14} /> 返回 5 套海报总览
                   </button>
                   <div>
-                    <div style={{ fontSize: 14, fontWeight: 700, color: "#0F172A" }}>
+                    <div style={{ fontSize: 14.5, fontWeight: 700, color: "var(--ink-primary)" }}>
                       {drillPack.name} · 全部 20 页逐页实拍图谱
                     </div>
-                    <div style={{ fontSize: 11.5, color: "#64748B" }}>{drillPack.subtitle}</div>
+                    <div style={{ fontSize: 11.5, color: "var(--ink-muted)" }}>{drillPack.subtitle}</div>
                   </div>
                 </div>
                 <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -449,9 +478,9 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                     disabled={!!applyingPackId}
                     onClick={() => handleLoadSkeleton(drillPack)}
                     className="studio-btn-primary"
-                    style={{ height: 32, padding: "0 14px", fontSize: 12 }}
+                    style={{ background: drillPack.signature_colors?.[0] || "var(--morandi-slate)" }}
                   >
-                    载入 20 页标准骨架
+                    <Sparkles size={13} /> 载入 20 页标准骨架
                   </button>
                   {activeDeck && (
                     <button
@@ -459,7 +488,6 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                       disabled={!!applyingPackId}
                       onClick={() => handleApplyToActive(drillPack)}
                       className="studio-btn-ghost"
-                      style={{ height: 32, padding: "0 14px", fontSize: 12 }}
                     >
                       <Check size={13} /> 套用至当前文稿
                     </button>
@@ -468,53 +496,47 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
               </div>
 
               {loadingDrill ? (
-                <div style={{ padding: 60, textAlign: "center", color: "#64748B", fontSize: 13 }}>
+                <div style={{ padding: 64, textAlign: "center", color: "var(--ink-muted)", fontSize: 13 }}>
                   <Loader2 size={24} className="spin" style={{ marginBottom: 8 }} />
                   <div>正在渲染全套 20 页高清幻灯片…</div>
                 </div>
               ) : (
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 14 }}>
+                <div className="template-page-grid">
                   {drillPages.map((pg) => (
                     <div
                       key={pg.slide_no}
                       onClick={() => setZoomPage(pg)}
-                      style={{
-                        background: "#FFFFFF",
-                        border: "1px solid #CBD5E1",
-                        borderRadius: 10,
-                        overflow: "hidden",
-                        cursor: "zoom-in",
-                        boxShadow: "0 2px 6px rgba(15,23,42,0.05)",
-                      }}
+                      className="template-page-card"
                     >
-                      <div style={{ position: "relative", width: "100%", aspectRatio: "16/9", background: "#F8FAFC" }}>
+                      <div style={{ position: "relative", width: "100%", aspectRatio: "16/9", background: "var(--surface-subtle)" }}>
                         <img
                           src={pg.preview_url}
                           alt={`P${pg.slide_no} ${pg.title}`}
                           style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
                         />
                         <span
+                          className="font-mono"
                           style={{
                             position: "absolute",
                             top: 6,
                             left: 6,
                             padding: "2px 6px",
-                            borderRadius: 4,
-                            background: "rgba(15,23,42,0.78)",
+                            borderRadius: 5,
+                            background: "rgba(26, 32, 41, 0.78)",
                             color: "#FFFFFF",
                             fontSize: 10,
-                            fontWeight: 700,
+                            fontWeight: 600,
                           }}
                         >
                           P{String(pg.slide_no).padStart(2, "0")}
                         </span>
                       </div>
-                      <div style={{ padding: "7px 10px" }}>
+                      <div style={{ padding: "8px 11px" }}>
                         <div
                           style={{
                             fontSize: 11.5,
                             fontWeight: 600,
-                            color: "#0F172A",
+                            color: "var(--ink-primary)",
                             whiteSpace: "nowrap",
                             overflow: "hidden",
                             textOverflow: "ellipsis",
@@ -522,7 +544,7 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                         >
                           {pg.title}
                         </div>
-                        <div style={{ fontSize: 10.5, color: "#64748B", marginTop: 2 }}>
+                        <div style={{ fontSize: 10.5, color: "var(--ink-muted)", marginTop: 2 }}>
                           {LAYOUT_SHORT_ZH[pg.layout_id] || pg.layout_id}
                         </div>
                       </div>
@@ -532,10 +554,11 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
               )}
             </div>
           ) : (
-            /* 5 Scrollable Editorial Posters (Matching Reference Image Layout) */
+            /* 5 Scrollable Luxury Editorial Posters */
             packs.map((pk, pkIdx) => {
               const poster = posters[pk.id];
               const isActiveDeckPack = activeDeck?.meta.template_pack_id === pk.id;
+              const suiteAccent = pk.signature_colors?.[0] || "#2E475D";
               const palDisplay = formatPaletteLabel(
                 poster?.palette_id || (paletteMode === "override" ? overridePaletteId : pk.recommended_palette_id),
                 palettes,
@@ -547,13 +570,14 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                   id={`poster-card-${pk.id}`}
                   style={{
                     background: "#FFFFFF",
-                    border: isActiveDeckPack ? "2px solid #0F172A" : "1px solid #CBD5E1",
+                    border: isActiveDeckPack ? `1.5px solid ${suiteAccent}` : "1px solid var(--rule-hairline)",
+                    borderTop: `3px solid ${suiteAccent}`,
                     borderRadius: 14,
-                    padding: "16px 18px 18px",
-                    boxShadow: "0 4px 18px rgba(15, 23, 42, 0.06)",
+                    padding: "18px 20px 20px",
+                    boxShadow: "var(--shadow-sm)",
                     display: "flex",
                     flexDirection: "column",
-                    gap: 14,
+                    gap: 15,
                   }}
                 >
                   {/* Poster Top Identity & Action Bar */}
@@ -563,30 +587,31 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                       alignItems: "center",
                       justifyContent: "space-between",
                       gap: 12,
-                      paddingBottom: 12,
-                      borderBottom: "1px solid #E2E8F0",
+                      paddingBottom: 13,
+                      borderBottom: "1px solid var(--rule-hairline)",
                       flexWrap: "wrap",
                     }}
                   >
-                    <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                    <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
                       <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
                         <span
+                          className="font-mono"
                           style={{
                             padding: "2px 8px",
                             borderRadius: 6,
-                            background: pk.signature_colors?.[0] || "#0F172A",
+                            background: suiteAccent,
                             color: "#FFFFFF",
-                            fontSize: 11,
+                            fontSize: 10.5,
                             fontWeight: 700,
                           }}
                         >
-                          体系 0{pkIdx + 1}
+                          SUITE 0{pkIdx + 1}
                         </span>
-                        <h3 style={{ margin: 0, fontSize: 15.5, fontWeight: 700, color: "#0F172A" }}>
+                        <h3 style={{ margin: 0, fontSize: 15.5, fontWeight: 700, color: "var(--ink-primary)", letterSpacing: "-0.01em" }}>
                           {pk.name}
                         </h3>
-                        <span style={{ fontSize: 11, color: "#64748B", fontWeight: 500 }}>
-                          推荐配色：{palDisplay}
+                        <span style={{ fontSize: 11.5, color: "var(--ink-muted)", fontWeight: 500 }}>
+                          {palDisplay}
                         </span>
                         {pk.signature_colors && (
                           <span style={{ display: "inline-flex", alignItems: "center", gap: 3 }}>
@@ -599,7 +624,7 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                                   height: 11,
                                   borderRadius: 999,
                                   background: hex,
-                                  border: "1px solid rgba(15,23,42,0.14)",
+                                  border: "1px solid rgba(26,32,41,0.12)",
                                 }}
                               />
                             ))}
@@ -607,19 +632,9 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                         )}
                       </div>
                       <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                        <span style={{ fontSize: 12, color: "#475569" }}>{pk.description}</span>
+                        <span style={{ fontSize: 12, color: "var(--ink-secondary)" }}>{pk.description}</span>
                         {pk.theme_tags.map((tg) => (
-                          <span
-                            key={tg}
-                            style={{
-                              fontSize: 10.5,
-                              padding: "1px 7px",
-                              borderRadius: 999,
-                              background: "#F1F5F9",
-                              color: "#334155",
-                              border: "1px solid #E2E8F0",
-                            }}
-                          >
+                          <span key={tg} className="studio-chip">
                             {tg}
                           </span>
                         ))}
@@ -631,7 +646,6 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                         type="button"
                         onClick={() => openFull20Drill(pk)}
                         className="studio-btn-ghost"
-                        style={{ height: 32, padding: "0 12px", fontSize: 12 }}
                       >
                         <Layers size={13} /> 查看全部 20 页
                       </button>
@@ -640,7 +654,7 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                         disabled={!!applyingPackId}
                         onClick={() => handleLoadSkeleton(pk)}
                         className="studio-btn-primary"
-                        style={{ height: 32, padding: "0 14px", fontSize: 12 }}
+                        style={{ background: suiteAccent }}
                       >
                         {applyingPackId === `sk_${pk.id}` ? (
                           <Loader2 size={13} className="spin" />
@@ -655,13 +669,7 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                           disabled={!!applyingPackId}
                           onClick={() => handleApplyToActive(pk)}
                           className="studio-btn-ghost"
-                          style={{
-                            height: 32,
-                            padding: "0 12px",
-                            fontSize: 12,
-                            borderColor: "#0F172A",
-                            color: "#0F172A",
-                          }}
+                          style={{ borderColor: suiteAccent, color: suiteAccent }}
                         >
                           <Check size={13} /> 套用至当前文稿
                         </button>
@@ -675,17 +683,17 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                       style={{
                         height: 320,
                         borderRadius: 10,
-                        background: "#F8FAFC",
-                        border: "1px dashed #CBD5E1",
+                        background: "var(--surface-subtle)",
+                        border: "1px dashed var(--rule-hover)",
                         display: "flex",
                         alignItems: "center",
                         justifyContent: "center",
                         gap: 8,
-                        color: "#64748B",
+                        color: "var(--ink-muted)",
                         fontSize: 12.5,
                       }}
                     >
-                      <Loader2 size={16} className="spin" /> 正在生成海报实景缩略图…
+                      <Loader2 size={16} className="spin" /> 正在渲染高定实景海报样本…
                     </div>
                   ) : (
                     <div
@@ -693,14 +701,14 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                         display: "grid",
                         gridTemplateColumns: "23% minmax(0, 1fr)",
                         gap: 14,
-                        background: "#F8FAFC",
-                        padding: 12,
-                        borderRadius: 10,
-                        border: "1px solid #E2E8F0",
+                        background: "var(--paper-bg)",
+                        padding: 13,
+                        borderRadius: 11,
+                        border: "1px solid var(--rule-hairline)",
                         alignItems: "stretch",
                       }}
                     >
-                      {/* Left Column: 8 Stacked Mini Thumbnails (TOC, Divider, Diverse Content, Closing) */}
+                      {/* Left Column: 8 Stacked Mini Thumbnails */}
                       <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", gap: 8 }}>
                         {poster.left_thumbs.map((pg) => (
                           <div
@@ -714,8 +722,8 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                               borderRadius: 6,
                               overflow: "hidden",
                               background: "#FFFFFF",
-                              border: "1px solid #CBD5E1",
-                              boxShadow: "0 1px 4px rgba(15,23,42,0.06)",
+                              border: "1px solid var(--rule-hairline)",
+                              boxShadow: "var(--shadow-xs)",
                               cursor: "zoom-in",
                             }}
                           >
@@ -731,10 +739,10 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                                 left: 4,
                                 padding: "1px 5px",
                                 borderRadius: 4,
-                                background: "rgba(15,23,42,0.72)",
+                                background: "rgba(26, 32, 41, 0.74)",
                                 color: "#FFFFFF",
                                 fontSize: 9.5,
-                                fontWeight: 700,
+                                fontWeight: 600,
                               }}
                             >
                               P{String(pg.slide_no).padStart(2, "0")} · {LAYOUT_SHORT_ZH[pg.layout_id] || pg.slide_type}
@@ -743,7 +751,7 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                         ))}
                       </div>
 
-                      {/* Right Column: 3 Large Stacked Hero Slides (Cover + Key Content Layouts) */}
+                      {/* Right Column: 3 Large Stacked Hero Slides */}
                       <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", gap: 12 }}>
                         {poster.hero_slides.map((pg) => (
                           <div
@@ -757,8 +765,8 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                               borderRadius: 8,
                               overflow: "hidden",
                               background: "#FFFFFF",
-                              border: "1px solid #CBD5E1",
-                              boxShadow: "0 4px 12px rgba(15,23,42,0.08)",
+                              border: "1px solid var(--rule-hairline)",
+                              boxShadow: "var(--shadow-sm)",
                               cursor: "zoom-in",
                             }}
                           >
@@ -770,20 +778,21 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                             <div
                               style={{
                                 position: "absolute",
-                                bottom: 8,
-                                right: 10,
+                                bottom: 9,
+                                right: 11,
                                 display: "inline-flex",
                                 alignItems: "center",
                                 gap: 6,
                                 padding: "3px 10px",
                                 borderRadius: 999,
-                                background: "rgba(15,23,42,0.76)",
+                                background: "rgba(26, 32, 41, 0.78)",
+                                backdropFilter: "blur(4px)",
                                 color: "#FFFFFF",
                                 fontSize: 11,
                                 fontWeight: 600,
                               }}
                             >
-                              <span>P{String(pg.slide_no).padStart(2, "0")}</span>
+                              <span className="font-mono">P{String(pg.slide_no).padStart(2, "0")}</span>
                               <span>·</span>
                               <span>{LAYOUT_SHORT_ZH[pg.layout_id] || pg.title}</span>
                               <Maximize2 size={11} />
@@ -808,7 +817,8 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
             position: "fixed",
             inset: 0,
             zIndex: 1200,
-            background: "rgba(15, 23, 42, 0.85)",
+            background: "rgba(20, 26, 34, 0.86)",
+            backdropFilter: "blur(8px)",
             display: "flex",
             flexDirection: "column",
             alignItems: "center",
@@ -820,12 +830,12 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
           <div
             onClick={(e) => e.stopPropagation()}
             style={{
-              maxWidth: 1160,
+              maxWidth: 1180,
               width: "100%",
               background: "#FFFFFF",
-              borderRadius: 12,
+              borderRadius: 14,
               overflow: "hidden",
-              boxShadow: "0 20px 50px rgba(0,0,0,0.4)",
+              boxShadow: "var(--shadow-lg)",
             }}
           >
             <div
@@ -833,13 +843,14 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "space-between",
-                padding: "10px 16px",
-                borderBottom: "1px solid #E2E8F0",
+                padding: "11px 18px",
+                borderBottom: "1px solid var(--rule-hairline)",
               }}
             >
-              <div style={{ fontSize: 13.5, fontWeight: 700, color: "#0F172A" }}>
-                P{String(zoomPage.slide_no).padStart(2, "0")} · {zoomPage.title}
-                <span style={{ marginLeft: 10, fontSize: 11.5, color: "#64748B", fontWeight: 500 }}>
+              <div style={{ fontSize: 13.5, fontWeight: 700, color: "var(--ink-primary)" }}>
+                <span className="font-mono" style={{ marginRight: 6 }}>P{String(zoomPage.slide_no).padStart(2, "0")}</span>
+                {zoomPage.title}
+                <span style={{ marginLeft: 10, fontSize: 11.5, color: "var(--ink-muted)", fontWeight: 500 }}>
                   {LAYOUT_SHORT_ZH[zoomPage.layout_id] || zoomPage.layout_id}
                 </span>
               </div>

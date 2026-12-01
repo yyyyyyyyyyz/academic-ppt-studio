@@ -42,12 +42,12 @@ from .xml_utils import apply_soft_card_shadow
 # Shared Restrained Design Tokens & Pure-Geometry Polygon Builders
 # ---------------------------------------------------------------------------
 
-GRAY_BG = "#F4F5F7"
-GRAY_MID = "#E8ECF1"
-DASH_CLR = "#B8C4D4"
-BORDER_SUBTLE = "#DCE3EC"
-INK_DARK = "#1E293B"
-INK_MUTED = "#475569"
+GRAY_BG = "#F6F7F9"
+GRAY_MID = "#EAECEF"
+DASH_CLR = "#C5CFD9"
+BORDER_SUBTLE = "#DCE2EA"
+INK_DARK = "#242E3C"
+INK_MUTED = "#5A6577"
 
 
 def _pad_insights(spec: SlideSpec, n: int) -> List[InsightItem]:
@@ -308,16 +308,18 @@ def _build_pdf_summary_left2_rightfig(slide, spec: SlideSpec, deck: DeckSpec, pa
     lead_txt = (spec.takeaway or "").strip() or ins[2].body
     _add_lead_summary_box(slide, reg, 0.46, 1.24, 12.41, 0.76, lead_txt[:96], ea_f, lat_f, P)
 
-    # Left 2 dashed white cards with signature flush top-left half-width solid P tabs
+    # Left 2 dashed white cards with flush top-left half-width solid P tabs + bottom editorial anchor strip
+    kpis = _pad_kpis(spec, 2)
+    P_PALE = blend_with_white(P, 0.90)
     for idx, by in enumerate((2.22, 4.74)):
         lx, ty, ww, hh = reg.x(0.46), reg.y(by), reg.w(5.68), reg.h(2.34)
         add_rounded_box(
             slide, lx, ty, ww, hh,
-            fill_hex="#FFFFFF", border_hex=DASH_CLR, border_pt=0.85, dashed=True, radius=0.03,
-            name=f"L2_p5_card_{idx}",
+            fill_hex="#FFFFFF", border_hex=BORDER_SUBTLE, border_pt=0.85, radius=0.03,
+            shadow=True, name=f"L2_p5_card_{idx}",
         )
         tab_w = min(2.70, ww * 0.50)
-        tab_h = 0.42
+        tab_h = 0.40
         add_rect(slide, lx, ty, tab_w, tab_h, fill_hex=P, name=f"L2_p5_tab_{idx}")
         add_box_text(
             slide, lx + 0.10, ty, tab_w - 0.20, tab_h,
@@ -325,11 +327,31 @@ def _build_pdf_summary_left2_rightfig(slide, spec: SlideSpec, deck: DeckSpec, pa
             align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE,
             name=f"L3_p5_tab_{idx}", ea_font=ea_f, latin_font=lat_f,
         )
+        strip_h = 0.42
         add_box_text(
-            slide, lx + 0.18, ty + tab_h + 0.12, ww - 0.36, hh - tab_h - 0.22,
+            slide, lx + 0.18, ty + tab_h + 0.10, ww - 0.36, hh - tab_h - strip_h - 0.22,
             ins[idx].body[:92], size_pt=14.0, color_hex=INK_DARK,
-            align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.TOP, line_spacing=1.26,
+            align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.TOP, line_spacing=1.24,
             name=f"L3_p5_body_{idx}", ea_font=ea_f, latin_font=lat_f,
+        )
+        # Sleek bottom quantitative anchor strip eliminating dead empty bottom space
+        sy = ty + hh - strip_h - 0.02
+        add_rect(slide, lx + 0.02, sy, ww - 0.04, strip_h, fill_hex=GRAY_BG, name=f"L2_p5_foot_{idx}")
+        add_line(slide, lx + 0.02, sy, lx + ww - 0.02, sy, color_hex=BORDER_SUBTLE, width_pt=0.6)
+        hl_tag = (ins[idx].highlight or kpis[idx].label or "关键指标")[:10]
+        val_w = min(1.38, ww * 0.28)
+        add_box_text(
+            slide, lx + 0.18, sy, ww - val_w - 0.36, strip_h,
+            f"▪ 核心锚点 · {hl_tag}", size_pt=14.0, bold=False, color_hex=INK_MUTED,
+            align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE,
+            name=f"L3_p5_hl_{idx}", ea_font=ea_f, latin_font=lat_f,
+        )
+        add_rounded_box(slide, lx + ww - val_w - 0.12, sy + 0.06, val_w, strip_h - 0.12, fill_hex=P_PALE, border_hex=None, radius=0.18, name=f"L2_p5_kv_{idx}")
+        add_box_text(
+            slide, lx + ww - val_w - 0.12, sy + 0.04, val_w, strip_h - 0.08,
+            str(kpis[idx].value)[:10], size_pt=14.0, bold=True, color_hex=P,
+            align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE,
+            name=f"L3_p5_kv_{idx}", ea_font=ea_f, latin_font=lat_f,
         )
 
     # Right pure-white dashed figure stage (ZERO heavy dark bar!)
@@ -848,14 +870,24 @@ def _build_pdf_radial_4corner_ring(slide, spec: SlideSpec, deck: DeckSpec, pal: 
         card_h = reg.h(2.10)
         add_rounded_box(
             slide, lx, card_y, ww, card_h,
-            fill_hex=GRAY_BG, border_hex=None, radius=0.03,
+            fill_hex=GRAY_BG, border_hex=BORDER_SUBTLE, border_pt=0.6, radius=0.03,
             name=f"L2_p14_card_{ci}",
         )
+        foot_h = 0.40
         add_box_text(
-            slide, lx + 0.16, card_y + 0.12, ww - 0.32, card_h - 0.24,
+            slide, lx + 0.16, card_y + 0.10, ww - 0.32, card_h - foot_h - 0.22,
             ins[ci].body[:78], size_pt=14.0, color_hex=INK_DARK,
-            align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.TOP, line_spacing=1.22,
+            align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.TOP, line_spacing=1.20,
             name=f"L3_p14_cb_{ci}", ea_font=ea_f, latin_font=lat_f,
+        )
+        fy_line = card_y + card_h - foot_h - 0.04
+        add_line(slide, lx + 0.16, fy_line, lx + ww - 0.16, fy_line, color_hex=BORDER_SUBTLE, width_pt=0.6)
+        hl_c = (ins[ci].highlight or f"关键阶段 0{ci + 1}")[:10]
+        add_box_text(
+            slide, lx + 0.16, fy_line + 0.02, ww - 0.32, foot_h - 0.02,
+            f"▪ 核心锚点 · {hl_c}", size_pt=14.0, bold=True, color_hex=P,
+            align=PP_ALIGN.LEFT if is_left else PP_ALIGN.RIGHT, anchor=MSO_ANCHOR.MIDDLE,
+            name=f"L3_p14_hl_{ci}", ea_font=ea_f, latin_font=lat_f,
         )
 
     # Native L1_ Group: thick hollow ring + dashed orbit + 4 diagonal circular nodes + bent dotted leader lines
@@ -1249,15 +1281,16 @@ def _build_pdf_left_hero_fig_right_3stack(slide, spec: SlideSpec, deck: DeckSpec
         name="L3_footer_p27_cap", ea_font=ea_f, latin_font=lat_f,
     )
 
-    # Right 3 stacked dashed white cards separated by crisp downward P chevrons
+    # Right 3 stacked clean architectural cards separated by crisp downward P chevrons
     ys = (1.26, 3.30, 5.34)
     ch_b = 1.70
     for ci, by in enumerate(ys):
         lx, ty, ww, hh = reg.x(7.02), reg.y(by), reg.w(5.85), reg.h(ch_b)
         add_rounded_box(
             slide, lx, ty, ww, hh,
-            fill_hex="#FFFFFF", border_hex=DASH_CLR, border_pt=0.85, dashed=True, radius=0.03,
-            name=f"L2_p27_card_{ci}",
+            fill_hex="#FFFFFF" if ci % 2 == 0 else "#FAFBFD",
+            border_hex=BORDER_SUBTLE, border_pt=0.85, radius=0.03,
+            shadow=True, name=f"L2_p27_card_{ci}",
         )
         add_rect(slide, lx + 0.02, ty + 0.12, 0.06, hh - 0.24, fill_hex=P, name=f"L2_p27_bar_{ci}")
         add_rounded_box(slide, lx + 0.18, ty + 0.14, 0.48, 0.34, fill_hex=P_PALE, border_hex=None, radius=0.20, name=f"L2_p27_num_{ci}")

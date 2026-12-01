@@ -2,7 +2,13 @@ import React, { useEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronRight, FileText, Layers, Plus, Sparkles, Trash2, Upload, X } from "lucide-react";
 import { fetchWordOutlineSkill, summarizeOutlineFromFile } from "../api/client";
 import type { WordOutlineResult } from "../api/client";
-import { buildCustomHexRamp, COVER_TEMPLATE_OPTIONS, resolvePaletteAccent, resolvePaletteTint } from "../types/deckSpec";
+import {
+  buildCustomHexRamp,
+  COVER_TEMPLATE_OPTIONS,
+  MORANDI_EDITORIAL_PRESETS,
+  resolvePaletteAccent,
+  resolvePaletteTint,
+} from "../types/deckSpec";
 import type {
   CoverTemplateId,
   DesignStyle,
@@ -54,48 +60,48 @@ const TEMPLATE_PACK_OPTIONS: Array<{
 }> = [
   {
     id: "editorial_precision",
-    name: "开题答辩 · 典藏蓝",
+    name: "开题答辩 · 典藏蓝（雾岚深蓝）",
     badge: "开题 / 答辩",
-    desc: "顶部反白章节导航 · 左栏竖排目录",
+    desc: "低饱和雾岚深蓝 · 顶栏章节导航 + 竖排目录",
     cover: "hero_band_bottom_bar",
     style: "defense_modular",
-    palette: "lancet",
+    palette: "custom_2E475D_7D96A8",
   },
   {
     id: "modular_defense",
-    name: "硕博答辩 · 菱徽极简白",
+    name: "硕博答辩 · 菱徽极简白（烟岚黛青）",
     badge: "学位 / 极简",
-    desc: "双菱角极简顶栏 · 柔灰胶囊目录",
+    desc: "烟岚黛青灰调 · 双菱角极简顶栏 + 柔灰目录",
     cover: "floating_rounded_hero_card",
     style: "defense_modular",
-    palette: "science",
+    palette: "custom_465169_8F97AD",
   },
   {
     id: "executive_minimal",
-    name: "课题汇报 · 倒梯形顶栏",
+    name: "课题汇报 · 倒梯形顶栏（檀棕绛灰）",
     badge: "结题 / 评审",
-    desc: "悬垂倒梯形导航 · 错位阴影目录",
+    desc: "檀棕绛灰温润调 · 倒梯形导航 + 错位阴影目录",
     cover: "top_bottom_bands_framed",
     style: "consulting_editorial",
-    palette: "nejm",
+    palette: "custom_7A4A48_B08A7E",
   },
   {
     id: "journal_2026_tabs",
-    name: "顶刊 2026 · 胶囊页签",
+    name: "顶刊 2026 · 胶囊页签（苍松雾绿）",
     badge: "高颜 / 论文",
-    desc: "2026 顶栏圆角页签 · 白底描边目录",
+    desc: "苍松雾绿清雅调 · 2026 圆角页签 + 描边目录",
     cover: "left_aligned_rounded_panel",
     style: "defense_modular",
-    palette: "cell",
+    palette: "custom_3A5B56_7E9E97",
   },
   {
     id: "sidebar_arch_curve",
-    name: "学位汇报 · 拱顶侧栏",
+    name: "学位汇报 · 拱顶侧栏（石墨砂金）",
     badge: "博士 / 侧栏",
-    desc: "全高左侧章节导航 · 穹顶弧线封面",
+    desc: "石墨砂金建筑感 · 全高侧栏导航 + 穹顶弧线封面",
     cover: "chevron_v_cut_banner",
     style: "defense_modular",
-    palette: "diverging",
+    palette: "custom_364654_8D7B68",
   },
 ];
 
@@ -167,9 +173,9 @@ export const ImportModal: React.FC<ImportModalProps> = ({
 }) => {
   const [discipline, setDiscipline] = useState<DisciplineOptionId>(initialDiscipline);
   const [templatePackId, setTemplatePackId] = useState<TemplatePackId>(initialTemplatePack);
-  const [paletteId, setPaletteId] = useState<string>(initialPaletteId || "lancet");
-  const [customHex, setCustomHex] = useState<string>("#00468B");
-  const [customAlertHex, setCustomAlertHex] = useState<string>("#D95F02");
+  const [paletteId, setPaletteId] = useState<string>(initialPaletteId || "custom_2E475D_7D96A8");
+  const [customHex, setCustomHex] = useState<string>("#2E475D");
+  const [customAlertHex, setCustomAlertHex] = useState<string>("#7D96A8");
   const [designStyle, setDesignStyle] = useState<DesignStyle>("defense_modular");
   const [coverTemplate, setCoverTemplate] = useState<CoverTemplateId>("hero_band_bottom_bar");
   const [slideCount, setSlideCount] = useState<number>(12);
@@ -229,21 +235,19 @@ export const ImportModal: React.FC<ImportModalProps> = ({
 
   const handleLoadDisciplineDemo = () => {
     const discObj =
-      disciplines.find((d) => d.id === (discipline === "auto" ? "chem_pharma" : discipline)) || disciplines[0];
-    const demoTitle = discObj?.sample_title || "基于共价拟肽策略优化先导抑制剂研究汇报";
+      disciplines.find((d) => d.id === (discipline === "auto" ? "cs_engineering" : discipline)) || disciplines[0];
+    const demoTitle = discObj?.sample_title || "跨学科前沿关键机制与多维度实证研究汇报";
     const demoMd =
       discObj?.sample_outline ||
       `# ${demoTitle}
-## 1. 研究背景与临床痛点（定量图表）
-梳理关键靶点通路瓶颈与现有抑制剂在体外酶活与体内代谢中的局限。
-## 2. 先导结构设计策略（2D 结构）
-引入刚性双环片段优化构象熵与脂水分配系数（cLogP = 3.1），满足 Lipinski 类药五原则。
-SMILES: CC1(C)S[C@@H]2[C@H](NC(=O)Cc3ccccc3)C(=O)N2[C@H]1C(=O)O
-## 3. 结合模式与 3D 构象演化（3D 构象）
-共晶复合物三维结合模式揭示关键氢键锚定网络与催化口袋适配机制。
-SMILES: C[C@@H]1CC[C@H]2[C@@H](C)C(=O)O[C@@H]3O[C@@]4(C)CC[C@@H]1[C@@]23OO4
-## 4. 研究进度与成果预期（机理路线）
-完成成药性定量评估、多批次体内 PK 验证与论文总结工作。`;
+## 1. 研究背景与核心科学问题（定量图表）
+梳理领域关键瓶颈、跨尺度耦合难点以及现有方法在泛化性与精度上的局限。
+## 2. 方法框架与技术路线设计（机理路线）
+构建多维度数据融合与理论建模框架，明确对照设计、核心参数与验证策略。
+## 3. 多维度定量结果与消融分析（定量图表）
+系统对比实验组与多组基线的核心评价指标、置信区间与统计显著性（p < 0.001）。
+## 4. 创新贡献与下阶段计划（机理路线）
+凝练核心学术创新点，制定论文撰写、复现实验与学位答辩里程碑。`;
     setDeckTitle(demoTitle);
     setSourceText(demoMd);
     if (discObj?.default_affiliation) setAffiliation(discObj.default_affiliation);
@@ -521,12 +525,19 @@ SMILES: C[C@@H]1CC[C@H]2[C@@H](C)C(=O)O[C@@H]3O[C@@]4(C)CC[C@@H]1[C@@]23OO4
               </div>
 
               <div>
-                <div style={{ fontSize: 11, fontWeight: 700, color: "#475569", marginBottom: 4 }}>顶刊配色</div>
+                <div style={{ fontSize: 11, fontWeight: 700, color: "var(--ink-secondary)", marginBottom: 4 }}>低饱和配色</div>
                 <select
                   className="editorial-select"
                   value={paletteId}
                   onChange={(e) => setPaletteId(e.target.value)}
                 >
+                  <optgroup label="莫兰迪低饱和高定 (推荐)">
+                    {MORANDI_EDITORIAL_PRESETS.map((mp) => (
+                      <option key={mp.id} value={mp.id}>
+                        {mp.name}
+                      </option>
+                    ))}
+                  </optgroup>
                   <optgroup label="10 大顶刊经典配色">
                     {classicPalettes.map((p) => (
                       <option key={p.id} value={p.id}>
