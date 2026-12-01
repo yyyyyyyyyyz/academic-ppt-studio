@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Check, Copy, Download, FileText, Loader2, Maximize2, Sparkles, Upload, X } from "lucide-react";
 import { fetchPaperFigureSkill, generatePaperFigures } from "../api/client";
-import { resolvePaletteAccent } from "../types/deckSpec";
+import { MORANDI_EDITORIAL_PRESETS, resolvePaletteAccent } from "../types/deckSpec";
 import type {
   DisciplineInfo,
   DisciplineOptionId,
@@ -25,12 +25,12 @@ interface PaperFigureModalProps {
 }
 
 const FALLBACK_PRESETS: PaperFigurePresetInfo[] = [
-  { id: "mechanism_cycle", name: "协同催化 / 信号机理图", tag: "Nature / BioRender", desc: "依据论文机理流程绘制双环催化/通路节点图" },
-  { id: "dual_metric_chart", name: "600 DPI 定量对照图", tag: "OriginPro", desc: "提炼表格数值生成发表级统计对照图 (+CSV)" },
-  { id: "energy_kinetics", name: "能垒与动力学曲线", tag: "DFT / KIE", desc: "自动提取 ΔG 与时间演化绘制平滑曲线" },
-  { id: "gap_positioning", name: "研究空白四象限图", tag: "开题 / 综述", desc: "前人工作对照矩阵锚定本课题空白靶心" },
-  { id: "tech_roadmap", name: "四阶段实验技术路线", tag: "开题 / 标书", desc: "背景—调控—表征—转化完整工艺技术闭环" },
-  { id: "graphical_abstract_ai", name: "顶刊 3D 图形摘要", tag: "C4D / AI 生图", desc: "生成纯白底微界面 3D 图形摘要及生图 Prompt" },
+  { id: "mechanism_cycle", name: "协同机理 / 信号通路图", tag: "Nature / 矢量流程", desc: "依据论文机理流程绘制双环催化/系统架构节点图" },
+  { id: "dual_metric_chart", name: "OriginPro 600 DPI 统计对照", tag: "OriginPro + SVG", desc: "解析 Word 多列均值±SD 生成蜂群散点+显著性星号图" },
+  { id: "energy_kinetics", name: "OriginPro 双轴 / 剂量响应", tag: "OriginPro + SVG", desc: "自动提取多组定量序列绘制双 Y 轴或 4PL 拟合曲线" },
+  { id: "gap_positioning", name: "研究空白四象限 + 小提琴图", tag: "OriginPro 分布", desc: "前人对照四象限定位 + 半小提琴箱线分布双联图" },
+  { id: "tech_roadmap", name: "四阶段实验路线 + 3D 响应面", tag: "开题 / Origin 3D", desc: "工艺路线闭环与参数优化 3D 响应面等高线投影" },
+  { id: "graphical_abstract_ai", name: "Blender 级 3D PBR 图形摘要", tag: "Blender Cycles .py", desc: "内置物理 PBR 3D 渲染 + 导出可运行 Blender 4.x 脚本" },
 ];
 
 export const PaperFigureModal: React.FC<PaperFigureModalProps> = ({
@@ -54,9 +54,9 @@ export const PaperFigureModal: React.FC<PaperFigureModalProps> = ({
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [paperTitle, setPaperTitle] = useState<string>("");
   const [paperText, setPaperText] = useState<string>("");
-  const [figureType, setFigureType] = useState<string>("mechanism_cycle");
+  const [figureType, setFigureType] = useState<string>("dual_metric_chart");
   const [discipline, setDiscipline] = useState<DisciplineOptionId>(activeDiscipline);
-  const [paletteId, setPaletteId] = useState<string>(activePaletteId || "lancet");
+  const [paletteId, setPaletteId] = useState<string>(activePaletteId || "custom_2E475D_7D96A8");
   const [customInstruction, setCustomInstruction] = useState<string>("");
   const [useAiImage, setUseAiImage] = useState<boolean>(false);
 
@@ -145,14 +145,14 @@ export const PaperFigureModal: React.FC<PaperFigureModalProps> = ({
               <Sparkles size={15} />
             </div>
             <div>
-              <div style={{ fontSize: 14, fontWeight: 700, color: "#0F172A", display: "flex", alignItems: "center", gap: 8 }}>
-                <span>发表级科研生图工作台</span>
-                <span className="studio-chip" style={{ background: "#FEF3C7", borderColor: "#FDE68A", color: "#92400E" }}>
-                  Paper-to-Figure Skill
+                <div style={{ fontSize: 14, fontWeight: 700, color: "var(--ink-primary)", display: "flex", alignItems: "center", gap: 8 }}>
+                <span>OriginPro &amp; Blender 级科研生图工作台</span>
+                <span className="studio-chip" style={{ background: "var(--paper-bg)", borderColor: "var(--rule-hairline)", color: accent }}>
+                  Paper-to-Figure v2
                 </span>
               </div>
-              <div style={{ fontSize: 11, color: "#64748B", marginTop: 1 }}>
-                依据论文内容与数据生成发表级机理/统计/3D 素材，支持一键插入当前幻灯片或下载工程源码
+              <div style={{ fontSize: 11, color: "var(--ink-muted)", marginTop: 1 }}>
+                依据 Word/PDF 数据表与机理文本，直出 OriginPro 600 DPI 统计图（SVG+CSV）与 Blender 物理 3D 渲染（含 Cycles .py 脚本）
               </div>
             </div>
           </div>
@@ -235,13 +235,13 @@ export const PaperFigureModal: React.FC<PaperFigureModalProps> = ({
             </div>
 
             <label style={{ fontSize: 11.5 }}>
-              <div style={{ fontWeight: 600, color: "#475569", marginBottom: 4 }}>或直接粘贴论文摘要 / 实验数据描述</div>
+              <div style={{ fontWeight: 600, color: "var(--ink-secondary)", marginBottom: 4 }}>或直接粘贴论文摘要 / Word 实验数据</div>
               <textarea
                 rows={4}
                 className="editorial-textarea"
                 value={paperText}
                 onChange={(e) => setPaperText(e.target.value)}
-                placeholder="例如：常压空气下 Ni(II)-bpy 配体与 4Å 分子筛球磨催化芳基 C-N 借氢偶联，AE=91.0%，相比 Br/Cl 传统方法减废 91.7%..."
+                placeholder="例如：对照组准确率 78.2 ± 2.4%，基线模型 84.5 ± 1.9%，本工作提出的方法达 94.3 ± 1.2%（p < 0.001），推理延迟降低 38%..."
                 style={{ borderRadius: 8, fontSize: 12, lineHeight: 1.5 }}
               />
             </label>
@@ -295,18 +295,27 @@ export const PaperFigureModal: React.FC<PaperFigureModalProps> = ({
               </label>
 
               <label style={{ fontSize: 11.5 }}>
-                <div style={{ fontWeight: 600, color: "#475569", marginBottom: 4 }}>顶刊配色</div>
+                <div style={{ fontWeight: 600, color: "var(--ink-secondary)", marginBottom: 4 }}>色系搭配</div>
                 <select
                   className="editorial-select"
                   value={paletteId}
                   onChange={(e) => setPaletteId(e.target.value)}
                   style={{ height: 32, borderRadius: 8, fontSize: 12 }}
                 >
-                  {(journalPalettes.length > 0 ? journalPalettes : palettes).map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                    </option>
-                  ))}
+                  <optgroup label="莫兰迪低饱和高定（推荐）">
+                    {MORANDI_EDITORIAL_PRESETS.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                  <optgroup label="经典国际顶刊色板">
+                    {(journalPalettes.length > 0 ? journalPalettes : palettes).map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </optgroup>
                 </select>
               </label>
             </div>
@@ -355,13 +364,13 @@ export const PaperFigureModal: React.FC<PaperFigureModalProps> = ({
           <div style={{ flex: 1, overflowY: "auto", padding: 20, background: "#FFFFFF", display: "flex", flexDirection: "column", gap: 16 }}>
             {!result ? (
               <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center", color: "#64748B", padding: 32 }}>
-                <div style={{ fontSize: 15, fontWeight: 700, color: "#0F172A", marginBottom: 8 }}>
-                  像拆文献一样，直接按论文内容生成高质量插图
+                <div style={{ fontSize: 15, fontWeight: 700, color: "var(--ink-primary)", marginBottom: 8 }}>
+                  依据论文 Word/PDF 数据直出 OriginPro &amp; Blender 级科研插图
                 </div>
-                <div style={{ fontSize: 12.5, maxWidth: 460, lineHeight: 1.7 }}>
-                  上传论文 PDF / Word 或粘贴摘要后点击生成，工作台将自动产出：
-                  <br />① 核心科研机理 / 600 DPI 统计对照 / 3D 图形摘要（纯白顶刊画风）
-                  <br />② 配套可编辑工程文件（`.csv` / `.svg` / `.cdxml` / `.sdf`）及生图 Prompt
+                <div style={{ fontSize: 12.5, maxWidth: 490, lineHeight: 1.75 }}>
+                  上传论文 Word / PDF 或粘贴实验数值后点击生成，工作台将自动产出：
+                  <br />① OriginPro 600 DPI 统计对照 / 蜂群散点+显著性 / 双 Y 轴 / 半小提琴 / 3D 响应面（附原生 `.svg` + `.csv`）
+                  <br />② Blender 级物理 PBR 3D 图形摘要（支持透明 PNG 嵌页，同步导出可运行 Blender 4.x Cycles `.py` 工程脚本）
                 </div>
               </div>
             ) : (
@@ -465,17 +474,27 @@ export const PaperFigureModal: React.FC<PaperFigureModalProps> = ({
                                 <Download size={11} /> PNG
                               </a>
                             )}
-                            {Object.entries(fig.source_urls || {}).map(([ext, url]) => (
-                              <a
-                                key={ext}
-                                href={url}
-                                download={`${fig.figure_id}.${ext}`}
-                                className="studio-btn-ghost"
-                                style={{ height: 26, padding: "0 8px", fontSize: 11, textDecoration: "none", textTransform: "uppercase" }}
-                              >
-                                .{ext}
-                              </a>
-                            ))}
+                            {Object.entries(fig.source_urls || {}).map(([ext, url]) => {
+                              const isBlender = ext === "blender_py";
+                              return (
+                                <a
+                                  key={ext}
+                                  href={url}
+                                  download={isBlender ? `${fig.figure_id}_blender.py` : `${fig.figure_id}.${ext}`}
+                                  className="studio-btn-ghost"
+                                  style={{
+                                    height: 26,
+                                    padding: "0 8px",
+                                    fontSize: 11,
+                                    textDecoration: "none",
+                                    textTransform: isBlender ? "none" : "uppercase",
+                                  }}
+                                  title={isBlender ? "下载 Blender 4.x Cycles Python 脚本，可直接在 Blender 中运行二次精修" : `下载 ${ext.toUpperCase()} 源文件`}
+                                >
+                                  {isBlender ? "Blender .py" : `.${ext}`}
+                                </a>
+                              );
+                            })}
                           </div>
 
                           {onInsertFigureToSlide && (

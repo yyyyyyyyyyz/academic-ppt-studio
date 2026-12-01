@@ -461,7 +461,7 @@ def api_showcase_plates() -> Dict[str, object]:
         did = str(d["id"])
         p = plate_map.get(did)
         spec_meta = _DISCIPLINE_SPECIMENS.get(did, {})
-        url = _with_cache_bust(_to_artifact_url(str(p)), f"{build_sha}_v11r2") if p and p.is_file() else None
+        url = _with_cache_bust(_to_artifact_url(str(p)), f"{build_sha}_v12") if p and p.is_file() else None
         plates.append(
             {
                 "discipline_id": did,
@@ -1156,7 +1156,7 @@ def _load_or_build_gallery_deck(req: TemplatePreviewRequest):
     pack = get_template_pack(req.template_pack_id)
     pal_id = (req.palette_id or "").strip() or pack.recommended_palette_id
     safe_pal = re.sub(r"[^A-Za-z0-9_-]", "_", pal_id)[:40]
-    cache_dir = _deck_dir("template_gallery") / f"v11r2_{pack.id.value}__{safe_pal}__{req.discipline}"
+    cache_dir = _deck_dir("template_gallery") / f"v12_{pack.id.value}__{safe_pal}__{req.discipline}"
     cache_dir.mkdir(parents=True, exist_ok=True)
     deck_json = cache_dir / "deck_spec.json"
 
@@ -1168,7 +1168,7 @@ def _load_or_build_gallery_deck(req: TemplatePreviewRequest):
             palette_id=pal_id,
             discipline=req.discipline,
             deck_id="template_gallery",
-            render_placeholders_dir=_deck_dir("template_gallery") / "slot_cache_v11r2",
+            render_placeholders_dir=_deck_dir("template_gallery") / "slot_cache_v12",
         )
         deck_json.write_text(deck.model_dump_json(by_alias=True, indent=2), encoding="utf-8")
     return pack, pal_id, cache_dir, deck

@@ -31,6 +31,7 @@ from .v5_layouts import (
     add_polygon,
     add_rect,
     add_rounded_box,
+    add_structured_card_body,
     extract_visual_metric_bars,
     get_content_region,
     get_v5_figure_box,
@@ -283,14 +284,14 @@ def _add_lead_summary_box(
     lx, ty, ww, hh = reg.x(bx), reg.y(by), reg.w(bw), reg.h(bh)
     add_rounded_box(
         slide, lx, ty, ww, hh,
-        fill_hex=GRAY_BG, border_hex=DASH_CLR, border_pt=0.75, dashed=True, radius=0.04,
+        fill_hex=GRAY_BG, border_hex=BORDER_SUBTLE, border_pt=0.75, dashed=False, radius=0.04,
         name="L2_pdf_lead_box",
     )
-    add_rect(slide, lx + 0.02, ty + 0.10, 0.06, max(0.24, hh - 0.20), fill_hex=accent_hex, name="L2_pdf_lead_bar")
+    add_rect(slide, lx + 0.02, ty + 0.12, 0.06, max(0.24, hh - 0.24), fill_hex=accent_hex, name="L2_pdf_lead_bar")
     add_box_text(
-        slide, lx + 0.20, ty + 0.05, ww - 0.34, hh - 0.10,
+        slide, lx + 0.24, ty + 0.05, ww - 0.40, hh - 0.10,
         text, size_pt=14.5, bold=False, color_hex=INK_DARK,
-        align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE, line_spacing=1.18,
+        align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE, line_spacing=1.24,
         name="L3_pdf_lead_txt", ea_font=ea_f, latin_font=lat_f,
     )
 
@@ -328,10 +329,10 @@ def _build_pdf_summary_left2_rightfig(slide, spec: SlideSpec, deck: DeckSpec, pa
             name=f"L3_p5_tab_{idx}", ea_font=ea_f, latin_font=lat_f,
         )
         strip_h = 0.42
-        add_box_text(
-            slide, lx + 0.18, ty + tab_h + 0.10, ww - 0.36, hh - tab_h - strip_h - 0.22,
-            ins[idx].body[:92], size_pt=14.0, color_hex=INK_DARK,
-            align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.TOP, line_spacing=1.24,
+        add_structured_card_body(
+            slide, lx + 0.22, ty + tab_h + 0.12, ww - 0.44, hh - tab_h - strip_h - 0.24,
+            ins[idx].body, size_pt=14.0, color_hex=INK_DARK, accent_hex=P,
+            anchor=MSO_ANCHOR.MIDDLE, line_spacing=1.34, para_space_pt=5.0, max_points=2, max_chars=74,
             name=f"L3_p5_body_{idx}", ea_font=ea_f, latin_font=lat_f,
         )
         # Sleek bottom quantitative anchor strip eliminating dead empty bottom space
@@ -354,12 +355,12 @@ def _build_pdf_summary_left2_rightfig(slide, spec: SlideSpec, deck: DeckSpec, pa
             name=f"L3_p5_kv_{idx}", ea_font=ea_f, latin_font=lat_f,
         )
 
-    # Right pure-white dashed figure stage (ZERO heavy dark bar!)
+    # Right pure-white clean architectural figure stage (solid hairline frame!)
     fx, fy, fw, fh = reg.x(6.36), reg.y(2.22), reg.w(6.51), reg.h(4.86)
     add_rounded_box(
         slide, fx, fy, fw, fh,
-        fill_hex="#FFFFFF", border_hex=DASH_CLR, border_pt=0.85, dashed=True, radius=0.03,
-        name="L2_p5_fig_frame",
+        fill_hex="#FFFFFF", border_hex=BORDER_SUBTLE, border_pt=0.85, dashed=False, radius=0.03,
+        shadow=True, name="L2_p5_fig_frame",
     )
     if spec.figure_spec:
         figure_renderer(
@@ -397,21 +398,21 @@ def _build_pdf_butterfly_vs(slide, spec: SlideSpec, deck: DeckSpec, pal: Scienti
             lx, ty, ww, hh = reg.x(bx), reg.y(by), reg.w(3.86), reg.h(card_h)
             add_rounded_box(
                 slide, lx, ty, ww, hh,
-                fill_hex="#FFFFFF", border_hex=DASH_CLR, border_pt=0.85, dashed=True, radius=0.03,
-                name=f"L2_p6_card_{col_i}_{row_i}",
+                fill_hex="#FFFFFF", border_hex=BORDER_SUBTLE, border_pt=0.85, dashed=False, radius=0.03,
+                shadow=True, name=f"L2_p6_card_{col_i}_{row_i}",
             )
             tab_h = 0.38
             add_rect(slide, lx + 0.01, ty + 0.01, ww - 0.02, tab_h, fill_hex=P_PALE, name=f"L2_p6_tab_{col_i}_{row_i}")
             add_box_text(
-                slide, lx + 0.10, ty + 0.01, ww - 0.20, tab_h,
+                slide, lx + 0.14, ty + 0.01, ww - 0.28, tab_h,
                 item.heading[:12], size_pt=14.5, bold=True, color_hex=P,
                 align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE,
                 name=f"L3_p6_tab_{col_i}_{row_i}", ea_font=ea_f, latin_font=lat_f,
             )
-            add_box_text(
-                slide, lx + 0.14, ty + tab_h + 0.08, ww - 0.28, hh - tab_h - 0.14,
-                item.body[:68], size_pt=14.0, color_hex=INK_DARK,
-                align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.TOP, line_spacing=1.20,
+            add_structured_card_body(
+                slide, lx + 0.20, ty + tab_h + 0.10, ww - 0.40, hh - tab_h - 0.18,
+                item.body, size_pt=14.0, color_hex=INK_DARK, accent_hex=P,
+                anchor=MSO_ANCHOR.MIDDLE, line_spacing=1.30, para_space_pt=4.5, max_points=2, max_chars=56,
                 name=f"L3_p6_body_{col_i}_{row_i}", ea_font=ea_f, latin_font=lat_f,
             )
 
@@ -520,28 +521,28 @@ def _build_pdf_dual_header_fig_cards(slide, spec: SlideSpec, deck: DeckSpec, pal
             align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE,
             name=f"L3_p7_ftitle_{ci}", ea_font=ea_f, latin_font=lat_f,
         )
-        # Main dashed white card
+        # Main crisp architectural white card
         cy, ch = reg.y(2.44), reg.h(4.62)
         add_rounded_box(
             slide, lx, cy, ww, ch,
-            fill_hex="#FFFFFF", border_hex=DASH_CLR, border_pt=0.85, dashed=True, radius=0.03,
-            name=f"L2_p7_card_{ci}",
+            fill_hex="#FFFFFF", border_hex=BORDER_SUBTLE, border_pt=0.85, dashed=False, radius=0.03,
+            shadow=True, name=f"L2_p7_card_{ci}",
         )
         bar_h = 0.44
         add_rect(slide, lx, cy, ww, bar_h, fill_hex=P, name=f"L2_p7_bar_{ci}")
         add_box_text(
-            slide, lx + 0.14, cy, ww - 0.28, bar_h,
+            slide, lx + 0.16, cy, ww - 0.32, bar_h,
             bar_titles[ci][:22], size_pt=14.5, bold=True, color_hex="#FFFFFF",
             align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE,
             name=f"L3_p7_bar_{ci}", ea_font=ea_f, latin_font=lat_f,
         )
-        add_box_text(
-            slide, lx + 0.18, cy + bar_h + 0.10, ww - 0.36, reg.h(1.16),
-            ins[ci].body[:84], size_pt=14.0, color_hex=INK_DARK,
-            align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.TOP, line_spacing=1.24,
+        add_structured_card_body(
+            slide, lx + 0.24, cy + bar_h + 0.10, ww - 0.48, reg.h(1.16),
+            ins[ci].body, size_pt=14.0, color_hex=INK_DARK, accent_hex=P,
+            anchor=MSO_ANCHOR.MIDDLE, line_spacing=1.32, para_space_pt=4.5, max_points=2, max_chars=66,
             name=f"L3_p7_prose_{ci}", ea_font=ea_f, latin_font=lat_f,
         )
-        add_line(slide, lx + 0.18, reg.y(4.18), lx + ww - 0.18, reg.y(4.18), color_hex=BORDER_SUBTLE, width_pt=0.75, dashed=True)
+        add_line(slide, lx + 0.22, reg.y(4.18), lx + ww - 0.22, reg.y(4.18), color_hex=BORDER_SUBTLE, width_pt=0.75, dashed=False)
 
     # Left Card Lower Visual: Embedded Scientific Figure
     if spec.figure_spec:
@@ -556,8 +557,8 @@ def _build_pdf_dual_header_fig_cards(slide, spec: SlideSpec, deck: DeckSpec, pal
     grp = _make_l1_group(slide, rx, ry, rw, rh, "L1_pdf_dual_pathway")
     row_h = (rh - 0.28) / 3.0
     stages = [
-        (ins[2].heading[:8] if len(ins) > 2 else "机理阐明", kpis[0].value, ins[2].body[:22] if len(ins) > 2 else kpis[0].label),
-        (ins[3].heading[:8] if len(ins) > 3 else "体系构建", kpis[1].value, ins[3].body[:22] if len(ins) > 3 else kpis[1].label),
+        (ins[2].heading[:8] if len(ins) > 2 else "机理阐明", kpis[0].value, ins[2].body[:28] if len(ins) > 2 else kpis[0].label),
+        (ins[3].heading[:8] if len(ins) > 3 else "体系构建", kpis[1].value, ins[3].body[:28] if len(ins) > 3 else kpis[1].label),
         ("转化示范", kpis[2].value, "形成可复制推广的标准化工艺方案"),
     ]
     for si, (st_head, st_val, st_desc) in enumerate(stages):
@@ -568,7 +569,7 @@ def _build_pdf_dual_header_fig_cards(slide, spec: SlideSpec, deck: DeckSpec, pal
         _grp_rect(grp, rx + rw - badge_w - 0.10, sy + 0.12, badge_w, max(0.36, row_h - 0.24), P_PALE, border_hex=None, rounded=True, radius=0.20)
         add_box_text(
             slide, rx + 0.16, sy + 0.04, rw - badge_w - 0.34, row_h - 0.08,
-            f"{st_head}：{st_desc[:20]}", size_pt=14.0, bold=False, color_hex=INK_DARK,
+            f"{st_head}：{st_desc[:26]}", size_pt=14.0, bold=False, color_hex=INK_DARK,
             align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE, line_spacing=1.10,
             name=f"L3_p7_st_txt_{si}", ea_font=ea_f, latin_font=lat_f,
         )
@@ -652,27 +653,27 @@ def _build_pdf_donut_3sector_right(slide, spec: SlideSpec, deck: DeckSpec, pal: 
         name="L3_p9_donut_center", ea_font=ea_f, latin_font=lat_f,
     )
 
-    # Right 3 stacked dashed white cards with right-pointed arrow-ribbon headers
+    # Right 3 stacked clean architectural cards with right-pointed arrow-ribbon headers
     for ci, by in enumerate(card_ys):
         lx, ty, ww, hh = reg.x(5.12), reg.y(by), reg.w(7.75), reg.h(card_h)
         add_rounded_box(
             slide, lx, ty, ww, hh,
-            fill_hex="#FFFFFF", border_hex=DASH_CLR, border_pt=0.85, dashed=True, radius=0.03,
-            name=f"L2_p9_rcard_{ci}",
+            fill_hex="#FFFFFF", border_hex=BORDER_SUBTLE, border_pt=0.85, dashed=False, radius=0.03,
+            shadow=True, name=f"L2_p9_rcard_{ci}",
         )
         rib_w = min(2.65, ww * 0.38)
         rib_h = 0.38
         add_polygon(slide, _arrow_ribbon_pts(lx, ty, rib_w, rib_h, tip=0.16), fill_hex=P, name=f"L2_p9_rib_{ci}")
         add_box_text(
-            slide, lx + 0.10, ty, rib_w - 0.24, rib_h,
+            slide, lx + 0.12, ty, rib_w - 0.26, rib_h,
             f"目标 {ci + 1} · {ins[ci].heading[:8]}", size_pt=14.0, bold=True, color_hex="#FFFFFF",
             align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE,
             name=f"L3_p9_rib_{ci}", ea_font=ea_f, latin_font=lat_f,
         )
-        add_box_text(
-            slide, lx + 0.18, ty + rib_h + 0.06, ww - 0.34, hh - rib_h - 0.12,
-            ins[ci].body[:76], size_pt=14.0, color_hex=INK_DARK,
-            align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE, line_spacing=1.18,
+        add_structured_card_body(
+            slide, lx + 0.22, ty + rib_h + 0.08, ww - 0.44, hh - rib_h - 0.16,
+            ins[ci].body, size_pt=14.0, color_hex=INK_DARK, accent_hex=P,
+            anchor=MSO_ANCHOR.MIDDLE, line_spacing=1.30, para_space_pt=4.0, max_points=2, max_chars=66,
             name=f"L3_p9_body_{ci}", ea_font=ea_f, latin_font=lat_f,
         )
 
@@ -710,12 +711,12 @@ def _build_pdf_banner_dualfig_bottom(slide, spec: SlideSpec, deck: DeckSpec, pal
         name="L3_p10_banner", ea_font=ea_f, latin_font=lat_f,
     )
 
-    # Middle wide pure-white dashed figure stage
+    # Middle wide pure-white crisp figure stage
     fx, fy, fw, fh = reg.x(0.46), reg.y(1.94), reg.w(12.41), reg.h(3.20)
     add_rounded_box(
         slide, fx, fy, fw, fh,
-        fill_hex="#FFFFFF", border_hex=DASH_CLR, border_pt=0.85, dashed=True, radius=0.03,
-        name="L2_p10_fig_stage",
+        fill_hex="#FFFFFF", border_hex=BORDER_SUBTLE, border_pt=0.85, dashed=False, radius=0.03,
+        shadow=True, name="L2_p10_fig_stage",
     )
     if spec.figure_spec:
         figure_renderer(
@@ -724,11 +725,11 @@ def _build_pdf_banner_dualfig_bottom(slide, spec: SlideSpec, deck: DeckSpec, pal
             ea_font=ea_f, latin_font=lat_f,
         )
 
-    # Bottom neutral dashed box containing 2 white cards linked by a central solid P chevron
+    # Bottom neutral architectural box containing 2 white cards linked by a central solid P chevron
     gx, gy, gw, gh = reg.x(0.46), reg.y(5.28), reg.w(12.41), reg.h(1.78)
     add_rounded_box(
         slide, gx, gy, gw, gh,
-        fill_hex=GRAY_BG, border_hex=DASH_CLR, border_pt=0.85, dashed=True, radius=0.03,
+        fill_hex=GRAY_BG, border_hex=BORDER_SUBTLE, border_pt=0.75, dashed=False, radius=0.03,
         name="L2_p10_bot_frame",
     )
     for ci, cx_b in enumerate((0.64, 7.05)):
@@ -738,17 +739,17 @@ def _build_pdf_banner_dualfig_bottom(slide, spec: SlideSpec, deck: DeckSpec, pal
             fill_hex="#FFFFFF", border_hex=BORDER_SUBTLE, border_pt=0.75, radius=0.04,
             name=f"L2_p10_card_{ci}",
         )
-        add_rect(slide, cx + 0.02, cy + 0.10, 0.06, ch - 0.20, fill_hex=P, name=f"L2_p10_bar_{ci}")
+        add_rect(slide, cx + 0.02, cy + 0.12, 0.06, ch - 0.24, fill_hex=P, name=f"L2_p10_bar_{ci}")
         add_box_text(
-            slide, cx + 0.18, cy + 0.08, cw - 0.30, 0.36,
+            slide, cx + 0.22, cy + 0.08, cw - 0.36, 0.34,
             f"0{ci + 1} · {ins[ci].heading[:14]}", size_pt=14.5, bold=True, color_hex=P,
             align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE,
             name=f"L3_p10_ch_{ci}", ea_font=ea_f, latin_font=lat_f,
         )
-        add_box_text(
-            slide, cx + 0.18, cy + 0.46, cw - 0.30, ch - 0.54,
-            ins[ci].body[:68], size_pt=14.0, color_hex=INK_DARK,
-            align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.TOP, line_spacing=1.18,
+        add_structured_card_body(
+            slide, cx + 0.22, cy + 0.44, cw - 0.40, ch - 0.52,
+            ins[ci].body, size_pt=14.0, color_hex=INK_DARK, accent_hex=P,
+            anchor=MSO_ANCHOR.MIDDLE, line_spacing=1.28, para_space_pt=4.0, max_points=2, max_chars=58,
             name=f"L3_p10_cb_{ci}", ea_font=ea_f, latin_font=lat_f,
         )
 
@@ -773,8 +774,8 @@ def _build_pdf_center_fig_dual_wings(slide, spec: SlideSpec, deck: DeckSpec, pal
         lx, ty, ww, hh = reg.x(bx), reg.y(1.28), reg.w(3.82), reg.h(5.76)
         add_rounded_box(
             slide, lx, ty, ww, hh,
-            fill_hex="#FFFFFF", border_hex=DASH_CLR, border_pt=0.85, dashed=True, radius=0.03,
-            name=f"L2_p13_wing_{wi}",
+            fill_hex="#FFFFFF", border_hex=BORDER_SUBTLE, border_pt=0.85, dashed=False, radius=0.03,
+            shadow=True, name=f"L2_p13_wing_{wi}",
         )
         # Centered top solid capsule pill
         pill_w = min(2.75, ww - 0.36)
@@ -791,22 +792,22 @@ def _build_pdf_center_fig_dual_wings(slide, spec: SlideSpec, deck: DeckSpec, pal
         # 2 stacked soft-gray content blocks inside each wing
         for bi, sub_by in enumerate((2.00, 4.52)):
             item = ins[wi * 2 + bi]
-            sx, sy, sw, sh = lx + 0.14, reg.y(sub_by), ww - 0.28, reg.h(2.34)
+            sx, sy, sw, sh = lx + 0.16, reg.y(sub_by), ww - 0.32, reg.h(2.34)
             add_rounded_box(
                 slide, sx, sy, sw, sh,
                 fill_hex=GRAY_BG, border_hex=BORDER_SUBTLE, border_pt=0.6, radius=0.04,
                 name=f"L2_p13_blk_{wi}_{bi}",
             )
             add_box_text(
-                slide, sx + 0.14, sy + 0.10, sw - 0.28, 0.36,
+                slide, sx + 0.18, sy + 0.12, sw - 0.36, 0.36,
                 f"▪ {item.heading[:12]}", size_pt=14.5, bold=True, color_hex=P,
                 align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE,
                 name=f"L3_p13_bh_{wi}_{bi}", ea_font=ea_f, latin_font=lat_f,
             )
-            add_box_text(
-                slide, sx + 0.14, sy + 0.50, sw - 0.28, sh - 0.60,
-                item.body[:74], size_pt=14.0, color_hex=INK_DARK,
-                align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.TOP, line_spacing=1.22,
+            add_structured_card_body(
+                slide, sx + 0.18, sy + 0.52, sw - 0.36, sh - 0.64,
+                item.body, size_pt=14.0, color_hex=INK_DARK, accent_hex=P,
+                anchor=MSO_ANCHOR.MIDDLE, line_spacing=1.32, para_space_pt=5.0, max_points=2, max_chars=58,
                 name=f"L3_p13_bb_{wi}_{bi}", ea_font=ea_f, latin_font=lat_f,
             )
 
@@ -822,7 +823,7 @@ def _build_pdf_center_fig_dual_wings(slide, spec: SlideSpec, deck: DeckSpec, pal
     )
     add_rounded_box(
         slide, reg.x(4.60), reg.y(1.84), reg.w(4.13), reg.h(5.06),
-        fill_hex="#FFFFFF", border_hex=DASH_CLR, border_pt=0.75, dashed=True, radius=0.03,
+        fill_hex="#FFFFFF", border_hex=BORDER_SUBTLE, border_pt=0.75, dashed=False, radius=0.03,
         name="L2_p13_fig_inner",
     )
     if spec.figure_spec:
@@ -874,10 +875,10 @@ def _build_pdf_radial_4corner_ring(slide, spec: SlideSpec, deck: DeckSpec, pal: 
             name=f"L2_p14_card_{ci}",
         )
         foot_h = 0.40
-        add_box_text(
-            slide, lx + 0.16, card_y + 0.10, ww - 0.32, card_h - foot_h - 0.22,
-            ins[ci].body[:78], size_pt=14.0, color_hex=INK_DARK,
-            align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.TOP, line_spacing=1.20,
+        add_structured_card_body(
+            slide, lx + 0.20, card_y + 0.10, ww - 0.40, card_h - foot_h - 0.20,
+            ins[ci].body, size_pt=14.0, color_hex=INK_DARK, accent_hex=P,
+            anchor=MSO_ANCHOR.MIDDLE, line_spacing=1.30, para_space_pt=4.5, max_points=2, max_chars=58,
             name=f"L3_p14_cb_{ci}", ea_font=ea_f, latin_font=lat_f,
         )
         fy_line = card_y + card_h - foot_h - 0.04
@@ -945,25 +946,25 @@ def _build_pdf_tri_column_fig_cards(slide, spec: SlideSpec, deck: DeckSpec, pal:
         lx, ty, ww, hh = reg.x(bx), reg.y(1.28), reg.w(col_w), reg.h(5.78)
         add_rounded_box(
             slide, lx, ty, ww, hh,
-            fill_hex="#FFFFFF", border_hex=DASH_CLR, border_pt=0.85, dashed=True, radius=0.03,
-            name=f"L2_p19_col_{ci}",
+            fill_hex="#FFFFFF", border_hex=BORDER_SUBTLE, border_pt=0.85, dashed=False, radius=0.03,
+            shadow=True, name=f"L2_p19_col_{ci}",
         )
         add_rect(slide, lx, ty, ww, bar_h, fill_hex=P, name=f"L2_p19_bar_{ci}")
         col_title = ins[ci].heading[:10] or default_cols[ci]
         add_box_text(
-            slide, lx + 0.10, ty, ww - 0.20, bar_h,
+            slide, lx + 0.12, ty, ww - 0.24, bar_h,
             col_title, size_pt=15.0, bold=True, color_hex="#FFFFFF",
             align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE,
             name=f"L3_p19_bar_{ci}", ea_font=ea_f, latin_font=lat_f,
         )
-        # Upper structured prose
-        add_box_text(
-            slide, lx + 0.16, ty + bar_h + 0.12, ww - 0.32, reg.h(1.94),
-            ins[ci].body[:76], size_pt=14.0, color_hex=INK_DARK,
-            align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.TOP, line_spacing=1.24,
+        # Upper structured editorial points
+        add_structured_card_body(
+            slide, lx + 0.20, ty + bar_h + 0.14, ww - 0.40, reg.h(1.90),
+            ins[ci].body, size_pt=14.0, color_hex=INK_DARK, accent_hex=P,
+            anchor=MSO_ANCHOR.MIDDLE, line_spacing=1.34, para_space_pt=5.0, max_points=2, max_chars=58,
             name=f"L3_p19_prose_{ci}", ea_font=ea_f, latin_font=lat_f,
         )
-        add_line(slide, lx + 0.16, reg.y(3.94), lx + ww - 0.16, reg.y(3.94), color_hex=BORDER_SUBTLE, width_pt=0.75, dashed=True)
+        add_line(slide, lx + 0.20, reg.y(3.94), lx + ww - 0.20, reg.y(3.94), color_hex=BORDER_SUBTLE, width_pt=0.75, dashed=False)
 
         # Inter-column tiny solid right chevron
         if ci < 2:
@@ -1208,13 +1209,13 @@ def _build_pdf_ascending_4step_timeline(slide, spec: SlideSpec, deck: DeckSpec, 
         _grp_oval(grp, cx_c, bar_y + bar_h * 0.5, 0.26, 0.26, "#FFFFFF", border_hex=P, border_pt=2.0)
         _grp_oval(grp, cx_c, bar_y + bar_h * 0.5, 0.12, 0.12, P)
 
-        # Ascending card (Cards 1-3 soft neutral dashed; Card 4 bold solid P capstone!)
+        # Ascending card (Cards 1-3 crisp elevated stone; Card 4 bold solid P capstone!)
         shp = add_rounded_box(
             slide, lx, ty, ww, hh,
             fill_hex=P if is_final else GRAY_BG,
-            border_hex=None if is_final else DASH_CLR,
+            border_hex=None if is_final else BORDER_SUBTLE,
             border_pt=0.0 if is_final else 0.85,
-            dashed=(not is_final),
+            dashed=False,
             radius=0.04,
             shadow=is_final,
             name=f"L2_p22_card_{ci}",
@@ -1223,22 +1224,21 @@ def _build_pdf_ascending_4step_timeline(slide, spec: SlideSpec, deck: DeckSpec, 
             apply_soft_card_shadow(shp, blur_pt=6.0, dist_pt=2.5, alpha_pct=18)
 
         add_box_text(
-            slide, lx + 0.14, ty + 0.14, ww - 0.28, 0.40,
+            slide, lx + 0.18, ty + 0.14, ww - 0.36, 0.40,
             f"0{ci + 1} · {ins[ci].heading[:6]}", size_pt=14.5, bold=True,
             color_hex="#FFFFFF" if is_final else P,
             align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE,
             name=f"L3_p22_ch_{ci}", ea_font=ea_f, latin_font=lat_f,
         )
         add_line(
-            slide, lx + 0.14, ty + 0.62, lx + ww - 0.14, ty + 0.62,
+            slide, lx + 0.18, ty + 0.62, lx + ww - 0.18, ty + 0.62,
             color_hex=blend_with_white(P, 0.50) if is_final else BORDER_SUBTLE,
             width_pt=0.8,
         )
-        add_box_text(
-            slide, lx + 0.14, ty + 0.72, ww - 0.28, hh - 0.84,
-            ins[ci].body[:64], size_pt=14.0,
-            color_hex="#FFFFFF" if is_final else INK_DARK,
-            align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.TOP, line_spacing=1.22,
+        add_structured_card_body(
+            slide, lx + 0.18, ty + 0.72, ww - 0.36, hh - 0.86,
+            ins[ci].body, size_pt=14.0, color_hex=INK_DARK, accent_hex=P, on_dark=is_final,
+            anchor=MSO_ANCHOR.MIDDLE, line_spacing=1.32, para_space_pt=5.0, max_points=2, max_chars=52,
             name=f"L3_p22_cb_{ci}", ea_font=ea_f, latin_font=lat_f,
         )
         add_box_text(
@@ -1260,12 +1260,12 @@ def _build_pdf_left_hero_fig_right_3stack(slide, spec: SlideSpec, deck: DeckSpec
     P_PALE = blend_with_white(P, 0.88)
     ins = _pad_insights(spec, 3)
 
-    # Left large pure-white clean framed hero figure (NO dark top header bar!)
+    # Left large pure-white crisp architectural hero figure frame
     fx, fy, fw, fh = reg.x(0.46), reg.y(1.26), reg.w(6.26), reg.h(5.78)
     add_rounded_box(
         slide, fx, fy, fw, fh,
-        fill_hex="#FFFFFF", border_hex=DASH_CLR, border_pt=0.85, dashed=True, radius=0.03,
-        name="L2_p27_fig_frame",
+        fill_hex="#FFFFFF", border_hex=BORDER_SUBTLE, border_pt=0.85, dashed=False, radius=0.03,
+        shadow=True, name="L2_p27_fig_frame",
     )
     if spec.figure_spec:
         figure_renderer(
@@ -1306,10 +1306,10 @@ def _build_pdf_left_hero_fig_right_3stack(slide, spec: SlideSpec, deck: DeckSpec
             align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE,
             name=f"L3_p27_ch_{ci}", ea_font=ea_f, latin_font=lat_f,
         )
-        add_box_text(
-            slide, lx + 0.18, ty + 0.56, ww - 0.34, hh - 0.66,
-            ins[ci].body[:78], size_pt=14.0, color_hex=INK_DARK,
-            align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.TOP, line_spacing=1.22,
+        add_structured_card_body(
+            slide, lx + 0.24, ty + 0.58, ww - 0.44, hh - 0.70,
+            ins[ci].body, size_pt=14.0, color_hex=INK_DARK, accent_hex=P,
+            anchor=MSO_ANCHOR.MIDDLE, line_spacing=1.32, para_space_pt=4.5, max_points=2, max_chars=62,
             name=f"L3_p27_cb_{ci}", ea_font=ea_f, latin_font=lat_f,
         )
         if ci < 2:

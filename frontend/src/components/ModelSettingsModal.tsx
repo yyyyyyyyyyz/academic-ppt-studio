@@ -9,7 +9,7 @@ import {
 } from "../api/client";
 import type { AdminCodeItem, BillingStatus, RedeemCheckResult } from "../api/client";
 import { AI_PRESETS, DEFAULT_AI_CONFIG } from "../types/aiConfig";
-import type { AiConfig } from "../types/aiConfig";
+import type { AiConfig, FigureProviderMode } from "../types/aiConfig";
 
 interface ModelSettingsModalProps {
   open: boolean;
@@ -32,6 +32,7 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
 }) => {
   const [draft, setDraft] = useState<AiConfig>(initialConfig);
   const [showKey, setShowKey] = useState(false);
+  const [showFigKey, setShowFigKey] = useState(false);
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<{
     ok: boolean;
@@ -92,15 +93,20 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
       setDraft((prev) => ({ ...prev, presetId: "hosted", provider: "hosted", baseUrl: "", model: "官方 Pro" }));
     } else {
       const target = byokPresets.find((p) => p.id === draft.presetId) || byokPresets[0];
+      const alreadyByok = prevIsByok(draft.provider);
       setDraft((prev) => ({
         ...prev,
         presetId: target.id,
         provider: target.provider,
-        baseUrl: prev.provider === "openai" || prev.provider === "gemini" ? prev.baseUrl || target.baseUrl : target.baseUrl,
-        model: prev.provider === "openai" || prev.provider === "gemini" ? prev.model || target.model : target.model,
+        baseUrl: alreadyByok ? prev.baseUrl || target.baseUrl : target.baseUrl,
+        model: alreadyByok ? prev.model || target.model : target.model,
       }));
     }
   };
+
+  function prevIsByok(p: AiConfig["provider"]): boolean {
+    return p === "openai" || p === "gemini" || p === "anthropic";
+  }
 
   const handleSelectByokPreset = (presetId: string) => {
     const p = byokPresets.find((item) => item.id === presetId);
@@ -231,14 +237,23 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
       accessCode: draft.accessCode.trim().toUpperCase(),
       baseUrl: draft.baseUrl.trim(),
       model: draft.model.trim(),
+      figureApiKey: draft.figureApiKey.trim(),
+      figureBaseUrl: draft.figureBaseUrl.trim(),
+      figureModel: draft.figureModel.trim(),
     });
   };
+
+  const isLocalOllama =
+    draft.provider === "openai" &&
+    (activePreset.allowEmptyKey ||
+      draft.baseUrl.toLowerCase().includes("127.0.0.1") ||
+      draft.baseUrl.toLowerCase().includes("localhost"));
 
   const testDisabled =
     testing ||
     activeMode === "local" ||
     (activeMode === "hosted" && !draft.accessCode.trim()) ||
-    (activeMode === "byok" && !draft.apiKey.trim());
+    (activeMode === "byok" && !draft.apiKey.trim() && !isLocalOllama);
 
   return (
     <div
@@ -258,11 +273,11 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
         className="editorial-fade-in"
         style={{
           width: "100%",
-          maxWidth: 680,
+          maxWidth: 740,
           maxHeight: "90vh",
           overflowY: "auto",
           background: "var(--surface-pure)",
-          borderRadius: 2,
+          borderRadius: 12,
           border: "1px solid var(--rule-hairline)",
           borderTop: `3px solid ${accentColor}`,
           boxShadow: "0 24px 60px rgba(20, 22, 25, 0.22)",
@@ -273,16 +288,16 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
-            padding: "14px 20px",
-            borderBottom: "1px solid var(--rule-strong)",
+            padding: "16px 22px",
+            borderBottom: "1px solid var(--rule-hairline)",
           }}
         >
           <div>
-            <div className="font-serif" style={{ fontSize: 17.5, fontWeight: 700, color: "var(--ink-primary)" }}>
-              AI 模型引擎设置
+            <div className="font-serif" style={{ fontSize: 18, fontWeight: 700, color: "var(--ink-primary)", letterSpacing: "-0.01em" }}>
+              多模型分析与科研生图引擎设置
             </div>
             <div style={{ fontSize: 11.5, color: "var(--ink-muted)", marginTop: 2 }}>
-              底层排版与图谱渲染规则通用，可随时切换离线引擎或云端大模型
+              支持 Claude · DeepSeek · Gemini · 通义千问 · Kimi · 豆包 · OpenRouter · Ollama 独立路由
             </div>
           </div>
           <button
@@ -304,13 +319,13 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
               padding: 4,
               background: "var(--paper-bg)",
               border: "1px solid var(--rule-hairline)",
-              borderRadius: 2,
+              borderRadius: 8,
             }}
           >
             {(
               [
-                { id: "local", title: "免费本地引擎", sub: "零配置离线解析" },
-                { id: "byok", title: "自带 API Key", sub: "DeepSeek · 千问 · Gemini" },
+                { id: "local", title: "免费本地引擎", sub: "OriginPro + Blender PBR" },
+                { id: "byok", title: "多模型 API (BYOK)", sub: "Claude · DeepSeek · Gemini 等" },
                 { id: "hosted", title: "官方 Pro 托管", sub: "输入兑换码直连" },
               ] as Array<{ id: ModeTab; title: string; sub: string }>
             ).map((tab) => {
@@ -322,8 +337,8 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
                   onClick={() => handleSelectMode(tab.id)}
                   style={{
                     textAlign: "left",
-                    padding: "9px 11px",
-                    borderRadius: 2,
+                    padding: "9px 12px",
+                    borderRadius: 6,
                     border: selected ? `1.5px solid ${accentColor}` : "1px solid transparent",
                     background: selected ? "#FFFFFF" : "transparent",
                     cursor: "pointer",
@@ -344,23 +359,26 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
                 padding: 16,
                 background: "var(--paper-bg)",
                 border: "1px solid var(--rule-hairline)",
-                borderRadius: 2,
+                borderRadius: 8,
                 display: "flex",
                 flexDirection: "column",
                 gap: 8,
               }}
             >
-              <div style={{ fontSize: 13, fontWeight: 700, color: "var(--ink-primary)" }}>本地科研规划与制图引擎（已就绪）</div>
-              <div style={{ fontSize: 12, color: "var(--ink-secondary)", lineHeight: 1.7 }}>
-                • 自动识别 6 大学科并提取 Word / PDF 大纲、真实表格与 2D/3D 分子结构<br />
-                • 内置 19 类 600 DPI 定量图表、11 类原生矢量机制图与 PDF 多子图裁切<br />
-                • 数据完全在当前服务器/本地处理，无需外发云端 API Key
+              <div style={{ fontSize: 13, fontWeight: 700, color: "var(--ink-primary)" }}>本地全学科规划与发表级科研制图引擎（已就绪）</div>
+              <div style={{ fontSize: 12, color: "var(--ink-secondary)", lineHeight: 1.75 }}>
+                • Word-to-PPT Skill v4：自动提取 Word/PDF 大纲、多列均值±SD 表格并重排为高可读双要点排版<br />
+                • OriginPro 级 600 DPI 绘图引擎（25 类预设）：含蜂群柱状图+显著性星号、双 Y 轴、半小提琴箱线、3D 响应面、4PL 剂量响应，同步导出矢量 `.svg` + `.csv`<br />
+                • Blender 级物理 3D PBR 渲染引擎（6 大科研场景）：内置光追切面/晶格/纳米颗粒渲染，并同步导出可运行 Blender 4.x Cycles `.py` 脚本
               </div>
             </div>
           )}
 
           {activeMode === "byok" && (
             <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+              <div style={{ fontSize: 11.5, fontWeight: 700, color: "var(--ink-secondary)" }}>
+                1. Word 解析与 PPT 结构规划大模型（Word-to-PPT Skill v4）
+              </div>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 7 }}>
                 {byokPresets.map((preset) => {
                   const selected = activePreset.id === preset.id;
@@ -372,14 +390,14 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
                       style={{
                         textAlign: "left",
                         padding: "8px 10px",
-                        borderRadius: 2,
+                        borderRadius: 7,
                         cursor: "pointer",
                         background: selected ? "#FCFBFA" : "#FFFFFF",
                         border: selected ? `1.5px solid ${accentColor}` : "1px solid var(--rule-hairline)",
                       }}
                     >
                       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 4 }}>
-                        <span style={{ fontSize: 12.5, fontWeight: 700, color: selected ? accentColor : "var(--ink-primary)" }}>
+                        <span style={{ fontSize: 12, fontWeight: 700, color: selected ? accentColor : "var(--ink-primary)" }}>
                           {preset.name}
                         </span>
                         <span
@@ -387,8 +405,10 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
                           style={{
                             fontSize: 9.5,
                             padding: "1px 5px",
+                            borderRadius: 4,
                             background: selected ? accentColor : "var(--paper-bg)",
                             color: selected ? "#FFFFFF" : "var(--ink-muted)",
+                            flexShrink: 0,
                           }}
                         >
                           {preset.badge}
@@ -407,7 +427,7 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
                   padding: 14,
                   background: "var(--paper-bg)",
                   border: "1px solid var(--rule-hairline)",
-                  borderRadius: 2,
+                  borderRadius: 8,
                   display: "flex",
                   flexDirection: "column",
                   gap: 10,
@@ -416,7 +436,9 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
                 <label style={{ fontSize: 12 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 4 }}>
                     <span style={{ fontWeight: 600, color: "var(--ink-secondary)" }}>API Key ({activePreset.name})</span>
-                    <span style={{ fontSize: 10.5, color: "var(--ink-muted)" }}>仅保存在当前浏览器本地</span>
+                    <span style={{ fontSize: 10.5, color: "var(--ink-muted)" }}>
+                      {activePreset.allowEmptyKey ? "本地 Ollama 可留空" : "仅保存在当前浏览器本地"}
+                    </span>
                   </div>
                   <div style={{ display: "flex", gap: 6 }}>
                     <input
@@ -434,10 +456,18 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
                   </div>
                 </label>
 
-                <div style={{ display: "grid", gridTemplateColumns: draft.provider === "openai" ? "1.3fr 1fr" : "1fr", gap: 10 }}>
-                  {draft.provider === "openai" && (
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: draft.provider === "openai" || draft.provider === "anthropic" ? "1.3fr 1fr" : "1fr",
+                    gap: 10,
+                  }}
+                >
+                  {(draft.provider === "openai" || draft.provider === "anthropic") && (
                     <label style={{ fontSize: 12 }}>
-                      <div style={{ fontWeight: 600, marginBottom: 4, color: "var(--ink-secondary)" }}>Base URL</div>
+                      <div style={{ fontWeight: 600, marginBottom: 4, color: "var(--ink-secondary)" }}>
+                        {draft.provider === "anthropic" ? "Base URL（官方或 Claude 中转）" : "Base URL"}
+                      </div>
                       <input
                         className="editorial-input"
                         value={draft.baseUrl}
@@ -473,7 +503,7 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
                           style={{
                             fontSize: 10.5,
                             padding: "2px 7px",
-                            borderRadius: 2,
+                            borderRadius: 4,
                             cursor: "pointer",
                             border: active ? `1px solid ${accentColor}` : "1px solid #DCD8CF",
                             background: active ? accentColor : "#FFFFFF",
@@ -484,6 +514,131 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
                         </button>
                       );
                     })}
+                  </div>
+                )}
+              </div>
+
+              {/* Independent Scientific Figure & 3D Generation Routing */}
+              <div
+                style={{
+                  padding: 14,
+                  background: "#FFFFFF",
+                  border: "1px solid var(--rule-hairline)",
+                  borderRadius: 8,
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 10,
+                }}
+              >
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                  <div>
+                    <div style={{ fontSize: 12, fontWeight: 700, color: "var(--ink-primary)" }}>
+                      2. 独立科研生图通道（Word 生图 / 3D 图形摘要）
+                    </div>
+                    <div style={{ fontSize: 10.5, color: "var(--ink-muted)", marginTop: 2 }}>
+                      与文本分析模型解耦：例如用 Claude / DeepSeek 读 Word，同时指定本地 Blender PBR 或云端生图模型
+                    </div>
+                  </div>
+                </div>
+
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 6 }}>
+                  {(
+                    [
+                      { id: "local", title: "本地 OriginPro + Blender PBR", sub: "600 DPI 矢量 + Cycles .py" },
+                      { id: "gemini", title: "Gemini 图像模型", sub: "Nano Banana / Imagen" },
+                      { id: "openai", title: "OpenAI 兼容生图", sub: "gpt-image-1 / 中转站" },
+                    ] as Array<{ id: FigureProviderMode; title: string; sub: string }>
+                  ).map((fp) => {
+                    const active = (draft.figureProvider || "local") === fp.id;
+                    return (
+                      <button
+                        key={fp.id}
+                        type="button"
+                        onClick={() =>
+                          setDraft((prev) => ({
+                            ...prev,
+                            figureProvider: fp.id,
+                            figureModel:
+                              fp.id === "gemini"
+                                ? prev.figureProvider === "gemini" && prev.figureModel
+                                  ? prev.figureModel
+                                  : "gemini-2.5-flash-image-preview"
+                                : fp.id === "openai"
+                                  ? prev.figureProvider === "openai" && prev.figureModel
+                                    ? prev.figureModel
+                                    : "gpt-image-1"
+                                  : "",
+                            figureBaseUrl:
+                              fp.id === "openai"
+                                ? prev.figureBaseUrl || "https://api.openai.com/v1"
+                                : "",
+                          }))
+                        }
+                        style={{
+                          textAlign: "left",
+                          padding: "7px 9px",
+                          borderRadius: 6,
+                          cursor: "pointer",
+                          background: active ? "var(--paper-bg)" : "#FFFFFF",
+                          border: active ? `1.5px solid ${accentColor}` : "1px solid var(--rule-hairline)",
+                        }}
+                      >
+                        <div style={{ fontSize: 11.5, fontWeight: 700, color: active ? accentColor : "var(--ink-primary)" }}>
+                          {fp.title}
+                        </div>
+                        <div style={{ fontSize: 10, color: "var(--ink-muted)", marginTop: 2 }}>{fp.sub}</div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {draft.figureProvider && draft.figureProvider !== "local" && (
+                  <div style={{ display: "flex", flexDirection: "column", gap: 8, paddingTop: 4 }}>
+                    <label style={{ fontSize: 11.5 }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 3 }}>
+                        <span style={{ fontWeight: 600, color: "var(--ink-secondary)" }}>
+                          生图模型 API Key（留空则复用上方同厂商 Key）
+                        </span>
+                      </div>
+                      <div style={{ display: "flex", gap: 6 }}>
+                        <input
+                          className="editorial-input"
+                          type={showFigKey ? "text" : "password"}
+                          value={draft.figureApiKey}
+                          onChange={(e) => setDraft({ ...draft, figureApiKey: e.target.value })}
+                          placeholder={draft.figureProvider === "gemini" ? "AIza...（选填）" : "sk-...（选填）"}
+                          autoComplete="off"
+                          style={{ flex: 1, fontFamily: "var(--font-mono)", fontSize: 11.5 }}
+                        />
+                        <button type="button" className="btn-editorial-ghost" onClick={() => setShowFigKey((v) => !v)} style={{ fontSize: 11 }}>
+                          {showFigKey ? "隐藏" : "显示"}
+                        </button>
+                      </div>
+                    </label>
+                    <div style={{ display: "grid", gridTemplateColumns: draft.figureProvider === "openai" ? "1.3fr 1fr" : "1fr", gap: 8 }}>
+                      {draft.figureProvider === "openai" && (
+                        <label style={{ fontSize: 11.5 }}>
+                          <div style={{ fontWeight: 600, marginBottom: 3, color: "var(--ink-secondary)" }}>生图 Base URL</div>
+                          <input
+                            className="editorial-input"
+                            value={draft.figureBaseUrl}
+                            onChange={(e) => setDraft({ ...draft, figureBaseUrl: e.target.value })}
+                            placeholder="https://api.openai.com/v1"
+                            style={{ fontFamily: "var(--font-mono)", fontSize: 11.5 }}
+                          />
+                        </label>
+                      )}
+                      <label style={{ fontSize: 11.5 }}>
+                        <div style={{ fontWeight: 600, marginBottom: 3, color: "var(--ink-secondary)" }}>生图模型名</div>
+                        <input
+                          className="editorial-input"
+                          value={draft.figureModel}
+                          onChange={(e) => setDraft({ ...draft, figureModel: e.target.value })}
+                          placeholder={draft.figureProvider === "gemini" ? "gemini-2.5-flash-image-preview" : "gpt-image-1"}
+                          style={{ fontFamily: "var(--font-mono)", fontSize: 11.5 }}
+                        />
+                      </label>
+                    </div>
                   </div>
                 )}
               </div>

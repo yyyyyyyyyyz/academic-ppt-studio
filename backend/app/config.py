@@ -39,20 +39,30 @@ class Settings:
     demo_deck_root: Path = DEMO_DECK_ROOT
     skill_root: Path = SKILL_ROOT
 
-    # Provider configuration: auto | gemini | openai | local
+    # Provider configuration: auto | gemini | openai | anthropic | local
     figure_provider_mode: str = os.environ.get("FIGURE_PROVIDER_MODE", "auto").strip().lower()
     llm_provider_mode: str = os.environ.get("LLM_PROVIDER_MODE", "auto").strip().lower()
 
     # Gemini
     gemini_api_key: str = os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY") or ""
     gemini_text_model: str = os.environ.get("GEMINI_TEXT_MODEL", "gemini-2.5-flash")
-    gemini_image_model: str = os.environ.get("GEMINI_IMAGE_MODEL", "gemini-2.0-flash-exp-image-generation")
+    gemini_image_model: str = os.environ.get("GEMINI_IMAGE_MODEL", "gemini-2.5-flash-image-preview")
 
-    # OpenAI-compatible
+    # OpenAI-compatible (OpenAI, DeepSeek, Qwen, Kimi, GLM, Doubao, OpenRouter, SiliconFlow, Ollama)
     openai_api_key: str = os.environ.get("OPENAI_API_KEY", "")
     openai_base_url: str = os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1").rstrip("/")
     openai_text_model: str = os.environ.get("OPENAI_TEXT_MODEL", "gpt-4o-mini")
     openai_image_model: str = os.environ.get("OPENAI_IMAGE_MODEL", "gpt-image-1")
+
+    # Native Anthropic Claude Messages API
+    anthropic_api_key: str = os.environ.get("ANTHROPIC_API_KEY", "")
+    anthropic_base_url: str = os.environ.get("ANTHROPIC_BASE_URL", "https://api.anthropic.com/v1").rstrip("/")
+    anthropic_text_model: str = os.environ.get("ANTHROPIC_TEXT_MODEL", "claude-sonnet-4-5")
+
+    # Optional independent Image Generation provider overrides (decoupled from text LLM)
+    figure_api_key: str = os.environ.get("FIGURE_API_KEY", "")
+    figure_base_url: str = os.environ.get("FIGURE_BASE_URL", "").rstrip("/")
+    figure_model: str = os.environ.get("FIGURE_MODEL", "")
 
     # Local Windows fonts
     windows_fonts_dir: Path = Path(r"C:\Windows\Fonts")

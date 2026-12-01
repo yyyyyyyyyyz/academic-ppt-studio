@@ -350,9 +350,10 @@ class PlannerAgent:
             f'"layout_id": {layout_enum_str}, '
             '"title": str (<=22 chars), "takeaway": str (<=40 chars, 1 sentence), '
             '"kpis": [{"value": str, "label": str, "color_token": "s1"|"s2"|"s3"|"alert"}], '
-            '"insights": [{"index": "01", "heading": str, "body": str (<=30 chars), "highlight": str (2-10 chars)}], '
+            '"insights": [{"index": "01", "heading": str, "body": str (2 concise lines "短标题：结论\\n短标题：指标", <=64 chars), "highlight": str (2-10 chars)}], '
             '"visual_plan": {"mode": "origin_real_data"|"vector_mech"|"chemdraw_2d"|"pymol_3d"|"mechanism_3d_pathway"|"blender_3d_ai", '
-            f'"origin_preset": "{presets_str}", "mech_mode": "{mechs_str}", '
+            f'"origin_preset": "{presets_str}|origin_bar_swarm_stat|origin_dual_y_axis|origin_violin_box|origin_3d_surface|origin_dose_response|origin_multi_panel_word", "mech_mode": "{mechs_str}", '
+            '"blender_scene": "nanocatalyst_slab"|"lipid_nanoparticle_cutaway"|"layered_heterojunction"|"neural_transformer_tower"|"microfluidic_reactor_3d"|"multiscale_framework_3d", '
             '"compound_name": str, "smiles": str, "chem_style": "nature_burgundy"|"shaded_scaffold"|"jacs_terracotta"|"reactive_spot"|"minimal_mono"|"acs1996", '
             '"chart_data": {"categories": [str], "series": [{"name": str, "values": [float]}], "ylabel": str, "p_value": str}, '
             '"pathway_spec": {"title_top": str, "blocked_label": str, "sub_box_label": str, "nodes": [{"smiles": str, "label": str}], "step_labels": [str]}, '
@@ -548,7 +549,7 @@ class PlannerAgent:
                         InsightItem(
                             index=ins.get("index", f"0{i + 1}"),
                             heading=ins.get("heading", "核心发现")[:14],
-                            body=ins.get("body", "简洁阐述核心科学依据。")[:40],
+                            body=ins.get("body", "核心依据：简洁阐述定量结论。")[:76],
                             highlight=ins.get("highlight"),
                         )
                         for i, ins in enumerate(raw_s.get("insights", [])[:3])

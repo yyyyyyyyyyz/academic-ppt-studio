@@ -460,7 +460,31 @@ def _render_local_studio_candidate(
     width_px: int = 1280,
     height_px: int = 780,
     dpi: int = 600,
+    scene_description: Optional[str] = None,
 ) -> Path:
+    if render_mode in ("c4d_octane_cutaway", "vesta_polyhedra", "blender_pbr") or archetype.startswith(("A01", "A07")):
+        from .blender_3d_engine import render_blender_grade_scene, select_blender_scene_for_context
+
+        arch_default = {
+            "A01": "microfluidic_reactor_3d",
+            "A02": "lipid_nanoparticle_cutaway",
+            "A07": "nanocatalyst_slab",
+            "A08": "layered_heterojunction",
+        }.get(archetype[:3], "multiscale_framework_3d")
+        scene_id = select_blender_scene_for_context(
+            "general",
+            text_hint=scene_description or "",
+            explicit_scene="" if scene_description else arch_default,
+        )
+        render_blender_grade_scene(
+            scene_id,
+            output_png,
+            palette_id=palette_id,
+            width=min(1080, width_px),
+            height=min(675, height_px),
+        )
+        return output_png
+
     pal = get_palette(palette_id)
     if archetype.startswith("A02"):
         img = _render_a02_dispersion(width_px, height_px, pal, variant)
@@ -525,6 +549,7 @@ def generate_sci3d_candidates(
                 palette_id=palette_id,
                 output_png=alpha_path,
                 variant=idx,
+                scene_description=scene_description,
             )
             results.append((alpha_path, None))
 

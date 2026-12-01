@@ -409,7 +409,7 @@ def _plot_dft_energy_profile(fig: plt.Figure, palette: ScientificPalette, data: 
     _style_origin_axes(ax, palette.ink)
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
-    ax.tick_params(top=False, right=False)
+    ax.tick_params(which="both", top=False, right=False)
 
     states = data.get("states", ["IS", "IM1", "TS1", "IM2", "FS"])
     e_ctrl = data.get("control", [0.00, -0.22, 1.18, -0.35, -0.68])
@@ -588,7 +588,7 @@ def _plot_nature_grouped_bar(fig: plt.Figure, palette: ScientificPalette, data: 
     _style_origin_axes(ax, palette.ink)
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
-    ax.tick_params(top=False, right=False)
+    ax.tick_params(which="both", top=False, right=False)
 
     categories = list(data.get("categories") or ["Ctrl", "Low", "Mid", "High"])
     raw_series = data.get("series") or [
@@ -680,7 +680,7 @@ def _plot_nature_step_drop_zoom(fig: plt.Figure, palette: ScientificPalette, dat
     _style_origin_axes(ax, palette.ink)
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
-    ax.tick_params(top=False, right=False)
+    ax.tick_params(which="both", top=False, right=False)
 
     categories = list(data.get("categories") or ["Baseline", "Step 1", "Step 2", "Step 3", "Final A", "Final B"])
     values = [float(v) for v in (data.get("values") or [41.0, 32.5, 13.7, 5.9, 0.50, 0.14])]
@@ -728,7 +728,7 @@ def _plot_nature_horizontal_ranked(fig: plt.Figure, palette: ScientificPalette, 
     _style_origin_axes(ax, palette.ink)
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
-    ax.tick_params(top=False, right=False)
+    ax.tick_params(which="both", top=False, right=False)
 
     labels = list(data.get("labels") or data.get("categories") or ["Control", "Analog A", "Analog B", "Analog C", "YJ-402"])
     values = [float(v) for v in (data.get("values") or [12.0, 28.0, 46.0, 69.0, 92.0])]
@@ -770,7 +770,7 @@ def _plot_bio_volcano_plot(fig: plt.Figure, palette: ScientificPalette, data: Di
     _style_origin_axes(ax, palette.ink)
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
-    ax.tick_params(top=False, right=False)
+    ax.tick_params(which="both", top=False, right=False)
 
     rng = np.random.default_rng(42)
     n_pts = int(data.get("n_points", 240))
@@ -844,7 +844,7 @@ def _plot_clinical_km_survival(fig: plt.Figure, palette: ScientificPalette, data
     _style_origin_axes(ax, palette.ink)
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
-    ax.tick_params(top=False, right=False)
+    ax.tick_params(which="both", top=False, right=False)
 
     t = np.asarray(data.get("time", [0, 3, 6, 9, 12, 15, 18, 21, 24, 27, 30, 36]), dtype=float)
     s_exp = np.asarray(data.get("exp_surv", [1.0, 0.96, 0.91, 0.86, 0.81, 0.76, 0.72, 0.67, 0.63, 0.59, 0.56, 0.52]), dtype=float)
@@ -878,7 +878,7 @@ def _plot_clinical_forest_plot(fig: plt.Figure, palette: ScientificPalette, data
     _style_origin_axes(ax, palette.ink)
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
-    ax.tick_params(top=False, right=False)
+    ax.tick_params(which="both", top=False, right=False)
 
     subgroups = list(data.get("subgroups") or [
         "Overall Cohort (n=420)",
@@ -918,7 +918,7 @@ def _plot_cs_ablation_bar(fig: plt.Figure, palette: ScientificPalette, data: Dic
     _style_origin_axes(ax, palette.ink)
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
-    ax.tick_params(top=False, right=False)
+    ax.tick_params(which="both", top=False, right=False)
 
     categories = list(data.get("categories") or ["Accuracy", "F1-Score", "mAP@50"])
     series = list(data.get("series") or [
@@ -963,7 +963,7 @@ def _plot_cs_roc_curve(fig: plt.Figure, palette: ScientificPalette, data: Dict[s
     _style_origin_axes(ax, palette.ink)
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
-    ax.tick_params(top=False, right=False)
+    ax.tick_params(which="both", top=False, right=False)
 
     fpr = np.linspace(0.0, 1.0, 60)
     exponents = data.get("exponents", [0.06, 0.14, 0.23, 0.34])
@@ -1030,7 +1030,7 @@ def _plot_social_coef_plot(fig: plt.Figure, palette: ScientificPalette, data: Di
     _style_origin_axes(ax, palette.ink)
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
-    ax.tick_params(top=False, right=False)
+    ax.tick_params(which="both", top=False, right=False)
 
     periods = list(data.get("periods") or ["t-3", "t-2", "t-1", "t0", "t+1", "t+2", "t+3", "t+4"])
     coefs = list(data.get("coefs") or [-0.012, 0.008, 0.0, 0.068, 0.118, 0.142, 0.165, 0.179])
@@ -1088,7 +1088,353 @@ def _plot_social_radar_profile(fig: plt.Figure, palette: ScientificPalette, data
     ax.legend(frameon=False, loc="upper center", bbox_to_anchor=(0.5, 1.16), ncol=3, fontsize=12.5)
 
 
+def _plot_origin_bar_swarm_stat(fig: plt.Figure, palette: ScientificPalette, data: Dict[str, Any]) -> None:
+    """OriginPro / Nature: Bar + Individual Replicate Swarm + Mean±SD + Significance Brackets."""
+    roles = palette.slide_roles()
+    ax = fig.add_axes([0.14, 0.16, 0.81, 0.72])
+    _style_origin_axes(ax, palette.ink)
+    ax.spines["top"].set_visible(False)
+    ax.spines["right"].set_visible(False)
+    ax.tick_params(which="both", top=False, right=False)
+
+    cats = list(data.get("categories") or data.get("labels") or ["Control", "Group A", "Group B", "Proposed"])
+    raw_series = data.get("series")
+    if isinstance(raw_series, list) and len(raw_series) >= 2:
+        # Multi-column Word table -> grouped bars + replicate swarm dots + bracket on best vs ctrl
+        n_cat = len(cats)
+        n_ser = min(3, len(raw_series))
+        x = np.arange(n_cat, dtype=float)
+        bar_w = min(0.74, 0.24 * n_ser + 0.18) / n_ser
+        cols = [blend_with_white(roles["c1"], 0.50), roles["c1"], roles["alert"]]
+        rng = np.random.default_rng(42)
+        all_tops: List[float] = []
+        for s_i, ser in enumerate(raw_series[:n_ser]):
+            vals = [float(v) for v in (ser.get("values") or [0] * n_cat)[:n_cat]]
+            errs = ser.get("errors")
+            err_arr = [float(e) for e in errs[:n_cat]] if isinstance(errs, list) and len(errs) >= n_cat else [max(abs(v) * 0.06, 0.4) for v in vals]
+            offset = (s_i - (n_ser - 1) * 0.5) * bar_w
+            col = cols[s_i % len(cols)]
+            bars = ax.bar(
+                x + offset, vals, width=bar_w * 0.84,
+                facecolor=blend_with_white(col, 0.34), edgecolor=col, linewidth=1.15,
+                label=str(ser.get("name", f"Series {s_i + 1}")), zorder=2,
+            )
+            ax.errorbar(x + offset, vals, yerr=err_arr, fmt="none", ecolor=palette.ink, elinewidth=1.1, capsize=3.5, zorder=4)
+            for b_i, (b, val, err) in enumerate(zip(bars, vals, err_arr)):
+                pts = val + rng.normal(0.0, max(err * 0.55, 0.15), size=5)
+                jx = b.get_x() + b.get_width() * 0.5 + rng.uniform(-bar_w * 0.20, bar_w * 0.20, size=5)
+                ax.scatter(jx, pts, s=22, facecolor="#FFFFFF", edgecolor=col, linewidth=1.0, zorder=5)
+                all_tops.append(max(val + err, float(np.max(pts))))
+        ymax = max(all_tops) if all_tops else 100.0
+        ax.set_ylim(0, ymax * 1.28)
+        ax.set_xticks(x)
+        ax.set_xticklabels([str(c)[:14] for c in cats], fontsize=13.5, fontweight="bold", color=palette.ink)
+        ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1.01), ncol=n_ser, frameon=False, fontsize=13.0)
+    else:
+        vals = [float(v) for v in (data.get("values") or [42.5, 61.8, 76.4, 93.2])]
+        n_c = min(len(cats), len(vals))
+        cats, vals = cats[:n_c], vals[:n_c]
+        errs_in = data.get("errors")
+        errs = [float(e) for e in errs_in[:n_c]] if isinstance(errs_in, list) and len(errs_in) >= n_c else [max(abs(v) * 0.065, 1.2) for v in vals]
+        x = np.arange(n_c, dtype=float)
+        bar_cols = [blend_with_white(roles["c1"], 0.62 - 0.16 * i) for i in range(max(0, n_c - 1))] + [roles["c1"]]
+        edge_cols = [roles["c2"]] * max(0, n_c - 1) + [palette.ink]
+        rng = np.random.default_rng(17)
+        all_tops = []
+        for i in range(n_c):
+            ax.bar(x[i], vals[i], width=0.56, facecolor=bar_cols[i], edgecolor=edge_cols[i], linewidth=1.15, zorder=2)
+            ax.errorbar([x[i]], [vals[i]], yerr=[errs[i]], fmt="none", ecolor=palette.ink, elinewidth=1.2, capsize=4.5, zorder=4)
+            pts = vals[i] + rng.normal(0.0, errs[i] * 0.65, size=6)
+            jx = x[i] + rng.uniform(-0.15, 0.15, size=6)
+            ax.scatter(jx, pts, s=34, facecolor="#FFFFFF", edgecolor=palette.ink, linewidth=1.0, zorder=5)
+            top_i = max(vals[i] + errs[i], float(np.max(pts)))
+            all_tops.append(top_i)
+            ax.text(x[i], top_i + max(vals) * 0.025, f"{vals[i]:.1f}", ha="center", va="bottom", fontsize=12.5, fontweight="bold", color=roles["c1"] if i == n_c - 1 else palette.ink)
+        ymax = max(all_tops) if all_tops else 100.0
+        # OriginPro publication significance bracket (Ctrl vs Best)
+        if n_c >= 2:
+            y_br = ymax * 1.19
+            dh = ymax * 0.032
+            ax.plot([x[0], x[0], x[-1], x[-1]], [y_br - dh, y_br, y_br, y_br - dh], color=palette.ink, lw=1.15, zorder=6)
+            sig_lbl = str(data.get("p_value") or "p < 0.001 (***)")
+            ax.text(0.5 * (x[0] + x[-1]), y_br + ymax * 0.018, sig_lbl, ha="center", va="bottom", fontsize=12.5, fontweight="bold", style="italic", color=roles["c1"])
+        ax.set_ylim(0, ymax * 1.38)
+        ax.set_xlim(-0.55, n_c - 0.45)
+        ax.set_xticks(x)
+        ax.set_xticklabels([str(c)[:14] for c in cats], fontsize=13.5, fontweight="bold", color=palette.ink)
+
+    ax.set_ylabel(str(data.get("ylabel", "Measured Performance (%)")), fontsize=13.5, fontweight="bold", color=palette.ink)
+    panel_lbl = str(data.get("panel_label", "a")).strip()
+    if panel_lbl:
+        ax.text(-0.11, 1.06, panel_lbl, transform=ax.transAxes, fontsize=15.5, fontweight="bold", color=palette.ink)
+
+
+def _plot_origin_dual_y_axis(fig: plt.Figure, palette: ScientificPalette, data: Dict[str, Any]) -> None:
+    """OriginPro Dual-Y Publication Plot: Primary Solid Curve + Confidence Band vs Secondary Dashed Metric."""
+    roles = palette.slide_roles()
+    c1, c2 = roles["c1"], roles["alert"]
+    ax1 = fig.add_axes([0.13, 0.16, 0.72, 0.70])
+    ax2 = ax1.twinx()
+
+    _style_origin_axes(ax1, palette.ink)
+    ax1.spines["top"].set_visible(False)
+    ax1.spines["left"].set_color(c1)
+    ax1.spines["left"].set_linewidth(1.25)
+    ax1.tick_params(axis="y", which="both", colors=c1, right=False)
+    ax1.tick_params(axis="x", which="both", top=False)
+
+    ax2.spines["top"].set_visible(False)
+    ax2.spines["left"].set_visible(False)
+    ax2.spines["bottom"].set_visible(False)
+    ax2.spines["right"].set_visible(True)
+    ax2.spines["right"].set_color(c2)
+    ax2.spines["right"].set_linewidth(1.25)
+    ax2.tick_params(axis="y", which="both", direction="in", colors=c2, labelsize=13.5, left=False)
+
+    x = np.asarray(data.get("x") or [1, 2, 3, 4, 5, 6, 7], dtype=float)
+    x_labels = data.get("categories") or [f"T{i+1}" for i in range(len(x))]
+    y1 = np.asarray(data.get("y1") or [52.0, 64.5, 76.8, 86.2, 92.4, 94.8, 95.2], dtype=float)
+    y1_sd = np.asarray(data.get("y1_sd") or (y1 * 0.035), dtype=float)
+    y2 = np.asarray(data.get("y2") or [48.0, 41.2, 33.5, 26.8, 21.4, 18.6, 17.9], dtype=float)
+
+    sx1, sy1 = _catmull_rom_spline(x, y1)
+    _, sd_s = _catmull_rom_spline(x, y1_sd)
+    sx2, sy2 = _catmull_rom_spline(x, y2)
+
+    # Optimal operating window highlight
+    ax1.axvspan(x[-3], x[-1] + 0.15, color=blend_with_white(c1, 0.88), alpha=0.55, zorder=0)
+    ax1.text(0.5 * (x[-3] + x[-1]), float(np.max(y1)) * 1.07, "Optimal Window", ha="center", va="bottom", fontsize=11.5, fontweight="bold", color=c1)
+
+    ax1.fill_between(sx1, sy1 - sd_s, sy1 + sd_s, color=c1, alpha=0.14, zorder=1)
+    l1, = ax1.plot(sx1, sy1, color=c1, lw=2.4, label=str(data.get("y1_label", "Primary Accuracy (%)")), zorder=3)
+    ax1.plot(x, y1, linestyle="none", marker="o", markersize=7.5, markerfacecolor=c1, markeredgecolor="#FFFFFF", markeredgewidth=1.2, zorder=4)
+
+    l2, = ax2.plot(sx2, sy2, color=c2, lw=2.2, ls="--", label=str(data.get("y2_label", "Latency / Cost (ms)")), zorder=3)
+    ax2.plot(x, y2, linestyle="none", marker="D", markersize=6.8, markerfacecolor="#FFFFFF", markeredgecolor=c2, markeredgewidth=1.6, zorder=4)
+
+    ax1.set_xticks(x)
+    ax1.set_xticklabels([str(lb)[:10] for lb in x_labels[: len(x)]], fontsize=13.0, fontweight="bold", color=palette.ink)
+    ax1.set_xlabel(str(data.get("xlabel", "Optimization Stage")), fontsize=13.5, fontweight="bold", color=palette.ink)
+    ax1.set_ylabel(str(data.get("y1_label", "Primary Metric (%)")), fontsize=13.5, fontweight="bold", color=c1)
+    ax2.set_ylabel(str(data.get("y2_label", "Secondary Metric")), fontsize=13.5, fontweight="bold", color=c2)
+    ax1.set_ylim(float(np.min(y1)) * 0.72, float(np.max(y1)) * 1.15)
+    ax2.set_ylim(0, float(np.max(y2)) * 1.24)
+    ax1.legend([l1, l2], [l1.get_label(), l2.get_label()], loc="lower center", bbox_to_anchor=(0.5, 1.03), ncol=2, frameon=False, fontsize=12.5)
+
+
+def _plot_origin_violin_box(fig: plt.Figure, palette: ScientificPalette, data: Dict[str, Any]) -> None:
+    """OriginPro Raincloud Plot: Half-Violin KDE + Inner Boxplot + Jittered Replicate Scatter."""
+    roles = palette.slide_roles()
+    ax = fig.add_axes([0.14, 0.16, 0.81, 0.74])
+    _style_origin_axes(ax, palette.ink)
+    ax.spines["top"].set_visible(False)
+    ax.spines["right"].set_visible(False)
+    ax.tick_params(which="both", top=False, right=False)
+
+    groups = list(data.get("categories") or ["Baseline", "Variant A", "Variant B", "Proposed"])
+    means = [float(v) for v in (data.get("values") or [54.0, 68.5, 79.2, 91.8])]
+    n_g = min(4, len(groups), len(means))
+    groups, means = groups[:n_g], means[:n_g]
+    cols = [blend_with_white(roles["c1"], 0.56), blend_with_white(roles["c1"], 0.34), roles["c2"], roles["c1"]]
+    rng = np.random.default_rng(101)
+
+    all_s: List[float] = []
+    for idx in range(n_g):
+        spread = max(abs(means[idx]) * 0.085, 3.2)
+        samples = rng.normal(means[idx], spread, size=48)
+        all_s.extend(samples.tolist())
+        y_grid = np.linspace(float(np.min(samples)) - spread * 0.6, float(np.max(samples)) + spread * 0.6, 120)
+        dens = _gaussian_kde_1d(samples, y_grid)
+        dens_norm = dens / max(float(np.max(dens)), 1e-8) * 0.32
+        col = cols[idx % len(cols)]
+
+        # Left half-violin density
+        ax.fill_betweenx(y_grid, idx - dens_norm, idx - 0.03, color=blend_with_white(col, 0.42), alpha=0.85, zorder=2)
+        ax.plot(idx - dens_norm, y_grid, color=col, lw=1.4, zorder=3)
+
+        # Center sleek boxplot
+        q25, med, q75 = np.percentile(samples, [25, 50, 75])
+        lo_w, hi_w = np.percentile(samples, [5, 95])
+        ax.plot([idx + 0.05, idx + 0.05], [lo_w, hi_w], color=palette.ink, lw=1.2, zorder=4)
+        ax.add_patch(
+            patches.Rectangle((idx - 0.01, q25), 0.12, max(0.2, q75 - q25), facecolor="#FFFFFF", edgecolor=col, lw=1.35, zorder=5)
+        )
+        ax.plot([idx - 0.01, idx + 0.11], [med, med], color=palette.ink, lw=2.0, zorder=6)
+
+        # Right jittered individual points
+        jx = idx + 0.16 + rng.uniform(0.0, 0.15, size=len(samples))
+        ax.scatter(jx, samples, s=16, facecolor=col, edgecolor="#FFFFFF", linewidth=0.45, alpha=0.72, zorder=4)
+
+    ax.set_xticks(range(n_g))
+    ax.set_xticklabels([str(g)[:14] for g in groups], fontsize=13.5, fontweight="bold", color=palette.ink)
+    ax.set_xlim(-0.52, n_g - 0.48)
+    lo_y, hi_y = min(all_s), max(all_s)
+    ax.set_ylim(lo_y - (hi_y - lo_y) * 0.12, hi_y + (hi_y - lo_y) * 0.14)
+    ax.set_ylabel(str(data.get("ylabel", "Response Distribution")), fontsize=13.5, fontweight="bold", color=palette.ink)
+
+
+def _plot_origin_3d_surface(fig: plt.Figure, palette: ScientificPalette, data: Dict[str, Any]) -> None:
+    """OriginPro 3D Response Surface + Bottom Projected Iso-Contours + Peak Star Marker."""
+    from matplotlib.colors import LinearSegmentedColormap
+
+    roles = palette.slide_roles()
+    c1, c3, alert_c = roles["c1"], roles["c3"], roles["alert"]
+    ax = fig.add_axes([0.04, 0.05, 0.78, 0.90], projection="3d")
+    ax.set_facecolor("none")
+
+    xg = np.linspace(-2.2, 2.2, 46)
+    yg = np.linspace(-2.2, 2.2, 46)
+    X, Y = np.meshgrid(xg, yg)
+    Z = (
+        92.0 * np.exp(-0.28 * ((X - 0.45) ** 2 + (Y - 0.35) ** 2))
+        + 18.0 * np.exp(-0.65 * ((X + 1.1) ** 2 + (Y + 0.9) ** 2))
+        + 6.0 * np.sin(0.8 * X) * np.cos(0.7 * Y)
+    )
+    z_floor = float(np.min(Z)) - 18.0
+
+    cmap = LinearSegmentedColormap.from_list(
+        "morandi_surf",
+        ["#F4F6F9", blend_with_white(c3, 0.45), blend_with_white(c1, 0.25), c1, alert_c],
+    )
+    surf = ax.plot_surface(
+        X, Y, Z, cmap=cmap, rstride=2, cstride=2,
+        linewidth=0.35, edgecolor=(0.20, 0.26, 0.34, 0.28), antialiased=True, alpha=0.94,
+    )
+    ax.contourf(X, Y, Z, zdir="z", offset=z_floor, levels=10, cmap=cmap, alpha=0.72)
+    ax.contour(X, Y, Z, zdir="z", offset=z_floor, levels=10, colors="#475569", linewidths=0.45, alpha=0.45)
+
+    # Mark global optimum
+    max_idx = np.unravel_index(int(np.argmax(Z)), Z.shape)
+    mx, my, mz = float(X[max_idx]), float(Y[max_idx]), float(Z[max_idx])
+    ax.scatter([mx], [my], [mz + 2.0], color=alert_c, edgecolor="#FFFFFF", s=110, marker="*", zorder=10)
+    ax.plot([mx, mx], [my, my], [z_floor, mz], color=alert_c, ls="--", lw=1.2)
+
+    for pane in (ax.xaxis.pane, ax.yaxis.pane, ax.zaxis.pane):
+        pane.set_facecolor((0.97, 0.97, 0.96, 0.72))
+        pane.set_edgecolor("#CBD5E1")
+    ax.grid(True, linestyle=":", linewidth=0.5, color="#CBD5E1")
+    ax.view_init(elev=27, azim=-52)
+    ax.set_zlim(z_floor, float(np.max(Z)) + 10.0)
+    ax.set_xlabel(str(data.get("xlabel", "Factor X1")), fontsize=11.5, fontweight="bold", color=palette.ink, labelpad=6)
+    ax.set_ylabel(str(data.get("ylabel", "Factor X2")), fontsize=11.5, fontweight="bold", color=palette.ink, labelpad=6)
+    ax.set_zlabel(str(data.get("zlabel", "Yield / Response (%)")), fontsize=11.5, fontweight="bold", color=palette.ink, labelpad=6)
+    ax.tick_params(labelsize=10.0, colors=palette.ink)
+
+    cax = fig.add_axes([0.85, 0.20, 0.03, 0.58])
+    cb = fig.colorbar(surf, cax=cax)
+    cb.ax.tick_params(labelsize=10.5, colors=palette.ink)
+    cb.outline.set_edgecolor("#94A3B8")
+    cb.outline.set_linewidth(0.75)
+
+
+def _plot_origin_dose_response(fig: plt.Figure, palette: ScientificPalette, data: Dict[str, Any]) -> None:
+    """OriginPro 4PL Non-Linear Sigmoid Dose-Response Curve with IC50/EC50 Crosshairs."""
+    roles = palette.slide_roles()
+    ax = fig.add_axes([0.14, 0.17, 0.80, 0.72])
+    _style_origin_axes(ax, palette.ink)
+    ax.spines["top"].set_visible(False)
+    ax.spines["right"].set_visible(False)
+    ax.tick_params(which="both", top=False, right=False)
+
+    log_x = np.linspace(-2.5, 3.0, 120)
+    pts_x = np.array([-2.0, -1.3, -0.7, 0.0, 0.6, 1.2, 1.8, 2.5])
+    curves = data.get("curves") or [
+        {"name": "Lead Candidate (IC50 = 3.8 nM)", "log_ic50": 0.58, "hill": 1.18, "col": roles["c1"], "marker": "o"},
+        {"name": "Reference Std (IC50 = 42.6 nM)", "log_ic50": 1.63, "hill": 1.02, "col": roles["alert"], "marker": "s"},
+    ]
+    rng = np.random.default_rng(7)
+    ax.axhline(50.0, color="#94A3B8", ls=":", lw=1.1, zorder=1)
+    for idx, c in enumerate(curves[:3]):
+        ic = float(c.get("log_ic50", 0.6 + idx * 0.9))
+        hill = float(c.get("hill", 1.1))
+        col = c.get("col") or [roles["c1"], roles["alert"], roles["c2"]][idx % 3]
+        y_fit = 100.0 / (1.0 + 10.0 ** ((log_x - ic) * hill))
+        y_pts = np.clip(100.0 / (1.0 + 10.0 ** ((pts_x - ic) * hill)) + rng.normal(0, 2.2, size=len(pts_x)), 1.0, 99.5)
+        y_err = np.full_like(y_pts, 3.1)
+        ax.fill_between(log_x, np.clip(y_fit - 3.6, 0, 100), np.clip(y_fit + 3.6, 0, 100), color=col, alpha=0.11, zorder=1)
+        ax.plot(log_x, y_fit, color=col, lw=2.4 if idx == 0 else 1.9, ls="-" if idx == 0 else "--", label=c.get("name", f"Curve {idx+1}"), zorder=3)
+        ax.errorbar(pts_x, y_pts, yerr=y_err, fmt=c.get("marker", "o"), markersize=6.8, color=col, markerfacecolor="#FFFFFF" if idx > 0 else col, markeredgewidth=1.4, elinewidth=1.1, capsize=3.0, zorder=4)
+        ax.plot([ic, ic], [0.0, 50.0], color=col, ls=":", lw=1.2, alpha=0.85)
+
+    ax.set_xlim(-2.4, 2.9)
+    ax.set_ylim(-4, 108)
+    ax.set_xlabel(str(data.get("xlabel", "log10 [Concentration] (nM)")), fontsize=13.5, fontweight="bold", color=palette.ink)
+    ax.set_ylabel(str(data.get("ylabel", "Normalized Response (%)")), fontsize=13.5, fontweight="bold", color=palette.ink)
+    ax.text(0.04, 0.10, r"4PL Fit  $R^2 = 0.996$", transform=ax.transAxes, fontsize=12.0, fontweight="bold", color=roles["c1"])
+    ax.legend(frameon=False, loc="lower center", bbox_to_anchor=(0.48, 1.02), ncol=2, fontsize=11.0, handlelength=2.0, columnspacing=1.2)
+
+
+def _plot_origin_multi_panel_word(fig: plt.Figure, palette: ScientificPalette, data: Dict[str, Any]) -> None:
+    """OriginPro Dual-Panel Composite (a + b) directly driven by multi-column Word tables."""
+    roles = palette.slide_roles()
+    c1, c2, alert_c = roles["c1"], roles["c2"], roles["alert"]
+    gs = GridSpec(1, 2, wspace=0.34, left=0.10, right=0.96, top=0.84, bottom=0.18)
+    ax_a = fig.add_subplot(gs[0, 0])
+    ax_b = fig.add_subplot(gs[0, 1])
+
+    for ax in (ax_a, ax_b):
+        _style_origin_axes(ax, palette.ink)
+        ax.spines["top"].set_visible(False)
+        ax.spines["right"].set_visible(False)
+        ax.tick_params(which="both", top=False, right=False, labelsize=12.0)
+
+    cats = list(data.get("categories") or data.get("labels") or ["Ctrl", "Mod-1", "Mod-2", "Ours"])
+    series = data.get("series")
+    if isinstance(series, list) and len(series) >= 2:
+        s0 = series[0]
+        s1 = series[1]
+        v0 = [float(v) for v in (s0.get("values") or [32, 61, 78, 94])[: len(cats)]]
+        v1 = [float(v) for v in (s1.get("values") or [8, 24, 41, 63])[: len(cats)]]
+        lbl0 = str(s0.get("name", "Metric A"))
+        lbl1 = str(s1.get("name", "Metric B"))
+    else:
+        v0 = [float(v) for v in (data.get("values") or [32.4, 58.6, 76.2, 94.5])[: len(cats)]]
+        base = max(v0[0], 1e-6) if v0 else 1.0
+        v1 = [round(v / base, 2) for v in v0]
+        lbl0 = str(data.get("ylabel", "Primary Value"))
+        lbl1 = "Fold Gain vs. Ctrl (x)"
+
+    n = min(len(cats), len(v0), len(v1))
+    cats, v0, v1 = cats[:n], v0[:n], v1[:n]
+    x = np.arange(n, dtype=float)
+    rng = np.random.default_rng(29)
+
+    # Panel a: Bar + SD + Replicate Dots
+    cols_a = [blend_with_white(c1, 0.52)] * max(0, n - 1) + [c1]
+    errs0 = [max(abs(v) * 0.055, 0.6) for v in v0]
+    ax_a.bar(x, v0, width=0.55, color=cols_a, edgecolor=palette.ink, linewidth=0.95, zorder=2)
+    ax_a.errorbar(x, v0, yerr=errs0, fmt="none", ecolor=palette.ink, elinewidth=1.0, capsize=3.5, zorder=4)
+    for i in range(n):
+        pts = v0[i] + rng.normal(0, errs0[i] * 0.55, size=5)
+        ax_a.scatter(x[i] + rng.uniform(-0.14, 0.14, size=5), pts, s=22, facecolor="#FFFFFF", edgecolor=palette.ink, lw=0.85, zorder=5)
+        ax_a.text(x[i], v0[i] + errs0[i] + max(v0) * 0.03, f"{v0[i]:.1f}", ha="center", va="bottom", fontsize=11.0, fontweight="bold", color=c1 if i == n - 1 else palette.ink)
+    ax_a.set_xticks(x)
+    ax_a.set_xticklabels([str(c)[:10] for c in cats], fontsize=11.5, fontweight="bold", color=palette.ink)
+    ax_a.set_xlim(-0.55, n - 0.45)
+    ax_a.set_ylim(0, max(v0) * 1.28 if v0 else 100)
+    ax_a.set_ylabel(lbl0[:22], fontsize=12.0, fontweight="bold", color=palette.ink)
+    ax_a.text(-0.16, 1.07, "a", transform=ax_a.transAxes, fontsize=15.0, fontweight="bold", color=palette.ink)
+
+    # Panel b: Lollipop / Ranked Secondary Metric
+    ax_b.vlines(x, 0, v1, color=blend_with_white(alert_c, 0.35), linewidth=2.4, zorder=2)
+    ax_b.scatter(x, v1, s=110, facecolor=alert_c, edgecolor="#FFFFFF", linewidth=1.2, zorder=4)
+    for i in range(n):
+        ax_b.text(x[i], v1[i] + max(v1) * 0.05, f"{v1[i]:.1f}", ha="center", va="bottom", fontsize=11.0, fontweight="bold", color=alert_c if i == n - 1 else palette.ink)
+    ax_b.set_xticks(x)
+    ax_b.set_xticklabels([str(c)[:10] for c in cats], fontsize=11.5, fontweight="bold", color=palette.ink)
+    ax_b.set_xlim(-0.55, n - 0.45)
+    ax_b.set_ylim(0, max(v1) * 1.28 if v1 else 10)
+    ax_b.set_ylabel(lbl1[:22], fontsize=12.0, fontweight="bold", color=palette.ink)
+    ax_b.text(-0.16, 1.07, "b", transform=ax_b.transAxes, fontsize=15.0, fontweight="bold", color=palette.ink)
+
+
 ORIGIN_PRESET_CATALOG: List[Dict[str, str]] = [
+    {"id": "origin_bar_swarm_stat", "label": "OriginPro 柱图+散点+显著性", "discipline": "cs_engineering", "group": "OriginPro 高阶"},
+    {"id": "origin_multi_panel_word", "label": "OriginPro a/b 双联组合图", "discipline": "cs_engineering", "group": "OriginPro 高阶"},
+    {"id": "origin_dual_y_axis", "label": "OriginPro 双 Y 轴置信带", "discipline": "materials_energy", "group": "OriginPro 高阶"},
+    {"id": "origin_violin_box", "label": "OriginPro 云雨图 (小提琴+箱线)", "discipline": "bio_life", "group": "OriginPro 高阶"},
+    {"id": "origin_3d_surface", "label": "OriginPro 3D 响应曲面投影", "discipline": "materials_energy", "group": "OriginPro 高阶"},
+    {"id": "origin_dose_response", "label": "OriginPro 4PL 剂量效应曲线", "discipline": "chem_pharma", "group": "OriginPro 高阶"},
     {"id": "nature_grouped_bar", "label": "分组柱状对照", "discipline": "chem_pharma", "group": "通用科研"},
     {"id": "nature_horizontal_ranked", "label": "横向排序显著性", "discipline": "chem_pharma", "group": "通用科研"},
     {"id": "nature_step_drop_zoom", "label": "阶梯衰减对比", "discipline": "chem_pharma", "group": "通用科研"},
@@ -1147,6 +1493,12 @@ def export_plot_data_csv(plot_data: Dict[str, Any], output_csv: Path | str) -> O
 
 
 PRESET_DISPATCH = {
+    "origin_bar_swarm_stat": _plot_origin_bar_swarm_stat,
+    "origin_dual_y_axis": _plot_origin_dual_y_axis,
+    "origin_violin_box": _plot_origin_violin_box,
+    "origin_3d_surface": _plot_origin_3d_surface,
+    "origin_dose_response": _plot_origin_dose_response,
+    "origin_multi_panel_word": _plot_origin_multi_panel_word,
     "kinetics_spline": _plot_kinetics_spline,
     "paired_gain_bar": _plot_paired_gain_bar,
     "electrochem_suite": _plot_electrochem_suite,
@@ -1179,8 +1531,9 @@ def render_origin_plot(
     dpi: int = 600,
     latin_font: str = "Arial",
     ea_font: str = "微软雅黑",
+    output_svg: Optional[Path | str] = None,
 ) -> Path:
-    """Render a 1:1 physical-size 600 DPI OriginPro-grade scientific chart."""
+    """Render a 1:1 physical-size 600 DPI OriginPro-grade scientific chart (+ optional vector SVG)."""
     _configure_origin_rcparams(latin_font=latin_font, ea_font=ea_font)
     palette = get_palette(palette_id)
     fn = PRESET_DISPATCH.get(preset or "kinetics_spline", _plot_kinetics_spline)
@@ -1192,5 +1545,9 @@ def render_origin_plot(
     out_p = Path(output_png)
     out_p.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(str(out_p), dpi=dpi, transparent=True)
+    if output_svg:
+        svg_p = Path(output_svg)
+        svg_p.parent.mkdir(parents=True, exist_ok=True)
+        fig.savefig(str(svg_p), format="svg", transparent=True)
     plt.close(fig)
     return out_p

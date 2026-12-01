@@ -26,7 +26,11 @@ from ..builder.v5_layouts import (
     _pack_canvas_hex,
     split_card_head_body,
 )
-from ..builder.xml_utils import parse_markup_segments
+from ..builder.xml_utils import (
+    detect_highlight_metric,
+    parse_markup_segments,
+    split_editorial_points,
+)
 from ..disciplines import get_discipline
 from ..figure_factory.palettes import ScientificPalette, blend_with_white, get_palette, hex_to_rgb
 from ..figure_factory.vector_mech import compute_external_bitangents
@@ -301,6 +305,91 @@ def _draw_vector_crest_mini(
         )
 
 
+_CJK_NO_LINE_START = set("，。、；：！？）》】」』%％.,;:!?)]}·—")
+_CJK_NO_LINE_END = set("（《【「『([{")
+
+
+def _wrap_styled_spans(
+    draw: ImageDraw.ImageDraw,
+    spans: List[Tuple[str, Optional[str], bool, str]],
+    max_w: int,
+    eff_pt: float,
+    ea_font: str = "微软雅黑",
+    latin_font: str = "Arial",
+) -> List[List[Tuple[str, ImageFont.FreeTypeFont, Optional[str], str]]]:
+    """Wrap rich inline spans `(text, base_kind, bold_flag, color_hex)` with CJK kinsoku protection."""
+    wrapped_lines: List[List[Tuple[str, ImageFont.FreeTypeFont, Optional[str], str]]] = []
+    cur_line: List[Tuple[str, ImageFont.FreeTypeFont, Optional[str], str]] = []
+    cur_w = 0.0
+
+    def _flush():
+        nonlocal cur_line, cur_w
+        if cur_line:
+            wrapped_lines.append(cur_line)
+        cur_line = []
+        cur_w = 0.0
+
+    for sp_txt, b_kind, is_bold, col_hex in spans:
+        pt_use = eff_pt * (0.72 if b_kind in ("sub", "sup") else 1.0)
+        fnt_use = _font(pt_use, bold=is_bold, text_hint=sp_txt, ea_font=ea_font, latin_font=latin_font)
+
+        if b_kind in ("sub", "sup"):
+            w_tok = draw.textlength(sp_txt, font=fnt_use)
+            if cur_line and cur_w + w_tok > max_w:
+                _flush()
+            cur_line.append((sp_txt, fnt_use, b_kind, col_hex))
+            cur_w += w_tok
+            continue
+
+        # Tokenize into whitespace, ASCII words/numbers, or single CJK / punctuation chars
+        pieces = re.findall(r"\s+|[A-Za-z0-9._/%+-]+|.", sp_txt)
+        for piece in pieces:
+            w_p = draw.textlength(piece, font=fnt_use)
+            is_kinsoku_start = len(piece) == 1 and piece in _CJK_NO_LINE_START
+            if cur_line and cur_w + w_p > max_w:
+                if not piece.strip():
+                    continue
+                if is_kinsoku_start and cur_w + w_p <= max_w * 1.07:
+                    # Optical punctuation hang: keep trailing comma/period on previous line
+                    pass
+                elif is_kinsoku_start:
+                    # Pull previous single character down with punctuation so line never starts with comma/period
+                    last_t, last_f, last_bk, last_col = cur_line[-1]
+                    if last_bk is None and len(last_t) > 1:
+                        carry = last_t[-1]
+                        cur_line[-1] = (last_t[:-1], last_f, None, last_col)
+                        _flush()
+                        cur_line.append((carry, last_f, None, last_col))
+                        cur_w = draw.textlength(carry, font=last_f)
+                    else:
+                        _flush()
+                else:
+                    # Check if previous token ended with an opening bracket (no-line-end)
+                    last_t, last_f, last_bk, last_col = cur_line[-1]
+                    if last_bk is None and len(last_t) >= 1 and last_t[-1] in _CJK_NO_LINE_END:
+                        carry = last_t[-1]
+                        if len(last_t) > 1:
+                            cur_line[-1] = (last_t[:-1], last_f, None, last_col)
+                        else:
+                            cur_line.pop()
+                        _flush()
+                        cur_line.append((carry, last_f, None, last_col))
+                        cur_w = draw.textlength(carry, font=last_f)
+                    else:
+                        _flush()
+
+            if cur_line and cur_line[-1][2] is None and cur_line[-1][3] == col_hex and cur_line[-1][1] == fnt_use:
+                prev_t, prev_f, _, _ = cur_line[-1]
+                cur_line[-1] = (prev_t + piece, prev_f, None, col_hex)
+            else:
+                cur_line.append((piece, fnt_use, None, col_hex))
+            cur_w += w_p
+
+    if cur_line:
+        wrapped_lines.append(cur_line)
+    return wrapped_lines or [[]]
+
+
 def _tokenize_rich_lines(
     draw: ImageDraw.ImageDraw,
     text: str,
@@ -311,7 +400,7 @@ def _tokenize_rich_lines(
     ea_font: str,
     latin_font: str,
 ) -> List[List[Tuple[str, ImageFont.FreeTypeFont, Optional[str], bool]]]:
-    """Split text into wrapped visual lines of (token_text, font, base_kind, is_hi) preserving sub/sup."""
+    """Split text into wrapped visual lines with CJK kinsoku protection & native sub/sup."""
     chunks: List[Tuple[str, bool]] = []
     if highlight_phrase and highlight_phrase in text:
         idx = text.index(highlight_phrase)
@@ -323,8 +412,7 @@ def _tokenize_rich_lines(
     else:
         chunks.append((text, False))
 
-    # Build raw spans across explicit newlines
-    raw_lines: List[List[Tuple[str, Optional[str], bool]]] = [[]]
+    raw_lines: List[List[Tuple[str, Optional[str], bool, str]]] = [[]]
     for c_txt, is_hi in chunks:
         for seg_txt, b_kind in parse_markup_segments(c_txt):
             if not seg_txt:
@@ -334,52 +422,115 @@ def _tokenize_rich_lines(
                 if p_i > 0:
                     raw_lines.append([])
                 if sp:
-                    raw_lines[-1].append((sp, b_kind, is_hi))
+                    raw_lines[-1].append((sp, b_kind, bold or is_hi, "HI" if is_hi else "BASE"))
 
     wrapped_lines: List[List[Tuple[str, ImageFont.FreeTypeFont, Optional[str], bool]]] = []
     for r_spans in raw_lines:
         if not r_spans:
             wrapped_lines.append([])
             continue
-        cur_line: List[Tuple[str, ImageFont.FreeTypeFont, Optional[str], bool]] = []
-        cur_w = 0.0
-
-        def _flush():
-            nonlocal cur_line, cur_w
-            wrapped_lines.append(cur_line)
-            cur_line = []
-            cur_w = 0.0
-
-        for sp_txt, b_kind, is_hi in r_spans:
-            pt_use = eff_pt * (0.72 if b_kind in ("sub", "sup") else 1.0)
-            fnt_use = _font(pt_use, bold=(bold or is_hi), text_hint=sp_txt, ea_font=ea_font, latin_font=latin_font)
-
-            if b_kind in ("sub", "sup"):
-                w_tok = draw.textlength(sp_txt, font=fnt_use)
-                if cur_line and cur_w + w_tok > max_w:
-                    _flush()
-                cur_line.append((sp_txt, fnt_use, b_kind, is_hi))
-                cur_w += w_tok
-                continue
-
-            # Wrap plain span smoothly (word-level for Latin, char-level for CJK)
-            pieces = re.findall(r"\s+|[^\s\u4e00-\u9fff]+|[\u4e00-\u9fff]", sp_txt)
-            for piece in pieces:
-                w_p = draw.textlength(piece, font=fnt_use)
-                if cur_line and cur_w + w_p > max_w:
-                    if not piece.strip():
-                        continue
-                    _flush()
-                if cur_line and cur_line[-1][2] is None and cur_line[-1][3] == is_hi and cur_line[-1][1] == fnt_use:
-                    prev_t, prev_f, _, _ = cur_line[-1]
-                    cur_line[-1] = (prev_t + piece, prev_f, None, is_hi)
-                else:
-                    cur_line.append((piece, fnt_use, None, is_hi))
-                cur_w += w_p
-
-        if cur_line:
-            wrapped_lines.append(cur_line)
+        for w_line in _wrap_styled_spans(draw, r_spans, max_w, eff_pt, ea_font, latin_font):
+            wrapped_lines.append([(t, f, bk, col == "HI") for t, f, bk, col in w_line])
     return wrapped_lines or [[]]
+
+
+def _draw_structured_card_body(
+    draw: ImageDraw.ImageDraw,
+    l_in: float,
+    t_in: float,
+    w_in: float,
+    h_in: float,
+    text: str,
+    *,
+    size_pt: float = 14.0,
+    color_hex: str = "#242E3C",
+    accent_hex: str = "#2E475D",
+    on_dark: bool = False,
+    align: str = "left",
+    valign: str = "middle",
+    line_spacing: float = 1.36,
+    para_space_pt: float = 5.5,
+    max_points: int = 2,
+    max_chars: int = 76,
+    ea_font: str = "微软雅黑",
+    latin_font: str = "Arial",
+) -> None:
+    """1:1 Pillow counterpart of `add_structured_card_body` — crisp multi-point editorial typography."""
+    points = split_editorial_points(text, max_points=max_points, max_chars=max_chars)
+    if not points:
+        return
+    eff_pt = max(9.0, size_pt)
+    x0, y0, mw, mh = _px(l_in), _px(t_in), _px(w_in), _px(h_in)
+    base_fnt = _font(eff_pt, bold=False, text_hint=text, ea_font=ea_font, latin_font=latin_font)
+    base_sz = getattr(base_fnt, "size", 24)
+    line_h = int(round(base_sz * line_spacing))
+    para_gap = max(6, int(round(para_space_pt * (SCALE / 72.0))))
+
+    use_bullet = len(points) >= 2 or bool(points[0][0])
+    lead_color = "#FFFFFF" if on_dark else "#1A2029"
+    body_color = "#EEF2F6" if on_dark else color_hex
+    bullet_color = "#D8E2EC" if on_dark else accent_hex
+    metric_color = "#FFFFFF" if on_dark else accent_hex
+
+    para_blocks: List[List[List[Tuple[str, ImageFont.FreeTypeFont, Optional[str], str]]]] = []
+    for lead, body in points:
+        spans: List[Tuple[str, Optional[str], bool, str]] = []
+        if use_bullet:
+            spans.append(("▪ ", None, True, bullet_color))
+        if lead:
+            spans.append((f"{lead}：", None, True, lead_color))
+        hi_metric = detect_highlight_metric(body)
+        chunks: List[Tuple[str, bool]] = []
+        if hi_metric and hi_metric in body:
+            mi = body.index(hi_metric)
+            if mi > 0:
+                chunks.append((body[:mi], False))
+            chunks.append((hi_metric, True))
+            if mi + len(hi_metric) < len(body):
+                chunks.append((body[mi + len(hi_metric):], False))
+        else:
+            chunks.append((body, False))
+        for c_txt, is_hi in chunks:
+            for seg_txt, b_kind in parse_markup_segments(c_txt):
+                if seg_txt:
+                    spans.append((seg_txt, b_kind, is_hi, metric_color if is_hi else body_color))
+        para_blocks.append(_wrap_styled_spans(draw, spans, mw, eff_pt, ea_font, latin_font))
+
+    total_lines = sum(len(blk) for blk in para_blocks)
+    total_h = total_lines * line_h + max(0, len(para_blocks) - 1) * para_gap
+    # Slight adaptive tightening ONLY if tall block barely exceeds mh
+    if total_h > mh and total_lines > 0:
+        line_h = max(int(base_sz * 1.16), int((mh - max(0, len(para_blocks) - 1) * 4) / total_lines))
+        para_gap = 4
+        total_h = total_lines * line_h + max(0, len(para_blocks) - 1) * para_gap
+
+    if valign == "middle":
+        cy = y0 + max(0, (mh - total_h) // 2)
+    elif valign == "bottom":
+        cy = y0 + max(0, mh - total_h)
+    else:
+        cy = y0
+
+    for bi, blk in enumerate(para_blocks):
+        for tokens in blk:
+            lw = sum(draw.textlength(t_txt, font=t_fnt) for t_txt, t_fnt, _, _ in tokens)
+            if align == "center":
+                cx = x0 + (mw - lw) * 0.5
+            elif align == "right":
+                cx = x0 + mw - lw
+            else:
+                cx = float(x0)
+            for t_txt, t_fnt, b_kind, col_hex in tokens:
+                dy = 0
+                if b_kind == "sub":
+                    dy = int(round(base_sz * 0.30))
+                elif b_kind == "sup":
+                    dy = -int(round(base_sz * 0.16))
+                draw.text((cx, cy + dy), t_txt, font=t_fnt, fill=hex_to_rgb(col_hex))
+                cx += draw.textlength(t_txt, font=t_fnt)
+            cy += line_h
+        if bi < len(para_blocks) - 1:
+            cy += para_gap
 
 
 def _draw_text_box(

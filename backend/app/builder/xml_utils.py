@@ -204,6 +204,167 @@ def populate_paragraph(
             )
 
 
+_METRIC_HIGHLIGHT_RE = re.compile(
+    r"([+-]?\d+(?:\.\d+)?\s*(?:%|x|倍|eV|nM|μM|uM|mM|h|小时|个月|个百分点|kcal/mol|mA/cm2)"
+    r"|(?:p|FDR|RSD)\s*[<>≤≥=]\s*0?\.\d+%?"
+    r"|(?:HR|AUC|R2|cLogP|F)\s*=\s*\d+(?:\.\d+)?%?)",
+    flags=re.IGNORECASE,
+)
+
+
+def detect_highlight_metric(text: str) -> Optional[str]:
+    """Detect the highest-signal quantitative metric inside a card point for restrained bold accenting."""
+    if not text:
+        return None
+    m = _METRIC_HIGHLIGHT_RE.search(text)
+    if not m:
+        return None
+    tok = m.group(0).strip()
+    return tok if 2 <= len(tok) <= 16 else None
+
+
+def split_editorial_points(text: str, max_points: int = 2, max_chars: int = 76) -> List[Tuple[str, str]]:
+    """Transform dense card prose into 1-2 scannable editorial micro-points: [(lead_tag, detail)]."""
+    raw = (text or "").strip()
+    if not raw:
+        return []
+
+    raw_items: List[str] = []
+    if "\n" in raw:
+        raw_items = [ln.strip(" ▪•·-—") for ln in raw.splitlines() if ln.strip(" ▪•·-—")]
+    elif "；" in raw or ";" in raw:
+        parts = [p.strip(" ▪•·-—，,;；。") for p in re.split(r"[；;]+", raw) if len(p.strip()) >= 6]
+        if len(parts) >= 2:
+            raw_items = parts
+    if not raw_items:
+        sents = [s.strip(" ▪•·-—。") for s in re.split(r"[。！？]+", raw) if len(s.strip()) >= 6]
+        if len(sents) >= 2:
+            raw_items = sents
+        elif len(raw) > 28 and ("，" in raw):
+            # Split long single Chinese sentence at the balanced comma nearest the middle
+            commas = [i for i, ch in enumerate(raw) if ch == "，"]
+            mid = len(raw) * 0.50
+            best_pos = min(commas, key=lambda idx: abs(idx - mid))
+            left_s = raw[:best_pos].strip(" ▪•·-—，。")
+            right_s = raw[best_pos + 1:].strip(" ▪•·-—，。")
+            if len(left_s) >= 8 and len(right_s) >= 8:
+                raw_items = [left_s, right_s]
+            else:
+                raw_items = [raw.strip(" ▪•·-—")]
+        else:
+            raw_items = [raw.strip(" ▪•·-—")]
+
+    # Respect total char budget cleanly without mid-clause jagged clipping
+    selected = raw_items[: max(1, max_points)]
+    per_budget = max(24, max_chars // max(1, len(selected)))
+    points: List[Tuple[str, str]] = []
+    for item in selected:
+        item = item.strip()
+        if not item:
+            continue
+        lead = ""
+        body = item
+        for sep in ("：", ":"):
+            if sep in item:
+                h, b = item.split(sep, 1)
+                if 2 <= len(h.strip()) <= 10 and b.strip():
+                    lead = h.strip()
+                    body = b.strip()
+                    break
+        if len(lead) + len(body) > per_budget + 8:
+            avail = max(16, per_budget + 6 - len(lead))
+            if len(body) > avail:
+                cut = body[:avail]
+                for sep_c in ("，", "、", ",", " "):
+                    pos = cut.rfind(sep_c)
+                    if pos >= avail // 2:
+                        cut = cut[:pos]
+                        break
+                body = cut.rstrip("，、,; ") + "。"
+        points.append((lead, body))
+    return points
+
+
+def populate_structured_card_textbox(
+    tb,
+    text: str,
+    *,
+    size_pt: float = 14.0,
+    color_hex: str = "#242E3C",
+    accent_hex: str = "#2E475D",
+    on_dark: bool = False,
+    align: PP_ALIGN = PP_ALIGN.LEFT,
+    line_spacing: float = 1.36,
+    para_space_pt: float = 5.5,
+    max_points: int = 2,
+    max_chars: int = 76,
+    ea_font: str = "微软雅黑",
+    latin_font: str = "Arial",
+) -> None:
+    """Populate a PowerPoint card textbox with structured multi-paragraph editorial hierarchy."""
+    points = split_editorial_points(text, max_points=max_points, max_chars=max_chars)
+    if not points:
+        return
+    tf = tb.text_frame
+    use_bullet = len(points) >= 2 or bool(points[0][0])
+    lead_color = "#FFFFFF" if on_dark else "#1A2029"
+    body_color = "#EEF2F6" if on_dark else color_hex
+    bullet_color = "#D8E2EC" if on_dark else accent_hex
+    metric_color = "#FFFFFF" if on_dark else accent_hex
+
+    for idx, (lead, body) in enumerate(points):
+        p = tf.paragraphs[0] if idx == 0 else tf.add_paragraph()
+        p.clear()
+        p.alignment = align
+        p.line_spacing = line_spacing
+        if idx < len(points) - 1:
+            p.space_after = Pt(para_space_pt)
+
+        if use_bullet:
+            r_b = p.add_run()
+            r_b.text = "▪ "
+            bind_xml_dual_font(
+                run=r_b, ea_font=ea_font, latin_font=latin_font,
+                size_pt=size_pt, bold=True, color_hex=bullet_color,
+            )
+
+        if lead:
+            r_l = p.add_run()
+            r_l.text = f"{lead}："
+            bind_xml_dual_font(
+                run=r_l, ea_font=ea_font, latin_font=latin_font,
+                size_pt=size_pt, bold=True, color_hex=lead_color,
+            )
+
+        hi_metric = detect_highlight_metric(body)
+        chunks: List[Tuple[str, bool]] = []
+        if hi_metric and hi_metric in body:
+            mi = body.index(hi_metric)
+            if mi > 0:
+                chunks.append((body[:mi], False))
+            chunks.append((hi_metric, True))
+            if mi + len(hi_metric) < len(body):
+                chunks.append((body[mi + len(hi_metric):], False))
+        else:
+            chunks.append((body, False))
+
+        for chunk_txt, is_hi in chunks:
+            for seg_txt, base_kind in parse_markup_segments(chunk_txt):
+                if not seg_txt:
+                    continue
+                run = p.add_run()
+                run.text = seg_txt
+                bind_xml_dual_font(
+                    run=run,
+                    ea_font=ea_font,
+                    latin_font=latin_font,
+                    size_pt=size_pt,
+                    bold=is_hi,
+                    color_hex=metric_color if is_hi else body_color,
+                    baseline_kind=base_kind,
+                )
+
+
 _TXPR_FOLLOWERS = {
     "chartSpace": {"externalData", "printSettings", "userShapes", "extLst"},
     "catAx": {"crossAx", "crosses", "crossesAt", "auto", "lblAlgn", "lblOffset", "tickLblSkip", "tickMarkSkip", "noMultiLvlLbl", "crossBetween", "majorUnit", "minorUnit", "dispUnits", "extLst"},

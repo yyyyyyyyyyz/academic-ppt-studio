@@ -118,11 +118,11 @@ class OutlineAgent:
             f"是否开题报告：{is_proposal}\n"
             f"原文章节标题：{section_headings}\n"
             f"识别到的化合物与 SMILES：{compound_summary}\n"
-            + (f"提取到的 Word 表格：\n" + "\n".join(table_summaries[:6]) + "\n" if table_summaries else "")
-            + f"\n文档正文（截取前 14000 字）：\n{doc.raw_text[:14000]}"
+            + (f"提取到的 Word 表格（请优先转为 OriginPro 真实定量 plot_data）：\n" + "\n".join(table_summaries[:10]) + "\n" if table_summaries else "")
+            + f"\n文档正文（截取前 24000 字）：\n{doc.raw_text[:24000]}"
         )
 
-        res = self.provider.generate_json(sys_prompt, usr_prompt, timeout=50.0)
+        res = self.provider.generate_json(sys_prompt, usr_prompt, timeout=65.0)
         if not isinstance(res, dict) or not isinstance(res.get("slides"), list) or not res["slides"]:
             return None
 
@@ -131,8 +131,8 @@ class OutlineAgent:
             if not isinstance(raw, dict):
                 continue
             v_mode_raw = str(raw.get("visual_mode") or "").strip().lower()
-            if v_mode_raw in ("2d", "3d", "chart", "diagram"):
-                v_mode = v_mode_raw
+            if v_mode_raw in ("2d", "3d", "chart", "diagram", "blender_3d"):
+                v_mode = "3d" if v_mode_raw == "blender_3d" else v_mode_raw
             else:
                 v_mode = "2d" if discipline == DisciplineId.chem_pharma else ("diagram" if is_proposal or idx % 2 == 0 else "chart")
             if is_proposal and v_mode == "chart":
@@ -152,7 +152,7 @@ class OutlineAgent:
 
             lid = str(raw.get("layout_id") or "").strip()
             if lid not in _VALID_LAYOUT_IDS:
-                lid = LayoutId.lit_overview_dual_card.value
+                lid = LayoutId.pdf_left_hero_fig_right_3stack.value
 
             comp_name = str(raw.get("compound_name") or "").strip()
             smi_raw = str(raw.get("smiles") or "").strip()
@@ -167,7 +167,7 @@ class OutlineAgent:
                     "section_name": str(raw.get("section_name") or raw.get("title") or f"章节 {idx + 1}")[:18],
                     "title": str(raw.get("title") or f"部分 {idx + 1}")[:24],
                     "takeaway": str(raw.get("takeaway") or "")[:50],
-                    "bullets": [str(b).strip()[:36] for b in (raw.get("bullets") or [])[:3] if str(b).strip()],
+                    "bullets": [str(b).strip()[:38] for b in (raw.get("bullets") or [])[:3] if str(b).strip()],
                     "kpis": [
                         {"value": str(k.get("value", ""))[:14], "label": str(k.get("label", ""))[:14]}
                         for k in (raw.get("kpis") or [])[:2]
@@ -177,6 +177,8 @@ class OutlineAgent:
                     "smiles": resolved_smi,
                     "visual_mode": v_mode,
                     "visual_style": v_style,
+                    "blender_scene": str(raw.get("blender_scene") or "").strip(),
+                    "plot_data": raw.get("plot_data") if isinstance(raw.get("plot_data"), dict) else None,
                     "layout_id": lid,
                 }
             )
@@ -202,16 +204,17 @@ class OutlineAgent:
         styles_2d = ["acs1996", "shaded_scaffold", "nature_burgundy", "reactive_spot"]
         styles_3d = ["ball_stick", "pymol_neon_green", "metallic_studio", "stick_clean"]
         layouts = [
-            LayoutId.bg_top_summary_3box.value,
-            LayoutId.dual_compare_cards.value,
-            LayoutId.hub_spoke_radial.value,
-            LayoutId.timeline_chevron_flow.value,
-            LayoutId.quadrant_2x2_matrix.value,
-            LayoutId.tri_column_showcase.value,
-            LayoutId.lit_overview_dual_card.value,
-            LayoutId.mechanism_3col_flow.value,
-            LayoutId.data_dashboard_table.value if not is_proposal else LayoutId.fig_left_3step_chain.value,
-            LayoutId.roadmap_layered_matrix.value,
+            LayoutId.pdf_summary_left2_rightfig.value,
+            LayoutId.pdf_butterfly_vs.value,
+            LayoutId.pdf_dual_header_fig_cards.value,
+            LayoutId.pdf_donut_3sector_right.value,
+            LayoutId.pdf_banner_dualfig_bottom.value,
+            LayoutId.pdf_center_fig_dual_wings.value,
+            LayoutId.pdf_radial_4corner_ring.value,
+            LayoutId.pdf_tri_column_fig_cards.value,
+            LayoutId.pdf_left_hero_fig_right_3stack.value,
+            LayoutId.pdf_ascending_4step_timeline.value,
+            LayoutId.pdf_gantt_5yr_matrix.value,
         ]
 
         slides: List[Dict[str, Any]] = []
@@ -310,7 +313,7 @@ class OutlineAgent:
             "discipline": resolved_disc.value,
             "discipline_name": disc_prof.name,
             "engine_used": engine_used,
-            "skill_name": "word-to-ppt-outline/v3",
+            "skill_name": "word-to-ppt-outline/v4",
             "slide_count": n_total,
             "content_slide_count": len(slides),
             "detected_compounds": [{"name": lbl, "smiles": smi} for lbl, smi in compounds[:12]],

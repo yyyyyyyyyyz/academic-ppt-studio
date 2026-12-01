@@ -1,9 +1,12 @@
-"""Pluggable Provider Architecture for LLM Planning, Image Generation & VLM Critique.
+"""Pluggable Multi-Model Provider Architecture for LLM Word Analysis, Image Generation & VLM Critique.
 
 Supports:
-1. Gemini REST API (`GEMINI_API_KEY`)
-2. OpenAI-Compatible REST API (`OPENAI_API_KEY` + `OPENAI_BASE_URL`)
-3. Deterministic Local Studio Fallback (`local` or automatic fallback on any failure)
+1. Native Anthropic Claude Messages API (`anthropic` — claude-sonnet-4-5, claude-3-7-sonnet, etc.)
+2. Native Google Gemini REST API (`gemini` — gemini-2.5-pro / flash + Nano Banana / Imagen image gen)
+3. OpenAI-Compatible REST API (`openai` — OpenAI, DeepSeek-V3/R1, Qwen-Max/QwQ, Kimi, GLM-4,
+   Doubao/Volcengine, OpenRouter, SiliconFlow, Ollama & custom relays)
+4. Independent Cloud Image Generation Routing (`X-Figure-Provider`, `X-Figure-Api-Key`, `X-Figure-Model`)
+5. Deterministic Local Studio Fallback (`local` or automatic fallback on any transient failure)
 """
 
 from __future__ import annotations
@@ -11,6 +14,7 @@ from __future__ import annotations
 import base64
 from dataclasses import replace
 import json
+import re
 import time
 from pathlib import Path
 from typing import Any, Dict, Mapping, Optional
@@ -19,6 +23,9 @@ from urllib.parse import urlparse
 import httpx
 
 from ..config import Settings, get_settings
+
+_THINK_BLOCK_RE = re.compile(r"<think>.*?</think>", flags=re.DOTALL | re.IGNORECASE)
+_CODE_FENCE_RE = re.compile(r"```(?:json)?\s*([\s\S]*?)```", flags=re.IGNORECASE)
 
 
 def _clean_http_url(raw: str) -> Optional[str]:
@@ -31,6 +38,50 @@ def _clean_http_url(raw: str) -> Optional[str]:
     return None
 
 
+def extract_json_object(raw_text: str) -> Optional[Dict[str, Any]]:
+    """Resiliently parse JSON from reasoning models (<think> blocks, markdown fences, prose wrappers)."""
+    if not raw_text:
+        return None
+    cleaned = _THINK_BLOCK_RE.sub("", str(raw_text)).strip()
+    if not cleaned:
+        return None
+
+    # 1. Direct parse
+    try:
+        obj = json.loads(cleaned)
+        if isinstance(obj, dict):
+            return obj
+    except Exception:
+        pass
+
+    # 2. Extract fenced ```json ... ``` block
+    for m in _CODE_FENCE_RE.finditer(cleaned):
+        candidate = m.group(1).strip()
+        try:
+            obj = json.loads(candidate)
+            if isinstance(obj, dict):
+                return obj
+        except Exception:
+            continue
+
+    # 3. Scan for outermost balanced {...} object
+    start = cleaned.find("{")
+    end = cleaned.rfind("}")
+    if start != -1 and end > start:
+        try:
+            obj = json.loads(cleaned[start : end + 1])
+            if isinstance(obj, dict):
+                return obj
+        except Exception:
+            pass
+    return None
+
+
+def _is_reasoning_model(model_name: str) -> bool:
+    low = (model_name or "").lower()
+    return any(tok in low for tok in ("reasoner", "deepseek-r1", "qwq", "o1", "o3", "o4-mini"))
+
+
 def settings_from_request_headers(base: Settings, headers: Mapping[str, str]) -> Settings:
     """Create an isolated per-request Settings copy from BYOK HTTP headers without mutating global config."""
     lowered = {str(k).lower(): str(v).strip() for k, v in headers.items()}
@@ -38,20 +89,26 @@ def settings_from_request_headers(base: Settings, headers: Mapping[str, str]) ->
     hdr_key = lowered.get("x-llm-api-key", "")
     hdr_base = lowered.get("x-llm-base-url", "")
     hdr_model = lowered.get("x-llm-model", "")
-    hdr_fig = lowered.get("x-figure-provider", "").lower()
 
-    if not hdr_provider and not hdr_key and not hdr_fig:
+    hdr_fig = lowered.get("x-figure-provider", "").lower()
+    hdr_fig_key = lowered.get("x-figure-api-key", "")
+    hdr_fig_base = lowered.get("x-figure-base-url", "")
+    hdr_fig_model = lowered.get("x-figure-model", "")
+
+    if not hdr_provider and not hdr_key and not hdr_fig and not hdr_fig_key:
         return base
 
-    allowed_modes = {"local", "openai", "gemini", "auto"}
-    if hdr_provider in allowed_modes:
+    allowed_text_modes = {"local", "openai", "gemini", "anthropic", "auto"}
+    allowed_fig_modes = {"local", "openai", "gemini", "auto"}
+
+    if hdr_provider in allowed_text_modes:
         provider_mode = hdr_provider
     elif hdr_key:
-        provider_mode = "openai"
+        provider_mode = "anthropic" if hdr_key.startswith("sk-ant-") else "openai"
     else:
         provider_mode = base.llm_provider_mode
 
-    fig_mode = hdr_fig if hdr_fig in allowed_modes else "local"
+    fig_mode = hdr_fig if hdr_fig in allowed_fig_modes else "local"
     updates: Dict[str, Any] = {
         "llm_provider_mode": provider_mode,
         "figure_provider_mode": fig_mode,
@@ -62,6 +119,14 @@ def settings_from_request_headers(base: Settings, headers: Mapping[str, str]) ->
             updates["gemini_api_key"] = hdr_key
         if hdr_model:
             updates["gemini_text_model"] = hdr_model
+    elif provider_mode == "anthropic":
+        if hdr_key:
+            updates["anthropic_api_key"] = hdr_key
+        safe_url = _clean_http_url(hdr_base)
+        if safe_url:
+            updates["anthropic_base_url"] = safe_url
+        if hdr_model:
+            updates["anthropic_text_model"] = hdr_model
     elif provider_mode in {"openai", "auto"}:
         if hdr_key:
             updates["openai_api_key"] = hdr_key
@@ -70,6 +135,15 @@ def settings_from_request_headers(base: Settings, headers: Mapping[str, str]) ->
             updates["openai_base_url"] = safe_url
         if hdr_model:
             updates["openai_text_model"] = hdr_model
+
+    # Independent cloud image generation configuration
+    if hdr_fig_key:
+        updates["figure_api_key"] = hdr_fig_key
+    safe_fig_url = _clean_http_url(hdr_fig_base)
+    if safe_fig_url:
+        updates["figure_base_url"] = safe_fig_url
+    if hdr_fig_model:
+        updates["figure_model"] = hdr_fig_model
 
     return replace(base, **updates)
 
@@ -84,11 +158,15 @@ class ModelProvider:
         mode = self.settings.llm_provider_mode
         if mode == "local":
             return "local"
+        if mode == "anthropic" and self.settings.anthropic_api_key:
+            return "anthropic"
         if mode == "gemini" and self.settings.gemini_api_key:
             return "gemini"
-        if mode == "openai" and self.settings.openai_api_key:
+        if mode == "openai" and (self.settings.openai_api_key or "localhost" in self.settings.openai_base_url or "127.0.0.1" in self.settings.openai_base_url):
             return "openai"
         if mode == "auto":
+            if self.settings.anthropic_api_key:
+                return "anthropic"
             if self.settings.gemini_api_key:
                 return "gemini"
             if self.settings.openai_api_key:
@@ -99,24 +177,46 @@ class ModelProvider:
         mode = self.settings.figure_provider_mode
         if mode == "local":
             return "local"
-        if mode == "gemini" and self.settings.gemini_api_key:
+        fig_key = self.settings.figure_api_key
+        if mode == "gemini" and (fig_key or self.settings.gemini_api_key):
             return "gemini"
-        if mode == "openai" and self.settings.openai_api_key:
+        if mode == "openai" and (fig_key or self.settings.openai_api_key):
             return "openai"
         if mode == "auto":
-            if self.settings.gemini_api_key:
-                return "gemini"
+            if fig_key or self.settings.gemini_api_key:
+                return "gemini" if (self.settings.gemini_api_key and not self.settings.figure_base_url) else "openai"
             if self.settings.openai_api_key:
                 return "openai"
         return "local"
 
-    def generate_json(self, system_prompt: str, user_prompt: str, timeout: float = 45.0) -> Optional[Dict[str, Any]]:
-        """Attempt structured JSON generation via Gemini or OpenAI; returns None on fallback."""
+    def generate_json(self, system_prompt: str, user_prompt: str, timeout: float = 55.0) -> Optional[Dict[str, Any]]:
+        """Attempt structured JSON generation via Anthropic, Gemini, or OpenAI-compatible LLM; returns None on fallback."""
         backend = self.active_text_backend()
         if backend == "local":
             return None
 
         try:
+            if backend == "anthropic":
+                url = f"{self.settings.anthropic_base_url.rstrip('/')}/messages"
+                headers = {
+                    "x-api-key": self.settings.anthropic_api_key,
+                    "anthropic-version": "2023-06-01",
+                    "content-type": "application/json",
+                }
+                payload = {
+                    "model": self.settings.anthropic_text_model,
+                    "max_tokens": 4096,
+                    "temperature": 0.25,
+                    "system": f"{system_prompt}\n\nIMPORTANT: Return ONLY a valid raw JSON object without markdown prose.",
+                    "messages": [{"role": "user", "content": user_prompt}],
+                }
+                with httpx.Client(timeout=timeout) as client:
+                    resp = client.post(url, headers=headers, json=payload)
+                    resp.raise_for_status()
+                    data = resp.json()
+                    parts = [b.get("text", "") for b in (data.get("content") or []) if isinstance(b, dict) and b.get("type") == "text"]
+                    return extract_json_object("\n".join(parts))
+
             if backend == "gemini":
                 url = (
                     f"https://generativelanguage.googleapis.com/v1beta/models/"
@@ -125,43 +225,52 @@ class ModelProvider:
                 payload = {
                     "systemInstruction": {"parts": [{"text": system_prompt}]},
                     "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
-                    "generationConfig": {"responseMimeType": "application/json", "temperature": 0.3},
+                    "generationConfig": {"responseMimeType": "application/json", "temperature": 0.25},
                 }
                 with httpx.Client(timeout=timeout) as client:
                     resp = client.post(url, json=payload)
                     resp.raise_for_status()
                     data = resp.json()
                     txt = data["candidates"][0]["content"]["parts"][0]["text"]
-                    return json.loads(txt)
+                    return extract_json_object(txt)
 
             if backend == "openai":
-                url = f"{self.settings.openai_base_url}/chat/completions"
-                headers = {"Authorization": f"Bearer {self.settings.openai_api_key}"}
-                payload = {
+                url = f"{self.settings.openai_base_url.rstrip('/')}/chat/completions"
+                headers = {}
+                if self.settings.openai_api_key:
+                    headers["Authorization"] = f"Bearer {self.settings.openai_api_key}"
+                is_reasoner = _is_reasoning_model(self.settings.openai_text_model)
+                payload: Dict[str, Any] = {
                     "model": self.settings.openai_text_model,
-                    "response_format": {"type": "json_object"},
-                    "temperature": 0.3,
                     "messages": [
                         {"role": "system", "content": system_prompt},
                         {"role": "user", "content": user_prompt},
                     ],
                 }
+                if not is_reasoner:
+                    payload["response_format"] = {"type": "json_object"}
+                    payload["temperature"] = 0.25
+
                 with httpx.Client(timeout=timeout) as client:
                     resp = client.post(url, headers=headers, json=payload)
+                    if resp.status_code == 400 and "response_format" in payload:
+                        # Retry without response_format for relays / models that forbid json_object mode
+                        payload.pop("response_format", None)
+                        resp = client.post(url, headers=headers, json=payload)
                     resp.raise_for_status()
                     data = resp.json()
                     txt = data["choices"][0]["message"]["content"]
-                    return json.loads(txt)
+                    return extract_json_object(txt)
         except Exception:
             return None
 
         return None
 
-    def generate_image(self, prompt: str, output_png: Path, timeout: float = 60.0) -> bool:
+    def generate_image(self, prompt: str, output_png: Path, timeout: float = 65.0) -> bool:
         """Generate a raw studio-white scientific illustration via configured cloud backend.
 
         Returns True if cloud image written cleanly to output_png; False signals caller to use
-        the high-craft local studio renderer fallback.
+        the high-craft local Blender-grade PBR / studio renderer fallback.
         """
         backend = self.active_image_backend()
         if backend == "local":
@@ -171,9 +280,11 @@ class ModelProvider:
 
         try:
             if backend == "gemini":
+                api_key = self.settings.figure_api_key or self.settings.gemini_api_key
+                model_id = self.settings.figure_model or self.settings.gemini_image_model
                 url = (
                     f"https://generativelanguage.googleapis.com/v1beta/models/"
-                    f"{self.settings.gemini_image_model}:generateContent?key={self.settings.gemini_api_key}"
+                    f"{model_id}:generateContent?key={api_key}"
                 )
                 payload = {
                     "contents": [{"parts": [{"text": prompt}]}],
@@ -191,16 +302,22 @@ class ModelProvider:
                                 return True
 
             if backend == "openai":
-                url = f"{self.settings.openai_base_url}/images/generations"
-                headers = {"Authorization": f"Bearer {self.settings.openai_api_key}"}
+                api_key = self.settings.figure_api_key or self.settings.openai_api_key
+                base_url = (self.settings.figure_base_url or self.settings.openai_base_url).rstrip("/")
+                model_id = self.settings.figure_model or self.settings.openai_image_model
+                url = f"{base_url}/images/generations"
+                headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
                 payload = {
-                    "model": self.settings.openai_image_model,
+                    "model": model_id,
                     "prompt": prompt,
                     "n": 1,
-                    "size": "1536x1024",
+                    "size": "1536x1024" if "gpt-image" in model_id.lower() else "1024x1024",
                 }
                 with httpx.Client(timeout=timeout) as client:
                     resp = client.post(url, headers=headers, json=payload)
+                    if resp.status_code == 400 and payload["size"] != "1024x1024":
+                        payload["size"] = "1024x1024"
+                        resp = client.post(url, headers=headers, json=payload)
                     resp.raise_for_status()
                     data = resp.json()
                     item = data["data"][0]
@@ -225,6 +342,34 @@ class ModelProvider:
 
         b64 = base64.b64encode(image_path.read_bytes()).decode("ascii")
         try:
+            if backend == "anthropic":
+                url = f"{self.settings.anthropic_base_url.rstrip('/')}/messages"
+                headers = {
+                    "x-api-key": self.settings.anthropic_api_key,
+                    "anthropic-version": "2023-06-01",
+                    "content-type": "application/json",
+                }
+                payload = {
+                    "model": self.settings.anthropic_text_model,
+                    "max_tokens": 1024,
+                    "temperature": 0.1,
+                    "messages": [
+                        {
+                            "role": "user",
+                            "content": [
+                                {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": b64}},
+                                {"type": "text", "text": f"{rubric_prompt}\nReturn valid JSON only."},
+                            ],
+                        }
+                    ],
+                }
+                with httpx.Client(timeout=timeout) as client:
+                    resp = client.post(url, headers=headers, json=payload)
+                    resp.raise_for_status()
+                    data = resp.json()
+                    parts = [b.get("text", "") for b in (data.get("content") or []) if isinstance(b, dict) and b.get("type") == "text"]
+                    return extract_json_object("\n".join(parts))
+
             if backend == "gemini":
                 url = (
                     f"https://generativelanguage.googleapis.com/v1beta/models/"
@@ -246,11 +391,11 @@ class ModelProvider:
                     resp.raise_for_status()
                     data = resp.json()
                     txt = data["candidates"][0]["content"]["parts"][0]["text"]
-                    return json.loads(txt)
+                    return extract_json_object(txt)
 
             if backend == "openai":
-                url = f"{self.settings.openai_base_url}/chat/completions"
-                headers = {"Authorization": f"Bearer {self.settings.openai_api_key}"}
+                url = f"{self.settings.openai_base_url.rstrip('/')}/chat/completions"
+                headers = {"Authorization": f"Bearer {self.settings.openai_api_key}"} if self.settings.openai_api_key else {}
                 payload = {
                     "model": self.settings.openai_text_model,
                     "response_format": {"type": "json_object"},
@@ -269,7 +414,7 @@ class ModelProvider:
                     resp = client.post(url, headers=headers, json=payload)
                     resp.raise_for_status()
                     data = resp.json()
-                    return json.loads(data["choices"][0]["message"]["content"])
+                    return extract_json_object(data["choices"][0]["message"]["content"])
         except Exception:
             return None
 
@@ -277,13 +422,18 @@ class ModelProvider:
 
     def _scrub_secrets(self, text: str) -> str:
         cleaned = text
-        for secret in (self.settings.gemini_api_key, self.settings.openai_api_key):
+        for secret in (
+            self.settings.gemini_api_key,
+            self.settings.openai_api_key,
+            self.settings.anthropic_api_key,
+            self.settings.figure_api_key,
+        ):
             if secret:
                 cleaned = cleaned.replace(secret, "***")
         return cleaned
 
     def test_connection(self, timeout: float = 15.0) -> Dict[str, Any]:
-        """Verify LLM connectivity for current settings (local deterministic or BYOK cloud API)."""
+        """Verify LLM connectivity for current settings (local deterministic, Anthropic, Gemini, or OpenAI-compatible)."""
         t0 = time.perf_counter()
         backend = self.active_text_backend()
         if backend == "local":
@@ -292,14 +442,32 @@ class ModelProvider:
                 "backend": "local",
                 "model": "deterministic-local",
                 "latency_ms": 0,
-                "message": "本地确定性引擎已就绪（RDKit 2D / 3D / 矢量机理与原生 PPTX 编译无需 API Key）",
+                "message": "本地确定性引擎已就绪（OriginPro 600 DPI / Blender PBR 3D / RDKit 与原生 PPTX 无需 API Key）",
             }
 
         active_model = (
-            self.settings.gemini_text_model if backend == "gemini" else self.settings.openai_text_model
+            self.settings.anthropic_text_model
+            if backend == "anthropic"
+            else (self.settings.gemini_text_model if backend == "gemini" else self.settings.openai_text_model)
         )
         try:
-            if backend == "gemini":
+            if backend == "anthropic":
+                url = f"{self.settings.anthropic_base_url.rstrip('/')}/messages"
+                headers = {
+                    "x-api-key": self.settings.anthropic_api_key,
+                    "anthropic-version": "2023-06-01",
+                    "content-type": "application/json",
+                }
+                payload = {
+                    "model": self.settings.anthropic_text_model,
+                    "max_tokens": 32,
+                    "messages": [{"role": "user", "content": 'Reply with JSON only: {"pong": true}'}],
+                }
+                with httpx.Client(timeout=timeout) as client:
+                    resp = client.post(url, headers=headers, json=payload)
+                    resp.raise_for_status()
+                    _ = resp.json()
+            elif backend == "gemini":
                 url = (
                     f"https://generativelanguage.googleapis.com/v1beta/models/"
                     f"{self.settings.gemini_text_model}:generateContent?key={self.settings.gemini_api_key}"
@@ -314,37 +482,37 @@ class ModelProvider:
                     data = resp.json()
                     _ = data["candidates"][0]["content"]["parts"][0]["text"]
             elif backend == "openai":
-                url = f"{self.settings.openai_base_url}/chat/completions"
-                headers = {"Authorization": f"Bearer {self.settings.openai_api_key}"}
+                url = f"{self.settings.openai_base_url.rstrip('/')}/chat/completions"
+                headers = {"Authorization": f"Bearer {self.settings.openai_api_key}"} if self.settings.openai_api_key else {}
                 payload = {
                     "model": self.settings.openai_text_model,
-                    "temperature": 0.0,
                     "max_tokens": 32,
-                    "messages": [
-                        {"role": "system", "content": "Reply concisely."},
-                        {"role": "user", "content": 'Reply with {"pong": true}'},
-                    ],
+                    "messages": [{"role": "user", "content": "Reply with OK"}],
                 }
                 with httpx.Client(timeout=timeout) as client:
                     resp = client.post(url, headers=headers, json=payload)
                     resp.raise_for_status()
                     data = resp.json()
                     _ = data["choices"][0]["message"]["content"]
-            latency_ms = int(round((time.perf_counter() - t0) * 1000))
+            latency = int((time.perf_counter() - t0) * 1000)
+            img_info = (
+                f" · 独立生图通道: {self.active_image_backend()} ({self.settings.figure_model or 'default'})"
+                if self.active_image_backend() != "local"
+                else " · 绘图通道: OriginPro 600 DPI + Blender PBR 本地引擎"
+            )
             return {
                 "ok": True,
                 "backend": backend,
                 "model": active_model,
-                "latency_ms": latency_ms,
-                "message": f"{active_model} 连通成功，可进行 AI 文献解析与大纲规划",
+                "latency_ms": latency,
+                "message": f"连接成功！模型 {active_model} 响应耗时 {latency} ms{img_info}",
             }
         except Exception as exc:
-            latency_ms = int(round((time.perf_counter() - t0) * 1000))
-            safe_err = self._scrub_secrets(str(exc))
+            latency = int((time.perf_counter() - t0) * 1000)
             return {
                 "ok": False,
                 "backend": backend,
                 "model": active_model,
-                "latency_ms": latency_ms,
-                "message": f"连接失败：{safe_err[:180]}",
+                "latency_ms": latency,
+                "message": f"连接失败：{self._scrub_secrets(str(exc))[:180]}",
             }

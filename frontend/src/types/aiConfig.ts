@@ -1,4 +1,5 @@
-export type AiProviderMode = "hosted" | "local" | "openai" | "gemini";
+export type AiProviderMode = "hosted" | "local" | "openai" | "gemini" | "anthropic";
+export type FigureProviderMode = "local" | "gemini" | "openai";
 
 export interface AiConfig {
   presetId: string;
@@ -7,6 +8,10 @@ export interface AiConfig {
   accessCode: string;
   baseUrl: string;
   model: string;
+  figureProvider: FigureProviderMode;
+  figureApiKey: string;
+  figureBaseUrl: string;
+  figureModel: string;
 }
 
 export interface AiPreset {
@@ -20,6 +25,7 @@ export interface AiPreset {
   model: string;
   recommendedModels?: string[];
   keyPlaceholder: string;
+  allowEmptyKey?: boolean;
 }
 
 export const AI_PRESETS: AiPreset[] = [
@@ -27,7 +33,7 @@ export const AI_PRESETS: AiPreset[] = [
     id: "local",
     name: "免费本地引擎",
     badge: "离线可用",
-    description: "零配置解析 Word/PDF、表格与 6 学科图谱",
+    description: "Word/PDF 结构解析 + OriginPro 600 DPI + Blender 3D PBR",
     category: "local",
     provider: "local",
     baseUrl: "",
@@ -35,10 +41,22 @@ export const AI_PRESETS: AiPreset[] = [
     keyPlaceholder: "",
   },
   {
+    id: "anthropic",
+    name: "Anthropic Claude",
+    badge: "学术写作强",
+    description: "原生 Messages API · 顶刊逻辑与要点提炼",
+    category: "byok",
+    provider: "anthropic",
+    baseUrl: "https://api.anthropic.com",
+    model: "claude-sonnet-4-5",
+    recommendedModels: ["claude-sonnet-4-5", "claude-3-7-sonnet-latest", "claude-3-5-haiku-latest"],
+    keyPlaceholder: "sk-ant-...",
+  },
+  {
     id: "deepseek",
     name: "DeepSeek",
-    badge: "推理推荐",
-    description: "深度学术大纲提炼与架构规划",
+    badge: "深度推理",
+    description: "R1/V3 深度解析 Word 实验逻辑与表格数值",
     category: "byok",
     provider: "openai",
     baseUrl: "https://api.deepseek.com/v1",
@@ -47,63 +65,112 @@ export const AI_PRESETS: AiPreset[] = [
     keyPlaceholder: "sk-...",
   },
   {
+    id: "gemini",
+    name: "Google Gemini",
+    badge: "原生多模态",
+    description: "2.5 Pro/Flash 全文理解与图文一致性评估",
+    category: "byok",
+    provider: "gemini",
+    baseUrl: "",
+    model: "gemini-2.5-pro",
+    recommendedModels: ["gemini-2.5-pro", "gemini-2.5-flash"],
+    keyPlaceholder: "AIza...",
+  },
+  {
     id: "qwen",
-    name: "通义千问",
+    name: "通义千问 Qwen",
     badge: "国内直连",
-    description: "阿里云百炼兼容模式",
+    description: "阿里云百炼兼容模式 · Qwen-Max / QwQ",
     category: "byok",
     provider: "openai",
     baseUrl: "https://dashscope.aliyuncs.com/compatible-mode/v1",
-    model: "qwen-plus",
-    recommendedModels: ["qwen-plus", "qwen-max", "qwen-turbo"],
+    model: "qwen-max",
+    recommendedModels: ["qwen-max", "qwen-plus", "qwq-plus"],
+    keyPlaceholder: "sk-...",
+  },
+  {
+    id: "kimi",
+    name: "Kimi / Moonshot",
+    badge: "超长文献",
+    description: "K2 / 32K 适合长篇学位论文全文精读",
+    category: "byok",
+    provider: "openai",
+    baseUrl: "https://api.moonshot.cn/v1",
+    model: "kimi-k2-0711-preview",
+    recommendedModels: ["kimi-k2-0711-preview", "moonshot-v1-32k", "moonshot-v1-128k"],
     keyPlaceholder: "sk-...",
   },
   {
     id: "zhipu",
     name: "智谱 GLM",
     badge: "中文长文",
-    description: "智谱开放平台标准接口",
+    description: "智谱开放平台标准接口 · GLM-4-Plus",
     category: "byok",
     provider: "openai",
     baseUrl: "https://open.bigmodel.cn/api/paas/v4",
     model: "glm-4-plus",
-    recommendedModels: ["glm-4-plus", "glm-4-flash"],
+    recommendedModels: ["glm-4-plus", "glm-4-long", "glm-4-flash"],
     keyPlaceholder: "API Key",
   },
   {
-    id: "kimi",
-    name: "Kimi / Moonshot",
-    badge: "长文献",
-    description: "适合长篇 PDF / Word 全文精读",
+    id: "doubao",
+    name: "豆包 / 火山方舟",
+    badge: "高速稳定",
+    description: "火山引擎 Ark 兼容接口（填入推理接入点）",
     category: "byok",
     provider: "openai",
-    baseUrl: "https://api.moonshot.cn/v1",
-    model: "moonshot-v1-32k",
-    recommendedModels: ["moonshot-v1-32k", "moonshot-v1-8k"],
+    baseUrl: "https://ark.cn-beijing.volces.com/api/v3",
+    model: "doubao-1-5-pro-32k-250115",
+    recommendedModels: ["doubao-1-5-pro-32k-250115", "deepseek-r1-250120"],
+    keyPlaceholder: "Ark API Key",
+  },
+  {
+    id: "openrouter",
+    name: "OpenRouter 聚合",
+    badge: "全模型路由",
+    description: "一钥调用 Claude / Gemini / GPT / DeepSeek",
+    category: "byok",
+    provider: "openai",
+    baseUrl: "https://openrouter.ai/api/v1",
+    model: "anthropic/claude-sonnet-4",
+    recommendedModels: ["anthropic/claude-sonnet-4", "google/gemini-2.5-pro", "deepseek/deepseek-r1"],
+    keyPlaceholder: "sk-or-v1-...",
+  },
+  {
+    id: "siliconflow",
+    name: "硅基流动",
+    badge: "开源聚合",
+    description: "国内高速托管 DeepSeek-R1 / Qwen / GLM",
+    category: "byok",
+    provider: "openai",
+    baseUrl: "https://api.siliconflow.cn/v1",
+    model: "deepseek-ai/DeepSeek-V3",
+    recommendedModels: ["deepseek-ai/DeepSeek-V3", "deepseek-ai/DeepSeek-R1", "Qwen/Qwen2.5-72B-Instruct"],
     keyPlaceholder: "sk-...",
   },
   {
-    id: "gemini",
-    name: "Google Gemini",
-    badge: "多模态",
-    description: "原生图文与论文结构理解",
+    id: "ollama",
+    name: "Ollama 本地模型",
+    badge: "隐私零费用",
+    description: "本地部署 Qwen / Llama / DeepSeek 私有推理",
     category: "byok",
-    provider: "gemini",
-    baseUrl: "",
-    model: "gemini-2.5-flash",
-    recommendedModels: ["gemini-2.5-flash", "gemini-2.5-pro"],
-    keyPlaceholder: "AIza...",
+    provider: "openai",
+    baseUrl: "http://127.0.0.1:11434/v1",
+    model: "qwen2.5:14b",
+    recommendedModels: ["qwen2.5:14b", "deepseek-r1:14b", "llama3.1:8b"],
+    keyPlaceholder: "本地无需 Key（留空即可）",
+    allowEmptyKey: true,
   },
   {
     id: "openai",
-    name: "OpenAI / 自定义",
+    name: "OpenAI / 自定义中转",
     badge: "兼容接口",
-    description: "OpenAI / 任意第三方中转站",
+    description: "OpenAI 官方或任意兼容格式 API 中转站",
     category: "byok",
     provider: "openai",
     baseUrl: "https://api.openai.com/v1",
-    model: "gpt-4o-mini",
-    recommendedModels: ["gpt-4o-mini", "gpt-4o", "claude-sonnet-4-5"],
+    model: "gpt-4.1",
+    recommendedModels: ["gpt-4.1", "gpt-4o", "o3-mini"],
     keyPlaceholder: "sk-...",
   },
   {
@@ -126,9 +193,18 @@ export const DEFAULT_AI_CONFIG: AiConfig = {
   accessCode: "",
   baseUrl: "",
   model: "",
+  figureProvider: "local",
+  figureApiKey: "",
+  figureBaseUrl: "",
+  figureModel: "",
 };
 
 const STORAGE_KEY = "academic_studio_byok_v1";
+
+function isLocalhostUrl(url: string): boolean {
+  const low = (url || "").toLowerCase();
+  return low.includes("127.0.0.1") || low.includes("localhost");
+}
 
 export function loadAiConfig(): AiConfig {
   try {
@@ -139,8 +215,13 @@ export function loadAiConfig(): AiConfig {
       parsed.provider === "hosted" ||
       parsed.provider === "openai" ||
       parsed.provider === "gemini" ||
+      parsed.provider === "anthropic" ||
       parsed.provider === "local"
         ? parsed.provider
+        : "local";
+    const figureProvider: FigureProviderMode =
+      parsed.figureProvider === "gemini" || parsed.figureProvider === "openai" || parsed.figureProvider === "local"
+        ? parsed.figureProvider
         : "local";
     return {
       presetId: parsed.presetId || provider,
@@ -149,6 +230,10 @@ export function loadAiConfig(): AiConfig {
       accessCode: typeof parsed.accessCode === "string" ? parsed.accessCode : "",
       baseUrl: typeof parsed.baseUrl === "string" ? parsed.baseUrl : "",
       model: typeof parsed.model === "string" ? parsed.model : "",
+      figureProvider,
+      figureApiKey: typeof parsed.figureApiKey === "string" ? parsed.figureApiKey : "",
+      figureBaseUrl: typeof parsed.figureBaseUrl === "string" ? parsed.figureBaseUrl : "",
+      figureModel: typeof parsed.figureModel === "string" ? parsed.figureModel : "",
     };
   } catch {
     return DEFAULT_AI_CONFIG;
@@ -168,41 +253,60 @@ export function isHostedAiActive(cfg: AiConfig): boolean {
 }
 
 export function isCloudAiActive(cfg: AiConfig): boolean {
-  return isHostedAiActive(cfg) || (cfg.provider !== "local" && cfg.provider !== "hosted" && cfg.apiKey.trim().length > 0);
+  if (isHostedAiActive(cfg)) return true;
+  if (cfg.provider === "local" || cfg.provider === "hosted") return false;
+  if (cfg.apiKey.trim().length > 0) return true;
+  return cfg.provider === "openai" && isLocalhostUrl(cfg.baseUrl);
+}
+
+function attachFigureHeaders(headers: Record<string, string>, active: AiConfig): void {
+  const fp = active.figureProvider || "local";
+  headers["X-Figure-Provider"] = fp;
+  if (fp !== "local") {
+    if (active.figureApiKey.trim()) {
+      headers["X-Figure-Api-Key"] = active.figureApiKey.trim();
+    }
+    if (active.figureBaseUrl.trim() && fp === "openai") {
+      headers["X-Figure-Base-Url"] = active.figureBaseUrl.trim();
+    }
+    if (active.figureModel.trim()) {
+      headers["X-Figure-Model"] = active.figureModel.trim();
+    }
+  }
 }
 
 export function buildAiHeaders(cfg?: AiConfig): Record<string, string> {
   const active = cfg || loadAiConfig();
   if (active.provider === "hosted") {
     const code = active.accessCode.trim();
-    if (!code) {
-      return {
-        "X-LLM-Provider": "local",
-        "X-Figure-Provider": "local",
-      };
-    }
-    return {
-      "X-LLM-Provider": "hosted",
-      "X-Access-Code": code,
-      "X-Figure-Provider": "local",
-    };
+    const headers: Record<string, string> = code
+      ? { "X-LLM-Provider": "hosted", "X-Access-Code": code }
+      : { "X-LLM-Provider": "local" };
+    attachFigureHeaders(headers, active);
+    return headers;
   }
-  if (active.provider === "local" || !active.apiKey.trim()) {
-    return {
-      "X-LLM-Provider": "local",
-      "X-Figure-Provider": "local",
-    };
+
+  const allowNoKey = active.provider === "openai" && isLocalhostUrl(active.baseUrl);
+  if (active.provider === "local" || (!active.apiKey.trim() && !allowNoKey)) {
+    const headers: Record<string, string> = { "X-LLM-Provider": "local" };
+    attachFigureHeaders(headers, active);
+    return headers;
   }
+
   const headers: Record<string, string> = {
     "X-LLM-Provider": active.provider,
-    "X-LLM-Api-Key": active.apiKey.trim(),
-    "X-Figure-Provider": "local",
   };
-  if (active.baseUrl.trim() && active.provider === "openai") {
+  if (active.apiKey.trim()) {
+    headers["X-LLM-Api-Key"] = active.apiKey.trim();
+  } else if (allowNoKey) {
+    headers["X-LLM-Api-Key"] = "ollama";
+  }
+  if (active.baseUrl.trim() && (active.provider === "openai" || active.provider === "anthropic")) {
     headers["X-LLM-Base-Url"] = active.baseUrl.trim();
   }
   if (active.model.trim()) {
     headers["X-LLM-Model"] = active.model.trim();
   }
+  attachFigureHeaders(headers, active);
   return headers;
 }

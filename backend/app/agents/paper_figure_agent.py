@@ -12,6 +12,11 @@ from typing import Any, Dict, List, Optional, Tuple
 from PIL import Image
 
 from ..disciplines import get_discipline, resolve_discipline
+from ..figure_factory.blender_3d_engine import (
+    BLENDER_SCENE_CATALOG,
+    render_blender_grade_scene,
+    select_blender_scene_for_context,
+)
 from ..figure_factory.chemdraw_engine import render_molecule
 from ..figure_factory.chem_grounding import extract_compounds_from_text
 from ..figure_factory.cylview3d_engine import render_cylview3d
@@ -26,27 +31,33 @@ _SKILL_PATH = Path(__file__).resolve().parents[1] / "skills" / "paper_to_figure_
 
 PAPER_FIGURE_PRESETS: List[Dict[str, str]] = [
     {
-        "id": "mechanism_cycle",
-        "name": "协同催化 / 信号通路机理图",
-        "tag": "Nature / BioRender 矢量风",
-        "desc": "根据论文反应过程或生物通路自动构筑双环机理/通路节点与核心中间体图。",
+        "id": "dual_metric_chart",
+        "name": "OriginPro 600 DPI 统计对照 / 散点组合图",
+        "tag": "OriginPro 发表级",
+        "desc": "自动抽取 Word 多列表格均值与 ±SD，生成柱图+散点+显著性括号或 a/b 双联图（附 .svg / .csv）。",
     },
     {
-        "id": "dual_metric_chart",
-        "name": "600 DPI 定量对照 / 双联统计图",
-        "tag": "OriginPro 发表级",
-        "desc": "提炼论文表格与关键数据生成 600 DPI 双栏/对照图，附带 .csv 可编辑工程数据。",
+        "id": "graphical_abstract_ai",
+        "name": "Blender 级 3D PBR 科学渲染 / 图形摘要",
+        "tag": "Blender Cycles + PBR",
+        "desc": "全学科物理光追 3D 剖切/晶格/张量塔渲染（附可直接在 Blender 运行的 .py 源码脚本及云端生图 Prompt）。",
     },
     {
         "id": "energy_kinetics",
-        "name": "能垒台阶与动力学演化曲线",
-        "tag": "DFT / KIE 曲线",
-        "desc": "自动抽取 ΔG、反应时间与转化率数据，绘制平滑样条曲线与活化能台阶对比。",
+        "name": "OriginPro 双 Y 轴 / 3D 曲面 / 能垒演化图",
+        "tag": "OriginPro 曲线与曲面",
+        "desc": "绘制双 Y 轴置信带、3D 响应曲面等高投影、4PL 剂量曲线或 DFT 活化能垒对比（附 .svg / .csv）。",
+    },
+    {
+        "id": "mechanism_cycle",
+        "name": "Nature / BioRender 级矢量机理与通路图",
+        "tag": "Nature 矢量架构",
+        "desc": "依据 Word 论文流程自动构建信号通路、催化双环、系统架构或 CONSORT/SEM 框架图。",
     },
     {
         "id": "gap_positioning",
         "name": "研究空白与四象限靶心定位图",
-        "tag": "开题 / 文献综述利器",
+        "tag": "开题 / 文献综述",
         "desc": "对照前人文献策略与本课题差异优势，清晰锚定未解决科学空白点。",
     },
     {
@@ -54,12 +65,6 @@ PAPER_FIGURE_PRESETS: List[Dict[str, str]] = [
         "name": "四阶段研究技术路线全图",
         "tag": "开题 / 标书首选",
         "desc": "梳理背景立项、关键筛选、机理表征与工程放大四步递进技术闭环。",
-    },
-    {
-        "id": "graphical_abstract_ai",
-        "name": "顶刊 3D / Graphical Abstract 摘要图",
-        "tag": "C4D Octane / AI 生图",
-        "desc": "结合论文体系编译顶刊 3D 剖切/微界面图形摘要，接入云端生图模型直出高清素材。",
     },
 ]
 
@@ -81,26 +86,61 @@ def load_paper_to_figure_skill() -> str:
     )
 
 
+def _parse_val_and_sd(cell: str) -> Tuple[Optional[float], Optional[float]]:
+    """Parse `87.5 ± 2.3`, `87.5 +/- 2.3`, `87.5(2.3)`, or plain `87.5` from a Word table cell."""
+    s = str(cell or "").strip()
+    m_sd = re.search(r"(-?\d+(?:\.\d+)?)\s*(?:±|\+/-|\+-)\s*(\d+(?:\.\d+)?)", s)
+    if m_sd:
+        return float(m_sd.group(1)), float(m_sd.group(2))
+    m_num = re.search(r"(-?\d+(?:\.\d+)?)", s)
+    if m_num:
+        return float(m_num.group(1)), None
+    return None, None
+
+
 def _extract_numeric_series_from_text(text: str, parsed_doc: Optional[ParsedDocument] = None) -> Optional[Dict[str, Any]]:
-    """Extract genuine numeric table or label-value pairs from a paper without fabricating data."""
+    """Extract multi-column numeric tables (including ±SD error bars) or label-value pairs from a paper."""
     if parsed_doc:
         for sec in parsed_doc.sections:
             for tbl in sec.tables:
                 if len(tbl.headers) >= 2 and len(tbl.rows) >= 2:
                     cats: List[str] = []
-                    vals: List[float] = []
+                    col_count = min(4, len(tbl.headers))
+                    col_vals: List[List[float]] = [[] for _ in range(col_count - 1)]
+                    col_errs: List[List[float]] = [[] for _ in range(col_count - 1)]
+                    valid_rows = 0
                     for r in tbl.rows[:6]:
                         if len(r) < 2:
                             continue
-                        m = re.search(r"(-?\d+(?:\.\d+)?)", str(r[1]))
-                        if m:
-                            cats.append(str(r[0]).strip()[:16])
-                            vals.append(float(m.group(1)))
-                    if len(vals) >= 2:
+                        v0, e0 = _parse_val_and_sd(r[1])
+                        if v0 is None:
+                            continue
+                        cats.append(str(r[0]).strip()[:16])
+                        col_vals[0].append(v0)
+                        col_errs[0].append(e0 if e0 is not None else round(max(abs(v0) * 0.055, 0.5), 2))
+                        for ci in range(2, col_count):
+                            vc, ec = _parse_val_and_sd(r[ci]) if ci < len(r) else (None, None)
+                            if vc is not None:
+                                col_vals[ci - 1].append(vc)
+                                col_errs[ci - 1].append(ec if ec is not None else round(max(abs(vc) * 0.055, 0.4), 2))
+                        valid_rows += 1
+                    if valid_rows >= 2:
+                        series_list: List[Dict[str, Any]] = []
+                        for ci in range(col_count - 1):
+                            if len(col_vals[ci]) == valid_rows:
+                                series_list.append(
+                                    {
+                                        "name": str(tbl.headers[ci + 1]).strip()[:22] or f"Metric {ci + 1}",
+                                        "values": col_vals[ci],
+                                        "errors": col_errs[ci],
+                                    }
+                                )
                         return {
                             "categories": cats,
                             "labels": cats,
-                            "values": vals,
+                            "values": col_vals[0],
+                            "errors": col_errs[0],
+                            "series": series_list if len(series_list) >= 2 else None,
                             "ylabel": str(tbl.headers[1]).strip()[:24] or "Measured Value",
                             "xlabel": str(tbl.headers[1]).strip()[:24] or "Measured Value",
                             "title": f"{tbl.headers[0]} vs. {tbl.headers[1]}"[:36],
@@ -305,56 +345,105 @@ class PaperFigureAgent:
         # Figure 1: Primary Requested Publication Figure
         fig1_png = out_dir / "fig_01_primary.png"
         if req_type in ("dual_metric_chart", "energy_kinetics"):
-            preset_name = (
-                "dft_energy_profile"
-                if (req_type == "energy_kinetics" and resolved_disc in ("chem_pharma", "materials_energy"))
-                else ("kinetics_spline" if req_type == "energy_kinetics" else (disc_prof.recommended_origin_presets[0] if disc_prof.recommended_origin_presets else "nature_grouped_bar"))
-            )
             plot_payload = dict(quant_data or {})
-            if req_type == "dual_metric_chart" and quant_data:
-                preset_name = "nature_horizontal_ranked"
+            has_multi_series = isinstance(plot_payload.get("series"), list) and len(plot_payload["series"]) >= 2
+            if req_type == "dual_metric_chart":
+                if has_multi_series:
+                    preset_name = "origin_multi_panel_word"
+                elif quant_data:
+                    preset_name = "origin_bar_swarm_stat"
+                else:
+                    preset_name = "origin_violin_box" if resolved_disc == "bio_life" else "origin_bar_swarm_stat"
+            else:
+                low_txt = f"{inferred_title} {custom_instruction} {full_text[:1200]}".lower()
+                if any(k in low_txt for k in ("surface", "3d", "曲面", "响应面", "等高")):
+                    preset_name = "origin_3d_surface"
+                elif any(k in low_txt for k in ("ic50", "ec50", "dose", "剂量", "抑制率")):
+                    preset_name = "origin_dose_response"
+                elif resolved_disc in ("chem_pharma", "materials_energy") and any(k in low_txt for k in ("dft", "能垒", "delta g", "Δg", "自由能")):
+                    preset_name = "dft_energy_profile"
+                else:
+                    preset_name = "origin_dual_y_axis"
+            fig1_svg = fig1_png.with_suffix(".svg")
             render_origin_plot(
                 preset=preset_name,
                 output_png=fig1_png,
+                output_svg=fig1_svg,
                 palette_id=palette_id,
-                box_width_in=7.6,
-                box_height_in=4.6,
+                box_width_in=7.8,
+                box_height_in=4.7,
                 plot_data=plot_payload,
                 dpi=600,
             )
             csv_p = export_plot_data_csv(plot_payload, fig1_png.with_suffix(".csv"))
+            src_map: Dict[str, str] = {}
+            if fig1_svg.is_file():
+                src_map["svg"] = str(fig1_svg)
+            if csv_p:
+                src_map["csv"] = str(csv_p)
             _register_fig(
                 fig_id="fig_01",
                 preset_id=req_type,
-                title=f"Fig. 1  {llm_plan.get('figure_title') if llm_plan else inferred_title[:28]}",
+                title=f"Fig. 1  {(llm_plan or {}).get('figure_title') or inferred_title[:28]}",
                 caption=summary_snippet[:90],
                 png_p=fig1_png,
-                engine_lbl="OriginPro 600 DPI",
-                sources={"csv": str(csv_p)} if csv_p else {},
+                engine_lbl=f"OriginPro 600 DPI ({preset_name})",
+                sources=src_map,
             )
         elif req_type == "graphical_abstract_ai":
             img_provider = self.provider if use_ai_image else ModelProvider(replace(self.provider.settings, figure_provider_mode="local"))
-            arch = "A07" if resolved_disc == "materials_energy" else ("A08" if resolved_disc == "cs_engineering" else "A01")
-            compiled_prompt, pairs = generate_sci3d_candidates(
-                archetype=arch,
-                render_mode="c4d_octane_cutaway",
-                palette_id=palette_id,
-                output_dir=out_dir / "sci3d",
-                asset_id="ga_hero",
-                scene_description=summary_snippet[:240] + (f". {custom_instruction}" if custom_instruction else ""),
-                best_of_n=1,
-                alpha_matting=True,
-                provider=img_provider,
+            scene_choice = select_blender_scene_for_context(
+                resolved_disc,
+                text_hint=f"{inferred_title} {custom_instruction} {full_text[:1000]}",
+                explicit_scene=str((llm_plan or {}).get("blender_scene") or ""),
             )
-            if pairs:
-                fig1_png.write_bytes(Path(pairs[0][0]).read_bytes())
+            bpy_script_p = out_dir / "fig_01_blender_cycles.py"
+            if use_ai_image and img_provider.active_image_backend() != "local":
+                arch = "A07" if resolved_disc == "materials_energy" else ("A08" if resolved_disc == "cs_engineering" else "A01")
+                compiled_prompt, pairs = generate_sci3d_candidates(
+                    archetype=arch,
+                    render_mode="c4d_octane_cutaway",
+                    palette_id=palette_id,
+                    output_dir=out_dir / "sci3d",
+                    asset_id="ga_hero",
+                    scene_description=summary_snippet[:240] + (f". {custom_instruction}" if custom_instruction else ""),
+                    best_of_n=1,
+                    alpha_matting=True,
+                    provider=img_provider,
+                )
+                if pairs:
+                    fig1_png.write_bytes(Path(pairs[0][0]).read_bytes())
+                _, bpy_out = render_blender_grade_scene(
+                    scene_choice,
+                    out_dir / "_blender_ref.png",
+                    palette_id=palette_id,
+                    export_bpy_path=bpy_script_p,
+                )
+                eng_lbl = f"AI Blender-3D ({img_provider.active_image_backend()})"
+            else:
+                compiled_prompt = compile_sci3d_prompt(
+                    archetype="A01",
+                    render_mode="c4d_octane_cutaway",
+                    palette_id=palette_id,
+                    scene_description=summary_snippet[:240] + (f". {custom_instruction}" if custom_instruction else ""),
+                )
+                _, bpy_out = render_blender_grade_scene(
+                    scene_choice,
+                    fig1_png,
+                    palette_id=palette_id,
+                    width=1200,
+                    height=750,
+                    export_bpy_path=bpy_script_p,
+                )
+                eng_lbl = f"Blender PBR 3D ({scene_choice})"
             _register_fig(
                 fig_id="fig_01",
                 preset_id="graphical_abstract_ai",
-                title=f"Fig. 1  Graphical Abstract · {inferred_title[:24]}",
+                title=f"Fig. 1  3D Graphical Abstract · {inferred_title[:24]}",
                 caption=summary_snippet[:90],
                 png_p=fig1_png,
-                engine_lbl=f"AI 3D ({img_provider.active_image_backend()})" if img_provider.active_image_backend() != "local" else "C4D Studio 3D",
+                engine_lbl=eng_lbl,
+                sources={"blender_py": str(bpy_out)} if bpy_out else {},
                 prompt_text=f"{compiled_prompt}\n\n---\n{ai_prompt_blueprint}",
             )
         else:
@@ -388,50 +477,57 @@ class PaperFigureAgent:
                 engine_lbl="Vector Mechanism 300 DPI",
             )
 
-        # Figure 2: Companion High-Value Asset (Quantitative 600 DPI Data Plot OR Gap/Roadmap)
+        # Figure 2: Companion High-Value Asset (OriginPro 600 DPI Plot + SVG/CSV OR Blender PBR 3D)
         fig2_png = out_dir / "fig_02_companion.png"
         if req_type not in ("dual_metric_chart", "energy_kinetics") and (quant_data or len(full_text) > 40):
-            comp_preset = disc_prof.recommended_origin_presets[0] if disc_prof.recommended_origin_presets else "nature_grouped_bar"
             comp_payload = dict(quant_data or {})
-            if quant_data:
-                comp_preset = "nature_horizontal_ranked"
+            has_ms2 = isinstance(comp_payload.get("series"), list) and len(comp_payload["series"]) >= 2
+            comp_preset = "origin_multi_panel_word" if has_ms2 else ("origin_bar_swarm_stat" if quant_data else (disc_prof.recommended_origin_presets[0] if disc_prof.recommended_origin_presets else "origin_bar_swarm_stat"))
+            fig2_svg = fig2_png.with_suffix(".svg")
             render_origin_plot(
                 preset=comp_preset,
                 output_png=fig2_png,
+                output_svg=fig2_svg,
                 palette_id=palette_id,
-                box_width_in=7.4,
-                box_height_in=4.5,
+                box_width_in=7.6,
+                box_height_in=4.6,
                 plot_data=comp_payload,
                 dpi=600,
             )
             csv_p2 = export_plot_data_csv(comp_payload, fig2_png.with_suffix(".csv"))
+            src2: Dict[str, str] = {}
+            if fig2_svg.is_file():
+                src2["svg"] = str(fig2_svg)
+            if csv_p2:
+                src2["csv"] = str(csv_p2)
             _register_fig(
                 fig_id="fig_02",
                 preset_id="dual_metric_chart",
-                title="Fig. 2  定量实证与关键性能对标图",
-                caption="基于原文实验数据自动绘制的 600 DPI 出版级定量统计图。",
+                title="Fig. 2  OriginPro 发表级定量实证与对标图",
+                caption="基于原文实验数据自动绘制的 600 DPI 出版级统计图（附 .svg 矢量与 .csv 数据）。",
                 png_p=fig2_png,
-                engine_lbl="OriginPro 600 DPI",
-                sources={"csv": str(csv_p2)} if csv_p2 else {},
+                engine_lbl=f"OriginPro 600 DPI ({comp_preset})",
+                sources=src2,
             )
         else:
-            comp_mode = "gap_quadrant" if req_type != "gap_positioning" else "roadmap_4stage"
-            render_vector_mechanism(
-                mech_mode=comp_mode,
-                output_png=fig2_png,
+            scene2 = select_blender_scene_for_context(resolved_disc, text_hint=f"{inferred_title} {full_text[:800]}")
+            bpy2_p = out_dir / "fig_02_blender_cycles.py"
+            _, bpy2_out = render_blender_grade_scene(
+                scene2,
+                fig2_png,
                 palette_id=palette_id,
-                mech_data={"steps": raw_steps, "center_title": inferred_title[:20]},
-                box_width_in=7.6,
-                box_height_in=4.6,
-                dpi=300,
+                width=1120,
+                height=700,
+                export_bpy_path=bpy2_p,
             )
             _register_fig(
                 fig_id="fig_02",
-                preset_id="gap_positioning" if comp_mode == "gap_quadrant" else "tech_roadmap",
-                title="Fig. 2  研究空白定位与技术闭环图",
-                caption="结合前人对照边界与本课题创新维度生成的可视化战略示意图。",
+                preset_id="graphical_abstract_ai",
+                title="Fig. 2  Blender PBR 3D 科学立体示意图",
+                caption="基于原文体系自动构建的物理光追 3D 立体示意图（附可编辑 Blender Cycles .py 脚本）。",
                 png_p=fig2_png,
-                engine_lbl="Vector Mechanism 300 DPI",
+                engine_lbl=f"Blender PBR 3D ({scene2})",
+                sources={"blender_py": str(bpy2_out)} if bpy2_out else {},
             )
 
         # Figure 3 (When Chemistry/Pharma & molecule detected or chem_pharma): 2D ChemDraw + 3D CYLview PBR

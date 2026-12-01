@@ -40,6 +40,7 @@ from .xml_utils import (
     apply_zebra_table_borders,
     configure_zero_fill_textbox,
     populate_paragraph,
+    populate_structured_card_textbox,
 )
 
 
@@ -336,6 +337,51 @@ def add_box_text(
         highlight_color_hex=highlight_color_hex,
         align=align,
         line_spacing=line_spacing,
+        ea_font=ea_font,
+        latin_font=latin_font,
+    )
+    return tb
+
+
+def add_structured_card_body(
+    slide,
+    left_in: float,
+    top_in: float,
+    width_in: float,
+    height_in: float,
+    text: str,
+    *,
+    size_pt: float = 14.0,
+    color_hex: str = "#242E3C",
+    accent_hex: str = "#2E475D",
+    on_dark: bool = False,
+    align: PP_ALIGN = PP_ALIGN.LEFT,
+    anchor: MSO_ANCHOR = MSO_ANCHOR.MIDDLE,
+    line_spacing: float = 1.36,
+    para_space_pt: float = 5.5,
+    max_points: int = 2,
+    max_chars: int = 76,
+    name: Optional[str] = None,
+    ea_font: str = "微软雅黑",
+    latin_font: str = "Arial",
+):
+    """Add an airy, scannable multi-paragraph editorial card body (bold lead-ins + metric highlights)."""
+    tb = slide.shapes.add_textbox(Inches(left_in), Inches(top_in), Inches(width_in), Inches(height_in))
+    if name:
+        tb.name = name
+    configure_zero_fill_textbox(tb, word_wrap=True, anchor=anchor)
+    populate_structured_card_textbox(
+        tb,
+        text,
+        size_pt=size_pt,
+        color_hex=color_hex,
+        accent_hex=accent_hex,
+        on_dark=on_dark,
+        align=align,
+        line_spacing=line_spacing,
+        para_space_pt=para_space_pt,
+        max_points=max_points,
+        max_chars=max_chars,
         ea_font=ea_font,
         latin_font=latin_font,
     )

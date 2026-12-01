@@ -1,50 +1,46 @@
 ---
 name: paper-to-figure
-description: Convert scientific papers (PDF/Word/text) into publication-grade, journal-palette-locked figures (600 DPI Origin charts, reaction/pathway mechanisms, dual-cycle loops, 2D/3D molecules, research gap matrices, and 3D graphical abstracts) ready for PPT insertion or manuscript submission.
+description: Convert scientific Word/PDF papers into OriginPro 600 DPI publication charts (+ SVG/CSV) and Blender Cycles 3D PBR visuals (+ runnable bpy script) strictly harmonized to Morandi & top-journal palettes.
 ---
 
-# 论文生图引擎规范 · Paper-to-Figure Skill (v1.0)
+# 发表级科研生图引擎规范 · Paper-to-Figure Skill (v2.0 — Blender 3D + OriginPro 600 DPI)
 
-## 1. 目标定位（Publication-Grade Scientific Visuals）
-本 Skill 指导大语言模型（LLM）与生图模型（Image Gen）将上传论文（`.pdf` / `.docx`）或实验文本直接提炼为**发表论文级别（Nature / Science / Lancet / NEJM / Angew. Chem.）**的高清科研素材图，用作学术 PPT 核心视觉或论文 Graphical Abstract。
+## 1. 目标定位（Blender Cycles 3D + OriginPro Publication Standard）
+本 Skill 指导多模态大语言模型（Claude / Gemini / DeepSeek / Qwen / GPT）与生图引擎，将上传论文（`.docx` / `.pdf`）直接提炼为 **OriginPro 600 DPI 统计发表图** 与 **Blender 级 3D PBR 科学立体图**，同步输出 `.svg` 矢量、`.csv` 工程数据表与可直接导入 Blender 4.x Cycles 运行的 `.py` (`bpy`) 源码脚本。
 
-## 2. 铁律约束（Non-Negotiable Rules）
-1. **纯白画布与顶刊配色锁定**：
-   - 背景强制 `#FFFFFF` 纯白透明底（zero clutter, zero noisy boxes, zero dark mud）。
-   - 严格遵循用户所选的 **10 大顶刊经典配色**（Lancet / Cell / Nature / Science / NEJM / Wong / Viridis / RdBu / Editorial Gray / Immunology），同色系主从阶梯 + 单语义强调色。
-2. **零幻觉数值铁律（Zero-Hallucination Quantitative Grounding）**：
-   - 定量图必须优先从原文表格、百分比、产量、TOF/TON、p 值、IC50、能垒 (ΔG) 与时间轴提取**真实数值**；若原文未给出数值，切换概念框架图（技术路线/四象限空白/机理循环）而非编造虚构实验曲线。
-3. **字体与可读性铁律（≥ 14 pt + 原生上下标）**：
-   - 所有坐标轴刻度、曲线标注与节点文本必须清晰锐利；化学式、同位素与统计指标使用正确 Mathtext（`H$_2$O`, `$\Delta G$`, `ZrO$_2$`），禁止错位遮挡。
-4. **结构式与三维构象精度**：
-   - 识别论文核心反应底物、中间体（`IM1`、`[Ni]-H`、`IM3`）或药物活性分子 SMILES/化学名，联动 ChemDraw 2D 矢量与 CYLview PBR 3D 渲染生成高清透底构象，随附 `.svg`/`.cdxml`/`.sdf`/`.csv` 源码下载。
+## 2. 四大发表级铁律
+1. **低饱和莫兰迪 / 顶刊配色严格锁定**：纯白 `#FFFFFF` 透底画布，零廉价阴影与脏灰底纹，精准同步 5 套莫兰迪高定灰调与 15 套顶刊配色。
+2. **Word 多列表格零幻觉解析**：完整解析 Word 表格中的多列对比数据与 `均值 ± SD` 误差区间，驱动 OriginPro 600 DPI 散点柱图、a/b 双联组合图、双 Y 轴置信带、3D 响应曲面与 4PL 剂量拟合曲线。
+3. **Blender 级 3D PBR 光追与 `bpy` 源码同步**：内置 Cook-Torrance 物理材质（金属纳米颗粒、磨砂玻璃剖切壳层、陶瓷微球、柔和地面接触影）及 6 大全学科 3D 场景，并附带完整可运行 Blender 4.x Cycles 脚本。
+4. **严格零文字底图与可编辑矢量叠加**：3D 渲染画面零乱码文字，数据图支持 `.svg` 矢量编辑与 `.csv` 工程复现。
 
 ## 3. 六大发表级生图预设（PAPER_FIGURE_PRESETS）
-| Preset ID | 名称 | 核心视觉结构与论文场景 |
+| Preset ID | 名称 | 核心视觉引擎与导出源码 |
 | :--- | :--- | :--- |
-| `mechanism_cycle` | **协同催化/信号机理图** | 双环耦合借氢/Pd偶联/BioRender信号通路 + 中间体结构 + 辅源标注 |
-| `dual_metric_chart` | **双联定量对照图** | 左柱右降对比 (Atom Economy vs. Waste)、消融对比、KM/森林图 |
-| `energy_kinetics` | **能垒与动力学演化图** | DFT 自由能台阶图（ΔG‡ 虚线对比）或 600 DPI 反应动力学样条曲线 |
-| `gap_positioning` | **研究空白四象限图** | 双维坐标精准锚定前人工作边界与本课题“空白靶心”定位 |
-| `tech_roadmap` | **四阶段实验技术路线图** | 背景立项 → 变量筛选 → 谱学机理 → 绿色工艺放大全流程框图 |
-| `graphical_abstract_ai` | **顶刊 3D / 图形摘要** | BioRender / C4D Octane 级微界面剖切或纳米限域协同立体示意图（纯白零文字底图 + Prompt 蓝图） |
+| `dual_metric_chart` | **OriginPro 600 DPI 统计对照 / 散点组合图** | 自动识别 Word 多列表格 → 柱图+重复散点+显著性括号 / a/b 双联图（`.png` + `.svg` + `.csv`） |
+| `graphical_abstract_ai` | **Blender 级 3D PBR 科学渲染 / 图形摘要** | 6 学科物理光追 3D 场景或云端 AI 3D 渲染（`.png` + 可运行 Blender Cycles `.py` 脚本） |
+| `energy_kinetics` | **OriginPro 双 Y 轴 / 3D 曲面 / 能垒演化图** | 双 Y 轴置信带 / 3D 响应曲面投影 / 4PL IC50 曲线 / DFT 能垒台阶（`.png` + `.svg` + `.csv`） |
+| `mechanism_cycle` | **Nature / BioRender 级矢量机理与通路图** | 信号通路、催化双环、系统模块架构与 CONSORT / SEM 框架图 |
+| `gap_positioning` | **研究空白四象限靶心定位图** | 双维对照前人文献与本课题创新空白靶心 |
+| `tech_roadmap` | **四阶段研究技术路线全图** | 立项—设计—表征—转化闭环路线图 |
 
 ## 4. 模型 JSON 抽取协议（LLM Output Schema）
-当 LLM 读取论文原文与表格后，输出如下标准 JSON：
 ```json
 {
   "paper_title": "论文或课题核心标题",
-  "detected_discipline": "chem_pharma | bio_life | clinical_med | materials_energy | cs_engineering | social_econ",
-  "figure_title": "Fig. X  简明英文或双语学术图题",
-  "caption": "20-45 字图注：说明核心机制、对照基准与定量结论",
-  "preset_recommended": "mechanism_cycle | dual_metric_chart | energy_kinetics | gap_positioning | tech_roadmap | graphical_abstract_ai",
-  "smiles_list": ["c1ccccc1CO", "c1ccccc1N"],
+  "detected_discipline": "cs_engineering | bio_life | clinical_med | materials_energy | social_econ | chem_pharma",
+  "figure_title": "Fig. 1  简明学术图题",
+  "caption": "20-45 字图注：说明机制、对照基准与定量结论",
+  "preset_recommended": "dual_metric_chart | graphical_abstract_ai | energy_kinetics | mechanism_cycle | gap_positioning | tech_roadmap",
+  "blender_scene": "nanocatalyst_slab | lipid_nanoparticle_cutaway | layered_heterojunction | neural_transformer_tower | microfluidic_reactor_3d | multiscale_framework_3d",
+  "smiles_list": [],
   "quantitative_data": {
-    "categories": ["Ctrl", "Method A", "Method B", "Ours"],
-    "values": [40.8, 45.5, 51.2, 91.0],
-    "ylabel": "Atom Economy (%)"
+    "categories": ["Control", "Variant A", "Variant B", "Proposed"],
+    "values": [42.5, 61.8, 76.4, 94.6],
+    "errors": [2.8, 2.4, 2.1, 1.6],
+    "ylabel": "Evaluation Metric (%)"
   },
   "mechanism_steps": ["Step 1", "Step 2", "Step 3", "Step 4"],
-  "ai_visual_prompt": "Nature / Cell Press publication graphical abstract on pure solid #FFFFFF background..."
+  "ai_visual_prompt": "Blender Cycles 4.2 studio 3D scientific render on pure solid #FFFFFF background..."
 }
 ```
