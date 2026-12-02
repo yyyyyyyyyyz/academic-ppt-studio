@@ -1,5 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import { FlaskConical, RefreshCw, Scissors, Upload } from "lucide-react";
+import { V6DataAndWasherTabs } from "./V6DataAndWasherTabs";
+import type { V6DataSyncPayload, V6WasherApplyPayload } from "./V6DataAndWasherTabs";
+import type { ParadigmId } from "../utils/draftStorage";
 import type {
   ArchetypeId,
   ArchetypeInfo,
@@ -14,6 +17,7 @@ import type {
 interface FigureWorkbenchProps {
   deckId: string;
   paletteId: string;
+  paradigm?: ParadigmId;
   discipline?: DisciplineId;
   disciplineInfo?: import("../types/deckSpec").DisciplineInfo;
   accentColor?: string;
@@ -26,6 +30,8 @@ interface FigureWorkbenchProps {
   onRegenerate: () => Promise<void>;
   onOpenLiteratureSplitter?: () => void;
   onOpenPaperFigure?: () => void;
+  onApplyV6ChartToSlide?: (payload: V6DataSyncPayload) => Promise<void>;
+  onApplyV6WashedToSlide?: (payload: V6WasherApplyPayload) => Promise<void>;
   onRefineOrSwitch: (params: {
     asset_id?: string;
     selected_candidate_idx?: number;
@@ -78,9 +84,11 @@ const VIEW_PRESETS_3D: Array<{ label: string; deg: number[] }> = [
   { label: "翻转", deg: [0, 90, 0] },
 ];
 
-type InspectorTab = "style" | "params" | "replace";
+type InspectorTab = "v6studio" | "style" | "params" | "replace";
 
 export const FigureWorkbench: React.FC<FigureWorkbenchProps> = ({
+  paletteId,
+  paradigm = "cs_eng",
   discipline = "cs_engineering",
   accentColor = "#2E475D",
   slide,
@@ -91,11 +99,13 @@ export const FigureWorkbench: React.FC<FigureWorkbenchProps> = ({
   onRegenerate,
   onOpenLiteratureSplitter,
   onOpenPaperFigure,
+  onApplyV6ChartToSlide,
+  onApplyV6WashedToSlide,
   onRefineOrSwitch,
   onUploadReplacement,
 }) => {
   const fig: FigureSpec | null | undefined = slide.figure_spec;
-  const [activeTab, setActiveTab] = useState<InspectorTab>("style");
+  const [activeTab, setActiveTab] = useState<InspectorTab>("v6studio");
   const [smilesInput, setSmilesInput] = useState("");
   const [bondLen, setBondLen] = useState<number>(28);
   const [paramDraft, setParamDraft] = useState<Record<string, string>>({});
@@ -289,9 +299,10 @@ export const FigureWorkbench: React.FC<FigureWorkbenchProps> = ({
 
         <div className="studio-tab-bar">
           {[
+            { id: "v6studio" as const, label: "24图/洗图" },
             { id: "style" as const, label: "图谱样式" },
-            { id: "params" as const, label: "参数微调" },
-            { id: "replace" as const, label: "替换 / 拆图" },
+            { id: "params" as const, label: "微调" },
+            { id: "replace" as const, label: "换图" },
           ].map((tb) => (
             <button
               key={tb.id}
@@ -307,6 +318,19 @@ export const FigureWorkbench: React.FC<FigureWorkbenchProps> = ({
 
       {/* Tab Body */}
       <div style={{ flex: 1, overflowY: "auto", padding: 14, display: "flex", flexDirection: "column", gap: 14 }}>
+        {activeTab === "v6studio" ? (
+          <V6DataAndWasherTabs
+            paletteId={paletteId}
+            accentColor={accentColor}
+            paradigm={paradigm}
+            initialHeaders={slide.table_data?.headers}
+            initialRows={slide.table_data?.rows}
+            hasActiveSlide={true}
+            onApplyChartToSlide={onApplyV6ChartToSlide}
+            onApplyWashedToSlide={onApplyV6WashedToSlide}
+          />
+        ) : (
+        <>
         {/* Live Preview Box */}
         <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
           <div
@@ -771,6 +795,8 @@ export const FigureWorkbench: React.FC<FigureWorkbenchProps> = ({
                 </button>
               )}
           </div>
+        )}
+        </>
         )}
       </div>
     </aside>

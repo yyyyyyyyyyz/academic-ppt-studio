@@ -141,6 +141,31 @@ export const DeckOutlinePanel: React.FC<DeckOutlinePanelProps> = ({
               >
                 {sl.title || sl.section_name}
               </div>
+
+              {sl.slide_type === "content" && (
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 4, marginTop: 5 }}>
+                  {(sl.table_data || fig?.assets?.[0]?.engine === "origin_plot") && (
+                    <span style={{ fontSize: 9.5, padding: "1px 5px", borderRadius: 4, background: "#EAF1F5", color: "#2E475D", fontWeight: 600 }}>
+                      真数据联动
+                    </span>
+                  )}
+                  {fig?.assets?.[0]?.engine === "uploaded_image" && (
+                    <span style={{ fontSize: 9.5, padding: "1px 5px", borderRadius: 4, background: "#EAF1EF", color: "#3A5B56", fontWeight: 600 }}>
+                      深度洗图
+                    </span>
+                  )}
+                  {sl.speaker_notes && sl.speaker_notes.includes("追问") && (
+                    <span style={{ fontSize: 9.5, padding: "1px 5px", borderRadius: 4, background: "#F4ECE9", color: "#7A4A48", fontWeight: 600 }}>
+                      含评委追问
+                    </span>
+                  )}
+                  {fig?.qa_passed !== false && (
+                    <span style={{ fontSize: 9.5, padding: "1px 5px", borderRadius: 4, background: "#F1EEEA", color: "#525D6A", fontWeight: 600 }}>
+                      质检通过
+                    </span>
+                  )}
+                </div>
+              )}
             </div>
           );
         })}

@@ -336,6 +336,9 @@ def main() -> int:
 
     ensure_showcase_artifacts()
     ensure_discipline_showcase_plates()
+    from app.v6_router import ensure_paradigm_showcase_plates
+
+    ensure_paradigm_showcase_plates()
     if args.init_only:
         return 0
 

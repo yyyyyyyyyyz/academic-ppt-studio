@@ -1,0 +1,784 @@
+/**
+ * Academic Studio v6.0 — 3-Tab Live-Linked Data Studio (24 Charts) + Deep Figure Washer Pro
+ * (Before/After Slider + Scale Bar Lock + Bilingual >=14pt Overlays + Chart Reconstructor) + Multi-Format Export.
+ */
+
+import React, { useEffect, useRef, useState } from "react";
+import { Download, Loader2, RefreshCw, ShieldCheck, Sparkles, Table, Upload, Wand2 } from "lucide-react";
+import {
+  parseTableV6,
+  reconstructChartV6,
+  renderChartV6,
+  washFigureProV6,
+} from "../api/v6Client";
+import type {
+  V6ChartCatalogItem,
+  V6ChartPurpose,
+  V6ChartRenderResult,
+  V6OverlayTextbox,
+  V6StatsReport,
+  V6WasherResult,
+} from "../api/v6Client";
+import type { ParadigmId } from "../utils/draftStorage";
+
+export interface V6DataSyncPayload {
+  pngRelPath: string;
+  pngUrl: string;
+  chartType: string;
+  headers: string[];
+  rows: string[][];
+  stats: V6StatsReport;
+  nativeChartMode: boolean;
+}
+
+export interface V6WasherApplyPayload {
+  washedRelPath: string;
+  afterUrl: string;
+  overlays: V6OverlayTextbox[];
+  scalebarProtected: boolean;
+}
+
+interface V6DataAndWasherTabsProps {
+  paletteId: string;
+  accentColor: string;
+  paradigm: ParadigmId;
+  initialHeaders?: string[];
+  initialRows?: string[][];
+  initialTab?: "charts" | "washer" | "export";
+  initialWasherRelPath?: string;
+  hasActiveSlide: boolean;
+  onApplyChartToSlide?: (payload: V6DataSyncPayload) => Promise<void>;
+  onApplyWashedToSlide?: (payload: V6WasherApplyPayload) => Promise<void>;
+}
+
+const DEFAULT_HEADERS = ["Group", "Accuracy (%)", "Speedup (x)"];
+const DEFAULT_ROWS = [
+  ["Control", "62.4 ± 3.1", "1.0 ± 0.1"],
+  ["Baseline-A", "76.8 ± 2.6", "1.6 ± 0.2"],
+  ["Baseline-B", "85.2 ± 2.1", "2.3 ± 0.2"],
+  ["Ours (Full)", "94.6 ± 1.4", "3.8 ± 0.3"],
+];
+
+export const V6DataAndWasherTabs: React.FC<V6DataAndWasherTabsProps> = ({
+  paletteId,
+  accentColor,
+  paradigm,
+  initialHeaders,
+  initialRows,
+  initialTab = "charts",
+  initialWasherRelPath,
+  hasActiveSlide,
+  onApplyChartToSlide,
+  onApplyWashedToSlide,
+}) => {
+  const [tab, setTab] = useState<"charts" | "washer" | "export">(initialTab);
+
+  // Tab 1: Data Studio & 24 Charts
+  const [headers, setHeaders] = useState<string[]>(initialHeaders?.length ? initialHeaders : DEFAULT_HEADERS);
+  const [rows, setRows] = useState<string[][]>(initialRows?.length ? initialRows : DEFAULT_ROWS);
+  const [pasteBox, setPasteBox] = useState("");
+  const [chartType, setChartType] = useState("bar_swarm_sig");
+  const [chartTitle, setChartTitle] = useState("");
+  const [nativeChartMode, setNativeChartMode] = useState(false);
+  const [activePurpose, setActivePurpose] = useState("group_compare");
+  const [purposes, setPurposes] = useState<V6ChartPurpose[]>([]);
+  const [catalog, setCatalog] = useState<V6ChartCatalogItem[]>([]);
+  const [chartRes, setChartRes] = useState<V6ChartRenderResult | null>(null);
+  const [chartBusy, setChartBusy] = useState(false);
+  const [chartErr, setChartErr] = useState<string | null>(null);
+  const tableFileRef = useRef<HTMLInputElement | null>(null);
+
+  // Tab 2: Deep Washer Pro & Reconstructor
+  const [washFile, setWashFile] = useState<File | null>(null);
+  const [washRelPath, setWashRelPath] = useState(initialWasherRelPath || "");
+  const [scalebarLabel, setScalebarLabel] = useState("20 µm");
+  const [protectScalebar, setProtectScalebar] = useState(true);
+  const [fluorescenceEnhance, setFluorescenceEnhance] = useState(paradigm === "life_med");
+  const [bleachWhiteBg, setBleachWhiteBg] = useState(paradigm !== "life_med");
+  const [washRes, setWashRes] = useState<V6WasherResult | null>(null);
+  const [overlays, setOverlays] = useState<V6OverlayTextbox[]>([]);
+  const [sliderPct, setSliderPct] = useState(50);
+  const [washBusy, setWashBusy] = useState(false);
+  const [washErr, setWashErr] = useState<string | null>(null);
+  const washFileRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    setTab(initialTab);
+  }, [initialTab]);
+
+  useEffect(() => {
+    if (initialHeaders?.length && initialRows?.length) {
+      setHeaders(initialHeaders);
+      setRows(initialRows);
+    }
+  }, [initialHeaders, initialRows]);
+
+  useEffect(() => {
+    if (initialWasherRelPath) setWashRelPath(initialWasherRelPath);
+  }, [initialWasherRelPath]);
+
+  // Auto-render & re-color chart whenever paletteId or chartType changes (1-2s live palette broadcast!)
+  const runRenderChart = async (
+    nextChartType = chartType,
+    nextHeaders = headers,
+    nextRows = rows,
+    nextPalette = paletteId,
+    autoSyncSlide = false,
+  ) => {
+    setChartBusy(true);
+    setChartErr(null);
+    try {
+      const res = await renderChartV6({
+        chart_type: nextChartType,
+        headers: nextHeaders,
+        rows: nextRows,
+        palette_id: nextPalette,
+        title: chartTitle,
+        native_chart_mode: nativeChartMode,
+        dpi: 300,
+      });
+      setChartRes(res);
+      setPurposes(res.recommendation.purposes || []);
+      setCatalog(res.recommendation.charts || []);
+      if (autoSyncSlide && hasActiveSlide && onApplyChartToSlide) {
+        await onApplyChartToSlide({
+          pngRelPath: res.png_rel_path,
+          pngUrl: res.urls.png,
+          chartType: nextChartType,
+          headers: nextHeaders,
+          rows: nextRows,
+          stats: res.stats,
+          nativeChartMode,
+        });
+      }
+    } catch (err) {
+      setChartErr(err instanceof Error ? err.message : String(err));
+    } finally {
+      setChartBusy(false);
+    }
+  };
+
+  useEffect(() => {
+    runRenderChart(chartType, headers, rows, paletteId, false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paletteId]);
+
+  const handleUploadTable = async (file: File) => {
+    setChartBusy(true);
+    setChartErr(null);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const parsed = await parseTableV6(fd);
+      if (parsed.table.headers.length && parsed.table.rows.length) {
+        setHeaders(parsed.table.headers);
+        setRows(parsed.table.rows);
+        const best = parsed.recommendation.default_chart || "bar_swarm_sig";
+        setChartType(best);
+        await runRenderChart(best, parsed.table.headers, parsed.table.rows, paletteId, false);
+      }
+    } catch (err) {
+      setChartErr(String(err));
+    } finally {
+      setChartBusy(false);
+    }
+  };
+
+  const handleParsePaste = async () => {
+    if (!pasteBox.trim()) return;
+    setChartBusy(true);
+    setChartErr(null);
+    try {
+      const fd = new FormData();
+      fd.append("pasted_text", pasteBox.trim());
+      const parsed = await parseTableV6(fd);
+      if (parsed.table.headers.length && parsed.table.rows.length) {
+        setHeaders(parsed.table.headers);
+        setRows(parsed.table.rows);
+        setPasteBox("");
+        const best = parsed.recommendation.default_chart || "bar_swarm_sig";
+        setChartType(best);
+        await runRenderChart(best, parsed.table.headers, parsed.table.rows, paletteId, false);
+      }
+    } catch (err) {
+      setChartErr(String(err));
+    } finally {
+      setChartBusy(false);
+    }
+  };
+
+  const handleCellChange = (rIdx: number, cIdx: number, val: string) => {
+    setRows((prev) => prev.map((r, i) => (i === rIdx ? r.map((c, j) => (j === cIdx ? val : c)) : r)));
+  };
+
+  const handleRunWash = async () => {
+    if (!washFile && !washRelPath) {
+      setWashErr("请先上传待清洗的文献原图或电镜/荧光显微图。");
+      return;
+    }
+    setWashBusy(true);
+    setWashErr(null);
+    try {
+      const fd = new FormData();
+      if (washFile) fd.append("file", washFile);
+      if (washRelPath) fd.append("source_rel_path", washRelPath);
+      fd.append("paradigm", paradigm);
+      fd.append("scalebar_label", scalebarLabel);
+      fd.append("protect_scalebar", String(protectScalebar));
+      fd.append("fluorescence_enhance", String(fluorescenceEnhance));
+      fd.append("bleach_white_bg", String(bleachWhiteBg));
+      fd.append("upscale_factor", "2");
+      if (overlays.length > 0) {
+        fd.append("overlays_json", JSON.stringify(overlays));
+      }
+      const res = await washFigureProV6(fd);
+      setWashRes(res);
+      setOverlays(res.overlay_textboxes || []);
+    } catch (err) {
+      setWashErr(err instanceof Error ? err.message : String(err));
+    } finally {
+      setWashBusy(false);
+    }
+  };
+
+  const handleReconstructToCharts = async () => {
+    if (!washFile && !washRelPath) {
+      setWashErr("请先上传需要反演数据的柱状/折线图表。");
+      return;
+    }
+    setWashBusy(true);
+    setWashErr(null);
+    try {
+      const fd = new FormData();
+      if (washFile) fd.append("file", washFile);
+      if (washRelPath) fd.append("source_rel_path", washRelPath);
+      fd.append("y_min", "0");
+      fd.append("y_max", "100");
+      const rec = await reconstructChartV6(fd);
+      setHeaders(rec.headers);
+      setRows(rec.rows);
+      const nextChart = rec.suggested_chart || "bar_swarm_sig";
+      setChartType(nextChart);
+      setTab("charts");
+      await runRenderChart(nextChart, rec.headers, rec.rows, paletteId, false);
+    } catch (err) {
+      setWashErr(err instanceof Error ? err.message : String(err));
+    } finally {
+      setWashBusy(false);
+    }
+  };
+
+  const filteredCatalog = catalog.filter((c) => c.purpose === activePurpose);
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+      {/* 3-Tab Real-Time Switcher */}
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(3, 1fr)",
+          gap: 3,
+          padding: 3,
+          background: "var(--paper-bg)",
+          border: "1px solid var(--rule-hairline)",
+          borderRadius: 8,
+        }}
+      >
+        {[
+          { id: "charts" as const, label: "① 24图表互转" },
+          { id: "washer" as const, label: "② 深度洗图重标" },
+          { id: "export" as const, label: "③ 放PPT/下载" },
+        ].map((t) => {
+          const active = tab === t.id;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setTab(t.id)}
+              style={{
+                padding: "6px 4px",
+                fontSize: 11,
+                fontWeight: active ? 700 : 500,
+                borderRadius: 6,
+                border: active ? `1px solid ${accentColor}` : "1px solid transparent",
+                background: active ? "#FFFFFF" : "transparent",
+                color: active ? accentColor : "var(--ink-secondary)",
+                cursor: "pointer",
+              }}
+            >
+              {t.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* TAB 1: Data Table & 24 Publication Chart Morphologies */}
+      {tab === "charts" && (
+        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          {/* Live Chart Preview Card */}
+          <div style={{ background: "#FFFFFF", border: "1px solid var(--rule-hairline)", borderRadius: 10, padding: 8 }}>
+            <div
+              style={{
+                aspectRatio: "16 / 10",
+                background: "#FFFFFF",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                position: "relative",
+              }}
+            >
+              {chartRes?.urls?.png ? (
+                <img
+                  src={chartRes.urls.png}
+                  alt={chartType}
+                  style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }}
+                />
+              ) : (
+                <span style={{ fontSize: 11.5, color: "var(--ink-muted)" }}>正在计算统计与绘图...</span>
+              )}
+              {chartBusy && (
+                <div style={{ position: "absolute", inset: 0, background: "rgba(255,255,255,0.7)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                  <Loader2 size={18} color={accentColor} />
+                </div>
+              )}
+            </div>
+
+            {chartRes?.stats && (
+              <div style={{ marginTop: 6, padding: "6px 8px", borderRadius: 6, background: "var(--paper-bg)", fontSize: 11, color: "var(--ink-secondary)", lineHeight: 1.45 }}>
+                <strong style={{ color: accentColor }}>{chartRes.stats.omnibus_test}：</strong>
+                {chartRes.stats.summary_text}
+                {chartRes.stats.outliers?.length > 0 && (
+                  <div style={{ color: "#B45309", marginTop: 3 }}>
+                    离群值提示：检测到 {chartRes.stats.outliers.length} 个潜在离群点（Grubbs/IQR），请在原始记录中核查。
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Expressive Purpose Pills */}
+          <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
+            {(purposes.length
+              ? purposes
+              : [
+                  { id: "group_compare", name: "分组对比", desc: "" },
+                  { id: "trend_fit", name: "趋势拟合", desc: "" },
+                  { id: "multi_matrix", name: "多维矩阵", desc: "" },
+                  { id: "distribution", name: "分布构成", desc: "" },
+                ]
+            ).map((p) => {
+              const active = activePurpose === p.id;
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => setActivePurpose(p.id)}
+                  style={{
+                    fontSize: 11,
+                    padding: "4px 8px",
+                    borderRadius: 99,
+                    border: active ? `1px solid ${accentColor}` : "1px solid var(--rule-hairline)",
+                    background: active ? accentColor : "#FFFFFF",
+                    color: active ? "#FFFFFF" : "var(--ink-secondary)",
+                    cursor: "pointer",
+                    fontWeight: active ? 700 : 500,
+                  }}
+                >
+                  {p.name}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Valid-Only Lit Chart Morphology Cards */}
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 5 }}>
+            {filteredCatalog.map((item) => {
+              const selected = chartType === item.id;
+              const disabled = item.valid === false;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  disabled={disabled || chartBusy}
+                  title={item.reason}
+                  onClick={() => {
+                    setChartType(item.id);
+                    runRenderChart(item.id, headers, rows, paletteId, false);
+                  }}
+                  style={{
+                    textAlign: "left",
+                    padding: "6px 8px",
+                    borderRadius: 7,
+                    cursor: disabled ? "not-allowed" : "pointer",
+                    opacity: disabled ? 0.42 : 1,
+                    background: selected ? `${accentColor}12` : "#FFFFFF",
+                    border: selected ? `1.5px solid ${accentColor}` : "1px solid var(--rule-hairline)",
+                  }}
+                >
+                  <div style={{ fontSize: 11, fontWeight: 700, color: selected ? accentColor : "var(--ink-primary)", lineHeight: 1.25 }}>
+                    {item.name}
+                  </div>
+                  <div style={{ fontSize: 9.5, color: "var(--ink-muted)", marginTop: 2 }}>
+                    {disabled ? item.reason : item.tag}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Inline Editable Data Grid + Upload .csv / .xlsx */}
+          <div style={{ background: "#FFFFFF", border: "1px solid var(--rule-hairline)", borderRadius: 8, padding: 8, display: "flex", flexDirection: "column", gap: 6 }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
+              <span style={{ fontSize: 11.5, fontWeight: 700, color: "var(--ink-primary)", display: "inline-flex", alignItems: "center", gap: 4 }}>
+                <Table size={12} /> 实验数据表（改数实时重绘）
+              </span>
+              <div style={{ display: "flex", gap: 4 }}>
+                <button type="button" className="studio-btn-ghost" style={{ height: 24, fontSize: 10.5, padding: "0 7px" }} onClick={() => tableFileRef.current?.click()}>
+                  <Upload size={10} /> .csv/.xlsx
+                </button>
+                <button
+                  type="button"
+                  className="studio-btn-dark"
+                  style={{ height: 24, fontSize: 10.5, padding: "0 8px", background: accentColor }}
+                  disabled={chartBusy}
+                  onClick={() => runRenderChart(chartType, headers, rows, paletteId, true)}
+                >
+                  <RefreshCw size={10} /> 重绘并同步页面
+                </button>
+              </div>
+              <input
+                ref={tableFileRef}
+                type="file"
+                accept=".csv,.tsv,.xlsx,.txt"
+                hidden
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  e.target.value = "";
+                  if (f) handleUploadTable(f);
+                }}
+              />
+            </div>
+
+            <div style={{ overflowX: "auto" }}>
+              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 11 }}>
+                <thead>
+                  <tr>
+                    {headers.map((h, hi) => (
+                      <th key={hi} style={{ padding: 2 }}>
+                        <input
+                          value={h}
+                          onChange={(e) => setHeaders((prev) => prev.map((x, i) => (i === hi ? e.target.value : x)))}
+                          style={{ width: "100%", fontSize: 10.5, fontWeight: 700, padding: "3px 4px", border: "1px solid #E2E8F0", borderRadius: 4, background: "#F8FAFC" }}
+                        />
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((r, ri) => (
+                    <tr key={ri}>
+                      {r.map((cell, ci) => (
+                        <td key={ci} style={{ padding: 2 }}>
+                          <input
+                            value={cell}
+                            onChange={(e) => handleCellChange(ri, ci, e.target.value)}
+                            style={{ width: "100%", fontSize: 10.5, padding: "3px 4px", border: "1px solid #E2E8F0", borderRadius: 4 }}
+                          />
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div style={{ display: "flex", gap: 4 }}>
+              <input
+                className="editorial-input"
+                value={pasteBox}
+                onChange={(e) => setPasteBox(e.target.value)}
+                placeholder="或粘贴 Excel/CSV 多行数据后点解析..."
+                style={{ flex: 1, height: 26, fontSize: 10.5 }}
+              />
+              <button type="button" className="studio-btn-ghost" style={{ height: 26, fontSize: 10.5, padding: "0 8px" }} onClick={handleParsePaste}>
+                解析粘贴
+              </button>
+            </div>
+          </div>
+
+          {chartErr && <div style={{ fontSize: 11, color: "#B91C1C" }}>{chartErr}</div>}
+
+          {hasActiveSlide && onApplyChartToSlide && chartRes && (
+            <button
+              type="button"
+              disabled={chartBusy}
+              className="studio-btn-dark"
+              style={{ width: "100%", height: 34, background: accentColor, fontSize: 12 }}
+              onClick={() =>
+                onApplyChartToSlide({
+                  pngRelPath: chartRes.png_rel_path,
+                  pngUrl: chartRes.urls.png,
+                  chartType,
+                  headers,
+                  rows,
+                  stats: chartRes.stats,
+                  nativeChartMode,
+                })
+              }
+            >
+              <Sparkles size={13} /> 同步写入当前幻灯片（联动标题数值/星号/备注）
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* TAB 2: Deep Figure Washer Pro (Before/After Slider + Scale Bar Protection + Chart Reconstructor) */}
+      {tab === "washer" && (
+        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          <div
+            onClick={() => washFileRef.current?.click()}
+            style={{
+              padding: "10px 12px",
+              borderRadius: 8,
+              border: `1.5px dashed ${washFile || washRelPath ? accentColor : "#CBD5E1"}`,
+              background: "#FFFFFF",
+              cursor: "pointer",
+              display: "flex",
+              alignItems: "center",
+              gap: 8,
+            }}
+          >
+            <Upload size={15} color={accentColor} />
+            <div style={{ fontSize: 11.5, color: "var(--ink-primary)", fontWeight: 600 }}>
+              {washFile ? washFile.name : washRelPath ? "已载入文献子图（点击可换图）" : "上传论文原图 / 荧光显微 / 电镜图"}
+            </div>
+            <input
+              ref={washFileRef}
+              type="file"
+              accept="image/*"
+              hidden
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                e.target.value = "";
+                if (f) {
+                  setWashFile(f);
+                  setWashRelPath("");
+                }
+              }}
+            />
+          </div>
+
+          <div style={{ background: "#FFFFFF", border: "1px solid var(--rule-hairline)", borderRadius: 8, padding: 10, display: "flex", flexDirection: "column", gap: 7, fontSize: 11.5 }}>
+            <label style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
+              <input type="checkbox" checked={protectScalebar} onChange={(e) => setProtectScalebar(e.target.checked)} style={{ accentColor }} />
+              <span>严保并重绘高清比例尺 (Scale bar) & Colorbar</span>
+            </label>
+            <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+              <span style={{ color: "var(--ink-muted)", fontSize: 11 }}>重绘比例尺标签：</span>
+              <input
+                className="editorial-input"
+                value={scalebarLabel}
+                onChange={(e) => setScalebarLabel(e.target.value)}
+                placeholder="如 20 µm / 500 nm"
+                style={{ flex: 1, height: 26, fontSize: 11 }}
+              />
+            </div>
+            <label style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
+              <input type="checkbox" checked={fluorescenceEnhance} onChange={(e) => setFluorescenceEnhance(e.target.checked)} style={{ accentColor }} />
+              <span>暗底荧光 / 显微通道增强（去雾保黑底）</span>
+            </label>
+            <label style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
+              <input type="checkbox" checked={bleachWhiteBg} onChange={(e) => setBleachWhiteBg(e.target.checked)} style={{ accentColor }} />
+              <span>白底学术图表漂白提纯 + 2× 锐化超分</span>
+            </label>
+
+            <div style={{ display: "flex", gap: 6, marginTop: 2 }}>
+              <button
+                type="button"
+                disabled={washBusy}
+                className="studio-btn-dark"
+                style={{ flex: 1, height: 32, background: accentColor, fontSize: 11.5 }}
+                onClick={handleRunWash}
+              >
+                {washBusy ? <Loader2 size={13} /> : <Wand2 size={13} />} 深度洗图与大字重标
+              </button>
+              <button
+                type="button"
+                disabled={washBusy}
+                className="studio-btn-ghost"
+                style={{ height: 32, fontSize: 11, padding: "0 9px" }}
+                onClick={handleReconstructToCharts}
+                title="提取文献柱图/折线图数据并进入 24 种图表工坊重绘"
+              >
+                反演进图表
+              </button>
+            </div>
+          </div>
+
+          {washErr && <div style={{ fontSize: 11, color: "#B91C1C" }}>{washErr}</div>}
+
+          {/* Interactive Before / After Split Slider */}
+          {washRes && (
+            <div style={{ background: "#FFFFFF", border: "1px solid var(--rule-hairline)", borderRadius: 10, padding: 10, display: "flex", flexDirection: "column", gap: 8 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 11 }}>
+                <span style={{ fontWeight: 700, color: "var(--ink-primary)" }}>左右滑块对比：原图 vs 高清重标图</span>
+                {washRes.scalebar_protected && (
+                  <span style={{ display: "inline-flex", alignItems: "center", gap: 3, color: "#2F6B4E", fontWeight: 600 }}>
+                    <ShieldCheck size={12} /> 比例尺已严保
+                  </span>
+                )}
+              </div>
+
+              <div style={{ position: "relative", aspectRatio: "16 / 10", overflow: "hidden", borderRadius: 6, border: "1px solid #E2E8F0", background: "#0F172A" }}>
+                <img src={washRes.after_url} alt="After" style={{ width: "100%", height: "100%", objectFit: "contain", position: "absolute", inset: 0 }} />
+                <div style={{ position: "absolute", inset: 0, clipPath: `inset(0 ${100 - sliderPct}% 0 0)` }}>
+                  <img src={washRes.before_url} alt="Before" style={{ width: "100%", height: "100%", objectFit: "contain" }} />
+                </div>
+                <div style={{ position: "absolute", top: 0, bottom: 0, left: `${sliderPct}%`, width: 2, background: "#FFFFFF", boxShadow: "0 0 6px rgba(0,0,0,0.6)" }} />
+                <span style={{ position: "absolute", top: 6, left: 6, fontSize: 10, padding: "2px 6px", borderRadius: 4, background: "rgba(15,23,42,0.75)", color: "#FFF" }}>原图</span>
+                <span style={{ position: "absolute", top: 6, right: 6, fontSize: 10, padding: "2px 6px", borderRadius: 4, background: accentColor, color: "#FFF" }}>高清重标</span>
+              </div>
+
+              <input
+                type="range"
+                min={0}
+                max={100}
+                value={sliderPct}
+                onChange={(e) => setSliderPct(Number(e.target.value))}
+                style={{ width: "100%", accentColor }}
+              />
+
+              {/* Editable Bilingual Overlay Textboxes (>=14pt) */}
+              {overlays.length > 0 && (
+                <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: "var(--ink-secondary)" }}>
+                    文字层可编辑中英标注（导出 PPTX 后可自由拖拽）
+                  </div>
+                  {overlays.map((ov, idx) => (
+                    <div key={idx} style={{ display: "grid", gridTemplateColumns: "1fr 1fr 54px", gap: 4 }}>
+                      <input
+                        className="editorial-input"
+                        value={ov.text_zh}
+                        onChange={(e) => setOverlays((prev) => prev.map((x, i) => (i === idx ? { ...x, text_zh: e.target.value } : x)))}
+                        placeholder="中文标注"
+                        style={{ height: 26, fontSize: 11 }}
+                      />
+                      <input
+                        className="editorial-input"
+                        value={ov.text_en}
+                        onChange={(e) => setOverlays((prev) => prev.map((x, i) => (i === idx ? { ...x, text_en: e.target.value } : x)))}
+                        placeholder="English label"
+                        style={{ height: 26, fontSize: 11 }}
+                      />
+                      <input
+                        className="editorial-input"
+                        type="number"
+                        min={14}
+                        max={28}
+                        value={ov.font_pt}
+                        onChange={(e) => setOverlays((prev) => prev.map((x, i) => (i === idx ? { ...x, font_pt: Math.max(14, Number(e.target.value)) } : x)))}
+                        style={{ height: 26, fontSize: 11 }}
+                        title="字号 (≥14 pt)"
+                      />
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <div style={{ display: "flex", gap: 6 }}>
+                <a
+                  href={washRes.after_url}
+                  download={`washed_${washRes.run_id}.png`}
+                  className="studio-btn-ghost"
+                  style={{ height: 30, fontSize: 11.5, textDecoration: "none" }}
+                >
+                  <Download size={12} /> 下载高清图
+                </a>
+                {hasActiveSlide && onApplyWashedToSlide && (
+                  <button
+                    type="button"
+                    className="studio-btn-dark"
+                    style={{ flex: 1, height: 30, background: accentColor, fontSize: 11.5 }}
+                    onClick={() =>
+                      onApplyWashedToSlide({
+                        washedRelPath: washRes.washed_rel_path,
+                        afterUrl: washRes.after_url,
+                        overlays,
+                        scalebarProtected: washRes.scalebar_protected,
+                      })
+                    }
+                  >
+                    插入当前幻灯片（文字层可改）
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* TAB 3: Insert to PPT + Standalone Multi-Format Download */}
+      {tab === "export" && (
+        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          <div style={{ background: "#FFFFFF", border: "1px solid var(--rule-hairline)", borderRadius: 10, padding: 12, display: "flex", flexDirection: "column", gap: 8 }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: "var(--ink-primary)" }}>
+              图表导出设置与全格式独立下载
+            </div>
+            <label style={{ fontSize: 11.5 }}>
+              <div style={{ color: "var(--ink-muted)", marginBottom: 3 }}>自定义图题（选填）</div>
+              <input
+                className="editorial-input"
+                value={chartTitle}
+                onChange={(e) => setChartTitle(e.target.value)}
+                placeholder="如 Fig. 2 Quantitative Comparison"
+                style={{ height: 28, fontSize: 11.5 }}
+              />
+            </label>
+            <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11.5, cursor: "pointer" }}>
+              <input
+                type="checkbox"
+                checked={nativeChartMode}
+                onChange={(e) => setNativeChartMode(e.target.checked)}
+                style={{ accentColor }}
+              />
+              <span>单页 PPTX 导出为 PowerPoint 原生可编辑图表对象</span>
+            </label>
+
+            <button
+              type="button"
+              disabled={chartBusy}
+              className="studio-btn-dark"
+              style={{ height: 32, background: accentColor, fontSize: 12 }}
+              onClick={() => runRenderChart(chartType, headers, rows, paletteId, false)}
+            >
+              {chartBusy ? "正在生成 600 DPI 全套格式..." : "刷新全格式导出包"}
+            </button>
+
+            {chartRes?.urls && (
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6, marginTop: 4 }}>
+                {[
+                  { label: "600 DPI 白底 PNG", url: chartRes.urls.png, dl: `${chartType}_600dpi.png` },
+                  { label: "600 DPI 透明 PNG", url: chartRes.urls.png_transparent, dl: `${chartType}_transparent.png` },
+                  { label: "无限缩放矢量 .SVG", url: chartRes.urls.svg, dl: `${chartType}.svg` },
+                  { label: "顶刊印刷矢量 .PDF", url: chartRes.urls.pdf, dl: `${chartType}.pdf` },
+                  { label: "单页独立 .PPTX", url: chartRes.urls.pptx, dl: `${chartType}.pptx` },
+                  { label: "统计原始数据 .CSV", url: chartRes.urls.csv, dl: `${chartType}.csv` },
+                ].map((f) => (
+                  <a
+                    key={f.label}
+                    href={f.url}
+                    download={f.dl}
+                    className="studio-btn-ghost"
+                    style={{ height: 30, fontSize: 11, textDecoration: "none", justifyContent: "center" }}
+                  >
+                    <Download size={11} /> {f.label}
+                  </a>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

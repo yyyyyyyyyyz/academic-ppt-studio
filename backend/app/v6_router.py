@@ -1,0 +1,796 @@
+"""Academic Studio v6.0 FastAPI Router — 4 Paradigms, SSE Adversarial Planning, 24-Chart Studio,
+Deep Washer Pro, Dual-Channel Chart Reconstructor, 3-Round Self-Heal & Indie Monetization."""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+import uuid
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import StreamingResponse
+from PIL import Image
+from pydantic import BaseModel, Field
+
+from app.billing import BillingError, BillingStore, default_billing_db_path
+from app.config import get_settings
+from app.providers.llm_image_provider import ModelProvider, settings_from_request_headers
+from app.schemas.deck_spec import (
+    ArchetypeId,
+    AssetQAResult,
+    CoverTemplateId,
+    DeckMeta,
+    DeckSpec,
+    DesignStyle,
+    DisciplineId,
+    EngineType,
+    FigureAsset,
+    FigureBoxIn,
+    FigureSpec,
+    InsightItem,
+    KpiItem,
+    LayoutId,
+    ScenarioType,
+    SlideSpec,
+    SlideType,
+    TableData,
+    TemplatePackId,
+)
+from billing.redeem_codes import RedeemCodeManager, get_indie_pricing_config
+from engines.chart_recommender import CHART_CATALOG_V6, PURPOSE_GROUPS, recommend_charts_for_table
+from engines.chart_reconstructor import reconstruct_chart_data
+from engines.figure_washer_pro import wash_figure_pro
+from engines.paradigm_components import render_paradigm_component_png
+from engines.plot_engine import export_single_slide_chart_pptx, render_chart_v6
+from engines.stats_engine import analyze_table_stats
+from parsers.docx_extractor import (
+    extract_from_docx,
+    extract_from_pdf,
+    extract_from_plain_text,
+    parse_tabular_file,
+)
+from planner.multi_agent_planner import DeckSpecV6, FigureAssetV6, KpiAnchorV6, SlideV6, SpeakerNotesV6, TablePayloadV6, build_theme_v6, plan_deck_v6
+from planner.paradigm_detector import PARADIGM_IDS, PARADIGM_PROFILES, SCENE_CATALOG, get_paradigm, list_paradigms_payload
+from qa.visual_self_heal import run_visual_self_heal
+from renderer.pptx_compiler import compile_deck_v6_to_pptx, render_slide_v6_preview
+
+
+v6_router = APIRouter(prefix="/api/v6", tags=["v6"])
+
+PARADIGM_SHOWCASE_VERSION = "v6_paradigms_r2"
+
+
+def _settings():
+    return get_settings(ensure_dirs=True)
+
+
+def _billing_mgr() -> RedeemCodeManager:
+    st = _settings()
+    return RedeemCodeManager(BillingStore(default_billing_db_path(st.repo_root)))
+
+
+def _artifact_url(abs_path: Path | str, bust: str = "") -> str:
+    st = _settings()
+    p = Path(abs_path).resolve()
+    root = st.artifacts_root.resolve()
+    try:
+        rel = p.relative_to(root).as_posix()
+    except ValueError:
+        return ""
+    u = f"/api/artifacts/{rel}"
+    return f"{u}?v={bust}" if bust else u
+
+
+def _resolve_rel(rel_path: str) -> Path:
+    st = _settings()
+    clean = (rel_path or "").strip().lstrip("/")
+    if clean.startswith("api/artifacts/"):
+        clean = clean[len("api/artifacts/") :]
+    target = (st.artifacts_root / clean).resolve()
+    root = st.artifacts_root.resolve()
+    if root not in target.parents and target != root:
+        raise HTTPException(status_code=403, detail="Invalid artifact path")
+    if not target.is_file():
+        raise HTTPException(status_code=404, detail="Artifact image not found")
+    return target
+
+
+def _provider_from_request(request: Request) -> ModelProvider:
+    base = _settings()
+    hdrs = dict(request.headers)
+    req_settings = settings_from_request_headers(base, hdrs)
+    return ModelProvider(req_settings)
+
+
+# ---------------------------------------------------------------------------
+# 4 Unmistakable High-Craft Paradigm Showcase Plates (Homepage v6.0)
+# ---------------------------------------------------------------------------
+
+def ensure_paradigm_showcase_plates(artifacts_root: Optional[Path] = None, force: bool = False) -> List[Dict[str, Any]]:
+    """Build 4 unmistakably distinct high-craft v6.0 showcase plates — one per scientific paradigm."""
+    root = Path(artifacts_root) if artifacts_root else _settings().artifacts_root
+    out_dir = root / "decks" / "paradigm_showcase_v6"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    stamp = out_dir / ".version"
+    stale = force or (not stamp.is_file()) or (stamp.read_text(encoding="utf-8").strip() != PARADIGM_SHOWCASE_VERSION)
+
+    specs_meta = {
+        "life_med": {
+            "title": "肿瘤微环境 CD8+ T 细胞重编程使抑瘤应答率提升 2.3 倍",
+            "caption": "暗底荧光显微洗图（严保 20 µm Scale bar）+ 雨云显著性检验",
+            "kpi": ("+128%", "效应 T 细胞浸润 (p < 0.001)"),
+            "bullets": [
+                "暗底荧光自动去雾并严保 20 µm 比例尺",
+                "正态与方差齐性预检自动匹配非参数检验",
+                "审稿人视角：自动核查样本量 n 与阴阳性对照",
+            ],
+            "layout_id": "dual_figure_compare",
+            "chart_type": "raincloud_plot",
+            "headers": ["Group", "CD8+ T Cell (%)"],
+            "rows": [["Ctrl", "24.5 ± 3.1"], ["PD-1", "46.2 ± 4.2"], ["Combo", "82.6 ± 3.5"]],
+        },
+        "chem_mat": {
+            "title": "双功能配体 L2 催化常压偶联产率达 94.5%（选择性 > 99%）",
+            "caption": "ChemDraw ACS 1996 原生可拆反应式 + 条件筛选三线表最优行高亮",
+            "kpi": ("94.5%", "最优工况收率 (TOF 3.8×)"),
+            "bullets": [
+                "分子、反应箭头与催化条件全独立可拖动",
+                "条件筛选三线表高亮最优工况与空白对照",
+                "电镜/表征比例尺严保与动力学误差带闭环",
+            ],
+            "layout_id": "dual_figure_compare",
+            "chart_type": "bar_swarm_sig",
+            "headers": ["Condition", "Yield (%)"],
+            "rows": [["Blank", "4.2 ± 0.8"], ["L1 (80°C)", "64.2 ± 2.4"], ["L2 (60°C)", "94.5 ± 1.3"]],
+        },
+        "cs_eng": {
+            "title": "稀疏跨模态门控架构使推理延迟降低 56.8%，精度达 94.6%",
+            "caption": "ELK 原生矢量系统架构图 + 顶会 SOTA 基准对标表（最优加粗/次优下划线）",
+            "kpi": ("94.6%", "Top-1 Acc · 延迟 18.4 ms"),
+            "bullets": [
+                "节点与连接线全原生可改，支持一键换色",
+                "SOTA 对标表自动最优加粗、次优下划线",
+                "审稿人追问：消融充分性、显存开销与 OOD 边界",
+            ],
+            "layout_id": "dual_figure_compare",
+            "chart_type": "pareto_scatter",
+            "headers": ["Model", "Accuracy (%)", "Latency (ms)"],
+            "rows": [["Baseline", "81.2", "42.6"], ["Dense-SOTA", "89.4", "36.2"], ["Ours (Sparse)", "94.6", "18.4"]],
+        },
+        "econ_soc": {
+            "title": "数字基建冲击使企业 TFP 净增 +8.6%（融资约束中介占比 46%）",
+            "caption": "原生中介/调节路径图 + 实证回归三线表（标准误 / 星号 / 固定效应）",
+            "kpi": ("+8.6%", "政策净效应 (p < 0.001 ***)"),
+            "bullets": [
+                "自动规范括号标准误、星号显著性与 FE 行",
+                "中介与调节路径系数全原生矢量可编辑",
+                "审稿人追问：内生性识别（IV/DID）与异质性检验",
+            ],
+            "layout_id": "dual_figure_compare",
+            "chart_type": "parallel_trends",
+            "headers": ["Event Time", "Beta"],
+            "rows": [["t-3", "0.004 ± 0.015"], ["t-2", "-0.006 ± 0.014"], ["t-1", "0.002 ± 0.013"], ["t+1", "0.052 ± 0.016"], ["t+2", "0.074 ± 0.017"], ["t+3", "0.086 ± 0.018"]],
+        },
+    }
+
+    plates: List[Dict[str, Any]] = []
+    for pid in PARADIGM_IDS:
+        prof = PARADIGM_PROFILES[pid]
+        cfg = specs_meta[pid]
+        plate_png = out_dir / f"{pid}.png"
+
+        if stale or not plate_png.is_file() or plate_png.stat().st_size < 10_000:
+            sub_dir = out_dir / f"_assets_{pid}"
+            sub_dir.mkdir(parents=True, exist_ok=True)
+            comp_png = sub_dir / "comp.png"
+            chart_png = sub_dir / "chart.png"
+            render_paradigm_component_png(pid, comp_png, palette_id=prof.default_palette_id)
+            render_chart_v6(
+                cfg["chart_type"],
+                cfg["headers"],
+                cfg["rows"],
+                output_png=chart_png,
+                palette_id=prof.default_palette_id,
+                width_in=5.85,
+                height_in=3.65,
+                dpi=220,
+            )
+            with Image.open(comp_png) as im1:
+                w1, h1 = im1.size
+            with Image.open(chart_png) as im2:
+                w2, h2 = im2.size
+            slide = SlideV6(
+                slide_id=f"SHOW_{pid}",
+                layout_id="dual_figure_compare",
+                action_title=cfg["title"][:42],
+                kpi_anchor=KpiAnchorV6(value=cfg["kpi"][0], label=cfg["kpi"][1]),
+                bullets=cfg["bullets"][:3],
+                footer_note=f"Academic Studio v6.0 · {prof.name} · {prof.exclusive_component_label}",
+                figure_assets=[
+                    FigureAssetV6(asset_id=f"c_{pid}", image_path=str(comp_png), img_w_px=w1, img_h_px=h1, caption=prof.exclusive_component_label[:26]),
+                    FigureAssetV6(asset_id=f"d_{pid}", image_path=str(chart_png), img_w_px=w2, img_h_px=h2, caption=f"确定性统计绘图 · {cfg['kpi'][0]}"),
+                ],
+                speaker_notes=SpeakerNotesV6(oral_script=cfg["caption"], reviewer_qa=[]),
+            )
+            deck_show = DeckSpecV6(
+                deck_id=f"show_{pid}",
+                title=cfg["title"],
+                scene="defense",
+                paradigm=pid,  # type: ignore[arg-type]
+                theme=build_theme_v6(prof.default_palette_id, prof.default_template_id),
+                slides=[slide],
+            )
+            render_slide_v6_preview(deck_show, slide, 1, plate_png)
+
+        plates.append(
+            {
+                "paradigm_id": pid,
+                "name": prof.name,
+                "short_name": prof.short_name,
+                "monogram": prof.monogram,
+                "tagline": prof.tagline,
+                "palette_id": prof.default_palette_id,
+                "template_id": prof.default_template_id,
+                "exclusive_component_label": prof.exclusive_component_label,
+                "caption": cfg["caption"],
+                "preview_url": _artifact_url(plate_png, bust=PARADIGM_SHOWCASE_VERSION),
+            }
+        )
+
+    if stale:
+        stamp.write_text(PARADIGM_SHOWCASE_VERSION, encoding="utf-8")
+    return plates
+
+
+# ---------------------------------------------------------------------------
+# Bridge DeckSpecV6 -> Existing Studio DeckSpec (100% Backward Compatible)
+# ---------------------------------------------------------------------------
+
+def deck_v6_to_studio_deck(deck_v6: DeckSpecV6) -> DeckSpec:
+    """Bridge DeckSpecV6 into the existing 3-column Studio DeckSpec so all 5 Morandi templates,
+    live slide editing, palette broadcasting, and PPTX export work seamlessly together."""
+    prof = get_paradigm(deck_v6.paradigm)
+    scene_map = {
+        "proposal": ScenarioType.midterm,
+        "group_meeting": ScenarioType.group_meeting,
+        "defense": ScenarioType.defense,
+        "paper_reading": ScenarioType.literature_review,
+    }
+    layout_map = {
+        "asymmetric_63_37": LayoutId.pdf_left_hero_fig_right_3stack,
+        "dual_figure_compare": LayoutId.pdf_dual_header_fig_cards,
+        "multi_panel_grid": LayoutId.pdf_banner_dualfig_bottom,
+        "horizontal_pipeline": LayoutId.pdf_ascending_4step_timeline,
+        "academic_three_line_table": LayoutId.pdf_summary_left2_rightfig,
+        "versus_split": LayoutId.pdf_butterfly_vs,
+    }
+    tpl_id = TemplatePackId(deck_v6.theme.template_id) if deck_v6.theme.template_id in {t.value for t in TemplatePackId} else TemplatePackId.editorial_precision
+    slides_out: List[SlideSpec] = []
+
+    nav_tabs = ["背景问题|Problem", "方法架构|Methods", "核心证据|Evidence", "对照验证|Benchmarks", "机制互证|Mechanism", "总结展望|Outlook"]
+    for idx, sp in enumerate(deck_v6.slides, start=1):
+        qa_str = "\n".join(f"[评委高危追问 {qi+1}] {qa.question}\n[防御话术] {qa.defense_answer}" for qi, qa in enumerate(sp.speaker_notes.reviewer_qa))
+        notes_full = "\n\n".join(x for x in (sp.speaker_notes.oral_script, sp.speaker_notes.method_details, qa_str) if x)
+        insights = [
+            InsightItem(index=f"0{bi + 1}", heading=f"要点 0{bi + 1}", body=b, highlight="")
+            for bi, b in enumerate(sp.bullets[:3])
+        ]
+        if not insights:
+            insights = [InsightItem(index="01", heading="核心结论", body=sp.action_title[:32], highlight="")]
+        kpis = []
+        if sp.kpi_anchor and sp.kpi_anchor.value:
+            kpis.append(KpiItem(value=sp.kpi_anchor.value, label=sp.kpi_anchor.label or "核心指标", color_token="s1"))
+
+        assets = []
+        for ai, fa in enumerate(sp.figure_assets):
+            assets.append(
+                FigureAsset(
+                    asset_id=fa.asset_id,
+                    engine=EngineType.uploaded_image,
+                    label=fa.caption[:24],
+                    png_path=fa.image_path,
+                    qa_result=AssetQAResult(vlm_aesthetic_score=9.5, passed=True),
+                )
+            )
+        fig_spec = None
+        if assets:
+            fig_spec = FigureSpec(
+                figure_id=f"fig_v6_{idx:02d}",
+                archetype=ArchetypeId.A06,
+                visual_story_scale="v6_native",
+                box_in=FigureBoxIn(left=0.60, top=1.58, width=7.50, height=4.85),
+                assets=assets,
+                caption=sp.figure_assets[0].caption[:68],
+                overall_qa_score=9.5,
+                qa_passed=True,
+            )
+        td = None
+        if sp.table_data and sp.table_data.headers:
+            td = TableData(headers=sp.table_data.headers, rows=sp.table_data.rows, caption=sp.table_data.footnote)
+
+        slides_out.append(
+            SlideSpec(
+                slide_no=idx,
+                slide_type=SlideType.content,
+                layout_id=layout_map.get(sp.layout_id, LayoutId.pdf_left_hero_fig_right_3stack),
+                section_name=nav_tabs[min(idx - 1, len(nav_tabs) - 1)].split("|")[0],
+                eyebrow=f"{prof.short_name} · {sp.layout_id}",
+                title=sp.action_title,
+                takeaway=sp.bullets[0] if sp.bullets else sp.action_title,
+                nav_sections=nav_tabs,
+                active_nav_idx=min(idx - 1, len(nav_tabs) - 1),
+                insights=insights,
+                kpis=kpis,
+                table_data=td,
+                figure_spec=fig_spec,
+                speaker_notes=notes_full,
+            )
+        )
+
+    return DeckSpec(
+        meta=DeckMeta(
+            deck_id=deck_v6.deck_id,
+            deck_title=deck_v6.title,
+            author="Academic Studio v6.0",
+            affiliation=f"{prof.name} · {deck_v6.scene}",
+            scenario=scene_map.get(deck_v6.scene, ScenarioType.defense),
+            target_slide_count=len(slides_out),
+            palette_id=deck_v6.theme.palette_id,
+            discipline=DisciplineId(prof.legacy_discipline_id),
+            design_style=DesignStyle.defense_modular,
+            cover_template=CoverTemplateId.hero_band_bottom_bar,
+            template_pack_id=tpl_id,
+            monogram=prof.monogram,
+            major_label=prof.short_name,
+            is_proposal=(deck_v6.scene == "proposal"),
+        ),
+        slides=slides_out,
+    )
+
+
+# ---------------------------------------------------------------------------
+# API Endpoints
+# ---------------------------------------------------------------------------
+
+@v6_router.get("/paradigms")
+def api_v6_paradigms() -> Dict[str, Any]:
+    return {
+        "version": "6.0",
+        "paradigms": list_paradigms_payload(),
+        "scenes": SCENE_CATALOG,
+        "chart_purposes": PURPOSE_GROUPS,
+        "chart_catalog": CHART_CATALOG_V6,
+        "pricing": get_indie_pricing_config(),
+    }
+
+
+@v6_router.get("/showcase/paradigms")
+def api_v6_showcase_paradigms() -> Dict[str, Any]:
+    plates = ensure_paradigm_showcase_plates()
+    return {"plates": plates, "version": PARADIGM_SHOWCASE_VERSION}
+
+
+@v6_router.post("/plan")
+async def api_v6_plan(
+    request: Request,
+    scene: str = Form(default="defense"),
+    raw_text: str = Form(default=""),
+    title: str = Form(default=""),
+    paradigm_override: str = Form(default=""),
+    palette_id: str = Form(default=""),
+    template_id: str = Form(default=""),
+    file: Optional[UploadFile] = File(default=None),
+) -> Dict[str, Any]:
+    """Run full v6.0 pipeline (Multi-signal extract -> 4-Paradigm -> Atomize/Mine -> Adversarial Plan -> 3-Round Self-Heal)."""
+    st = _settings()
+    provider = _provider_from_request(request)
+    session_id = f"v6_{uuid.uuid4().hex[:10]}"
+    work_dir = st.decks_root / session_id
+    work_dir.mkdir(parents=True, exist_ok=True)
+
+    doc = await _extract_request_document(file=file, raw_text=raw_text, title=title, img_dir=work_dir / "doc_imgs")
+    deck_v6 = plan_deck_v6(
+        doc,
+        scene=scene,
+        paradigm_override=paradigm_override or None,
+        palette_id=palette_id or None,
+        template_id=template_id or None,
+        provider=provider,
+    )
+    deck_v6.deck_id = session_id
+    heal_res = run_visual_self_heal(deck_v6, work_dir, max_rounds=3, provider=provider)
+    (work_dir / "deck_v6.json").write_text(deck_v6.model_dump_json(indent=2), encoding="utf-8")
+
+    bust = uuid.uuid4().hex[:6]
+    studio_deck = deck_v6_to_studio_deck(deck_v6)
+    (work_dir / "deck_spec.json").write_text(studio_deck.model_dump_json(by_alias=True, indent=2), encoding="utf-8")
+    preview_map = {
+        f"slide_{i + 1:02d}": _artifact_url(p, bust=bust)
+        for i, p in enumerate(heal_res["preview_paths"])
+    }
+    return {
+        "session_id": session_id,
+        "deck_v6": deck_v6.model_dump(),
+        "deck_spec": studio_deck.model_dump(by_alias=True),
+        "artifact_urls": preview_map,
+        "pptx_url": _artifact_url(heal_res["pptx_path"], bust=bust),
+        "audit": heal_res["audit"],
+        "heal_history": heal_res["heal_history"],
+        "paradigm_info": list_paradigms_payload(),
+    }
+
+
+@v6_router.post("/plan/stream")
+async def api_v6_plan_stream(
+    request: Request,
+    scene: str = Form(default="defense"),
+    raw_text: str = Form(default=""),
+    title: str = Form(default=""),
+    paradigm_override: str = Form(default=""),
+    palette_id: str = Form(default=""),
+    template_id: str = Form(default=""),
+    file: Optional[UploadFile] = File(default=None),
+):
+    """SSE real-time 6-stage progress streaming for v6.0 creation flow."""
+    st = _settings()
+    provider = _provider_from_request(request)
+    session_id = f"v6_{uuid.uuid4().hex[:10]}"
+    work_dir = st.decks_root / session_id
+    work_dir.mkdir(parents=True, exist_ok=True)
+    file_bytes = await file.read() if file else None
+    file_name = (file.filename or "") if file else ""
+
+    def _sse(event: str, data: Dict[str, Any]) -> str:
+        return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
+
+    def _gen():
+        events_buf: List[Tuple[str, str, int]] = []
+
+        def _cb(stage: str, msg: str, pct: int) -> None:
+            events_buf.append((stage, msg, pct))
+
+        yield _sse("progress", {"stage": "extract", "message": "正在多信号解析文稿结构、表格与插图上下文...", "percent": 10})
+        doc = _extract_bytes_document(file_bytes=file_bytes, file_name=file_name, raw_text=raw_text, title=title, img_dir=work_dir / "doc_imgs")
+        deck_v6 = plan_deck_v6(
+            doc,
+            scene=scene,
+            paradigm_override=paradigm_override or None,
+            palette_id=palette_id or None,
+            template_id=template_id or None,
+            provider=provider,
+            progress_cb=_cb,
+        )
+        deck_v6.deck_id = session_id
+        for stg, msg, pct in events_buf:
+            yield _sse("progress", {"stage": stg, "message": msg, "percent": pct})
+        events_buf.clear()
+
+        yield _sse("progress", {"stage": "plot", "message": "正在确定性计算统计检验并渲染 600 DPI 顶刊图表与范式组件...", "percent": 75})
+        heal_res = run_visual_self_heal(deck_v6, work_dir, max_rounds=3, provider=provider, progress_cb=_cb)
+        for stg, msg, pct in events_buf:
+            yield _sse("progress", {"stage": stg, "message": msg, "percent": pct})
+
+        (work_dir / "deck_v6.json").write_text(deck_v6.model_dump_json(indent=2), encoding="utf-8")
+        studio_deck = deck_v6_to_studio_deck(deck_v6)
+        (work_dir / "deck_spec.json").write_text(studio_deck.model_dump_json(by_alias=True, indent=2), encoding="utf-8")
+        bust = uuid.uuid4().hex[:6]
+        preview_map = {f"slide_{i + 1:02d}": _artifact_url(p, bust=bust) for i, p in enumerate(heal_res["preview_paths"])}
+        yield _sse(
+            "done",
+            {
+                "session_id": session_id,
+                "deck_v6": deck_v6.model_dump(),
+                "deck_spec": studio_deck.model_dump(by_alias=True),
+                "artifact_urls": preview_map,
+                "pptx_url": _artifact_url(heal_res["pptx_path"], bust=bust),
+                "audit": heal_res["audit"],
+                "heal_history": heal_res["heal_history"],
+            },
+        )
+
+    return StreamingResponse(_gen(), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+def _extract_bytes_document(
+    *,
+    file_bytes: Optional[bytes],
+    file_name: str,
+    raw_text: str,
+    title: str,
+    img_dir: Path,
+):
+    ext = Path(file_name or "").suffix.lower()
+    if file_bytes and ext == ".docx":
+        return extract_from_docx(file_bytes, image_out_dir=img_dir, title_hint=title or Path(file_name).stem)
+    if file_bytes and ext == ".pdf":
+        return extract_from_pdf(file_bytes, title_hint=title or Path(file_name).stem)
+    if file_bytes and not raw_text.strip():
+        decoded = file_bytes.decode("utf-8", errors="ignore")
+        return extract_from_plain_text(decoded, title_hint=title or Path(file_name).stem)
+    return extract_from_plain_text(raw_text, title_hint=title)
+
+
+async def _extract_request_document(*, file: Optional[UploadFile], raw_text: str, title: str, img_dir: Path):
+    fbytes = await file.read() if file else None
+    fname = (file.filename or "") if file else ""
+    return _extract_bytes_document(file_bytes=fbytes, file_name=fname, raw_text=raw_text, title=title, img_dir=img_dir)
+
+
+# ---------------------------------------------------------------------------
+# Engine 2: 24-Chart Multi-Morphology Studio Endpoints
+# ---------------------------------------------------------------------------
+
+class ChartRecommendReq(BaseModel):
+    headers: List[str]
+    rows: List[List[str]]
+
+
+class ChartRenderReq(BaseModel):
+    chart_type: str = "bar_swarm_sig"
+    headers: List[str]
+    rows: List[List[str]]
+    palette_id: str = "custom_2E475D_7D96A8"
+    title: str = ""
+    width_in: float = 7.5
+    height_in: float = 4.85
+    transparent: bool = False
+    native_chart_mode: bool = False
+    dpi: int = 300
+
+
+@v6_router.post("/charts/parse-table")
+async def api_v6_parse_table(
+    pasted_text: str = Form(default=""),
+    file: Optional[UploadFile] = File(default=None),
+) -> Dict[str, Any]:
+    fbytes = await file.read() if file else None
+    fname = (file.filename or "") if file else ""
+    tbl = parse_tabular_file(filename=fname, file_bytes=fbytes, pasted_text=pasted_text)
+    rec = recommend_charts_for_table(tbl.headers, tbl.rows)
+    stats = analyze_table_stats(tbl.headers, tbl.rows)
+    return {
+        "table": tbl.to_dict(),
+        "recommendation": rec,
+        "stats": stats,
+    }
+
+
+@v6_router.post("/charts/recommend")
+def api_v6_chart_recommend(req: ChartRecommendReq) -> Dict[str, Any]:
+    return {
+        "recommendation": recommend_charts_for_table(req.headers, req.rows),
+        "stats": analyze_table_stats(req.headers, req.rows),
+    }
+
+
+@v6_router.post("/charts/render")
+def api_v6_chart_render(req: ChartRenderReq) -> Dict[str, Any]:
+    st = _settings()
+    run_id = f"chart_{uuid.uuid4().hex[:10]}"
+    out_dir = st.artifacts_root / "v6_charts" / run_id
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    png_p = out_dir / f"{req.chart_type}.png"
+    png_trans_p = out_dir / f"{req.chart_type}_transparent.png"
+    svg_p = out_dir / f"{req.chart_type}.svg"
+    pdf_p = out_dir / f"{req.chart_type}.pdf"
+    csv_p = out_dir / f"{req.chart_type}.csv"
+    pptx_p = out_dir / f"{req.chart_type}.pptx"
+
+    res = render_chart_v6(
+        req.chart_type,
+        req.headers,
+        req.rows,
+        output_png=png_p,
+        palette_id=req.palette_id,
+        title=req.title,
+        width_in=req.width_in,
+        height_in=req.height_in,
+        dpi=max(150, min(600, req.dpi)),
+        transparent=False,
+        output_svg=svg_p,
+        output_pdf=pdf_p,
+        output_csv=csv_p,
+    )
+    render_chart_v6(
+        req.chart_type,
+        req.headers,
+        req.rows,
+        output_png=png_trans_p,
+        palette_id=req.palette_id,
+        title=req.title,
+        width_in=req.width_in,
+        height_in=req.height_in,
+        dpi=max(150, min(600, req.dpi)),
+        transparent=True,
+    )
+    export_single_slide_chart_pptx(
+        req.chart_type,
+        req.headers,
+        req.rows,
+        output_pptx=pptx_p,
+        palette_id=req.palette_id,
+        title=req.title or "Quantitative Research Figure",
+        native_chart_mode=req.native_chart_mode,
+        png_path=png_p,
+    )
+
+    bust = uuid.uuid4().hex[:6]
+    rel_png = png_p.resolve().relative_to(st.artifacts_root.resolve()).as_posix()
+    return {
+        "run_id": run_id,
+        "chart_type": req.chart_type,
+        "palette_id": req.palette_id,
+        "png_rel_path": rel_png,
+        "urls": {
+            "png": _artifact_url(png_p, bust=bust),
+            "png_transparent": _artifact_url(png_trans_p, bust=bust),
+            "svg": _artifact_url(svg_p, bust=bust),
+            "pdf": _artifact_url(pdf_p, bust=bust),
+            "pptx": _artifact_url(pptx_p, bust=bust),
+            "csv": _artifact_url(csv_p, bust=bust),
+        },
+        "stats": res["stats"],
+        "recommendation": recommend_charts_for_table(req.headers, req.rows),
+    }
+
+
+# ---------------------------------------------------------------------------
+# Engine 3: Deep Figure Washer Pro & Chart Reconstructor
+# ---------------------------------------------------------------------------
+
+@v6_router.post("/washer/process")
+async def api_v6_washer_process(
+    paradigm: str = Form(default="life_med"),
+    scalebar_label: str = Form(default=""),
+    protect_scalebar: bool = Form(default=True),
+    fluorescence_enhance: bool = Form(default=False),
+    bleach_white_bg: bool = Form(default=True),
+    upscale_factor: int = Form(default=2),
+    source_rel_path: str = Form(default=""),
+    erase_boxes_json: str = Form(default="[]"),
+    overlays_json: str = Form(default="[]"),
+    file: Optional[UploadFile] = File(default=None),
+) -> Dict[str, Any]:
+    st = _settings()
+    run_id = f"wash_{uuid.uuid4().hex[:10]}"
+    out_dir = st.artifacts_root / "v6_washer" / run_id
+    out_dir.mkdir(parents=True, exist_ok=True)
+    before_p = out_dir / "before.png"
+    after_p = out_dir / "after.png"
+
+    if file is not None:
+        raw_bytes = await file.read()
+        with Image.open(io.BytesIO(raw_bytes)) as im:
+            im.convert("RGB").save(before_p, "PNG")
+    elif source_rel_path.strip():
+        src_p = _resolve_rel(source_rel_path)
+        shutil.copy2(src_p, before_p)
+    else:
+        raise HTTPException(status_code=400, detail="请上传图片或提供已有文献子图路径")
+
+    try:
+        erase_boxes = json.loads(erase_boxes_json) if erase_boxes_json.strip() else []
+    except Exception:
+        erase_boxes = []
+    try:
+        custom_overlays = json.loads(overlays_json) if overlays_json.strip() else []
+    except Exception:
+        custom_overlays = []
+
+    res = wash_figure_pro(
+        before_p,
+        after_p,
+        paradigm=paradigm,
+        scalebar_label=scalebar_label,
+        protect_scalebar=protect_scalebar,
+        fluorescence_enhance=fluorescence_enhance,
+        bleach_white_bg=bleach_white_bg,
+        upscale_factor=upscale_factor,
+        erase_boxes_rel=erase_boxes if isinstance(erase_boxes, list) else [],
+        custom_overlays=custom_overlays if isinstance(custom_overlays, list) and custom_overlays else None,
+    )
+    bust = uuid.uuid4().hex[:6]
+    rel_after = after_p.resolve().relative_to(st.artifacts_root.resolve()).as_posix()
+    return {
+        "run_id": run_id,
+        "before_url": _artifact_url(before_p, bust=bust),
+        "after_url": _artifact_url(after_p, bust=bust),
+        "washed_rel_path": rel_after,
+        **res,
+    }
+
+
+@v6_router.post("/washer/reconstruct")
+async def api_v6_washer_reconstruct(
+    request: Request,
+    y_min: float = Form(default=0.0),
+    y_max: float = Form(default=100.0),
+    source_rel_path: str = Form(default=""),
+    file: Optional[UploadFile] = File(default=None),
+) -> Dict[str, Any]:
+    st = _settings()
+    run_id = f"recon_{uuid.uuid4().hex[:10]}"
+    out_dir = st.artifacts_root / "v6_washer" / run_id
+    out_dir.mkdir(parents=True, exist_ok=True)
+    img_p = out_dir / "source_plot.png"
+
+    if file is not None:
+        raw_bytes = await file.read()
+        with Image.open(io.BytesIO(raw_bytes)) as im:
+            im.convert("RGB").save(img_p, "PNG")
+    elif source_rel_path.strip():
+        shutil.copy2(_resolve_rel(source_rel_path), img_p)
+    else:
+        raise HTTPException(status_code=400, detail="请上传待反演的文献图表")
+
+    provider = _provider_from_request(request)
+    recon = reconstruct_chart_data(img_p, y_min=y_min, y_max=y_max, provider=provider)
+    return {
+        **recon,
+        "recommendation": recommend_charts_for_table(recon["headers"], recon["rows"]),
+        "stats": analyze_table_stats(recon["headers"], recon["rows"]),
+    }
+
+
+# ---------------------------------------------------------------------------
+# Engine 4: Global Recolor & Compile + Indie Monetization Endpoints
+# ---------------------------------------------------------------------------
+
+class DeckV6CompileReq(BaseModel):
+    deck_v6: DeckSpecV6
+    palette_id: Optional[str] = None
+    paradigm: Optional[str] = None
+    lang: str = "zh"
+
+
+@v6_router.post("/deck/compile")
+def api_v6_deck_compile(req: DeckV6CompileReq) -> Dict[str, Any]:
+    st = _settings()
+    deck = req.deck_v6
+    if req.palette_id and req.palette_id.strip():
+        deck.theme = build_theme_v6(req.palette_id.strip(), deck.theme.template_id)
+        # Clear cached chart PNG paths so all charts re-render synchronously in the new palette!
+        for sp in deck.slides:
+            sp.figure_assets = [a for a in sp.figure_assets if not (a.asset_id.startswith("CHART_") or a.asset_id.startswith("PARADIGM_"))]
+    if req.paradigm and req.paradigm in PARADIGM_IDS:
+        deck.paradigm = req.paradigm  # type: ignore[assignment]
+
+    work_dir = st.decks_root / (deck.deck_id or f"v6_{uuid.uuid4().hex[:8]}")
+    heal_res = run_visual_self_heal(deck, work_dir, max_rounds=3)
+    bust = uuid.uuid4().hex[:6]
+    return {
+        "deck_v6": deck.model_dump(),
+        "pptx_url": _artifact_url(heal_res["pptx_path"], bust=bust),
+        "artifact_urls": {f"slide_{i + 1:02d}": _artifact_url(p, bust=bust) for i, p in enumerate(heal_res["preview_paths"])},
+        "audit": heal_res["audit"],
+        "heal_history": heal_res["heal_history"],
+    }
+
+
+@v6_router.get("/billing/plans")
+def api_v6_billing_plans() -> Dict[str, Any]:
+    return get_indie_pricing_config()
+
+
+class BatchTierReq(BaseModel):
+    tier_id: str = "single_pack"
+    count: int = Field(default=5, ge=1, le=100)
+    label: str = ""
+
+
+@v6_router.post("/billing/admin/batch-tier")
+def api_v6_admin_batch_tier(request: Request, req: BatchTierReq) -> Dict[str, Any]:
+    expected = os.environ.get("ADMIN_SECRET", "").strip()
+    provided = (request.headers.get("X-Admin-Secret") or "").strip()
+    if not expected or provided != expected:
+        raise HTTPException(status_code=403, detail="管理员密钥无效")
+    codes = _billing_mgr().batch_generate_for_tier(req.tier_id, count=req.count, label=req.label)
+    return {"tier_id": req.tier_id, "codes": codes}
+
+
+import io  # noqa: E402

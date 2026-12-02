@@ -33,6 +33,10 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
   const [draft, setDraft] = useState<AiConfig>(initialConfig);
   const [showKey, setShowKey] = useState(false);
   const [showFigKey, setShowFigKey] = useState(false);
+  const [byokExpanded, setByokExpanded] = useState(
+    initialConfig.provider !== "local" && initialConfig.provider !== "hosted",
+  );
+  const [shopTipOpen, setShopTipOpen] = useState(false);
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<{
     ok: boolean;
@@ -324,9 +328,9 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
           >
             {(
               [
-                { id: "local", title: "免费本地引擎", sub: "OriginPro + Blender PBR" },
-                { id: "byok", title: "多模型 API (BYOK)", sub: "Claude · DeepSeek · Gemini 等" },
-                { id: "hosted", title: "官方 Pro 托管", sub: "输入兑换码直连" },
+                { id: "local", title: "免费基础引擎", sub: "快速本地排布与绘图" },
+                { id: "hosted", title: "满血兑换码 (推荐)", sub: "¥4.9 单次 / ¥19.9 畅用" },
+                { id: "byok", title: "高级设置", sub: "自带 API Key / 本地模型" },
               ] as Array<{ id: ModeTab; title: string; sub: string }>
             ).map((tab) => {
               const selected = activeMode === tab.id;
@@ -334,7 +338,10 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
                 <button
                   key={tab.id}
                   type="button"
-                  onClick={() => handleSelectMode(tab.id)}
+                  onClick={() => {
+                    handleSelectMode(tab.id);
+                    if (tab.id === "byok") setByokExpanded(true);
+                  }}
                   style={{
                     textAlign: "left",
                     padding: "9px 12px",
@@ -365,20 +372,42 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
                 gap: 8,
               }}
             >
-              <div style={{ fontSize: 13, fontWeight: 700, color: "var(--ink-primary)" }}>本地全学科规划与发表级科研制图引擎（已就绪）</div>
+              <div style={{ fontSize: 13, fontWeight: 700, color: "var(--ink-primary)" }}>免费基础引擎（快速本地排布与绘图 · 已就绪）</div>
               <div style={{ fontSize: 12, color: "var(--ink-secondary)", lineHeight: 1.75 }}>
-                • Word-to-PPT Skill v4：自动提取 Word/PDF 大纲、多列均值±SD 表格并重排为高可读双要点排版<br />
-                • OriginPro 级 600 DPI 绘图引擎（25 类预设）：含蜂群柱状图+显著性星号、双 Y 轴、半小提琴箱线、3D 响应面、4PL 剂量响应，同步导出矢量 `.svg` + `.csv`<br />
-                • Blender 级物理 3D PBR 渲染引擎（6 大科研场景）：内置光追切面/晶格/纳米颗粒渲染，并同步导出可运行 Blender 4.x Cycles `.py` 脚本
+                • 4 大科研范式自动适配：无需手动选学科，自动解析 Word/PDF 与无标题杂乱草稿并挖掘实验表格<br />
+                • 24 种顶刊多形态图表一键互转：确定性统计检验 + 显著性括号，支持导出科研源码包（含 .svg / .csv / .py）<br />
+                • 本地优先处理，文稿不用于模型训练，无需配置任何云端 API Key 即可完整使用
               </div>
+              <button
+                type="button"
+                className="btn-editorial-ghost"
+                style={{ alignSelf: "flex-start", fontSize: 11.5, marginTop: 4 }}
+                onClick={() => {
+                  handleSelectMode("byok");
+                  setByokExpanded(true);
+                }}
+              >
+                ▸ 高级设置：自带 API Key / 本地模型
+              </button>
             </div>
           )}
 
           {activeMode === "byok" && (
             <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-              <div style={{ fontSize: 11.5, fontWeight: 700, color: "var(--ink-secondary)" }}>
-                1. Word 解析与 PPT 结构规划大模型（Word-to-PPT Skill v4）
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                <div style={{ fontSize: 11.5, fontWeight: 700, color: "var(--ink-secondary)" }}>
+                  高级设置：自带 API Key / 本地模型（免费使用）
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setByokExpanded((v) => !v)}
+                  style={{ border: "none", background: "transparent", cursor: "pointer", fontSize: 11, color: "var(--ink-muted)" }}
+                >
+                  {byokExpanded ? "▾ 收起配置" : "▸ 展开配置"}
+                </button>
               </div>
+              {byokExpanded && (
+                <>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 7 }}>
                 {byokPresets.map((preset) => {
                   const selected = activePreset.id === preset.id;
@@ -642,6 +671,8 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
                   </div>
                 )}
               </div>
+                </>
+              )}
             </div>
           )}
 
@@ -687,7 +718,21 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
                   >
                     {checkingCode ? "查询中..." : "查询余额"}
                   </button>
+                  <button
+                    type="button"
+                    className="btn-editorial-ghost"
+                    style={{ borderColor: accentColor, color: accentColor }}
+                    onClick={() => setShopTipOpen((v) => !v)}
+                  >
+                    获取兑换码
+                  </button>
                 </div>
+
+                {shopTipOpen && (
+                  <div style={{ padding: 10, borderRadius: 6, background: "#FFFFFF", border: "1px solid var(--rule-hairline)", fontSize: 11.5, color: "var(--ink-secondary)", lineHeight: 1.6 }}>
+                    单次省心包（¥4.9，解锁 1 份满血无水印 PPTX + 5 次深度洗图重标）或 30 天畅用码（¥19.9）：支持爱发电 / 面包多 / 小红书自动发卡，付款拿到 PRO-XXXX 填回上方即秒激活。
+                  </div>
+                )}
 
                 {redeemResult && (
                   <div style={{ fontSize: 12, fontWeight: 600, color: redeemResult.valid ? "var(--audit-sage)" : "var(--nature-crimson)" }}>

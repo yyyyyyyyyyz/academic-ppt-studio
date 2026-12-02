@@ -1,6 +1,9 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Check, Copy, Download, FileText, Loader2, Maximize2, Sparkles, Upload, X } from "lucide-react";
 import { fetchPaperFigureSkill, generatePaperFigures } from "../api/client";
+import { V6DataAndWasherTabs } from "./V6DataAndWasherTabs";
+import type { V6DataSyncPayload, V6WasherApplyPayload } from "./V6DataAndWasherTabs";
+import type { ParadigmId } from "../utils/draftStorage";
 import { MORANDI_EDITORIAL_PRESETS, resolvePaletteAccent } from "../types/deckSpec";
 import type {
   DisciplineInfo,
@@ -17,10 +20,16 @@ interface PaperFigureModalProps {
   palettes: PaletteInfo[];
   activeDiscipline: DisciplineOptionId;
   activePaletteId?: string;
+  activeParadigm?: ParadigmId;
+  initialStudioTab?: "v6studio" | "paper";
+  initialV6SubTab?: "charts" | "washer" | "export";
+  initialWasherRelPath?: string;
   hasActiveSlide: boolean;
   busy?: boolean;
   onClose: () => void;
   onInsertFigureToSlide?: (fig: GeneratedPaperFigure) => Promise<void>;
+  onApplyV6ChartToSlide?: (payload: V6DataSyncPayload) => Promise<void>;
+  onApplyV6WashedToSlide?: (payload: V6WasherApplyPayload) => Promise<void>;
   onCreditsUpdated?: (credits: number) => void;
 }
 
@@ -39,13 +48,20 @@ export const PaperFigureModal: React.FC<PaperFigureModalProps> = ({
   palettes,
   activeDiscipline,
   activePaletteId,
+  activeParadigm = "cs_eng",
+  initialStudioTab = "v6studio",
+  initialV6SubTab = "charts",
+  initialWasherRelPath = "",
   hasActiveSlide,
   busy = false,
   onClose,
   onInsertFigureToSlide,
+  onApplyV6ChartToSlide,
+  onApplyV6WashedToSlide,
   onCreditsUpdated,
 }) => {
   const fileRef = useRef<HTMLInputElement | null>(null);
+  const [studioMode, setStudioMode] = useState<"v6studio" | "paper">(initialStudioTab);
 
   const [presets, setPresets] = useState<PaperFigurePresetInfo[]>(FALLBACK_PRESETS);
   const [skillContent, setSkillContent] = useState<string>("");
@@ -68,6 +84,7 @@ export const PaperFigureModal: React.FC<PaperFigureModalProps> = ({
 
   useEffect(() => {
     if (!open) return;
+    setStudioMode(initialStudioTab);
     setDiscipline(activeDiscipline);
     if (activePaletteId) setPaletteId(activePaletteId);
     setErr(null);
@@ -158,6 +175,40 @@ export const PaperFigureModal: React.FC<PaperFigureModalProps> = ({
           </div>
 
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <div style={{ display: "inline-flex", padding: 2, borderRadius: 8, background: "var(--paper-bg)", border: "1px solid var(--rule-hairline)" }}>
+              <button
+                type="button"
+                onClick={() => setStudioMode("v6studio")}
+                style={{
+                  padding: "4px 10px",
+                  fontSize: 11.5,
+                  fontWeight: studioMode === "v6studio" ? 700 : 500,
+                  borderRadius: 6,
+                  border: "none",
+                  cursor: "pointer",
+                  background: studioMode === "v6studio" ? "#FFFFFF" : "transparent",
+                  color: studioMode === "v6studio" ? accent : "var(--ink-secondary)",
+                }}
+              >
+                24种图表 &amp; 深度洗图
+              </button>
+              <button
+                type="button"
+                onClick={() => setStudioMode("paper")}
+                style={{
+                  padding: "4px 10px",
+                  fontSize: 11.5,
+                  fontWeight: studioMode === "paper" ? 700 : 500,
+                  borderRadius: 6,
+                  border: "none",
+                  cursor: "pointer",
+                  background: studioMode === "paper" ? "#FFFFFF" : "transparent",
+                  color: studioMode === "paper" ? accent : "var(--ink-secondary)",
+                }}
+              >
+                论文全文生图 &amp; 源码包
+              </button>
+            </div>
             <button
               type="button"
               className="studio-btn-ghost"
@@ -165,7 +216,7 @@ export const PaperFigureModal: React.FC<PaperFigureModalProps> = ({
               onClick={() => setSkillOpen((v) => !v)}
             >
               <FileText size={13} />
-              {skillOpen ? "收起生图 Skill" : "生图 Skill 规范"}
+              {skillOpen ? "收起规范" : "生图规范"}
             </button>
             <button type="button" onClick={onClose} className="studio-icon-btn" title="关闭">
               <X size={16} />
@@ -176,12 +227,28 @@ export const PaperFigureModal: React.FC<PaperFigureModalProps> = ({
         {skillOpen && (
           <div style={{ padding: "10px 18px", borderBottom: "1px solid #E2E8F0", background: "#F8FAFC", maxHeight: 160, overflowY: "auto" }}>
             <pre className="font-mono" style={{ margin: 0, fontSize: 11, lineHeight: 1.5, color: "#334155", whiteSpace: "pre-wrap" }}>
-              {skillContent || "正在加载 paper-to-figure skill..."}
+              {skillContent || "正在加载科研生图规范..."}
             </pre>
           </div>
         )}
 
-        {/* Main 2-Pane Split */}
+        {studioMode === "v6studio" ? (
+          <div style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: 20, background: "var(--paper-bg)" }}>
+            <div style={{ maxWidth: 760, margin: "0 auto" }}>
+              <V6DataAndWasherTabs
+                paletteId={paletteId}
+                accentColor={accent}
+                paradigm={activeParadigm}
+                initialTab={initialV6SubTab}
+                initialWasherRelPath={initialWasherRelPath}
+                hasActiveSlide={hasActiveSlide}
+                onApplyChartToSlide={onApplyV6ChartToSlide}
+                onApplyWashedToSlide={onApplyV6WashedToSlide}
+              />
+            </div>
+          </div>
+        ) : (
+        /* Main 2-Pane Split */
         <div style={{ flex: 1, minHeight: 0, display: "flex" }}>
           {/* Left Rail Controls */}
           <form
@@ -369,8 +436,8 @@ export const PaperFigureModal: React.FC<PaperFigureModalProps> = ({
                 </div>
                 <div style={{ fontSize: 12.5, maxWidth: 490, lineHeight: 1.75 }}>
                   上传论文 Word / PDF 或粘贴实验数值后点击生成，工作台将自动产出：
-                  <br />① OriginPro 600 DPI 统计对照 / 蜂群散点+显著性 / 双 Y 轴 / 半小提琴 / 3D 响应面（附原生 `.svg` + `.csv`）
-                  <br />② Blender 级物理 PBR 3D 图形摘要（支持透明 PNG 嵌页，同步导出可运行 Blender 4.x Cycles `.py` 工程脚本）
+                  <br />① 600 DPI 顶刊统计对照 / 蜂群散点+显著性 / 双 Y 轴 / 半小提琴 / 3D 响应面
+                  <br />② 物理 3D 图形摘要并支持导出科研源码包（含 .svg / .csv / .py）
                 </div>
               </div>
             ) : (
@@ -489,9 +556,9 @@ export const PaperFigureModal: React.FC<PaperFigureModalProps> = ({
                                     textDecoration: "none",
                                     textTransform: isBlender ? "none" : "uppercase",
                                   }}
-                                  title={isBlender ? "下载 Blender 4.x Cycles Python 脚本，可直接在 Blender 中运行二次精修" : `下载 ${ext.toUpperCase()} 源文件`}
+                                  title={isBlender ? "导出科研源码包（含 .svg / .csv / .py）" : `下载 ${ext.toUpperCase()} 源文件`}
                                 >
-                                  {isBlender ? "Blender .py" : `.${ext}`}
+                                  {isBlender ? "源码 .py" : `.${ext}`}
                                 </a>
                               );
                             })}
@@ -518,6 +585,7 @@ export const PaperFigureModal: React.FC<PaperFigureModalProps> = ({
             )}
           </div>
         </div>
+        )}
       </div>
 
       {/* 1:1 Zoom Lightbox */}

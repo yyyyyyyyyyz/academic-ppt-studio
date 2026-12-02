@@ -21,6 +21,8 @@ interface LiteratureSplitterModalProps {
   busy?: boolean;
   onClose: () => void;
   onInsertPanelToSlide?: (panel: LiteraturePanel, fig: LiteratureFigure) => Promise<void>;
+  onSendPanelToWasher?: (panel: LiteraturePanel) => void;
+  onSendPanelToChartReconstruct?: (panel: LiteraturePanel) => void;
   onBuildDeckFromPanels: (params: {
     session_id: string;
     deck_title: string;
@@ -50,6 +52,8 @@ export const LiteratureSplitterModal: React.FC<LiteratureSplitterModalProps> = (
   busy = false,
   onClose,
   onInsertPanelToSlide,
+  onSendPanelToWasher,
+  onSendPanelToChartReconstruct,
   onBuildDeckFromPanels,
 }) => {
   const fileRef = useRef<HTMLInputElement | null>(null);
@@ -725,6 +729,31 @@ export const LiteratureSplitterModal: React.FC<LiteratureSplitterModalProps> = (
                         </button>
                       )}
                     </div>
+
+                    {(onSendPanelToWasher || onSendPanelToChartReconstruct) && (
+                      <div style={{ display: "flex", gap: 5 }}>
+                        {onSendPanelToWasher && (
+                          <button
+                            type="button"
+                            className="btn-editorial-ghost"
+                            style={{ flex: 1, padding: "3px 6px", fontSize: 10.5 }}
+                            onClick={() => onSendPanelToWasher(pan)}
+                          >
+                            深度洗图重标
+                          </button>
+                        )}
+                        {onSendPanelToChartReconstruct && (
+                          <button
+                            type="button"
+                            className="btn-editorial-ghost"
+                            style={{ flex: 1, padding: "3px 6px", fontSize: 10.5 }}
+                            onClick={() => onSendPanelToChartReconstruct(pan)}
+                          >
+                            提取数据重绘图
+                          </button>
+                        )}
+                      </div>
+                    )}
                   </div>
                 );
               })}

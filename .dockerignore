@@ -8,6 +8,7 @@ frontend/dist
 frontend/.vite
 artifacts/decks
 artifacts/tmp
+backend/artifacts
 **/__pycache__
 *.pyc
 *.pyo

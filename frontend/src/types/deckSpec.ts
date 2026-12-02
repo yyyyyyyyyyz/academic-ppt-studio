@@ -393,6 +393,7 @@ export interface SlideSpec {
   figure_spec?: FigureSpec | null;
   kpis: KpiItem[];
   insights: InsightItem[];
+  table_data?: { headers: string[]; rows: string[][]; caption?: string } | null;
   toc_items: string[];
   footer_left: string;
   speaker_notes: string;

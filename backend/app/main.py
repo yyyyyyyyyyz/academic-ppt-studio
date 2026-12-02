@@ -74,6 +74,7 @@ from .templates import (
     get_template_pack,
     list_template_packs,
 )
+from .v6_router import v6_router
 
 
 settings = get_settings(ensure_dirs=False)
@@ -84,7 +85,7 @@ _RAW_ORIGINS = os.environ.get("ALLOWED_ORIGINS", "*").strip()
 _CORS_ORIGINS = ["*"] if not _RAW_ORIGINS or _RAW_ORIGINS == "*" else [o.strip() for o in _RAW_ORIGINS.split(",") if o.strip()]
 MAX_UPLOAD_BYTES = max(1, int(os.environ.get("MAX_UPLOAD_MB", "20"))) * 1024 * 1024
 DECK_TTL_HOURS = float(os.environ.get("DECK_TTL_HOURS", "24"))
-_PROTECTED_DECK_IDS: Set[str] = {"nature_editorial_showcase", "science2021_nirmatrelvir", "discipline_showcase", "template_gallery"}
+_PROTECTED_DECK_IDS: Set[str] = {"nature_editorial_showcase", "science2021_nirmatrelvir", "discipline_showcase", "template_gallery", "paradigm_showcase_v6"}
 _last_cleanup_ts: float = 0.0
 
 app.add_middleware(
@@ -333,7 +334,7 @@ def health() -> JSONResponse:
     return JSONResponse(
         content={
             "status": "ok",
-            "version": "5.2.0",
+            "version": "6.0.0",
             "build_sha": os.environ.get("APP_BUILD_SHA", "local"),
             "artifacts_root": str(settings.artifacts_root),
             "server_llm_backend": server_backend,
@@ -1421,6 +1422,9 @@ def api_paper_figure_apply(req: PaperFigureApplyRequest) -> Dict[str, object]:
         "asset": asset.model_dump(),
         "png_url": _with_cache_bust(_to_artifact_url(str(target)), uuid.uuid4().hex[:6]),
     }
+
+
+app.include_router(v6_router)
 
 
 @app.post("/api/preview/slide")

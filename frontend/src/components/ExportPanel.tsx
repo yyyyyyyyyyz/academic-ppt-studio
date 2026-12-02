@@ -1,5 +1,7 @@
-import React, { useRef } from "react";
-import { Download, CheckCircle2, AlertTriangle, FileJson, FileText, X } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import { Coffee, Download, CheckCircle2, AlertTriangle, FileJson, FileText, X } from "lucide-react";
+import { fetchV6BillingPlans } from "../api/v6Client";
+import type { V6IndiePricingConfig } from "../api/v6Client";
 import type { AuditReport, DeckSpec } from "../types/deckSpec";
 
 interface ExportPanelProps {
@@ -14,9 +16,11 @@ interface ExportPanelProps {
   } | null;
   syncedUrl: string | null;
   busy: boolean;
+  isFreeUser?: boolean;
   onClose: () => void;
   onBuildPptx: () => Promise<void>;
   onSyncWord: (file: File) => Promise<void>;
+  onSaveProjectFile?: () => void;
 }
 
 export const ExportPanel: React.FC<ExportPanelProps> = ({
@@ -26,11 +30,23 @@ export const ExportPanel: React.FC<ExportPanelProps> = ({
   buildResult,
   syncedUrl,
   busy,
+  isFreeUser = true,
   onClose,
   onBuildPptx,
   onSyncWord,
+  onSaveProjectFile,
 }) => {
   const docxRef = useRef<HTMLInputElement | null>(null);
+  const [tipCfg, setTipCfg] = useState<V6IndiePricingConfig | null>(null);
+  const [showTipQr, setShowTipQr] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    fetchV6BillingPlans()
+      .then(setTipCfg)
+      .catch(() => {});
+  }, [open]);
+
   if (!open) return null;
 
   const downloadDeckJson = () => {
@@ -108,8 +124,8 @@ export const ExportPanel: React.FC<ExportPanelProps> = ({
             >
               {busy ? "正在编译并执行质检..." : "编译原生 .pptx 并执行合规质检"}
             </button>
-            <button type="button" className="btn-editorial-ghost" onClick={downloadDeckJson}>
-              <FileJson size={14} /> DeckSpec JSON
+            <button type="button" className="btn-editorial-ghost" onClick={onSaveProjectFile || downloadDeckJson}>
+              <FileJson size={14} /> 保存工程文件 (.astudio.json)
             </button>
           </div>
 
@@ -237,6 +253,43 @@ export const ExportPanel: React.FC<ExportPanelProps> = ({
                   >
                     下载 Word 同步后的 .pptx →
                   </a>
+                </div>
+              )}
+
+              {isFreeUser && (
+                <div
+                  style={{
+                    marginTop: 14,
+                    paddingTop: 12,
+                    borderTop: "1px dashed var(--rule-hairline)",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: 10,
+                    flexWrap: "wrap",
+                  }}
+                >
+                  <div style={{ display: "inline-flex", alignItems: "center", gap: 7, fontSize: 12, color: "var(--ink-secondary)" }}>
+                    <Coffee size={14} color={accentColor} />
+                    <span>{tipCfg?.coffee_tip_text || "小作坊独立维护，如果帮你省了时间，欢迎请作者喝杯咖啡"}</span>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn-editorial-ghost"
+                    style={{ fontSize: 11.5, padding: "4px 10px" }}
+                    onClick={() => setShowTipQr((v) => !v)}
+                  >
+                    {showTipQr ? "收起赞赏码" : "请喝咖啡"}
+                  </button>
+                  {showTipQr && (
+                    <div style={{ width: "100%", padding: 10, background: "#FFFFFF", border: "1px solid var(--rule-hairline)", borderRadius: 8, fontSize: 11.5, color: "var(--ink-muted)" }}>
+                      {tipCfg?.coffee_tip_qr_url ? (
+                        <img src={tipCfg.coffee_tip_qr_url} alt="赞赏码" style={{ width: 140, height: 140, objectFit: "contain" }} />
+                      ) : (
+                        <span>赞赏码可在服务端环境变量 COFFEE_TIP_QR_URL 中配置（感谢您的支持与鼓励）。</span>
+                      )}
+                    </div>
+                  )}
                 </div>
               )}
             </div>

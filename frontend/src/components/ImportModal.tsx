@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronRight, FileText, Layers, Plus, Sparkles, Trash2, Upload, X } from "lucide-react";
 import { fetchWordOutlineSkill, summarizeOutlineFromFile } from "../api/client";
 import type { WordOutlineResult } from "../api/client";
+import { planDeckV6Stream } from "../api/v6Client";
+import type { V6PlanDonePayload } from "../api/v6Client";
 import {
   buildCustomHexRamp,
   COVER_TEMPLATE_OPTIONS,
@@ -47,6 +49,7 @@ interface ImportModalProps {
     include_dividers: boolean;
   }) => Promise<void>;
   onPlanFile: (formData: FormData) => Promise<void>;
+  onV6PlanReady?: (res: V6PlanDonePayload) => void;
 }
 
 const TEMPLATE_PACK_OPTIONS: Array<{
@@ -170,8 +173,12 @@ export const ImportModal: React.FC<ImportModalProps> = ({
   onOpenSplitter,
   onPlanText,
   onPlanFile,
+  onV6PlanReady,
 }) => {
   const [discipline, setDiscipline] = useState<DisciplineOptionId>(initialDiscipline);
+  const [v6Scene, setV6Scene] = useState<"proposal" | "group_meeting" | "defense" | "paper_reading">("defense");
+  const [v6Progress, setV6Progress] = useState<{ stage: string; message: string; percent: number } | null>(null);
+  const [v6Busy, setV6Busy] = useState(false);
   const [templatePackId, setTemplatePackId] = useState<TemplatePackId>(initialTemplatePack);
   const [paletteId, setPaletteId] = useState<string>(initialPaletteId || "custom_2E475D_7D96A8");
   const [customHex, setCustomHex] = useState<string>("#2E475D");
@@ -473,7 +480,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
               </div>
             )}
 
-            {/* Compact 4-control Bar */}
+            {/* Compact 4-control Bar — Scene-First De-Disciplined Creation */}
             <div
               className="studio-card"
               style={{
@@ -485,18 +492,22 @@ export const ImportModal: React.FC<ImportModalProps> = ({
               }}
             >
               <div>
-                <div style={{ fontSize: 11, fontWeight: 700, color: "#475569", marginBottom: 4 }}>目标学科</div>
+                <div style={{ fontSize: 11, fontWeight: 700, color: "#475569", marginBottom: 4 }}>汇报场景（自动识别 4 大范式）</div>
                 <select
                   className="editorial-select"
-                  value={discipline}
-                  onChange={(e) => setDiscipline(e.target.value as DisciplineOptionId)}
+                  value={v6Scene}
+                  onChange={(e) => {
+                    const sc = e.target.value as "proposal" | "group_meeting" | "defense" | "paper_reading";
+                    setV6Scene(sc);
+                    setIsProposal(sc === "proposal");
+                    setScenario(sc === "proposal" ? "midterm" : sc === "paper_reading" ? "literature_review" : sc);
+                    setDiscipline("auto");
+                  }}
                 >
-                  <option value="auto">智能自动识别</option>
-                  {disciplines.map((d) => (
-                    <option key={d.id} value={d.id}>
-                      {d.short_name} · {d.name}
-                    </option>
-                  ))}
+                  <option value="defense">毕业答辩 · 证据链与评委追问</option>
+                  <option value="proposal">开题报告 · 研究空白与技术路线</option>
+                  <option value="group_meeting">组会汇报 · 阶段进展与异常排查</option>
+                  <option value="paper_reading">论文精读 · 顶刊拆解与方法对比</option>
                 </select>
               </div>
 
@@ -954,6 +965,27 @@ export const ImportModal: React.FC<ImportModalProps> = ({
                 )}
               </div>
             )}
+            {v6Progress && (
+              <div
+                style={{
+                  padding: "10px 14px",
+                  borderRadius: 8,
+                  background: "var(--paper-bg)",
+                  border: `1px solid ${previewPrimary}`,
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 6,
+                }}
+              >
+                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11.5, fontWeight: 700, color: previewPrimary }}>
+                  <span>{v6Progress.message}</span>
+                  <span className="font-mono">{v6Progress.percent}%</span>
+                </div>
+                <div style={{ height: 5, borderRadius: 99, background: "#E2E8F0", overflow: "hidden" }}>
+                  <div style={{ width: `${Math.max(8, v6Progress.percent)}%`, height: "100%", background: previewPrimary, transition: "width 240ms ease" }} />
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Clean Progressive Action Footer */}
@@ -973,13 +1005,47 @@ export const ImportModal: React.FC<ImportModalProps> = ({
               <button
                 type="button"
                 className="studio-btn-ghost"
-                disabled={outlining || loading}
+                disabled={outlining || loading || v6Busy}
                 onClick={() => void handleGenerateOutline()}
                 style={{ fontSize: 12 }}
               >
                 <Sparkles size={13} />
-                {outlining ? "正在拆解大纲..." : showOutline ? "重新拆解大纲" : "先生成结构大纲"}
+                {outlining ? "正在拆解大纲..." : showOutline ? "重新预览大纲" : "先预览大纲（推荐）"}
               </button>
+              {onV6PlanReady && (
+                <button
+                  type="button"
+                  className="studio-btn-ghost"
+                  disabled={loading || outlining || v6Busy || (!selectedFile && !sourceText.trim())}
+                  style={{ fontSize: 12, borderColor: previewPrimary, color: previewPrimary }}
+                  onClick={async () => {
+                    setOutlineErr(null);
+                    setV6Busy(true);
+                    setV6Progress({ stage: "start", message: "启动 v6.0 四范式识别与无标题文稿对抗策划...", percent: 8 });
+                    try {
+                      const fd = new FormData();
+                      if (selectedFile) fd.append("file", selectedFile);
+                      fd.append("raw_text", sourceText.trim());
+                      fd.append("title", deckTitle.trim());
+                      fd.append("scene", v6Scene);
+                      fd.append("palette_id", paletteId);
+                      fd.append("template_id", templatePackId);
+                      const done = await planDeckV6Stream(fd, (stage, message, percent) => {
+                        setV6Progress({ stage, message, percent });
+                      });
+                      setV6Progress(null);
+                      onV6PlanReady(done);
+                    } catch (ex) {
+                      setOutlineErr(ex instanceof Error ? ex.message : String(ex));
+                      setV6Progress(null);
+                    } finally {
+                      setV6Busy(false);
+                    }
+                  }}
+                >
+                  {v6Busy ? "对抗策划与自愈中..." : "v6 智能成稿（含评委追问）"}
+                </button>
+              )}
               {!showOutline && (
                 <button
                   type="button"
@@ -1006,28 +1072,15 @@ export const ImportModal: React.FC<ImportModalProps> = ({
                   手动编辑大纲
                 </button>
               )}
-              <button
-                type="button"
-                onClick={() => void toggleSkillPreview()}
-                style={{
-                  border: "none",
-                  background: "transparent",
-                  fontSize: 11.5,
-                  color: "#64748B",
-                  cursor: "pointer",
-                }}
-              >
-                {skillOpen ? "收起 Skill" : "大纲 Skill"}
-              </button>
             </div>
 
             <button
               type="submit"
               className="studio-btn-dark"
-              disabled={loading || outlining}
+              disabled={loading || outlining || v6Busy}
               style={{ background: previewPrimary, borderColor: previewPrimary, padding: "8px 18px", fontSize: 13 }}
             >
-              {loading ? "正在生成 PPT..." : showOutline && editableCards.length > 0 ? "按此大纲生成 PPT" : "一键直接生成 PPT"}
+              {loading ? "正在生成 PPT..." : showOutline && editableCards.length > 0 ? "按此大纲生成 PPT" : "直接生成整套 PPT"}
             </button>
           </div>
         </form>

@@ -212,21 +212,22 @@ export const SlideCanvasPreview: React.FC<SlideCanvasPreviewProps> = ({
               高清放大
             </button>
           )}
-          <div style={{ display: "inline-flex", border: "1px solid #D5D1C8", borderRadius: 2, overflow: "hidden" }}>
+          <div style={{ display: "inline-flex", border: "1px solid #D5D1C8", borderRadius: 6, overflow: "hidden" }}>
           {[
-            { id: "L1", label: "L1 图" },
-            { id: "L2", label: "L2 框" },
-            { id: "L3", label: "L3 文" },
+            { id: "L1", label: "配图", title: "开关配图层：纯净实验底图与统计图表" },
+            { id: "L2", label: "版式框", title: "开关版式框层：原生矢量框线、分割线与三线表" },
+            { id: "L3", label: "文字", title: "开关文字层：大号可编辑标题、要点与洗图重标文字" },
           ].map((ly, idx) => {
             const on = activeLayers.includes(ly.id);
             return (
               <button
                 key={ly.id}
                 type="button"
+                title={ly.title}
                 onClick={() => onToggleLayer(ly.id)}
                 style={{
-                  fontSize: 11,
-                  padding: "4px 9px",
+                  fontSize: 11.5,
+                  padding: "4px 10px",
                   cursor: "pointer",
                   fontWeight: 600,
                   border: "none",

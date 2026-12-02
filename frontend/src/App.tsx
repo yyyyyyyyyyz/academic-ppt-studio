@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { ArrowUpRight, FileText, LayoutGrid, Scissors, Sparkles } from "lucide-react";
+import { ArrowUpRight, FileText, FolderOpen, LayoutGrid, RotateCcw, Scissors, Sparkles } from "lucide-react";
 import {
   applyLiteraturePanel,
   applyPaletteToDeck,
@@ -21,6 +21,22 @@ import {
   syncWordToPptx,
   uploadCustomFigure,
 } from "./api/client";
+import {
+  fetchV6Paradigms,
+  fetchV6ParadigmShowcase,
+} from "./api/v6Client";
+import type { V6ParadigmInfo, V6ParadigmPlate, V6PlanDonePayload } from "./api/v6Client";
+import {
+  clearLatestDraft,
+  downloadProjectFile,
+  formatSavedClock,
+  loadLatestDraft,
+  readProjectFile,
+  saveDraftAuto,
+} from "./utils/draftStorage";
+import type { ParadigmId, StudioDraftPayload } from "./utils/draftStorage";
+import { V6PricingRedeemModal } from "./components/V6PricingRedeemModal";
+import type { V6DataSyncPayload, V6WasherApplyPayload } from "./components/V6DataAndWasherTabs";
 import {
   DISCIPLINE_SPECIMEN_PACK_MAP,
   formatPaletteLabel,
@@ -72,6 +88,20 @@ export function App() {
   const [originPresets, setOriginPresets] = useState<OriginPresetInfo[]>([]);
   const [mechModes, setMechModes] = useState<MechModeInfo[]>([]);
   const [showcasePlates, setShowcasePlates] = useState<ShowcasePlate[]>([]);
+  const [paradigms, setParadigms] = useState<V6ParadigmInfo[]>([]);
+  const [paradigmPlates, setParadigmPlates] = useState<V6ParadigmPlate[]>([]);
+  const [activeParadigm, setActiveParadigm] = useState<ParadigmId>("cs_eng");
+  const [deckV6, setDeckV6] = useState<Record<string, unknown> | null>(null);
+  const [savedDraft, setSavedDraft] = useState<StudioDraftPayload | null>(null);
+  const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved">("idle");
+  const [lastSavedAt, setLastSavedAt] = useState<number | null>(null);
+  const [projectMenuOpen, setProjectMenuOpen] = useState(false);
+  const [pricingOpen, setPricingOpen] = useState(false);
+  const [paperFigureTab, setPaperFigureTab] = useState<"v6studio" | "paper">("v6studio");
+  const [paperFigureV6SubTab, setPaperFigureV6SubTab] = useState<"charts" | "washer" | "export">("charts");
+  const [washerPreloadRelPath, setWasherPreloadRelPath] = useState<string>("");
+  const [onboardStep, setOnboardStep] = useState<number>(0); // 0 = off, 1..3 = active bubble
+  const projectFileInputRef = useRef<HTMLInputElement | null>(null);
   const [healthInfo, setHealthInfo] = useState<HealthInfo | null>(null);
   const [activeLandingDisc, setActiveLandingDisc] = useState<DisciplineId>("cs_engineering");
   const [landingDiscipline, setLandingDiscipline] = useState<DisciplineOptionId>("auto");
@@ -127,20 +157,85 @@ export function App() {
   const [syncedUrl, setSyncedUrl] = useState<string | null>(null);
 
   useEffect(() => {
-    Promise.allSettled([fetchPalettes(), fetchArchetypes(), fetchDisciplines(), fetchShowcasePlates(), fetchHealth()]).then(
-      ([palsRes, archsRes, discRes, platesRes, healthRes]) => {
-        if (palsRes.status === "fulfilled") setPalettes(palsRes.value);
-        if (archsRes.status === "fulfilled") setArchetypes(archsRes.value);
-        if (discRes.status === "fulfilled") {
-          if (discRes.value.disciplines?.length) setDisciplines(discRes.value.disciplines);
-          setOriginPresets(discRes.value.origin_presets || []);
-          setMechModes(discRes.value.mech_modes || []);
-        }
-        if (platesRes.status === "fulfilled") setShowcasePlates(platesRes.value);
-        if (healthRes.status === "fulfilled") setHealthInfo(healthRes.value);
-      },
-    );
+    Promise.allSettled([
+      fetchPalettes(),
+      fetchArchetypes(),
+      fetchDisciplines(),
+      fetchShowcasePlates(),
+      fetchHealth(),
+      fetchV6Paradigms(),
+      fetchV6ParadigmShowcase(),
+      loadLatestDraft(),
+    ]).then(([palsRes, archsRes, discRes, platesRes, healthRes, v6MetaRes, v6PlatesRes, draftRes]) => {
+      if (palsRes.status === "fulfilled") setPalettes(palsRes.value);
+      if (archsRes.status === "fulfilled") setArchetypes(archsRes.value);
+      if (discRes.status === "fulfilled") {
+        if (discRes.value.disciplines?.length) setDisciplines(discRes.value.disciplines);
+        setOriginPresets(discRes.value.origin_presets || []);
+        setMechModes(discRes.value.mech_modes || []);
+      }
+      if (platesRes.status === "fulfilled") setShowcasePlates(platesRes.value);
+      if (healthRes.status === "fulfilled") setHealthInfo(healthRes.value);
+      if (v6MetaRes.status === "fulfilled" && v6MetaRes.value.paradigms?.length) {
+        setParadigms(v6MetaRes.value.paradigms);
+      }
+      if (v6PlatesRes.status === "fulfilled" && v6PlatesRes.value.length) {
+        setParadigmPlates(v6PlatesRes.value);
+      }
+      if (draftRes.status === "fulfilled" && draftRes.value) {
+        setSavedDraft(draftRes.value);
+      }
+    });
   }, []);
+
+  // Anti-loss debounced IndexedDB/localStorage auto-save (1000ms) + beforeunload guard
+  useEffect(() => {
+    if (!deck) return;
+    setSaveStatus("saving");
+    const timer = window.setTimeout(() => {
+      const payload: StudioDraftPayload = {
+        schema_version: "6.0",
+        savedAt: Date.now(),
+        title: deck.meta.deck_title || "未命名学术汇报",
+        slideCount: deck.slides.length,
+        paradigm: activeParadigm,
+        scene: deck.meta.scenario || "defense",
+        deck,
+        deckV6,
+        selectedSlideNo,
+        previewUrls,
+        assetUrls,
+      };
+      saveDraftAuto(payload).then(() => {
+        setSavedDraft(payload);
+        setLastSavedAt(payload.savedAt);
+        setSaveStatus("saved");
+      });
+    }, 1000);
+    return () => window.clearTimeout(timer);
+  }, [deck, deckV6, selectedSlideNo, previewUrls, assetUrls, activeParadigm]);
+
+  useEffect(() => {
+    if (!deck) return;
+    const onBeforeUnload = (ev: BeforeUnloadEvent) => {
+      ev.preventDefault();
+      ev.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [deck]);
+
+  // First-time 3-step workspace onboarding bubbles
+  useEffect(() => {
+    if (!deck) return;
+    try {
+      if (!window.localStorage.getItem("academic_studio_v6_onboard_done")) {
+        setOnboardStep(1);
+      }
+    } catch {
+      // ignore
+    }
+  }, [deck]);
 
   useEffect(() => {
     if (aiConfig.provider === "hosted" && aiConfig.accessCode.trim()) {
@@ -632,6 +727,166 @@ export function App() {
     }
   };
 
+  const handleApplyV6ChartToSlide = async (payload: V6DataSyncPayload) => {
+    if (!deck || !currentSlide?.figure_spec) return;
+    const primaryAsset = currentSlide.figure_spec.assets[0];
+    if (!primaryAsset) return;
+    setBusy(true);
+    setErrorMsg(null);
+    try {
+      const bm = payload.stats.bound_metrics || {};
+      const res = await applyPaperFigureToSlide({
+        deck_id: deck.meta.deck_id,
+        slide_no: currentSlide.slide_no,
+        asset_id: primaryAsset.asset_id,
+        figure_rel_path: payload.pngRelPath,
+        label: payload.chartType,
+        sublabel: payload.stats.summary_text.slice(0, 40),
+      });
+      const updatedAssets = currentSlide.figure_spec.assets.map((a) =>
+        a.asset_id === primaryAsset.asset_id
+          ? { ...a, engine: "uploaded_image" as const, png_path: String(res.asset.png_path || ""), label: payload.chartType }
+          : a,
+      );
+      const nextKpis =
+        bm.gain_pct && bm.p_label
+          ? [{ value: bm.gain_pct, label: `${bm.best_group || "最优组"} (${bm.p_label} ${bm.stars || ""})`, color_token: "s1" }]
+          : currentSlide.kpis;
+      const updatedSlide: SlideSpec = {
+        ...currentSlide,
+        kpis: nextKpis,
+        table_data: { headers: payload.headers, rows: payload.rows, caption: payload.stats.summary_text },
+        takeaway: payload.stats.summary_text || currentSlide.takeaway,
+        speaker_notes: `${payload.stats.summary_text}\n\n${currentSlide.speaker_notes || ""}`.trim(),
+        figure_spec: {
+          ...currentSlide.figure_spec,
+          caption: payload.stats.summary_text.slice(0, 68),
+          assets: updatedAssets,
+        },
+      };
+      const nextDeck = { ...deck, slides: deck.slides.map((s) => (s.slide_no === updatedSlide.slide_no ? updatedSlide : s)) };
+      setDeck(nextDeck);
+      setAssetUrls((prev) => ({
+        ...prev,
+        [primaryAsset.asset_id]: { png_url: appendCacheBust(res.png_url, Date.now()) },
+      }));
+      setPaperFigureOpen(false);
+      await refreshSlidePreview(nextDeck, updatedSlide.slide_no, activeLayers);
+    } catch (err) {
+      setErrorMsg(String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleApplyV6WashedToSlide = async (payload: V6WasherApplyPayload) => {
+    if (!deck || !currentSlide?.figure_spec) return;
+    const primaryAsset = currentSlide.figure_spec.assets[0];
+    if (!primaryAsset) return;
+    setBusy(true);
+    setErrorMsg(null);
+    try {
+      const labelTxt = payload.overlays.map((o) => o.text_zh || o.text_en).filter(Boolean).join(" · ");
+      const res = await applyPaperFigureToSlide({
+        deck_id: deck.meta.deck_id,
+        slide_no: currentSlide.slide_no,
+        asset_id: primaryAsset.asset_id,
+        figure_rel_path: payload.washedRelPath,
+        label: labelTxt.slice(0, 28) || "深度洗图重标",
+        sublabel: payload.scalebarProtected ? "比例尺已严保" : "高清重标图",
+      });
+      const updatedAssets = currentSlide.figure_spec.assets.map((a) =>
+        a.asset_id === primaryAsset.asset_id
+          ? { ...a, engine: "uploaded_image" as const, png_path: String(res.asset.png_path || ""), label: labelTxt.slice(0, 28) || "深度洗图重标" }
+          : a,
+      );
+      const updatedSlide: SlideSpec = {
+        ...currentSlide,
+        figure_spec: {
+          ...currentSlide.figure_spec,
+          caption: `${labelTxt || "高清重标文献图"}${payload.scalebarProtected ? "（比例尺已严保）" : ""}`.slice(0, 68),
+          assets: updatedAssets,
+        },
+      };
+      const nextDeck = { ...deck, slides: deck.slides.map((s) => (s.slide_no === updatedSlide.slide_no ? updatedSlide : s)) };
+      setDeck(nextDeck);
+      setAssetUrls((prev) => ({
+        ...prev,
+        [primaryAsset.asset_id]: { png_url: appendCacheBust(res.png_url, Date.now()) },
+      }));
+      setPaperFigureOpen(false);
+      await refreshSlidePreview(nextDeck, updatedSlide.slide_no, activeLayers);
+    } catch (err) {
+      setErrorMsg(String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleV6PlanReady = (res: V6PlanDonePayload) => {
+    const pId = (String(res.deck_v6?.paradigm || "cs_eng") as ParadigmId) || "cs_eng";
+    setActiveParadigm(pId);
+    setDeckV6(res.deck_v6);
+    setDeck(res.deck_spec);
+    setPreviewUrls(res.artifact_urls || {});
+    setSelectedSlideNo(1);
+    setBuildResult(null);
+    setImportOpen(false);
+  };
+
+  const handleSaveProjectFile = () => {
+    if (!deck) return;
+    downloadProjectFile({
+      schema_version: "6.0",
+      savedAt: Date.now(),
+      title: deck.meta.deck_title || "未命名学术汇报",
+      slideCount: deck.slides.length,
+      paradigm: activeParadigm,
+      scene: deck.meta.scenario || "defense",
+      deck,
+      deckV6,
+      selectedSlideNo,
+      previewUrls,
+      assetUrls,
+    });
+    setProjectMenuOpen(false);
+  };
+
+  const handleOpenProjectFile = async (file: File) => {
+    try {
+      const loaded = await readProjectFile(file);
+      setDeck(loaded.deck);
+      setDeckV6(loaded.deckV6 || null);
+      setActiveParadigm(loaded.paradigm || "cs_eng");
+      setSelectedSlideNo(loaded.selectedSlideNo || 1);
+      setPreviewUrls(loaded.previewUrls || {});
+      setAssetUrls(loaded.assetUrls || {});
+      setProjectMenuOpen(false);
+      setErrorMsg(null);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handleResumeDraft = () => {
+    if (!savedDraft) return;
+    setDeck(savedDraft.deck);
+    setDeckV6(savedDraft.deckV6 || null);
+    setActiveParadigm(savedDraft.paradigm || "cs_eng");
+    setSelectedSlideNo(savedDraft.selectedSlideNo || 1);
+    setPreviewUrls(savedDraft.previewUrls || {});
+    setAssetUrls(savedDraft.assetUrls || {});
+  };
+
+  const handleDismissOnboard = () => {
+    setOnboardStep(0);
+    try {
+      window.localStorage.setItem("academic_studio_v6_onboard_done", "1");
+    } catch {
+      // ignore
+    }
+  };
+
   const handleBuildFromLiterature = async (params: {
     session_id: string;
     deck_title: string;
@@ -687,10 +942,17 @@ export function App() {
   const previewKey = currentSlide ? `slide_${String(currentSlide.slide_no).padStart(2, "0")}` : "";
   const activeLandingInfo = orderedDisciplines.find((d) => d.id === activeLandingDisc) || orderedDisciplines[0];
   const deckDiscInfo = deck ? disciplines.find((d) => d.id === deck.meta.discipline) : undefined;
+  const activeParadigmPlate = paradigmPlates.find((p) => p.paradigm_id === activeParadigm) || paradigmPlates[0];
+  const activeParadigmInfo = paradigms.find((p) => p.id === activeParadigm);
   const activePlate = showcasePlates.find((p) => p.discipline_id === activeLandingDisc);
+  const landingDisplayUrl = activeParadigmPlate?.preview_url || activePlate?.preview_url || "";
+  const landingDisplayCaption = activeParadigmPlate?.caption || activePlate?.caption || activeLandingInfo?.sample_title || "";
+  const landingDisplayName = activeParadigmPlate?.name || activeParadigmInfo?.name || activeLandingInfo?.name || "全学科科研范式";
   const defaultDiscMorandi =
-    DISCIPLINE_SPECIMEN_PACK_MAP[activeLandingDisc]?.paletteId || "custom_2E475D_7D96A8";
-  const landingPaletteId = landingPaletteOverride || activePlate?.palette_id || defaultDiscMorandi;
+    activeParadigmPlate?.palette_id ||
+    DISCIPLINE_SPECIMEN_PACK_MAP[activeLandingDisc]?.paletteId ||
+    "custom_2E475D_7D96A8";
+  const landingPaletteId = landingPaletteOverride || defaultDiscMorandi;
   const landingAccent = resolvePaletteAccent(landingPaletteId, palettes);
   const activeAccent = deck ? resolvePaletteAccent(deck.meta.palette_id, palettes) : landingAccent;
 
@@ -741,7 +1003,7 @@ export function App() {
 
           <span style={{ width: 1, height: 18, background: "var(--rule-hairline)", flexShrink: 0 }} />
 
-          {/* Collapsed Discipline Dropdown Pill */}
+          {/* 4-Paradigm Auto-Activated Capsule Switcher */}
           <div ref={discDropdownRef} style={{ position: "relative", flexShrink: 0 }}>
             <button
               type="button"
@@ -760,7 +1022,7 @@ export function App() {
                 cursor: "pointer",
                 transition: "border-color 150ms ease",
               }}
-              title="切换示例学科领域"
+              title="后台自动感知 4 大科研范式，交叉学科可手动一键切换"
             >
               <span
                 className="font-mono"
@@ -773,9 +1035,9 @@ export function App() {
                   color: "#FFFFFF",
                 }}
               >
-                {deck ? deck.meta.monogram || deckDiscInfo?.monogram || "AC" : "AC"}
+                {activeParadigmInfo?.monogram || activeParadigmPlate?.monogram || "AI"}
               </span>
-              <span>{deck ? deckDiscInfo?.short_name || "全学科" : `全学科 · ${activeLandingInfo?.short_name || "样张"}`}</span>
+              <span>{activeParadigmInfo?.short_name || activeParadigmPlate?.short_name || "4 大范式"}</span>
               <span style={{ fontSize: 10, color: "var(--ink-muted)" }}>▾</span>
             </button>
 
@@ -785,7 +1047,7 @@ export function App() {
                   position: "absolute",
                   top: "calc(100% + 6px)",
                   left: 0,
-                  width: 266,
+                  width: 300,
                   background: "#FFFFFF",
                   border: "1px solid var(--rule-hairline)",
                   borderRadius: 12,
@@ -794,57 +1056,67 @@ export function App() {
                   zIndex: 70,
                   display: "flex",
                   flexDirection: "column",
-                  gap: 2,
+                  gap: 3,
                 }}
               >
                 <div style={{ fontSize: 10.5, fontWeight: 700, color: "var(--ink-muted)", padding: "5px 8px" }}>
-                  全学科实景样张切换（6 大领域）
+                  四大底层科研范式（交叉学科可手动切换）
                 </div>
-                {orderedDisciplines.map((d) => {
-                  const selected = d.id === activeLandingDisc;
-                  const dMorandi = DISCIPLINE_SPECIMEN_PACK_MAP[d.id]?.paletteId || d.default_palette_id;
-                  const dAccent = resolvePaletteAccent(dMorandi, palettes);
+                {(paradigms.length
+                  ? paradigms
+                  : [
+                      { id: "life_med" as ParadigmId, name: "生命科学与医学", short_name: "生医范式", monogram: "Bio", default_palette_id: "custom_3A5B56_7E9E97", exclusive_component_label: "暗底荧光洗图保比例尺", legacy_discipline_id: "bio_life" },
+                      { id: "chem_mat" as ParadigmId, name: "化学、药学与材料", short_name: "化材范式", monogram: "Chem", default_palette_id: "custom_2E475D_7D96A8", exclusive_component_label: "ChemDraw 原生反应式", legacy_discipline_id: "chem_pharma" },
+                      { id: "cs_eng" as ParadigmId, name: "计算、AI 与工程", short_name: "算工范式", monogram: "AI", default_palette_id: "custom_465169_8F97AD", exclusive_component_label: "ELK 原生架构 + SOTA 表", legacy_discipline_id: "cs_engineering" },
+                      { id: "econ_soc" as ParadigmId, name: "经管与社科", short_name: "社科范式", monogram: "Soc", default_palette_id: "custom_7A4A48_B08A7E", exclusive_component_label: "实证回归表 + 路径图", legacy_discipline_id: "social_econ" },
+                    ]
+                ).map((p) => {
+                  const selected = p.id === activeParadigm;
+                  const pAccent = resolvePaletteAccent(p.default_palette_id, palettes);
                   return (
                     <button
-                      key={d.id}
+                      key={p.id}
                       type="button"
                       onClick={() => {
-                        setActiveLandingDisc(d.id);
+                        setActiveParadigm(p.id);
+                        setActiveLandingDisc(p.legacy_discipline_id as DisciplineId);
                         setPlateLoadFailed(false);
                         setLandingPaletteOverride(null);
                         setDiscDropdownOpen(false);
                       }}
                       style={{
                         display: "flex",
-                        alignItems: "center",
-                        justifyContent: "space-between",
-                        padding: "7px 8px",
+                        flexDirection: "column",
+                        gap: 2,
+                        padding: "7px 9px",
                         borderRadius: 8,
                         border: "none",
-                        background: selected ? `${dAccent}14` : "transparent",
-                        color: selected ? dAccent : "var(--ink-primary)",
+                        background: selected ? `${pAccent}14` : "transparent",
+                        color: selected ? pAccent : "var(--ink-primary)",
                         cursor: "pointer",
                         textAlign: "left",
                       }}
                     >
-                      <span style={{ display: "inline-flex", alignItems: "center", gap: 7 }}>
-                        <span
-                          className="font-mono"
-                          style={{
-                            fontSize: 10,
-                            fontWeight: 700,
-                            padding: "1px 5px",
-                            borderRadius: 4,
-                            background: selected ? dAccent : "var(--surface-tint)",
-                            color: selected ? "#FFFFFF" : "var(--ink-secondary)",
-                          }}
-                        >
-                          {d.monogram}
+                      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%" }}>
+                        <span style={{ display: "inline-flex", alignItems: "center", gap: 7 }}>
+                          <span
+                            className="font-mono"
+                            style={{
+                              fontSize: 10,
+                              fontWeight: 700,
+                              padding: "1px 5px",
+                              borderRadius: 4,
+                              background: selected ? pAccent : "var(--surface-tint)",
+                              color: selected ? "#FFFFFF" : "var(--ink-secondary)",
+                            }}
+                          >
+                            {p.monogram}
+                          </span>
+                          <span style={{ fontSize: 12, fontWeight: selected ? 700 : 600 }}>{p.name}</span>
                         </span>
-                        <span style={{ fontSize: 12, fontWeight: selected ? 700 : 500 }}>{d.short_name}</span>
-                      </span>
-                      <span style={{ fontSize: 10.5, color: "var(--ink-muted)" }}>
-                        {formatPaletteLabel(dMorandi, palettes).replace("莫兰迪 · ", "")}
+                      </div>
+                      <span style={{ fontSize: 10.5, color: "var(--ink-muted)", paddingLeft: 32 }}>
+                        {p.exclusive_component_label}
                       </span>
                     </button>
                   );
@@ -854,19 +1126,34 @@ export function App() {
           </div>
 
           {deck && (
-            <span
-              style={{
-                fontSize: 13.5,
-                fontWeight: 600,
-                color: "var(--ink-primary)",
-                overflow: "hidden",
-                textOverflow: "ellipsis",
-                whiteSpace: "nowrap",
-                maxWidth: 260,
-              }}
-            >
-              {deck.meta.deck_title}
-            </span>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+              <span
+                style={{
+                  fontSize: 13.5,
+                  fontWeight: 600,
+                  color: "var(--ink-primary)",
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                  maxWidth: 200,
+                }}
+              >
+                {deck.meta.deck_title}
+              </span>
+              <span
+                style={{
+                  fontSize: 11,
+                  color: saveStatus === "saving" ? activeAccent : "var(--ink-muted)",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                {saveStatus === "saving"
+                  ? "保存中..."
+                  : lastSavedAt
+                    ? `已自动保存 · ${formatSavedClock(lastSavedAt)}`
+                    : ""}
+              </span>
+            </div>
           )}
         </div>
 
@@ -951,12 +1238,72 @@ export function App() {
           </button>
         </div>
 
-        {/* Right Zone: Import / Export Actions */}
+        {/* Right Zone: Unlock Pro / Project Menu / Export Actions */}
         <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 8, flex: "1 1 0%", flexShrink: 0 }}>
-          {deck && (
-            <button type="button" className="studio-btn-ghost" onClick={() => setDeck(null)}>
-              首页
+          {!isHostedAiActive(aiConfig) && (
+            <button
+              type="button"
+              className="studio-btn-ghost"
+              style={{ borderColor: `${activeAccent}66`, color: activeAccent, fontWeight: 700, fontSize: 11.5 }}
+              onClick={() => setPricingOpen(true)}
+            >
+              解锁满血版
             </button>
+          )}
+          {deck && (
+            <div style={{ position: "relative" }}>
+              <button
+                type="button"
+                className="studio-btn-ghost"
+                onClick={() => setProjectMenuOpen((v) => !v)}
+              >
+                <FolderOpen size={13} /> 工程 ▾
+              </button>
+              {projectMenuOpen && (
+                <div
+                  style={{
+                    position: "absolute",
+                    top: "calc(100% + 6px)",
+                    right: 0,
+                    width: 210,
+                    background: "#FFFFFF",
+                    border: "1px solid var(--rule-hairline)",
+                    borderRadius: 10,
+                    boxShadow: "var(--shadow-lg)",
+                    padding: 6,
+                    zIndex: 75,
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 2,
+                  }}
+                >
+                  <button
+                    type="button"
+                    onClick={handleSaveProjectFile}
+                    style={{ textAlign: "left", padding: "8px 10px", fontSize: 12, border: "none", background: "transparent", cursor: "pointer", borderRadius: 6, color: "var(--ink-primary)" }}
+                  >
+                    保存工程文件 (.astudio.json)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => projectFileInputRef.current?.click()}
+                    style={{ textAlign: "left", padding: "8px 10px", fontSize: 12, border: "none", background: "transparent", cursor: "pointer", borderRadius: 6, color: "var(--ink-primary)" }}
+                  >
+                    打开工程文件...
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setProjectMenuOpen(false);
+                      setDeck(null);
+                    }}
+                    style={{ textAlign: "left", padding: "8px 10px", fontSize: 12, border: "none", background: "transparent", cursor: "pointer", borderRadius: 6, color: "var(--ink-secondary)" }}
+                  >
+                    新建项目 / 返回首页
+                  </button>
+                </div>
+              )}
+            </div>
           )}
           <button
             type="button"
@@ -967,7 +1314,7 @@ export function App() {
               setImportOpen(true);
             }}
           >
-            {deck ? "新建 / 导入" : "导入文稿生成"}
+            {deck ? "导入文稿" : "上传论文 / 草稿"}
           </button>
           {deck && (
             <button
@@ -1037,6 +1384,7 @@ export function App() {
           <FigureWorkbench
             deckId={deck.meta.deck_id}
             paletteId={deck.meta.palette_id}
+            paradigm={activeParadigm}
             discipline={deck.meta.discipline}
             disciplineInfo={deckDiscInfo}
             accentColor={activeAccent}
@@ -1048,10 +1396,68 @@ export function App() {
             busy={busy}
             onRegenerate={handleRegenerateFigure}
             onOpenLiteratureSplitter={() => setSplitterOpen(true)}
-            onOpenPaperFigure={() => setPaperFigureOpen(true)}
+            onOpenPaperFigure={() => {
+              setPaperFigureTab("v6studio");
+              setPaperFigureOpen(true);
+            }}
+            onApplyV6ChartToSlide={handleApplyV6ChartToSlide}
+            onApplyV6WashedToSlide={handleApplyV6WashedToSlide}
             onRefineOrSwitch={handleRefineOrSwitch}
             onUploadReplacement={handleUploadReplacement}
           />
+
+          {/* First-Time 3-Step Skippable Onboarding Bubbles */}
+          {onboardStep > 0 && (
+            <div
+              style={{
+                position: "fixed",
+                bottom: 22,
+                left: onboardStep === 1 ? 268 : onboardStep === 2 ? "calc(50% - 170px)" : undefined,
+                right: onboardStep === 3 ? 28 : undefined,
+                width: 320,
+                background: "#1A2029",
+                color: "#FFFFFF",
+                borderRadius: 12,
+                padding: "14px 16px",
+                boxShadow: "0 18px 44px rgba(15, 23, 42, 0.35)",
+                zIndex: 85,
+                display: "flex",
+                flexDirection: "column",
+                gap: 8,
+              }}
+            >
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 11, color: "#94A3B8" }}>
+                <span>新手 3 步指引 · 第 {onboardStep}/3 步</span>
+                <button type="button" onClick={handleDismissOnboard} style={{ border: "none", background: "transparent", color: "#CBD5E1", cursor: "pointer", fontSize: 11 }}>
+                  跳过
+                </button>
+              </div>
+              <div style={{ fontSize: 12.5, lineHeight: 1.55 }}>
+                {onboardStep === 1 && "① 左侧大纲自由切页与增删，每页自带「真数据联动 / 含评委追问 / 质检通过」状态徽标。"}
+                {onboardStep === 2 && "② 右侧「24图/洗图」面板可一键改数切换 24 种顶刊图表，或上传文献原图深度洗图并严保比例尺。"}
+                {onboardStep === 3 && "③ 右上角一键导出原生可编辑 PPTX，或在「工程」菜单随时保存 .astudio.json 跨电脑续写。"}
+              </div>
+              <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
+                {onboardStep < 3 ? (
+                  <button
+                    type="button"
+                    onClick={() => setOnboardStep((s) => s + 1)}
+                    style={{ padding: "5px 12px", borderRadius: 6, border: "none", background: activeAccent, color: "#FFF", fontSize: 11.5, fontWeight: 700, cursor: "pointer" }}
+                  >
+                    下一步 →
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleDismissOnboard}
+                    style={{ padding: "5px 12px", borderRadius: 6, border: "none", background: activeAccent, color: "#FFF", fontSize: 11.5, fontWeight: 700, cursor: "pointer" }}
+                  >
+                    开始创作
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
         </div>
       ) : (
         <main style={{ flex: 1, overflowY: "auto", display: "flex", flexDirection: "column" }}>
@@ -1120,50 +1526,120 @@ export function App() {
 
                 <p
                   style={{
-                    margin: "0 0 28px 0",
+                    margin: "0 0 22px 0",
                     fontSize: 14.5,
                     lineHeight: 1.8,
                     color: "var(--ink-secondary)",
-                    maxWidth: 460,
+                    maxWidth: 470,
                   }}
                 >
-                  面向计算机、生医、临床、材料、经管社科与药学全学科打造。以低饱和莫兰迪美学重构学术版式，支持文稿一键成稿、文献拆图与全原生可编辑 PPTX 导出。
+                  四大科研范式后台自动适配，兼容无标题杂乱草稿、24 种顶刊多形态图表一键互转与深度洗图重标，输出 100% 原生可编辑学术 PPTX。
                 </p>
 
-                {/* Primary 2-Action CTA Row */}
-                <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 12, marginBottom: 14 }}>
+                {/* Single Dominant Primary CTA + Secondary Outline Buttons */}
+                <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 16 }}>
                   <button
                     type="button"
                     className="btn-editorial-primary"
                     style={{
-                      padding: "12px 22px",
-                      fontSize: 13.5,
+                      padding: "13px 24px",
+                      fontSize: 14,
                       background: landingAccent,
                       borderColor: landingAccent,
+                      justifyContent: "center",
                     }}
                     onClick={() => {
                       setLandingDiscipline("auto");
                       setImportOpen(true);
                     }}
                   >
-                    <FileText size={15} />
-                    导入文稿生成 PPT
+                    <FileText size={16} />
+                    上传论文 / 杂乱草稿，生成可编辑学术 PPT
                   </button>
-                  <button
-                    type="button"
-                    className="btn-editorial-ghost"
-                    style={{
-                      padding: "12px 20px",
-                      fontSize: 13.5,
-                      borderColor: "var(--rule-hover)",
-                      color: "var(--ink-primary)",
-                    }}
-                    onClick={() => setTemplateGalleryOpen(true)}
-                  >
-                    <LayoutGrid size={15} />
-                    浏览 5 套高定模板
-                  </button>
+
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
+                    <button
+                      type="button"
+                      className="btn-editorial-ghost"
+                      style={{
+                        flex: 1,
+                        padding: "9px 14px",
+                        fontSize: 12.5,
+                        borderColor: "var(--rule-hover)",
+                        color: "var(--ink-primary)",
+                        justifyContent: "center",
+                      }}
+                      onClick={() => setTemplateGalleryOpen(true)}
+                    >
+                      <LayoutGrid size={14} />
+                      浏览 5 套学术模板
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-editorial-ghost"
+                      disabled={busy}
+                      style={{
+                        flex: 1,
+                        padding: "9px 14px",
+                        fontSize: 12.5,
+                        borderColor: "var(--rule-hover)",
+                        color: "var(--ink-primary)",
+                        justifyContent: "center",
+                      }}
+                      onClick={() => handleLoadDisciplineDemo(activeLandingDisc)}
+                    >
+                      <Sparkles size={14} style={{ color: landingAccent }} />
+                      {busy ? "载入示例中..." : "体验 4 大范式示例"}
+                    </button>
+                  </div>
                 </div>
+
+                {/* Auto-Saved Draft Recovery Strip */}
+                {savedDraft && (
+                  <div
+                    style={{
+                      marginBottom: 18,
+                      padding: "10px 14px",
+                      borderRadius: 10,
+                      background: "#FFFFFF",
+                      border: `1px solid ${landingAccent}55`,
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: 10,
+                    }}
+                  >
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <div style={{ fontSize: 12, fontWeight: 700, color: "var(--ink-primary)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                        继续上次编辑：{savedDraft.title}
+                      </div>
+                      <div style={{ fontSize: 11, color: "var(--ink-muted)", marginTop: 2 }}>
+                        {savedDraft.slideCount} 页 · 上次保存 {formatSavedClock(savedDraft.savedAt)}
+                      </div>
+                    </div>
+                    <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
+                      <button
+                        type="button"
+                        className="studio-btn-dark"
+                        style={{ height: 28, fontSize: 11.5, background: landingAccent, padding: "0 10px" }}
+                        onClick={handleResumeDraft}
+                      >
+                        <RotateCcw size={11} /> 继续编辑
+                      </button>
+                      <button
+                        type="button"
+                        className="studio-btn-ghost"
+                        style={{ height: 28, fontSize: 11, padding: "0 8px" }}
+                        onClick={() => {
+                          clearLatestDraft();
+                          setSavedDraft(null);
+                        }}
+                      >
+                        清除草稿
+                      </button>
+                    </div>
+                  </div>
+                )}
 
                 {/* Quiet Secondary Utility Strip */}
                 <div
@@ -1172,27 +1648,20 @@ export function App() {
                     flexWrap: "wrap",
                     alignItems: "center",
                     gap: 4,
-                    marginBottom: 30,
+                    marginBottom: 24,
                   }}
                 >
                   <button
                     type="button"
                     className="studio-inline-link"
-                    disabled={busy}
-                    onClick={() => handleLoadDisciplineDemo(activeLandingDisc)}
+                    onClick={() => {
+                      setPaperFigureTab("v6studio");
+                      setPaperFigureV6SubTab("charts");
+                      setPaperFigureOpen(true);
+                    }}
                   >
                     <Sparkles size={13} style={{ color: landingAccent }} />
-                    <span>
-                      {busy ? "正在载入 20 页示例..." : `载入「${activeLandingInfo?.short_name || "本学科"}」20页完整示例`}
-                    </span>
-                  </button>
-                  <span style={{ color: "var(--rule-hover)", fontSize: 11 }}>·</span>
-                  <button
-                    type="button"
-                    className="studio-inline-link"
-                    onClick={() => setPaperFigureOpen(true)}
-                  >
-                    <span>科研生图 Pro</span>
+                    <span>24 种顶刊图表工坊</span>
                   </button>
                   <span style={{ color: "var(--rule-hover)", fontSize: 11 }}>·</span>
                   <button
@@ -1201,7 +1670,16 @@ export function App() {
                     onClick={() => setSplitterOpen(true)}
                   >
                     <Scissors size={12.5} />
-                    <span>文献拆图</span>
+                    <span>文献拆图与深度洗图</span>
+                  </button>
+                  <span style={{ color: "var(--rule-hover)", fontSize: 11 }}>·</span>
+                  <button
+                    type="button"
+                    className="studio-inline-link"
+                    onClick={() => projectFileInputRef.current?.click()}
+                  >
+                    <FolderOpen size={12.5} />
+                    <span>打开 .astudio.json 工程</span>
                   </button>
                 </div>
 
@@ -1241,11 +1719,11 @@ export function App() {
                 </div>
               </div>
 
-              {/* Right Column: Museum-Matted 16:9 Live Specimen Stage + 6-Discipline Switcher */}
+              {/* Right Column: Museum-Matted 16:9 Live Specimen Stage + 4-Paradigm Switcher */}
               <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
                 <div
-                  onClick={() => activePlate?.preview_url && !plateLoadFailed && setLandingZoomOpen(true)}
-                  title={activePlate?.preview_url ? "点击 1:1 高清检视实景样张" : undefined}
+                  onClick={() => landingDisplayUrl && !plateLoadFailed && setLandingZoomOpen(true)}
+                  title={landingDisplayUrl ? "点击 1:1 高清检视范式实景样张" : undefined}
                   style={{
                     background: "#FFFFFF",
                     border: "1px solid var(--rule-hairline)",
@@ -1253,7 +1731,7 @@ export function App() {
                     borderRadius: 12,
                     padding: 14,
                     boxShadow: "var(--shadow-md)",
-                    cursor: activePlate?.preview_url && !plateLoadFailed ? "zoom-in" : "default",
+                    cursor: landingDisplayUrl && !plateLoadFailed ? "zoom-in" : "default",
                     transition: "border-color 220ms ease, box-shadow 220ms ease",
                   }}
                 >
@@ -1270,17 +1748,17 @@ export function App() {
                       justifyContent: "center",
                     }}
                   >
-                    {activePlate?.preview_url && !plateLoadFailed ? (
+                    {landingDisplayUrl && !plateLoadFailed ? (
                       <img
-                        key={activePlate.preview_url}
-                        src={activePlate.preview_url}
-                        alt={activePlate.caption}
+                        key={landingDisplayUrl}
+                        src={landingDisplayUrl}
+                        alt={landingDisplayCaption}
                         onError={() => setPlateLoadFailed(true)}
                         style={{ width: "100%", height: "100%", objectFit: "contain", display: "block" }}
                       />
                     ) : (
                       <div style={{ textAlign: "center", padding: 28, color: "var(--ink-muted)", fontSize: 13 }}>
-                        点击左侧“载入 20 页完整示例”预览 {activeLandingInfo?.name} 实景幻灯片
+                        点击左侧“体验 4 大范式示例”预览 {landingDisplayName} 实景幻灯片
                       </div>
                     )}
                   </div>
@@ -1299,10 +1777,10 @@ export function App() {
                   >
                     <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flex: 1 }}>
                       <strong style={{ color: "var(--ink-primary)", fontWeight: 600 }}>
-                        {activeLandingInfo?.name}
+                        {landingDisplayName}
                       </strong>
                       {" · "}
-                      {activePlate?.caption || activeLandingInfo?.sample_title}
+                      {landingDisplayCaption}
                     </span>
                     <div style={{ display: "inline-flex", alignItems: "center", gap: 10, flexShrink: 0 }}>
                       <span
@@ -1325,7 +1803,7 @@ export function App() {
                         />
                         <span>{formatPaletteLabel(landingPaletteId, palettes)}</span>
                       </span>
-                      {activePlate?.preview_url && !plateLoadFailed && (
+                      {landingDisplayUrl && !plateLoadFailed && (
                         <button
                           type="button"
                           onClick={(e) => {
@@ -1353,7 +1831,7 @@ export function App() {
                   </div>
                 </div>
 
-                {/* 6-Discipline Live Specimen Switcher Bar */}
+                {/* 4-Paradigm Live Specimen Switcher Bar */}
                 <div
                   style={{
                     display: "flex",
@@ -1364,32 +1842,40 @@ export function App() {
                   }}
                 >
                   <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-                    {orderedDisciplines.map((d) => {
-                      const selected = d.id === activeLandingDisc;
-                      const dMorandi = DISCIPLINE_SPECIMEN_PACK_MAP[d.id]?.paletteId || d.default_palette_id;
-                      const dAccent = resolvePaletteAccent(dMorandi, palettes);
+                    {(paradigms.length
+                      ? paradigms
+                      : [
+                          { id: "life_med" as ParadigmId, name: "生命科学与医学", short_name: "生医范式", default_palette_id: "custom_3A5B56_7E9E97", legacy_discipline_id: "bio_life" },
+                          { id: "chem_mat" as ParadigmId, name: "化学、药学与材料", short_name: "化材范式", default_palette_id: "custom_2E475D_7D96A8", legacy_discipline_id: "chem_pharma" },
+                          { id: "cs_eng" as ParadigmId, name: "计算、AI 与工程", short_name: "算工范式", default_palette_id: "custom_465169_8F97AD", legacy_discipline_id: "cs_engineering" },
+                          { id: "econ_soc" as ParadigmId, name: "经管与社科", short_name: "社科范式", default_palette_id: "custom_7A4A48_B08A7E", legacy_discipline_id: "social_econ" },
+                        ]
+                    ).map((p) => {
+                      const selected = p.id === activeParadigm;
+                      const pAccent = resolvePaletteAccent(p.default_palette_id, palettes);
                       return (
                         <button
-                          key={d.id}
+                          key={p.id}
                           type="button"
                           onClick={() => {
-                            setActiveLandingDisc(d.id);
+                            setActiveParadigm(p.id);
+                            setActiveLandingDisc(p.legacy_discipline_id as DisciplineId);
                             setPlateLoadFailed(false);
                             setLandingPaletteOverride(null);
                           }}
                           className={`specimen-disc-pill ${selected ? "active" : ""}`}
-                          style={selected ? { background: dAccent, borderColor: dAccent } : undefined}
+                          style={selected ? { background: pAccent, borderColor: pAccent } : undefined}
                         >
                           <span
                             style={{
                               width: 6,
                               height: 6,
                               borderRadius: 99,
-                              background: selected ? "rgba(255,255,255,0.85)" : dAccent,
+                              background: selected ? "rgba(255,255,255,0.85)" : pAccent,
                               display: "inline-block",
                             }}
                           />
-                          <span>{d.short_name}</span>
+                          <span>{p.name}</span>
                         </button>
                       );
                     })}
@@ -1398,7 +1884,7 @@ export function App() {
               </div>
             </div>
 
-            {/* Quiet Editorial Footer with Build/Version Stamp */}
+            {/* Clean Trust Footer — Zero Git Commit Hash Exposed */}
             <footer
               style={{
                 borderTop: "1px solid var(--rule-hairline)",
@@ -1410,9 +1896,9 @@ export function App() {
                 color: "var(--ink-muted)",
               }}
             >
-              <span>全学科 6 大领域 · 5 套低饱和莫兰迪答辩体系 · 15 套顶刊配色 · 全原生可编辑 PPTX</span>
-              <span className="font-mono" style={{ fontSize: 11 }}>
-                Academic Studio v{healthInfo?.version || "5.2.0"} · {healthInfo?.build_sha || "local"}
+              <span>4 大科研范式 · 5 套低饱和莫兰迪模板 · 24 种顶刊图表 · 深度洗图重标 · 原生可编辑 PPTX</span>
+              <span style={{ fontSize: 11.5 }}>
+                Academic Studio v6.0 · 本地优先处理，文稿不用于模型训练
               </span>
             </footer>
           </div>
@@ -1420,7 +1906,7 @@ export function App() {
       )}
 
       {/* Landing Specimen 1:1 HD Lightbox */}
-      {landingZoomOpen && activePlate?.preview_url && (
+      {landingZoomOpen && landingDisplayUrl && (
         <div
           onClick={() => setLandingZoomOpen(false)}
           style={{
@@ -1437,8 +1923,8 @@ export function App() {
         >
           <img
             onClick={(ev) => ev.stopPropagation()}
-            src={activePlate.preview_url}
-            alt={activePlate.caption}
+            src={landingDisplayUrl}
+            alt={landingDisplayCaption}
             style={{
               maxWidth: "94vw",
               maxHeight: "84vh",
@@ -1448,35 +1934,9 @@ export function App() {
             }}
           />
           <div style={{ display: "flex", alignItems: "center", gap: 14, marginTop: 12 }} onClick={(ev) => ev.stopPropagation()}>
-            <button
-              type="button"
-              className="btn-editorial-ghost"
-              style={{ padding: "4px 12px", fontSize: 12 }}
-              onClick={() => {
-                const idx = disciplines.findIndex((d) => d.id === activeLandingDisc);
-                if (idx >= 0 && disciplines.length > 0) {
-                  setActiveLandingDisc(disciplines[(idx - 1 + disciplines.length) % disciplines.length].id);
-                }
-              }}
-            >
-              ← 上一学科
-            </button>
             <span className="font-mono" style={{ color: "#E2E8F0", fontSize: 12 }}>
-              {activeLandingInfo?.short_name} · 1920×1080
+              {landingDisplayName} · 1920×1080
             </span>
-            <button
-              type="button"
-              className="btn-editorial-ghost"
-              style={{ padding: "4px 12px", fontSize: 12 }}
-              onClick={() => {
-                const idx = disciplines.findIndex((d) => d.id === activeLandingDisc);
-                if (idx >= 0 && disciplines.length > 0) {
-                  setActiveLandingDisc(disciplines[(idx + 1) % disciplines.length].id);
-                }
-              }}
-            >
-              下一学科 →
-            </button>
             <button type="button" className="btn-editorial-ghost" style={{ padding: "4px 12px", fontSize: 12 }} onClick={() => setLandingZoomOpen(false)}>
               关闭 (Esc)
             </button>
@@ -1495,6 +1955,7 @@ export function App() {
         onOpenSplitter={() => setSplitterOpen(true)}
         onPlanText={handlePlanText}
         onPlanFile={handlePlanFile}
+        onV6PlanReady={handleV6PlanReady}
       />
 
       <LiteratureSplitterModal
@@ -1507,6 +1968,20 @@ export function App() {
         busy={busy}
         onClose={() => setSplitterOpen(false)}
         onInsertPanelToSlide={handleInsertSplitPanel}
+        onSendPanelToWasher={(pan) => {
+          setWasherPreloadRelPath(pan.rel_path);
+          setPaperFigureTab("v6studio");
+          setPaperFigureV6SubTab("washer");
+          setSplitterOpen(false);
+          setPaperFigureOpen(true);
+        }}
+        onSendPanelToChartReconstruct={(pan) => {
+          setWasherPreloadRelPath(pan.rel_path);
+          setPaperFigureTab("v6studio");
+          setPaperFigureV6SubTab("washer");
+          setSplitterOpen(false);
+          setPaperFigureOpen(true);
+        }}
         onBuildDeckFromPanels={handleBuildFromLiterature}
       />
 
@@ -1516,11 +1991,36 @@ export function App() {
         palettes={palettes}
         activeDiscipline={deck?.meta.discipline || activeLandingDisc}
         activePaletteId={deck ? deck.meta.palette_id : landingPaletteId}
+        activeParadigm={activeParadigm}
+        initialStudioTab={paperFigureTab}
+        initialV6SubTab={paperFigureV6SubTab}
+        initialWasherRelPath={washerPreloadRelPath}
         hasActiveSlide={Boolean(deck && currentSlide?.figure_spec)}
         busy={busy}
         onClose={() => setPaperFigureOpen(false)}
         onInsertFigureToSlide={handleInsertPaperFigure}
+        onApplyV6ChartToSlide={handleApplyV6ChartToSlide}
+        onApplyV6WashedToSlide={handleApplyV6WashedToSlide}
         onCreditsUpdated={setHostedCredits}
+      />
+
+      <V6PricingRedeemModal
+        open={pricingOpen}
+        accentColor={activeAccent}
+        initialAccessCode={aiConfig.accessCode}
+        onClose={() => setPricingOpen(false)}
+        onActivateCode={(code, creditsLeft) => {
+          const nextCfg: AiConfig = {
+            ...aiConfig,
+            presetId: "hosted",
+            provider: "hosted",
+            accessCode: code,
+          };
+          saveAiConfig(nextCfg);
+          setAiConfig(nextCfg);
+          setHostedCredits(creditsLeft);
+          setPricingOpen(false);
+        }}
       />
 
       <ModelSettingsModal
@@ -1572,11 +2072,24 @@ export function App() {
           buildResult={buildResult}
           syncedUrl={syncedUrl}
           busy={busy}
+          isFreeUser={!isHostedAiActive(aiConfig)}
           onClose={() => setExportOpen(false)}
           onBuildPptx={handleBuildPptx}
           onSyncWord={handleSyncWord}
+          onSaveProjectFile={handleSaveProjectFile}
         />
       )}
+      <input
+        ref={projectFileInputRef}
+        type="file"
+        accept=".json,.astudio.json"
+        hidden
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          e.target.value = "";
+          if (f) void handleOpenProjectFile(f);
+        }}
+      />
     </div>
   );
 }
