@@ -2,77 +2,94 @@ import React, { useEffect, useRef, useState } from "react";
 
 interface SmoothSlideImageProps {
   src?: string | null;
+  previewThumbSrc?: string | null;
   fallbackSrc?: string | null;
   alt: string;
   style?: React.CSSProperties;
   className?: string;
 }
 
+const DECODED_URL_CACHE = new Set<string>();
+
 /**
- * Zero-flash, zero-scanline-ghosting slide image presenter.
- * Keeps the currently displayed image visible until the incoming `src` is fully loaded
- * & decoded in memory, then swaps atomically.
+ * Synchronous-index, zero-flash, zero-progressive-tearing slide presenter.
+ * - If full-HD `src` is already decoded in memory: swaps atomically at 0ms.
+ * - Otherwise if a lightweight `previewThumbSrc` (same slide!) exists: shows that exact slide
+ *   immediately (eliminating off-by-one lag and half-streamed PNG clipping) and upgrades to
+ *   full-HD `src` once fully decoded.
  */
 export const SmoothSlideImage: React.FC<SmoothSlideImageProps> = ({
   src,
+  previewThumbSrc,
   fallbackSrc,
   alt,
   style,
   className,
 }) => {
-  const [displayedSrc, setDisplayedSrc] = useState<string>(src || fallbackSrc || "");
-  const [isSwapping, setIsSwapping] = useState<boolean>(false);
+  const initialTarget = (src || fallbackSrc || "").trim();
+  const initialThumb = (previewThumbSrc || "").trim();
+  const [displayedSrc, setDisplayedSrc] = useState<string>(() => {
+    if (initialTarget && DECODED_URL_CACHE.has(initialTarget)) return initialTarget;
+    if (initialThumb) return initialThumb;
+    return initialTarget;
+  });
+  const displayedRef = useRef<string>(displayedSrc);
+  displayedRef.current = displayedSrc;
   const reqIdRef = useRef<number>(0);
 
   useEffect(() => {
     const target = (src || fallbackSrc || "").trim();
-    if (!target) {
+    const thumb = (previewThumbSrc || "").trim();
+    if (!target && !thumb) {
       setDisplayedSrc("");
-      setIsSwapping(false);
-      return;
-    }
-    if (target === displayedSrc) {
-      setIsSwapping(false);
       return;
     }
 
+    if (target && DECODED_URL_CACHE.has(target)) {
+      if (displayedRef.current !== target) {
+        setDisplayedSrc(target);
+      }
+      return;
+    }
+
+    // Immediately show exact current slide's lightweight thumbnail (zero off-by-one mismatch!)
+    if (thumb && displayedRef.current !== thumb) {
+      setDisplayedSrc(thumb);
+    }
+
+    if (!target) return;
     const reqId = ++reqIdRef.current;
-    setIsSwapping(true);
 
     const loader = new Image();
     loader.decoding = "async";
 
-    const commit = (finalUrl: string) => {
+    const commit = (finalUrl: string, markDecoded: boolean) => {
       if (reqId !== reqIdRef.current) return;
+      if (markDecoded) DECODED_URL_CACHE.add(finalUrl);
       setDisplayedSrc(finalUrl);
-      setIsSwapping(false);
     };
 
     loader.onload = () => {
       if (typeof loader.decode === "function") {
         loader
           .decode()
-          .then(() => commit(target))
-          .catch(() => commit(target));
+          .then(() => commit(target, true))
+          .catch(() => commit(target, true));
       } else {
-        commit(target);
+        commit(target, true);
       }
     };
 
     loader.onerror = () => {
       if (reqId !== reqIdRef.current) return;
-      if (fallbackSrc && fallbackSrc !== target) {
-        const fb = new Image();
-        fb.onload = () => commit(fallbackSrc);
-        fb.onerror = () => commit(target);
-        fb.src = fallbackSrc;
-      } else {
-        commit(target);
+      const fb = (fallbackSrc || thumb || "").trim();
+      if (fb && fb !== target) {
+        commit(fb, false);
       }
     };
 
     loader.src = target;
-  }, [src, fallbackSrc, displayedSrc]);
+  }, [src, previewThumbSrc, fallbackSrc]);
 
   if (!displayedSrc) return null;
 
@@ -81,11 +98,9 @@ export const SmoothSlideImage: React.FC<SmoothSlideImageProps> = ({
       src={displayedSrc}
       alt={alt}
       className={className}
-      decoding="sync"
+      decoding="async"
       style={{
         display: "block",
-        opacity: isSwapping ? 0.96 : 1,
-        transition: "opacity 120ms ease",
         ...style,
       }}
     />

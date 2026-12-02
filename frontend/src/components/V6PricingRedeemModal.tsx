@@ -62,10 +62,10 @@ export const V6PricingRedeemModal: React.FC<V6PricingRedeemModalProps> = ({
   };
 
   return (
-    <div className="studio-modal-backdrop" onClick={onClose}>
+    <div className="studio-modal-backdrop" style={{ zIndex: 90 }} onClick={onClose}>
       <div
-        className="studio-modal-shell editorial-fade-in"
-        style={{ maxWidth: 860, maxHeight: "90vh", height: "auto", borderTop: `3px solid ${accentColor}` }}
+        className="studio-modal-shell"
+        style={{ maxWidth: 840, maxHeight: "90vh", height: "auto", background: "#FFFFFF", isolation: "isolate", borderTop: `3px solid ${accentColor}` }}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="studio-modal-header">
@@ -75,10 +75,10 @@ export const V6PricingRedeemModal: React.FC<V6PricingRedeemModalProps> = ({
             </div>
             <div>
               <div className="font-serif" style={{ fontSize: 17, fontWeight: 700, color: "var(--ink-primary)" }}>
-                解锁满血版 · 极低门槛学术生产力
+                解锁 Pro
               </div>
               <div style={{ fontSize: 11.5, color: "var(--ink-muted)" }}>
-                自带 API Key 始终免费；免配置用户可按需领取兑换码即填即用
+                自带 Key 免费 · 兑换码即填即用
               </div>
             </div>
           </div>

@@ -263,7 +263,7 @@ body {
 .studio-modal-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 50;
+  z-index: 80;
   background: rgba(20, 26, 34, 0.46);
   backdrop-filter: blur(8px);
   display: flex;
@@ -275,6 +275,7 @@ body {
 .studio-modal-shell {
   width: 100%;
   background: #FFFFFF;
+  isolation: isolate;
   border-radius: 16px;
   border: 1px solid var(--rule-hairline);
   box-shadow: var(--shadow-lg);
@@ -327,9 +328,9 @@ body {
 .studio-pill-btn {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   height: 30px;
-  padding: 0 11px;
+  padding: 0 9px;
   border-radius: 7px;
   font-size: 12px;
   font-weight: 500;

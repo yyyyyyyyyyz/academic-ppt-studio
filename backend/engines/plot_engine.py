@@ -80,12 +80,12 @@ NATURE_EDITORIAL_COLORS: List[str] = [
     "#8B95A5",  # 浅石板灰
 ]
 
+# v6.3 Single-Series Contrast Hierarchy: Control neutral gray -> stepped slate blue -> optimal coral highlight
 NATURE_BLUE_PINK_RAMP: List[str] = [
-    "#768FC6",
-    "#A49FD1",
-    "#E7A5AD",
-    "#E57A76",
-    "#C84B55",
+    "#B8C2CC",
+    "#8FA8C8",
+    "#5B84B1",
+    "#D95F59",
 ]
 
 # Quick Per-Chart Academic Color Presets (independent of global slide theme)
@@ -161,28 +161,32 @@ def place_significance_brackets(
     *,
     fontsize: float = 9.0,
     lw: float = 0.8,
+    is_pct: bool = False,
 ) -> None:
-    """Non-overlapping greedy significance bracket stacking algorithm (v6.2 slender lw=0.8, normal weight)."""
+    """Compact non-overlapping significance bracket stack (max 3 vs-Control tiers, natural Y-cap <=120% for %)."""
     if not pairs:
         return
+    # Keep at most 3 clean tiers prioritizing vs-Control (i == 0) comparisons
+    vs_ctrl = [p for p in pairs if min(p[0], p[1]) == 0]
+    chosen = vs_ctrl[:3] if vs_ctrl else pairs[:2]
     y_min, y_max = ax.get_ylim()
     span = max(y_max - y_min, 1e-6)
-    step, tip_h = span * 0.09, span * 0.020
-    sorted_pairs = sorted(pairs, key=lambda p: (abs(p[1] - p[0]), min(p[0], p[1])))
+    step, tip_h = span * 0.068, span * 0.016
+    sorted_pairs = sorted(chosen, key=lambda p: (abs(p[1] - p[0]), min(p[0], p[1])))
     occupied: List[Tuple[int, int, float]] = []
     max_bracket_y = y_max
     for i, j, label in sorted_pairs:
         x1, x2 = min(i, j), max(i, j)
         if x1 < 0 or x2 >= len(group_tops):
             continue
-        level_y = max(group_tops[x1 : x2 + 1]) + span * 0.038
-        while any(not (x2 < ox1 or x1 > ox2) and abs(level_y - oy) < step * 0.85 for ox1, ox2, oy in occupied):
+        level_y = max(group_tops[x1 : x2 + 1]) + span * 0.032
+        while any(not (x2 < ox1 or x1 > ox2) and abs(level_y - oy) < step * 0.88 for ox1, ox2, oy in occupied):
             level_y += step
         occupied.append((x1, x2, level_y))
         ax.plot([x1, x1, x2, x2], [level_y - tip_h, level_y, level_y, level_y - tip_h], lw=lw, c="#222222")
         ax.text(
             (x1 + x2) / 2,
-            level_y + span * 0.010,
+            level_y + span * 0.008,
             label,
             ha="center",
             va="bottom",
@@ -190,7 +194,9 @@ def place_significance_brackets(
             fontweight="normal",
             color="#222222",
         )
-        max_bracket_y = max(max_bracket_y, level_y + step * 0.95)
+        max_bracket_y = max(max_bracket_y, level_y + step * 0.85)
+    if is_pct and max(group_tops or [0.0]) <= 105.0:
+        max_bracket_y = min(max(max_bracket_y, 110.0), 124.0)
     ax.set_ylim(y_min, max_bracket_y)
 
 
@@ -199,11 +205,12 @@ def _annotate_significance(
     x_positions: np.ndarray,
     group_tops: List[float],
     stats: Dict[str, Any],
-    sig_mode: str = "stars",
+    sig_mode: str = "cld",
     fallback_stars: Optional[List[Tuple[int, int, str]]] = None,
+    is_pct: bool = False,
 ) -> None:
-    """Apply one of the 3 publication significance modes: `stars`, `cld`, or `exact_p`."""
-    mode = (sig_mode or "stars").strip().lower()
+    """Apply one of the 3 publication significance modes: `cld` (default), `stars`, or `exact_p`."""
+    mode = (sig_mode or "cld").strip().lower()
     y_min, y_max = ax.get_ylim()
     span = max(y_max - y_min, 1e-6)
 
@@ -213,29 +220,33 @@ def _annotate_significance(
             letters = ["a"] * len(group_tops)
         max_y = y_max
         for idx in range(min(len(x_positions), len(group_tops), len(letters))):
-            y_pos = group_tops[idx] + span * 0.030
+            y_pos = group_tops[idx] + span * 0.048
             ax.text(
                 float(x_positions[idx]),
                 y_pos,
                 str(letters[idx]),
                 ha="center",
                 va="bottom",
-                fontsize=9.0,
+                fontsize=9.2,
                 fontweight="normal",
                 color="#222222",
             )
             max_y = max(max_y, y_pos + span * 0.11)
+        if is_pct and max(group_tops or [0.0]) <= 105.0:
+            max_y = min(max(max_y, 110.0), 120.0)
         ax.set_ylim(y_min, max_y)
         return
 
     if mode == "exact_p":
         p_entries = stats.get("pairwise_pvalues") or []
+        vs_ctrl_p = [e for e in p_entries if int(e["i"]) == 0]
+        picked_p = vs_ctrl_p[:3] if vs_ctrl_p else p_entries[:2]
         p_pairs: List[Tuple[int, int, str]] = [
             (int(e["i"]), int(e["j"]), _format_exact_p_mathtext(float(e["p"])))
-            for e in p_entries[:4]
+            for e in picked_p
         ]
         if p_pairs:
-            place_significance_brackets(ax, group_tops, p_pairs, fontsize=8.5, lw=0.8)
+            place_significance_brackets(ax, group_tops, p_pairs, fontsize=8.5, lw=0.8, is_pct=is_pct)
         else:
             omni_p = float(stats.get("omnibus_p", 1.0))
             top_y = (max(group_tops) if group_tops else y_max) + span * 0.055
@@ -253,9 +264,9 @@ def _annotate_significance(
             ax.set_ylim(y_min, max(y_max, top_y + span * 0.08))
         return
 
-    # Default: `stars` (*, **, ***) with thin lw=0.8 brackets
+    # `stars` (*, **, ***) with compact vs-Control brackets
     pairs = stats.get("pairwise_brackets") or (fallback_stars or [])
-    place_significance_brackets(ax, group_tops, pairs, fontsize=9.0, lw=0.8)
+    place_significance_brackets(ax, group_tops, pairs, fontsize=9.0, lw=0.8, is_pct=is_pct)
 
 
 def _sample_ramp(ramp: Sequence[str], n: int) -> List[str]:
@@ -373,7 +384,8 @@ def _draw_chart(
     title: str = "",
     color_preset: str = "nature_editorial",
     custom_colors: Optional[Sequence[str]] = None,
-    sig_mode: str = "stars",
+    sig_mode: str = "cld",
+    ylabel_override: str = "",
 ) -> Tuple[Dict[str, Any], List[str], List[str]]:
     stats, cats, means, sds, reps, series = _prep_stats_inputs(headers, rows)
     n = len(cats)
@@ -404,7 +416,14 @@ def _draw_chart(
     c2 = cols[1] if len(cols) > 1 else c1
     alert = cols[1] if len(cols) > 1 else pal.slide_roles()["alert"]
 
-    ylabel = headers[1] if len(headers) > 1 else "Measured Value"
+    raw_h1 = (headers[1] if len(headers) > 1 else "Measured Value").strip()
+    if ylabel_override and ylabel_override.strip():
+        ylabel = ylabel_override.strip()
+    elif is_series_chart and len(series) >= 2 and re.match(r"^(baseline|control|ctrl|proposed|ours|method|model|group|oracle)", raw_h1, re.I):
+        ylabel = "Score (%)" if any("%" in str(h) for h in headers) else "Performance Index"
+    else:
+        ylabel = raw_h1
+    is_pct_axis = "%" in ylabel or any("%" in str(h) for h in headers[1:2])
     xlabel = headers[0] if headers else "Group"
     x = np.arange(n, dtype=float)
     rng = np.random.default_rng(2026)
@@ -473,28 +492,31 @@ def _draw_chart(
             tops.append(top_i)
 
         ref_scale = max(max(tops) if tops else 100.0, max(abs(m) for m in means) if means else 100.0, 1.0)
-        sig_m = (sig_mode or "stars").strip().lower()
+        sig_m = (sig_mode or "cld").strip().lower()
         if sig_m != "cld":
             for i in range(n):
                 ax.text(
                     x[i],
-                    tops[i] + ref_scale * 0.020,
+                    tops[i] + ref_scale * 0.032,
                     f"{means[i]:.1f}",
                     ha="center",
                     va="bottom",
-                    fontsize=8.5,
+                    fontsize=8.6,
                     fontweight="normal",
                     color="#222222",
                 )
-            annot_tops = [t + ref_scale * 0.095 for t in tops]
+            annot_tops = [t + ref_scale * 0.092 for t in tops]
         else:
-            # CLD mode: clean publication letters sit right above each group's error bar without clutter
-            annot_tops = list(tops)
+            # CLD mode: generous breathing space above error bars for crisp publication letters
+            annot_tops = [t + ref_scale * 0.012 for t in tops]
 
         ax.set_xticks(x)
         ax.set_xticklabels([c[:14] for c in cats], fontweight="normal")
         ax.set_xlim(-0.55, n - 0.45)
-        ax.set_ylim(0, max(annot_tops) * 1.15 if annot_tops else 100)
+        raw_ymax = max(annot_tops) * 1.14 if annot_tops else 100.0
+        if is_pct_axis and max(tops or [0.0]) <= 105.0:
+            raw_ymax = min(max(raw_ymax, 108.0), 115.0)
+        ax.set_ylim(0, raw_ymax)
         _annotate_significance(
             ax,
             x,
@@ -502,6 +524,7 @@ def _draw_chart(
             stats,
             sig_mode=sig_m,
             fallback_stars=[(0, n - 1, "***")] if n >= 2 else [],
+            is_pct=is_pct_axis,
         )
         ax.set_ylabel(ylabel, fontweight="normal")
 
@@ -932,10 +955,11 @@ def render_chart_v6(
     palette_id: str = "custom_2E475D_7D96A8",
     color_preset: str = "nature_editorial",
     custom_colors: Optional[Sequence[str]] = None,
-    sig_mode: str = "stars",
+    sig_mode: str = "cld",
     title: str = "",
-    width_in: float = 6.0,
-    height_in: float = 4.0,
+    ylabel: str = "",
+    width_in: float = 6.4,
+    height_in: float = 3.8,
     dpi: int = 600,
     transparent: bool = False,
     output_png_transparent: Optional[Path | str] = None,
@@ -977,6 +1001,7 @@ def render_chart_v6(
                 color_preset=color_preset,
                 custom_colors=custom_colors,
                 sig_mode=sig_mode,
+                ylabel_override=ylabel,
             )
             fig.savefig(str(out_p), dpi=dpi, transparent=transparent, bbox_inches="tight", pad_inches=0.08)
 

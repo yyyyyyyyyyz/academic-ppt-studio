@@ -139,7 +139,7 @@ function deriveSlideChartContext(
   slide: SlideSpec,
   discipline: DisciplineId,
   paradigm: ParadigmId,
-): { chartType: string; headers: string[]; rows: string[][] } {
+): { chartType: string; headers: string[]; rows: string[][]; ylabel?: string } {
   const asset = slide.figure_spec?.assets?.[0];
   const rawPreset = (asset?.preset || asset?.label || "").trim();
   const mappedChart = VALID_V6_CHART_IDS.has(rawPreset)
@@ -151,10 +151,12 @@ function deriveSlideChartContext(
     const cleanRows = slide.table_data.rows.map((r) => r.map((c) => String(c ?? "")));
     const hasNumeric = cleanRows.some((r) => r.slice(1).some((c) => /\d/.test(c)));
     if (hasNumeric) {
+      const hdrs = slide.table_data.headers.map(String);
       return {
-        chartType: mappedChart || (slide.table_data.headers.length >= 3 ? "grouped_bar" : "bar_swarm_sig"),
-        headers: slide.table_data.headers.map(String),
+        chartType: mappedChart || (hdrs.length >= 3 ? "grouped_bar" : "bar_swarm_sig"),
+        headers: hdrs,
         rows: cleanRows,
+        ylabel: hdrs.length >= 3 ? "Performance Index" : hdrs[1],
       };
     }
   }
@@ -189,7 +191,7 @@ function deriveSlideChartContext(
           return val !== undefined && val !== null ? String(val) : "0";
         }),
       ]);
-      return { chartType: mappedChart || "line_error_band", headers, rows };
+      return { chartType: mappedChart || "line_error_band", headers, rows, ylabel: pd.ylabel || "Response (%)" };
     }
 
     // 2b. Grouped bar: categories + series[{ name, values, errors? }]
@@ -208,6 +210,7 @@ function deriveSlideChartContext(
         chartType: mappedChart || (pd.series.length >= 2 ? "grouped_bar" : "bar_swarm_sig"),
         headers,
         rows,
+        ylabel: pd.ylabel || "Performance Index",
       };
     }
 
@@ -219,7 +222,7 @@ function deriveSlideChartContext(
         String(pd.control?.[ri] ?? "0"),
         String(pd.this_work?.[ri] ?? "0"),
       ]);
-      return { chartType: mappedChart || "dumbbell_plot", headers, rows };
+      return { chartType: mappedChart || "dumbbell_plot", headers, rows, ylabel: pd.ylabel || "Performance Index" };
     }
 
     // 2d. Radar profile: dimensions + series[{ name, values }]
@@ -229,14 +232,14 @@ function deriveSlideChartContext(
         String(dim),
         ...pd.series!.map((s) => String((Array.isArray(s.values) ? s.values[ri] : undefined) ?? "0")),
       ]);
-      return { chartType: mappedChart || "radar_chart", headers, rows };
+      return { chartType: mappedChart || "radar_chart", headers, rows, ylabel: pd.ylabel || "Score (%)" };
     }
 
     // 2e. Horizontal ranked bar: labels + values
     if (Array.isArray(pd.labels) && pd.labels.length >= 2 && Array.isArray(pd.values) && pd.values.length >= 2) {
       const headers = ["Method", pd.xlabel || "Score (%)"];
       const rows = pd.labels.map((lbl, ri) => [String(lbl), String(pd.values?.[ri] ?? "0")]);
-      return { chartType: mappedChart || "lollipop_plot", headers, rows };
+      return { chartType: mappedChart || "lollipop_plot", headers, rows, ylabel: pd.xlabel || "Score (%)" };
     }
 
     // 2f. ROC curve labels with embedded AUC numbers
@@ -249,7 +252,7 @@ function deriveSlideChartContext(
         const cleanName = s.replace(/\s*\(AUC.*?\)/i, "").trim() || s;
         return [cleanName, aucPct];
       });
-      return { chartType: "roc_auc", headers, rows };
+      return { chartType: "roc_auc", headers, rows, ylabel: "AUC (%)" };
     }
   }
 
@@ -369,6 +372,7 @@ function deriveSlideChartContext(
       ["Stage III", "3.5 ± 0.3", "7.1 ± 0.4"],
       ["Stage IV", "4.1 ± 0.3", "9.2 ± 0.5"],
     ],
+    ylabel: "Performance Index",
   };
 }
 
@@ -621,6 +625,7 @@ export const FigureWorkbench: React.FC<FigureWorkbenchProps> = ({
               initialChartType={derived.chartType}
               initialHeaders={derived.headers}
               initialRows={derived.rows}
+              initialYLabel={derived.ylabel}
               hasActiveSlide={Boolean(fig)}
               layout="compact"
               onApplyChartToSlide={onApplyV6ChartToSlide}

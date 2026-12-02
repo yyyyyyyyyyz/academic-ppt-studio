@@ -41,7 +41,6 @@ export const ExportPanel: React.FC<ExportPanelProps> = ({
   const docxRef = useRef<HTMLInputElement | null>(null);
   const [tipCfg, setTipCfg] = useState<V6IndiePricingConfig | null>(null);
   const [showTipQr, setShowTipQr] = useState(false);
-  const [deepQaLoop, setDeepQaLoop] = useState(false);
   const [compileSlideStep, setCompileSlideStep] = useState(0);
 
   useEffect(() => {
@@ -83,7 +82,7 @@ export const ExportPanel: React.FC<ExportPanelProps> = ({
         inset: 0,
         background: "rgba(23, 23, 23, 0.48)",
         backdropFilter: "blur(4px)",
-        zIndex: 50,
+        zIndex: 90,
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
@@ -91,12 +90,12 @@ export const ExportPanel: React.FC<ExportPanelProps> = ({
       }}
     >
       <div
-        className="editorial-fade-in"
         style={{
           width: "100%",
-          maxWidth: 700,
-          background: "var(--surface-pure)",
-          borderRadius: 2,
+          maxWidth: 680,
+          background: "#FFFFFF",
+          isolation: "isolate",
+          borderRadius: 12,
           border: "1px solid #D6D2C8",
           borderTop: `3px solid ${accentColor}`,
           boxShadow: "0 24px 60px rgba(23, 23, 23, 0.22)",
@@ -105,21 +104,16 @@ export const ExportPanel: React.FC<ExportPanelProps> = ({
       >
         <div
           style={{
-            padding: "16px 24px",
-            borderBottom: "1px solid var(--rule-strong)",
+            padding: "14px 22px",
+            borderBottom: "1px solid var(--rule-hairline)",
             display: "flex",
             justifyContent: "space-between",
             alignItems: "center",
-            background: "var(--surface-pure)",
+            background: "#FFFFFF",
           }}
         >
-          <div>
-            <div className="kicker" style={{ color: accentColor, marginBottom: 3 }}>
-              PRE-PRESS AUDIT & EXPORT
-            </div>
-            <div className="font-serif" style={{ fontSize: 18.5, fontWeight: 700, color: "var(--ink-primary)" }}>
-              原生可编辑 .pptx 导出与质检
-            </div>
+          <div className="font-serif" style={{ fontSize: 17.5, fontWeight: 700, color: "var(--ink-primary)" }}>
+            导出 PPTX
           </div>
           <button
             type="button"
@@ -130,48 +124,52 @@ export const ExportPanel: React.FC<ExportPanelProps> = ({
           </button>
         </div>
 
-        <div style={{ padding: 24, display: "flex", flexDirection: "column", gap: 14 }}>
-          <div style={{ display: "flex", gap: 10 }}>
+        <div style={{ padding: 22, display: "flex", flexDirection: "column", gap: 14 }}>
+          <div style={{ display: "flex", gap: 8 }}>
             <button
               type="button"
               className="btn-editorial-primary"
               disabled={busy}
               onClick={() => {
                 trackFunnelEvent("click_export");
-                void onBuildPptx(deepQaLoop);
+                void onBuildPptx(false);
               }}
-              style={{ flex: 1, padding: "11px 18px", background: accentColor, borderColor: accentColor }}
+              style={{ flex: 1, padding: "10px 16px", background: accentColor, borderColor: accentColor }}
             >
               {busy ? (
                 <>
                   <Loader2 size={14} className="spin" />
-                  正在编译第 {compileSlideStep || 1}/{deck.slides.length} 页...
+                  编译中 {compileSlideStep || 1}/{deck.slides.length}
                 </>
               ) : (
-                "极速编译原生 .pptx（约 2–5 秒）"
+                "极速导出"
               )}
             </button>
+            <button
+              type="button"
+              className="btn-editorial-ghost"
+              disabled={busy}
+              onClick={() => {
+                trackFunnelEvent("click_export");
+                void onBuildPptx(true);
+              }}
+              style={{ padding: "10px 16px" }}
+            >
+              导出并质检
+            </button>
             <button type="button" className="btn-editorial-ghost" onClick={onSaveProjectFile || downloadDeckJson}>
-              <FileJson size={14} /> 保存工程 (.astudio.json)
+              <FileJson size={14} /> 保存工程
             </button>
           </div>
 
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8, fontSize: 11.5, color: "var(--ink-secondary)" }}>
-            <label style={{ display: "inline-flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
-              <input
-                type="checkbox"
-                checked={deepQaLoop}
-                onChange={(e) => setDeepQaLoop(e.target.checked)}
-                style={{ accentColor }}
-              />
-              <span>附带深度视觉自愈复检（全页重渲，耗时较长）</span>
-            </label>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8, fontSize: 11.5, color: "var(--ink-muted)" }}>
+            <span>100% 原生可编辑矢量、三线表与双字体</span>
             <a
               href="/api/sample/pptx"
               download="Academic_Studio_2Page_Sample.pptx"
               style={{ color: accentColor, fontWeight: 600, textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 4 }}
             >
-              <Download size={12} /> 免费下载 2 页原生示例 PPTX
+              <Download size={12} /> 下载 2 页示例
             </a>
           </div>
 

@@ -82,7 +82,7 @@ def test_health_spa_cache_headers_and_showcase_plates(tmp_path: Path, monkeypatc
 
     h = client.get("/api/health")
     assert h.status_code == 200
-    assert h.json()["version"] == "6.2.1"
+    assert h.json()["version"] == "6.3.0"
     assert "build_sha" in h.json()
     assert "no-store" in h.headers.get("cache-control", "").lower()
 

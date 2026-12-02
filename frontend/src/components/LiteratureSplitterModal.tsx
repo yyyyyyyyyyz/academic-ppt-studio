@@ -228,9 +228,9 @@ export const LiteratureSplitterModal: React.FC<LiteratureSplitterModalProps> = (
       style={{
         position: "fixed",
         inset: 0,
-        background: "rgba(20, 22, 25, 0.52)",
+        background: "rgba(15, 23, 42, 0.58)",
         backdropFilter: "blur(4px)",
-        zIndex: 60,
+        zIndex: 90,
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
@@ -238,19 +238,19 @@ export const LiteratureSplitterModal: React.FC<LiteratureSplitterModalProps> = (
       }}
     >
       <div
-        className="editorial-fade-in"
         style={{
           width: "100%",
           maxWidth: 1180,
           height: "88vh",
           display: "flex",
           flexDirection: "column",
-          background: "var(--surface-pure)",
-          borderRadius: 2,
+          background: "#FFFFFF",
+          borderRadius: 10,
           border: "1px solid var(--rule-hairline)",
           borderTop: `3px solid ${accent}`,
-          boxShadow: "0 24px 64px rgba(20, 22, 25, 0.24)",
+          boxShadow: "0 24px 64px rgba(15, 23, 42, 0.28)",
           overflow: "hidden",
+          isolation: "isolate",
         }}
       >
         {/* Header Bar */}

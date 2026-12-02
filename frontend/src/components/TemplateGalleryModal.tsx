@@ -240,13 +240,15 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
   const activePackMeta = carouselPack ? COMPACT_PACK_LABELS[carouselPack.id] : null;
 
   return (
-    <div className="studio-modal-backdrop" onClick={onClose} style={{ padding: 14 }}>
+    <div className="studio-modal-backdrop" style={{ padding: 14, zIndex: 90 }} onClick={onClose}>
       <div
-        className="studio-modal-shell editorial-fade-in"
+        className="studio-modal-shell"
         style={{
           maxWidth: 1380,
           height: carouselPack ? "min(88vh, 760px)" : "auto",
           maxHeight: "90vh",
+          background: "#FFFFFF",
+          isolation: "isolate",
         }}
         onClick={(e) => e.stopPropagation()}
       >
@@ -260,7 +262,7 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                 style={{ height: 30, padding: "0 10px", fontSize: 12 }}
                 onClick={() => setCarouselPack(null)}
               >
-                <ArrowLeft size={14} /> 返回 5 套总览
+                <ArrowLeft size={14} /> 返回总览
               </button>
             ) : (
               <div
@@ -282,13 +284,13 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
             <div style={{ minWidth: 0 }}>
               <div style={{ fontSize: 14.5, fontWeight: 700, color: "var(--ink-primary)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                 {carouselPack && activePackMeta
-                  ? `${activePackMeta.code} ${activePackMeta.name} · 20 页全套高清预览`
-                  : "学术模板陈列馆 · 5 套低饱和莫兰迪 20 页答辩体系"}
+                  ? `${activePackMeta.code} ${activePackMeta.name} · 20 页预览`
+                  : "学术模板"}
               </div>
               <div style={{ fontSize: 11, color: "var(--ink-muted)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                 {carouselPack
-                  ? "支持左右按钮或键盘 ← / → 键翻页，点击底部缩略图跳转任意页"
-                  : "5 套横排一屏对比 · 每套「左 3 内页 + 右大封面」预览，点击即可翻阅全部 20 页"}
+                  ? "支持 ← / → 键翻页，点击缩略图直达"
+                  : "5 套莫兰迪 20 页答辩体系，点击翻阅全套页面"}
               </div>
             </div>
           </div>
@@ -311,7 +313,7 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                 ) : (
                   <Sparkles size={13} />
                 )}
-                {activeDeck ? "直接应用此套模板" : "直接载入此套模板"}
+                {activeDeck ? "应用此模板" : "使用此模板"}
               </button>
             ) : (
               <>
@@ -466,14 +468,14 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                       background: "#FFFFFF",
                     }}
                   >
-                    {/* 1+3 Exact 16:9 Matched Mosaic: Left 24% (3 stacked 16:9 inner pages) + Right 76% (1 large 16:9 Cover) */}
+                    {/* 1+3 Exact 16:9 Matched Mosaic: Left 30% (3 crisp inner pages highlighting nav bars) + Right 70% Cover */}
                     <div
                       onClick={() => void openCarousel(pk, 1)}
                       title={`点击浏览 ${meta.code} ${meta.name} 全部 20 页`}
                       style={{
                         display: "grid",
-                        gridTemplateColumns: "24% 76%",
-                        gap: 5,
+                        gridTemplateColumns: "30% 70%",
+                        gap: 6,
                         padding: 8,
                         background: "#F4F2EC",
                         cursor: "pointer",
@@ -481,7 +483,7 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                       }}
                     >
                       {/* Left 3 Small Inner Pages (TOC, Divider, Content/Chart) */}
-                      <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+                      <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
                         {[0, 1, 2].map((mi) => {
                           const mini = minis[mi];
                           const miniSrc = mini?.thumb_url || mini?.preview_url || "";
@@ -495,13 +497,14 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                               style={{
                                 width: "100%",
                                 aspectRatio: "16 / 9",
-                                background: "#EDEAE2",
+                                background: "#FFFFFF",
                                 borderRadius: 3,
-                                border: "1px solid #D8D3C8",
+                                border: "1px solid #D5D0C5",
                                 overflow: "hidden",
                                 display: "flex",
                                 alignItems: "center",
                                 justifyContent: "center",
+                                boxShadow: "0 1px 2px rgba(15, 23, 42, 0.05)",
                               }}
                             >
                               {miniSrc ? (
@@ -718,6 +721,7 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                   >
                     <SmoothSlideImage
                       src={currentSlide.preview_url}
+                      previewThumbSrc={currentSlide.thumb_url}
                       fallbackSrc={currentSlide.thumb_url}
                       alt={currentSlide.title}
                       style={{
@@ -788,10 +792,11 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                       }}
                       title={`${String(pg.slide_no).padStart(2, "0")} · ${pg.title}`}
                     >
-                      <div style={{ width: "100%", aspectRatio: "16 / 9", overflow: "hidden", borderRadius: 3, background: "#EDEAE2" }}>
+                      <div style={{ width: "100%", aspectRatio: "16 / 9", overflow: "hidden", borderRadius: 3, background: "#FFFFFF" }}>
                         <img
                           src={pg.thumb_url || pg.preview_url}
                           alt={`P${pg.slide_no}`}
+                          loading="eager"
                           decoding="async"
                           onError={(ev) => {
                             const img = ev.currentTarget;

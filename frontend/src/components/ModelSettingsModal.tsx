@@ -206,7 +206,7 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
         inset: 0,
         background: "rgba(20, 22, 25, 0.48)",
         backdropFilter: "blur(4px)",
-        zIndex: 60,
+        zIndex: 90,
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
@@ -214,14 +214,14 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
       }}
     >
       <div
-        className="editorial-fade-in"
         style={{
           width: "100%",
-          maxWidth: 740,
+          maxWidth: 720,
           maxHeight: "90vh",
           overflowY: "auto",
-          background: "var(--surface-pure)",
-          borderRadius: 12,
+          background: "#FFFFFF",
+          isolation: "isolate",
+          borderRadius: 14,
           border: "1px solid var(--rule-hairline)",
           borderTop: `3px solid ${accentColor}`,
           boxShadow: "0 24px 60px rgba(20, 22, 25, 0.22)",
@@ -232,17 +232,12 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
-            padding: "16px 22px",
+            padding: "14px 20px",
             borderBottom: "1px solid var(--rule-hairline)",
           }}
         >
-          <div>
-            <div className="font-serif" style={{ fontSize: 18, fontWeight: 700, color: "var(--ink-primary)", letterSpacing: "-0.01em" }}>
-              多模型分析与科研生图引擎设置
-            </div>
-            <div style={{ fontSize: 11.5, color: "var(--ink-muted)", marginTop: 2 }}>
-              支持 Claude · DeepSeek · Gemini · 通义千问 · Kimi · 豆包 · OpenRouter · Ollama 独立路由
-            </div>
+          <div className="font-serif" style={{ fontSize: 17.5, fontWeight: 700, color: "var(--ink-primary)", letterSpacing: "-0.01em" }}>
+            AI 设置
           </div>
           <button
             type="button"
@@ -254,7 +249,7 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
           </button>
         </div>
 
-        <form onSubmit={handleSave} style={{ padding: 20, display: "flex", flexDirection: "column", gap: 16 }}>
+        <form onSubmit={handleSave} style={{ padding: 20, display: "flex", flexDirection: "column", gap: 15 }}>
           <div
             style={{
               display: "grid",
@@ -268,9 +263,9 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
           >
             {(
               [
-                { id: "local", title: "免费基础引擎", sub: "快速本地排布与绘图" },
-                { id: "hosted", title: "满血兑换码 (推荐)", sub: "¥4.9 单次 / ¥19.9 畅用" },
-                { id: "byok", title: "高级设置", sub: "自带 API Key / 本地模型" },
+                { id: "local", title: "基础版", sub: "本地绘图与模板，免费使用" },
+                { id: "hosted", title: "Pro 兑换码", sub: "解锁 Word 成稿与深度洗图" },
+                { id: "byok", title: "自带 API", sub: "填入自有 Key 直接调用" },
               ] as Array<{ id: ModeTab; title: string; sub: string }>
             ).map((tab) => {
               const selected = activeMode === tab.id;
@@ -288,10 +283,12 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
                     cursor: "pointer",
                   }}
                 >
-                  <div style={{ fontSize: 12.5, fontWeight: 700, color: selected ? accentColor : "var(--ink-primary)" }}>
+                  <div style={{ fontSize: 13, fontWeight: 700, color: selected ? accentColor : "var(--ink-primary)" }}>
                     {tab.title}
                   </div>
-                  <div style={{ fontSize: 11, color: "var(--ink-muted)", marginTop: 2 }}>{tab.sub}</div>
+                  <div style={{ fontSize: 11, color: "var(--ink-muted)", marginTop: 2, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                    {tab.sub}
+                  </div>
                 </button>
               );
             })}
@@ -306,14 +303,29 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
                 borderRadius: 8,
                 display: "flex",
                 flexDirection: "column",
-                gap: 8,
+                gap: 10,
               }}
             >
-              <div style={{ fontSize: 13, fontWeight: 700, color: "var(--ink-primary)" }}>免费基础引擎（已就绪）</div>
-              <div style={{ fontSize: 12, color: "var(--ink-secondary)", lineHeight: 1.75 }}>
-                • 手动大纲套用 5 套莫兰迪模板、15 套顶刊配色与原生可编辑 PPTX 导出<br />
-                • 24 种顶刊多形态图表免费在线转换与下载（确定性统计检验，支持 .svg / .pdf / .pptx / .csv）<br />
-                • 如需上传 Word / PDF 长文自动重构 PPT 结构，请切至上方「满血兑换码」或「高级设置」填写自有 API Key
+              <div style={{ fontSize: 13, fontWeight: 600, color: "var(--ink-primary)" }}>
+                本地绘图与模板，免费使用
+              </div>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                {["5 套莫兰迪模板", "24 种顶刊图表", "原生 PPTX 导出"].map((tag) => (
+                  <span
+                    key={tag}
+                    style={{
+                      fontSize: 11.5,
+                      padding: "4px 10px",
+                      borderRadius: 6,
+                      background: "#FFFFFF",
+                      border: "1px solid var(--rule-hairline)",
+                      color: "var(--ink-secondary)",
+                      fontWeight: 500,
+                    }}
+                  >
+                    {tag}
+                  </span>
+                ))}
               </div>
             </div>
           )}
@@ -321,7 +333,7 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
           {activeMode === "byok" && (
             <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
               <div style={{ fontSize: 11.5, fontWeight: 700, color: "var(--ink-secondary)" }}>
-                自带 API Key / 本地模型（仅保存在当前浏览器本地）
+                选择模型服务商（Key 仅存本地）
               </div>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 7 }}>
                 {byokPresets.map((preset) => {
@@ -475,13 +487,8 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
                 }}
               >
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-                  <div>
-                    <div style={{ fontSize: 12, fontWeight: 700, color: "var(--ink-primary)" }}>
-                      2. 独立科研生图通道（Word 生图 / 3D 图形摘要）
-                    </div>
-                    <div style={{ fontSize: 10.5, color: "var(--ink-muted)", marginTop: 2 }}>
-                      与文本分析模型解耦：例如用 Claude / DeepSeek 读 Word，同时指定本地 Blender PBR 或云端生图模型
-                    </div>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: "var(--ink-primary)" }}>
+                    独立生图通道
                   </div>
                 </div>
 
@@ -657,68 +664,37 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
                 )}
               </div>
 
-              {/* Free vs Pro Feature Tier Matrix */}
               <div
                 style={{
-                  padding: 12,
+                  padding: "12px 14px",
                   background: "#FFFFFF",
                   border: "1px solid var(--rule-hairline)",
-                  borderRadius: 6,
+                  borderRadius: 8,
                   display: "flex",
                   flexDirection: "column",
                   gap: 8,
                 }}
               >
-                <div style={{ fontSize: 12, fontWeight: 700, color: "var(--ink-primary)" }}>
-                  免费基础权益 vs. Pro 专属解锁功能
+                <div style={{ fontSize: 12.5, fontWeight: 600, color: "var(--ink-primary)" }}>
+                  解锁 Word 成稿与深度洗图
                 </div>
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-                  {(billingStatus?.feature_tiers && billingStatus.feature_tiers.length > 0
-                    ? billingStatus.feature_tiers
-                    : [
-                        { id: "templates_15palettes", name: "5 套莫兰迪模板 & 15 套顶刊配色", tier: "free" as const, badge: "免费可用", desc: "手动大纲套用 5 套模板与 15 套配色并导出原生 PPTX" },
-                        { id: "charts_24_free", name: "24 种顶刊多形态图表转换与下载", tier: "free" as const, badge: "免费可用", desc: "确定性统计检验，免费导出 SVG / PDF / PPTX / CSV" },
-                        { id: "lit_splitter", name: "文献 PDF 多面板智能拆图", tier: "free" as const, badge: "免费可用", desc: "自动切分 (a)(b)(c) 子图并一键插页或洗图" },
-                        { id: "cloud_llm_plan", name: "Word / PDF 长文 AI 自主策划", tier: "pro" as const, badge: "Pro / Key 解锁", desc: "精准提炼课题机理、数据对照、评委追问与全套排篇" },
-                        { id: "paper_to_figure", name: "深度洗图重标 Pro & 论文全文生图", tier: "pro" as const, badge: "Pro 解锁", desc: "荧光/电镜比例尺严保增强、中英大字重标与源码包" },
-                        { id: "team_batch", name: "课题组批量授权与专享皮肤", tier: "pro" as const, badge: "LAB 团购", desc: "多人共享兑换码、专属院标与组内模板沉淀" },
-                      ]
-                  ).map((item) => {
-                    const isPro = item.tier === "pro";
-                    return (
-                      <div
-                        key={item.id}
-                        style={{
-                          padding: "8px 10px",
-                          borderRadius: 6,
-                          border: `1px solid ${isPro ? "#E2D6B5" : "#E2E8F0"}`,
-                          background: isPro ? "#FFFDF7" : "#F8FAFC",
-                          display: "flex",
-                          flexDirection: "column",
-                          gap: 3,
-                        }}
-                      >
-                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}>
-                          <span style={{ fontSize: 11.5, fontWeight: 700, color: "#0F172A" }}>{item.name}</span>
-                          <span
-                            className="font-mono"
-                            style={{
-                              fontSize: 9.5,
-                              fontWeight: 700,
-                              padding: "1px 5px",
-                              borderRadius: 4,
-                              background: isPro ? "#FEF3C7" : "#E2E8F0",
-                              color: isPro ? "#92400E" : "#334155",
-                              flexShrink: 0,
-                            }}
-                          >
-                            {item.badge}
-                          </span>
-                        </div>
-                        <div style={{ fontSize: 10.5, color: "#64748B", lineHeight: 1.4 }}>{item.desc}</div>
-                      </div>
-                    );
-                  })}
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  {["Word/PDF 自动成稿", "深度洗图重标 Pro", "答辩追问与讲稿"].map((tag) => (
+                    <span
+                      key={tag}
+                      style={{
+                        fontSize: 11.5,
+                        padding: "4px 10px",
+                        borderRadius: 6,
+                        background: "var(--paper-bg)",
+                        border: "1px solid var(--rule-hairline)",
+                        color: "var(--ink-secondary)",
+                        fontWeight: 500,
+                      }}
+                    >
+                      {tag}
+                    </span>
+                  ))}
                 </div>
               </div>
             </div>

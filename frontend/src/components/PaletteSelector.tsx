@@ -68,19 +68,19 @@ export const PaletteSelector: React.FC<PaletteSelectorProps> = ({
   };
 
   return (
-    <div className="studio-modal-backdrop" onClick={onClose}>
+    <div className="studio-modal-backdrop" style={{ zIndex: 90 }} onClick={onClose}>
       <div
-        className="studio-modal-shell editorial-fade-in"
-        style={{ maxWidth: 1000, maxHeight: "89vh", borderTop: `3px solid ${topBorderColor}` }}
+        className="studio-modal-shell"
+        style={{ maxWidth: 1060, maxHeight: "89vh", background: "#FFFFFF", isolation: "isolate", borderTop: `3px solid ${topBorderColor}` }}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="studio-modal-header">
           <div>
             <div style={{ fontSize: 15, fontWeight: 700, color: "var(--ink-primary)", letterSpacing: "-0.01em" }}>
-              学术色彩工坊 · 低饱和莫兰迪高定 & 15 套顶刊配色
+              配色方案
             </div>
             <div style={{ fontSize: 11.5, color: "var(--ink-muted)", marginTop: 2 }}>
-              优先选用低饱和莫兰迪色系呈现克制高级感；亦可自由切换期刊配色或自定义双色 HEX
+              莫兰迪高定、顶刊色板与双色自定义
             </div>
           </div>
           <button type="button" onClick={onClose} className="studio-icon-btn" title="关闭">
@@ -96,26 +96,21 @@ export const PaletteSelector: React.FC<PaletteSelectorProps> = ({
             padding: 20,
             display: "flex",
             flexDirection: "column",
-            gap: 18,
+            gap: 16,
           }}
         >
           {/* Featured Section: 5 Curated Low-Saturation Morandi Editorial Palettes */}
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <span className="kicker" style={{ color: "var(--morandi-slate)" }}>
-                  MORANDI EDITORIAL · 推荐首选
-                </span>
-                <span style={{ fontSize: 11.5, color: "var(--ink-muted)" }}>
-                  5 套低饱和度高定学术灰调（全学科通用）
-                </span>
-              </div>
+              <span className="kicker" style={{ color: "var(--morandi-slate)" }}>
+                莫兰迪高定
+              </span>
             </div>
 
             <div
               style={{
                 display: "grid",
-                gridTemplateColumns: "repeat(auto-fill, minmax(175px, 1fr))",
+                gridTemplateColumns: "repeat(5, minmax(0, 1fr))",
                 gap: 10,
               }}
             >
@@ -279,7 +274,7 @@ export const PaletteSelector: React.FC<PaletteSelectorProps> = ({
               {[
                 { id: "classic", label: `顶刊经典 (${palettes.filter((p) => !p.id.startsWith("sci_") && p.id !== "custom_user").length})` },
                 { id: "sci", label: `科研专题 (${palettes.filter((p) => p.id.startsWith("sci_")).length || 5})` },
-                { id: "all", label: `全部期刊色 (${palettes.length})` },
+                { id: "all", label: `全部 (${palettes.length})` },
               ].map((cf) => (
                 <button
                   key={cf.id}
@@ -292,16 +287,16 @@ export const PaletteSelector: React.FC<PaletteSelectorProps> = ({
               ))}
             </div>
             <span style={{ fontSize: 11, color: "var(--ink-muted)" }}>
-              点击卡片直接应用，或点击任意圆点设为主色调
+              点击卡片应用，点圆点切换主色
             </span>
           </div>
 
-          {/* 15 Unified Palettes Grid */}
+          {/* 15 Unified Palettes Grid — Balanced 5-Column Layout (10 classic = 2x5, 5 sci = 1x5, 15 all = 3x5) */}
           <div
             style={{
               display: "grid",
-              gridTemplateColumns: "repeat(auto-fill, minmax(276px, 1fr))",
-              gap: 12,
+              gridTemplateColumns: "repeat(5, minmax(0, 1fr))",
+              gap: 10,
             }}
           >
             {[...palettes]
@@ -325,35 +320,35 @@ export const PaletteSelector: React.FC<PaletteSelectorProps> = ({
                     key={pal.id}
                     onClick={() => !busy && onApplyPalette(pal.id)}
                     className={`studio-card ${isSelected ? "active" : ""}`}
-                    style={{ padding: 14, cursor: busy ? "wait" : "pointer" }}
+                    style={{ padding: "11px 12px", cursor: busy ? "wait" : "pointer" }}
                   >
-                    <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 8 }}>
+                    <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 6 }}>
                       <div style={{ minWidth: 0 }}>
-                        <div style={{ fontSize: 12.5, fontWeight: 700, color: "var(--ink-primary)", display: "flex", alignItems: "center", gap: 6 }}>
-                          <span style={{ width: 9, height: 9, borderRadius: 99, backgroundColor: cardPrimaryHex, flexShrink: 0 }} />
-                          <span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{pal.name}</span>
+                        <div style={{ fontSize: 12, fontWeight: 700, color: "var(--ink-primary)", display: "flex", alignItems: "center", gap: 5 }}>
+                          <span style={{ width: 8, height: 8, borderRadius: 99, backgroundColor: cardPrimaryHex, flexShrink: 0 }} />
+                          <span style={{ whiteSpace: "nowrap" }}>{pal.name}</span>
                         </div>
-                        <div style={{ fontSize: 11, color: "var(--ink-muted)", marginTop: 3, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                        <div style={{ fontSize: 10.5, color: "var(--ink-muted)", marginTop: 3, whiteSpace: "nowrap" }}>
                           {pal.description || pal.category}
                         </div>
                       </div>
                       <div style={{ display: "flex", alignItems: "center", gap: 4, flexShrink: 0 }}>
-                        {isRec && (
-                          <span style={{ padding: "2px 6px", borderRadius: 5, background: "#F4EFE6", border: "1px solid #DFD4C0", color: "#6E5A3E", fontSize: 10, fontWeight: 600 }}>
-                            期刊经典
+                        {isRec && !isSelected && (
+                          <span style={{ padding: "1px 5px", borderRadius: 4, background: "#F4EFE6", border: "1px solid #DFD4C0", color: "#6E5A3E", fontSize: 9.5, fontWeight: 600 }}>
+                            经典
                           </span>
                         )}
                         {isSelected && (
-                          <span style={{ width: 18, height: 18, borderRadius: 99, background: "var(--ink-primary)", color: "#FFFFFF", display: "flex", alignItems: "center", justifyContent: "center" }}>
-                            <Check size={11} />
+                          <span style={{ width: 17, height: 17, borderRadius: 99, background: "var(--ink-primary)", color: "#FFFFFF", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                            <Check size={10} />
                           </span>
                         )}
                       </div>
                     </div>
 
                     {/* Interactive 5-swatch primary selector */}
-                    <div style={{ marginTop: 12, paddingTop: 10, borderTop: "1px solid var(--surface-tint)", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-                      <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                    <div style={{ marginTop: 10, paddingTop: 8, borderTop: "1px solid var(--surface-tint)", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 4 }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
                         {fiveSwatches.map((hx, idx) => {
                           const isPrimaryDot = isSelected && activeSwatchIdx === idx;
                           return (
@@ -361,7 +356,7 @@ export const PaletteSelector: React.FC<PaletteSelectorProps> = ({
                               key={`${pal.id}_${idx}`}
                               type="button"
                               disabled={busy}
-                              title={`点击设 ${hx} 为主色（其余 4 色自动为点缀/辅色）`}
+                              title={`设 ${hx} 为主色`}
                               onClick={(e) => {
                                 e.stopPropagation();
                                 if (busy) return;
@@ -373,8 +368,8 @@ export const PaletteSelector: React.FC<PaletteSelectorProps> = ({
                           );
                         })}
                       </div>
-                      <span className="font-mono" style={{ fontSize: 10, color: "var(--ink-muted)" }}>
-                        {isSelected && activeSwatchIdx > 0 ? `主色#${activeSwatchIdx + 1}` : cardPrimaryHex}
+                      <span className="font-mono" style={{ fontSize: 9.5, color: "var(--ink-muted)" }}>
+                        {isSelected && activeSwatchIdx > 0 ? `#${activeSwatchIdx + 1}` : cardPrimaryHex}
                       </span>
                     </div>
                   </div>

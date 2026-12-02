@@ -140,10 +140,10 @@ export const PaperFigureModal: React.FC<PaperFigureModalProps> = ({
   };
 
   return (
-    <div className="studio-modal-backdrop" onClick={onClose}>
+    <div className="studio-modal-backdrop" style={{ zIndex: 90 }} onClick={onClose}>
       <div
-        className="studio-modal-shell editorial-fade-in"
-        style={{ maxWidth: 1120, height: "88vh", borderTop: `3px solid ${accent}` }}
+        className="studio-modal-shell"
+        style={{ maxWidth: 1120, height: "88vh", background: "#FFFFFF", isolation: "isolate", borderTop: `3px solid ${accent}` }}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Modal Header */}
@@ -164,14 +164,11 @@ export const PaperFigureModal: React.FC<PaperFigureModalProps> = ({
               <Sparkles size={15} />
             </div>
             <div>
-              <div style={{ fontSize: 14, fontWeight: 700, color: "var(--ink-primary)", display: "flex", alignItems: "center", gap: 8, whiteSpace: "nowrap" }}>
-                <span>科研绘图工坊 · 数据图表与深度洗图</span>
-                <span className="studio-chip" style={{ background: "var(--paper-bg)", borderColor: "var(--rule-hairline)", color: accent, whiteSpace: "nowrap" }}>
-                  24 形态免费可用
-                </span>
+              <div style={{ fontSize: 14.5, fontWeight: 700, color: "var(--ink-primary)", display: "flex", alignItems: "center", gap: 8, whiteSpace: "nowrap" }}>
+                <span>科研绘图工坊</span>
               </div>
               <div style={{ fontSize: 11, color: "var(--ink-muted)", marginTop: 1, whiteSpace: "nowrap" }}>
-                24 种顶刊图表自由换色与 3 模显著性 · 文献原图洗图重标 · 1×2 / 2×2 600 DPI 科研拼板
+                24 种顶刊图表 · 深度洗图 · 科研拼板
               </div>
             </div>
           </div>

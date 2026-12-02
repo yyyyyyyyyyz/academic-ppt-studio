@@ -127,7 +127,7 @@ async def _app_lifespan(_app: FastAPI):
             pass
 
 
-app = FastAPI(title="Academic PPT Design Studio API", version="6.2.1", lifespan=_app_lifespan)
+app = FastAPI(title="Academic PPT Design Studio API", version="6.3.0", lifespan=_app_lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -403,7 +403,7 @@ def health() -> JSONResponse:
     return JSONResponse(
         content={
             "status": "ok",
-            "version": "6.2.1",
+            "version": "6.3.0",
             "build_sha": os.environ.get("APP_BUILD_SHA", "local"),
             "artifacts_root": str(settings.artifacts_root),
             "server_llm_backend": server_backend,
@@ -1310,7 +1310,7 @@ def _load_or_build_gallery_deck(req: TemplatePreviewRequest):
     pack = get_template_pack(req.template_pack_id)
     pal_id = (req.palette_id or "").strip() or pack.recommended_palette_id
     safe_pal = re.sub(r"[^A-Za-z0-9_-]", "_", pal_id)[:40]
-    cache_dir = _deck_dir("template_gallery") / f"v621_{pack.id.value}__{safe_pal}__{req.discipline}"
+    cache_dir = _deck_dir("template_gallery") / f"v630_{pack.id.value}__{safe_pal}__{req.discipline}"
     cache_dir.mkdir(parents=True, exist_ok=True)
     deck_json = cache_dir / "deck_spec.json"
 
@@ -1322,13 +1322,13 @@ def _load_or_build_gallery_deck(req: TemplatePreviewRequest):
             palette_id=pal_id,
             discipline=req.discipline,
             deck_id="template_gallery",
-            render_placeholders_dir=_deck_dir("template_gallery") / "slot_cache_v621",
+            render_placeholders_dir=_deck_dir("template_gallery") / "slot_cache_v630",
         )
         deck_json.write_text(deck.model_dump_json(by_alias=True, indent=2), encoding="utf-8")
     return pack, pal_id, cache_dir, deck
 
 
-GALLERY_THUMB_VERSION = "v621_tpl"
+GALLERY_THUMB_VERSION = "v630_tpl"
 
 
 def _ensure_gallery_thumbnail(preview_p: Path) -> Path:
@@ -1455,8 +1455,8 @@ def api_templates_skeleton(req: TemplatePreviewRequest) -> Dict[str, object]:
     deck_id = f"deck_tpl_{uuid.uuid4().hex[:8]}"
     d_dir = _deck_dir(deck_id)
     safe_pal = re.sub(r"[^A-Za-z0-9_-]", "_", pal_id)[:40]
-    gallery_cache = _deck_dir("template_gallery") / f"v621_{pack.id.value}__{safe_pal}__{req.discipline}"
-    shared_slots = _deck_dir("template_gallery") / "slot_cache_v621"
+    gallery_cache = _deck_dir("template_gallery") / f"v630_{pack.id.value}__{safe_pal}__{req.discipline}"
+    shared_slots = _deck_dir("template_gallery") / "slot_cache_v630"
 
     deck = build_template_skeleton_deck(
         pack.id,

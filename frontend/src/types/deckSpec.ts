@@ -499,17 +499,17 @@ export const MORANDI_EDITORIAL_PRESETS: MorandiPreset[] = [
     shortName: "雾岚深蓝",
     primary: "#2E475D",
     accent: "#7D96A8",
-    desc: "沉静低饱和雾蓝 · 理性答辩与开题首选",
+    desc: "低饱和雾蓝 · 理性答辩",
     swatches: ["#2E475D", "#4E687E", "#7D96A8", "#B5C5D1", "#E7EDF2"],
   },
   {
-    id: "custom_465169_8F97AD",
-    name: "莫兰迪 · 烟岚黛青",
-    shortName: "烟岚黛青",
-    primary: "#465169",
-    accent: "#8F97AD",
-    desc: "清雅靛灰质感 · 顶刊图表与极简叙事",
-    swatches: ["#465169", "#657089", "#8F97AD", "#C2C7D6", "#ECEEF4"],
+    id: "custom_5B4E6E_9E93B0",
+    name: "莫兰迪 · 暮紫灰岚",
+    shortName: "暮紫灰岚",
+    primary: "#5B4E6E",
+    accent: "#9E93B0",
+    desc: "烟紫灰岚 · 极简叙事",
+    swatches: ["#5B4E6E", "#76698A", "#9E93B0", "#CBC5D6", "#F0EEF4"],
   },
   {
     id: "custom_7A4A48_B08A7E",
@@ -517,7 +517,7 @@ export const MORANDI_EDITORIAL_PRESETS: MorandiPreset[] = [
     shortName: "檀棕绛灰",
     primary: "#7A4A48",
     accent: "#B08A7E",
-    desc: "温润豆沙檀棕 · 临床医学与人文沉稳表达",
+    desc: "温润檀棕 · 临床与人文",
     swatches: ["#7A4A48", "#966964", "#B08A7E", "#D6BEB6", "#F4ECE9"],
   },
   {
@@ -526,28 +526,33 @@ export const MORANDI_EDITORIAL_PRESETS: MorandiPreset[] = [
     shortName: "苍松雾绿",
     primary: "#3A5B56",
     accent: "#7E9E97",
-    desc: "松烟青黛雾绿 · 生命科学与前沿探索",
+    desc: "松烟青绿 · 生医与顶刊",
     swatches: ["#3A5B56", "#597A74", "#7E9E97", "#B8CCC7", "#EAF1EF"],
   },
   {
-    id: "custom_364654_8D7B68",
-    name: "莫兰迪 · 石墨砂金",
-    shortName: "石墨砂金",
-    primary: "#364654",
-    accent: "#8D7B68",
-    desc: "冷石墨配暖砂金 · 材料工程与博士论文质感",
-    swatches: ["#364654", "#556674", "#8D7B68", "#C6BAAD", "#F1EEEA"],
+    id: "custom_6E5B43_B49D7E",
+    name: "莫兰迪 · 暖岩砂金",
+    shortName: "暖岩砂金",
+    primary: "#6E5B43",
+    accent: "#B49D7E",
+    desc: "暖岩砂金 · 工程与博士",
+    swatches: ["#6E5B43", "#8B765B", "#B49D7E", "#D7C8B5", "#F4EFE9"],
   },
 ];
+
+const LEGACY_MORANDI_NAMES: Record<string, string> = {
+  custom_465169_8f97ad: "莫兰迪 · 烟岚黛青",
+  custom_364654_8d7b68: "莫兰迪 · 石墨砂金",
+};
 
 export const DISCIPLINE_SPECIMEN_PACK_MAP: Record<
   DisciplineId,
   { packId: TemplatePackId; paletteId: string }
 > = {
-  cs_engineering: { packId: "journal_2026_tabs", paletteId: "custom_465169_8F97AD" },
+  cs_engineering: { packId: "journal_2026_tabs", paletteId: "custom_5B4E6E_9E93B0" },
   bio_life: { packId: "modular_defense", paletteId: "custom_3A5B56_7E9E97" },
   clinical_med: { packId: "executive_minimal", paletteId: "custom_7A4A48_B08A7E" },
-  materials_energy: { packId: "sidebar_arch_curve", paletteId: "custom_364654_8D7B68" },
+  materials_energy: { packId: "sidebar_arch_curve", paletteId: "custom_6E5B43_B49D7E" },
   social_econ: { packId: "executive_minimal", paletteId: "custom_7A4A48_B08A7E" },
   chem_pharma: { packId: "editorial_precision", paletteId: "custom_2E475D_7D96A8" },
 };
@@ -634,6 +639,8 @@ export function formatPaletteLabel(paletteId: string, palettes: PaletteInfo[]): 
   const normalized = (paletteId || "").trim();
   const morandi = MORANDI_EDITORIAL_PRESETS.find((m) => m.id.toLowerCase() === normalized.toLowerCase());
   if (morandi) return morandi.name;
+  const legacyName = LEGACY_MORANDI_NAMES[normalized.toLowerCase()];
+  if (legacyName) return legacyName;
   const meta = parsePaletteIdMeta(normalized);
   if (meta.customPrimary) {
     return meta.customAlert ? `${meta.customPrimary} + ${meta.customAlert}` : meta.customPrimary;

@@ -328,6 +328,7 @@ export async function renderChartV6(payload: {
   custom_colors?: string[];
   sig_mode?: V6SigMode;
   title?: string;
+  ylabel?: string;
   width_in?: number;
   height_in?: number;
   native_chart_mode?: boolean;

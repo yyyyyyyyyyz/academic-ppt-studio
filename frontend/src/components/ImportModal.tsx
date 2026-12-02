@@ -9,7 +9,9 @@ import {
   COVER_TEMPLATE_OPTIONS,
   formatPaletteLabel,
   MORANDI_EDITORIAL_PRESETS,
+  parsePaletteIdMeta,
   resolvePaletteAccent,
+  resolvePaletteTint,
 } from "../types/deckSpec";
 import type {
   CoverTemplateId,
@@ -79,9 +81,9 @@ const TEMPLATE_PACK_OPTIONS: Array<{
   {
     id: "editorial_precision",
     shortLabel: "01 典藏蓝",
-    name: "01 典藏蓝 · 经典标尺线",
-    badge: "答辩 / 典藏",
-    desc: "低饱和雾岚深蓝 · 极简横排标尺线导航",
+    name: "01 典藏蓝",
+    badge: "答辩",
+    desc: "雾岚深蓝 · 横排标尺导航",
     cover: "hero_band_bottom_bar",
     style: "defense_modular",
     palette: "custom_2E475D_7D96A8",
@@ -89,19 +91,19 @@ const TEMPLATE_PACK_OPTIONS: Array<{
   {
     id: "modular_defense",
     shortLabel: "02 菱徽极简白",
-    name: "02 菱徽极简白 · 节点导轨",
-    badge: "学位 / 极简",
-    desc: "烟岚黛青灰调 · 极细导轨与实心菱形节点",
+    name: "02 菱徽极简白",
+    badge: "极简",
+    desc: "暮紫灰岚 · 菱形节点导轨",
     cover: "floating_rounded_hero_card",
     style: "defense_modular",
-    palette: "custom_465169_8F97AD",
+    palette: "custom_5B4E6E_9E93B0",
   },
   {
     id: "executive_minimal",
     shortLabel: "03 倒梯形顶栏",
-    name: "03 倒梯形顶栏 · 斜切徽章",
-    badge: "结题 / 评审",
-    desc: "檀棕绛灰温润调 · 15° 斜切徽章与极简进度短条",
+    name: "03 倒梯形顶栏",
+    badge: "评审",
+    desc: "檀棕绛灰 · 斜切徽章顶栏",
     cover: "top_bottom_bands_framed",
     style: "consulting_editorial",
     palette: "custom_7A4A48_B08A7E",
@@ -109,9 +111,9 @@ const TEMPLATE_PACK_OPTIONS: Array<{
   {
     id: "journal_2026_tabs",
     shortLabel: "04 胶囊页签",
-    name: "04 胶囊页签 · 悬浮圆角药丸",
-    badge: "论文 / 顶刊",
-    desc: "苍松雾绿清雅调 · 悬浮全圆角药丸页签",
+    name: "04 胶囊页签",
+    badge: "顶刊",
+    desc: "苍松雾绿 · 悬浮胶囊页签",
     cover: "left_aligned_rounded_panel",
     style: "defense_modular",
     palette: "custom_3A5B56_7E9E97",
@@ -119,12 +121,12 @@ const TEMPLATE_PACK_OPTIONS: Array<{
   {
     id: "sidebar_arch_curve",
     shortLabel: "05 拱顶侧栏",
-    name: "05 拱顶侧栏 · 左侧竖向目录",
-    badge: "博士 / 侧栏",
-    desc: "石墨砂金建筑感 · 1.35 in 极窄拱顶竖排侧栏",
+    name: "05 拱顶侧栏",
+    badge: "侧栏",
+    desc: "暖岩砂金 · 左侧拱顶目录",
     cover: "chevron_v_cut_banner",
     style: "defense_modular",
-    palette: "custom_364654_8D7B68",
+    palette: "custom_6E5B43_B49D7E",
   },
 ];
 
@@ -258,6 +260,17 @@ export const ImportModal: React.FC<ImportModalProps> = ({
       }
     }
   }, [open, initialDiscipline, initialTemplatePack, initialPaletteId, disciplines]);
+
+  useEffect(() => {
+    const meta = parsePaletteIdMeta(paletteId);
+    if (meta.customPrimary) {
+      setCustomHex(meta.customPrimary);
+      setCustomAlertHex(meta.customAlert || buildCustomHexRamp(meta.customPrimary)[2]);
+    } else {
+      setCustomHex(resolvePaletteAccent(paletteId, palettes));
+      setCustomAlertHex(resolvePaletteTint(paletteId, palettes));
+    }
+  }, [paletteId, palettes]);
 
   if (!open) return null;
 
@@ -471,9 +484,9 @@ export const ImportModal: React.FC<ImportModalProps> = ({
               <FileText size={16} />
             </div>
             <div>
-              <div style={{ fontSize: 15, fontWeight: 700, color: "#0F172A" }}>导入文稿生成 PPT</div>
+              <div style={{ fontSize: 15, fontWeight: 700, color: "#0F172A" }}>导入文稿</div>
               <div style={{ fontSize: 11.5, color: "#64748B" }}>
-                上传 PDF / Word 或粘贴摘要 · 支持“一键直出”或“先拆解大纲层级”
+                支持 Word / PDF 导入或粘贴大纲
               </div>
             </div>
           </div>
@@ -569,11 +582,8 @@ export const ImportModal: React.FC<ImportModalProps> = ({
                       }}
                     />
                     <span>
-                      已自动套用：{curPack.shortLabel} · {curPalLabel}（可在此修改）
+                      已套用：{curPack.shortLabel} · {curPalLabel}
                     </span>
-                  </span>
-                  <span style={{ fontSize: 11, color: "var(--ink-muted)", whiteSpace: "nowrap" }}>
-                    工作台预览与导出 PPTX 全程一致
                   </span>
                 </div>
               );
@@ -603,7 +613,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
                     setDiscipline("auto");
                   }}
                 >
-                  <option value="defense">毕业答辩（推荐）</option>
+                  <option value="defense">毕业答辩</option>
                   <option value="proposal">开题报告</option>
                   <option value="group_meeting">课题组会</option>
                   <option value="paper_reading">论文精读</option>
@@ -637,7 +647,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
               </div>
 
               <div>
-                <div style={{ fontSize: 11, fontWeight: 700, color: "var(--ink-secondary)", marginBottom: 4 }}>低饱和配色</div>
+                <div style={{ fontSize: 11, fontWeight: 700, color: "var(--ink-secondary)", marginBottom: 4 }}>配色方案</div>
                 <select
                   className="editorial-select"
                   value={paletteId}
@@ -647,14 +657,14 @@ export const ImportModal: React.FC<ImportModalProps> = ({
                     onTemplateChoiceChanged?.(templatePackId, nextPal);
                   }}
                 >
-                  <optgroup label="莫兰迪低饱和高定 (推荐)">
+                  <optgroup label="莫兰迪配色">
                     {MORANDI_EDITORIAL_PRESETS.map((mp) => (
                       <option key={mp.id} value={mp.id}>
                         {mp.name}
                       </option>
                     ))}
                   </optgroup>
-                  <optgroup label="10 大顶刊经典配色">
+                  <optgroup label="顶刊配色">
                     {classicPalettes.map((p) => (
                       <option key={p.id} value={p.id}>
                         {p.name}
@@ -662,7 +672,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
                     ))}
                   </optgroup>
                   {sciPalettes.length > 0 && (
-                    <optgroup label="科研专题拓展">
+                    <optgroup label="科研专题">
                       {sciPalettes.map((p) => (
                         <option key={p.id} value={p.id}>
                           {p.name}
@@ -759,10 +769,10 @@ export const ImportModal: React.FC<ImportModalProps> = ({
                 >
                   <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, fontWeight: 700, color: "#0F172A" }}>
                     <Lock size={14} color={previewPrimary} />
-                    <span>Word 长文自主策划与结构重构需 AI 引擎支持</span>
+                    <span>Word / PDF 导入需配置 AI</span>
                   </div>
-                  <div style={{ fontSize: 11, color: "#64748B", lineHeight: 1.55 }}>
-                    免费基础引擎支持右侧手动填大纲套 5 套模板，以及 24 种顶刊图表免费转换下载。
+                  <div style={{ fontSize: 11, color: "#64748B", lineHeight: 1.5 }}>
+                    当前免费版支持右侧大纲成稿与图表绘制
                   </div>
                   <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                     <button
@@ -774,7 +784,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
                         onOpenByok?.();
                       }}
                     >
-                      <KeyRound size={11} /> 填写自有 API Key (免费)
+                      <KeyRound size={11} /> 填写 API Key
                     </button>
                     <button
                       type="button"
@@ -785,7 +795,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
                         onOpenPricing?.();
                       }}
                     >
-                      使用 Pro 兑换码 (¥4.9 起)
+                      Pro 兑换码
                     </button>
                   </div>
                   {onOpenCharts && (
@@ -1166,7 +1176,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
               style={{ fontSize: 12.5, padding: "0 14px" }}
             >
               <Sparkles size={13} />
-              {outlining ? "正在拆解大纲..." : showOutline ? "刷新大纲层级" : "先预览大纲（推荐）"}
+              {outlining ? "正在拆解..." : showOutline ? "刷新大纲" : "生成大纲"}
             </button>
 
             <button
@@ -1175,7 +1185,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
               disabled={loading || outlining || v6Busy}
               style={{ background: previewPrimary, borderColor: previewPrimary, padding: "8px 20px", fontSize: 13 }}
             >
-              {loading || v6Busy ? "正在生成 PPT..." : showOutline && editableCards.length > 0 ? "按此大纲生成 PPT" : "直接生成整套 PPT"}
+              {loading || v6Busy ? "生成中..." : "直接生成"}
             </button>
           </div>
         </form>

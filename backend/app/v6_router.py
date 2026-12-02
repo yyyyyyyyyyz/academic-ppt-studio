@@ -68,7 +68,7 @@ from renderer.pptx_compiler import compile_deck_v6_to_pptx, render_slide_v6_prev
 
 v6_router = APIRouter(prefix="/api/v6", tags=["v6"])
 
-PARADIGM_SHOWCASE_VERSION = "v6_2_1_paradigms_r1"
+PARADIGM_SHOWCASE_VERSION = "v6_3_0_paradigms_r1"
 
 MAX_DOC_UPLOAD_BYTES = 20 * 1024 * 1024   # Word / PDF <= 20 MB
 MAX_IMAGE_UPLOAD_BYTES = 10 * 1024 * 1024  # Image <= 10 MB
@@ -408,7 +408,7 @@ def _render_studio_template_outputs(studio_deck: DeckSpec, work_dir: Path, bust:
 @v6_router.get("/paradigms")
 def api_v6_paradigms() -> Dict[str, Any]:
     return {
-        "version": "6.2.1",
+        "version": "6.3.0",
         "paradigms": list_paradigms_payload(),
         "scenes": SCENE_CATALOG,
         "chart_purposes": PURPOSE_GROUPS,
@@ -588,10 +588,11 @@ class ChartRenderReq(BaseModel):
     palette_id: str = "custom_2E475D_7D96A8"
     color_preset: str = "nature_editorial"
     custom_colors: Optional[List[str]] = None
-    sig_mode: str = "stars"
+    sig_mode: str = "cld"
     title: str = ""
-    width_in: float = 6.0
-    height_in: float = 4.0
+    ylabel: str = ""
+    width_in: float = 6.4
+    height_in: float = 3.8
     transparent: bool = False
     native_chart_mode: bool = False
     dpi: int = 300
@@ -648,6 +649,7 @@ def api_v6_chart_render(req: ChartRenderReq) -> Dict[str, Any]:
         custom_colors=req.custom_colors,
         sig_mode=req.sig_mode,
         title=req.title,
+        ylabel=req.ylabel,
         width_in=req.width_in,
         height_in=req.height_in,
         dpi=eff_dpi,

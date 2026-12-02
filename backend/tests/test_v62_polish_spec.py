@@ -196,17 +196,17 @@ def test_v62_scientific_collage_1x2_2x1_2x2_600dpi_and_exports() -> None:
 
 
 def test_v62_template_thumbnails_non_blank_all_20_pages_and_version_sync() -> None:
-    # 1. Unified v6.2.1 version strings
+    # 1. Unified v6.3.0 version strings
     health = client.get("/api/health").json()
-    assert health["version"] == "6.2.1"
+    assert health["version"] == "6.3.0"
 
     meta = client.get("/api/v6/paradigms").json()
-    assert meta["version"] == "6.2.1"
+    assert meta["version"] == "6.3.0"
     preset_ids = {p["id"] for p in meta["chart_color_presets"]}
     assert {"nature_editorial", "global", "nature", "science", "lancet", "cell", "morandi_blue", "morandi_warm", "blue_red"} <= preset_ids
 
     showcase = client.get("/api/v6/showcase/paradigms").json()
-    assert showcase["version"] == "v6_2_1_paradigms_r1"
+    assert showcase["version"] == "v6_3_0_paradigms_r1"
     assert len(showcase["plates"]) == 4
 
     # 2. All 5 template overview cards (1+3 mosaic) return lightweight non-blank static thumbnails

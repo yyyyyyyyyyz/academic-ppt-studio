@@ -1105,7 +1105,7 @@ export function App() {
           position: "relative",
           zIndex: 40,
           height: 54,
-          padding: "0 20px",
+          padding: "0 16px",
           background: "rgba(255, 255, 255, 0.92)",
           backdropFilter: "blur(12px)",
           borderBottom: "1px solid var(--rule-hairline)",
@@ -1116,8 +1116,8 @@ export function App() {
           flexShrink: 0,
         }}
       >
-        {/* Left Zone: Brand + Context Pill */}
-        <div style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 0, flex: "1 1 0%" }}>
+        {/* Left Zone: Brand + Context Pill + Project Title */}
+        <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0, flex: "1 1 auto" }}>
           <button
             type="button"
             onClick={() => setDeck(null)}
@@ -1266,7 +1266,7 @@ export function App() {
           </div>
 
           {deck && (
-            <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 7, minWidth: 0, flex: "1 1 auto" }}>
               <span
                 title={deck.meta.deck_title}
                 style={{
@@ -1276,22 +1276,23 @@ export function App() {
                   overflow: "hidden",
                   textOverflow: "ellipsis",
                   whiteSpace: "nowrap",
-                  maxWidth: 300,
+                  maxWidth: 360,
                 }}
               >
                 {deck.meta.deck_title}
               </span>
               <span
                 style={{
-                  fontSize: 11,
+                  fontSize: 10.5,
                   color: saveStatus === "saving" ? activeAccent : "var(--ink-muted)",
                   whiteSpace: "nowrap",
+                  flexShrink: 0,
                 }}
               >
                 {saveStatus === "saving"
                   ? "保存中..."
                   : lastSavedAt
-                    ? `已保存 ${formatSavedClock(lastSavedAt)}`
+                    ? formatSavedClock(lastSavedAt)
                     : ""}
               </span>
             </div>
@@ -1322,7 +1323,7 @@ export function App() {
               }}
             />
             <span>
-              {deck ? formatPaletteLabel(deck.meta.palette_id, palettes) : "配色"}
+              {deck ? formatPaletteLabel(deck.meta.palette_id, palettes).replace(/^莫兰迪\s*·\s*/, "") : "配色"}
             </span>
           </button>
           <button
@@ -1340,7 +1341,7 @@ export function App() {
             }}
             className={`studio-pill-btn ${paperFigureOpen ? "active" : ""}`}
           >
-            <span>科研绘图工坊</span>
+            <span>绘图工坊</span>
           </button>
           <button
             type="button"
@@ -1350,7 +1351,7 @@ export function App() {
             }}
             className={`studio-pill-btn ${modelSettingsOpen ? "active" : ""}`}
           >
-            <span>AI 模型</span>
+            <span>AI 设置</span>
             <span
               className="font-mono"
               style={{
@@ -1373,18 +1374,18 @@ export function App() {
         </div>
 
         {/* Right Zone: Unlock Pro / Project Menu / Export Actions */}
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 8, flex: "1 1 0%", flexShrink: 0 }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 7, flex: "0 0 auto", flexShrink: 0 }}>
           {!isHostedAiActive(aiConfig) && (
             <button
               type="button"
               className="studio-btn-ghost"
-              style={{ borderColor: `${activeAccent}66`, color: activeAccent, fontWeight: 700, fontSize: 11.5 }}
+              style={{ borderColor: `${activeAccent}66`, color: activeAccent, fontWeight: 700, fontSize: 11.5, padding: "0 10px" }}
               onClick={() => {
                 trackFunnelEvent("click_get_code");
                 setPricingOpen(true);
               }}
             >
-              解锁满血版
+              解锁 Pro
             </button>
           )}
           {deck && (
@@ -1452,7 +1453,7 @@ export function App() {
               setImportOpen(true);
             }}
           >
-            {deck ? "导入文稿" : "上传论文 / 草稿"}
+            导入文稿
           </button>
           {deck && (
             <button
@@ -1686,7 +1687,7 @@ export function App() {
                     className="btn-editorial-primary"
                     style={{
                       padding: "12px 20px",
-                      fontSize: 13.5,
+                      fontSize: 14,
                       background: landingAccent,
                       borderColor: landingAccent,
                       justifyContent: "center",
@@ -1698,7 +1699,7 @@ export function App() {
                     }}
                   >
                     <FileText size={15} />
-                    上传论文 / 杂乱草稿，生成可编辑学术 PPT
+                    导入文稿
                   </button>
 
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
@@ -1708,7 +1709,7 @@ export function App() {
                       style={{
                         flex: 1,
                         padding: "8px 12px",
-                        fontSize: 12,
+                        fontSize: 12.5,
                         borderColor: "var(--rule-hover)",
                         color: "var(--ink-primary)",
                         justifyContent: "center",
@@ -1716,7 +1717,7 @@ export function App() {
                       onClick={() => setTemplateGalleryOpen(true)}
                     >
                       <LayoutGrid size={13} />
-                      浏览 5 套学术模板
+                      浏览模板
                     </button>
                     <button
                       type="button"
@@ -1725,7 +1726,7 @@ export function App() {
                       style={{
                         flex: 1,
                         padding: "8px 12px",
-                        fontSize: 12,
+                        fontSize: 12.5,
                         borderColor: "var(--rule-hover)",
                         color: "var(--ink-primary)",
                         justifyContent: "center",
@@ -1733,7 +1734,7 @@ export function App() {
                       onClick={() => void handleLoadDisciplineDemo(activeLandingDisc, landingPaletteId)}
                     >
                       <Sparkles size={13} style={{ color: landingAccent }} />
-                      {busy ? "载入示例中..." : "体验 4 大范式示例"}
+                      {busy ? "载入中..." : "体验示例"}
                     </button>
                   </div>
                 </div>
@@ -2053,7 +2054,7 @@ export function App() {
             >
               <span>4 大科研范式 · 5 套莫兰迪模板 · 24 种顶刊图表 · 深度洗图重标 · 原生可编辑 PPTX</span>
               <span style={{ fontSize: 11.5 }}>
-                Academic Studio v6.2.1 · 本地优先处理，文稿不用于模型训练
+                Academic Studio v6.3 · 本地优先处理，文稿不用于模型训练
               </span>
             </footer>
           </div>

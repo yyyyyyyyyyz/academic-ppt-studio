@@ -282,12 +282,10 @@ def classify_panel_tag(
     mn = arr.min(axis=2)
     sat = (mx - mn) / np.maximum(mx, 1.0)
     vivid_ratio = float((sat > 0.35).mean())
-    if vivid_ratio < 0.03:
-        for preferred in ("2D 分子/合成路线", "CONSORT 流程", "模型架构图", "理论框架图", "信号通路机理"):
-            if preferred in cats:
-                return preferred
+    if vivid_ratio < 0.015:
+        return "示意图"
 
-    return cats[0]
+    return "统计图"
 
 
 def segment_composite_figure(
@@ -344,7 +342,7 @@ def segment_composite_figure(
                 if sub_mask.size > 0 and float(sub_mask.mean()) >= 0.01:
                     candidate_boxes.append(tight_cell)
     else:
-        outer = _tight_fg_box(fg, (0, 0, full_w, full_h), pad=4)
+        outer = _tight_fg_box(fg, (0, 0, full_w, full_h), pad=6)
         split_boxes = _recursive_split(fg, outer, full_w, full_h, sensitivity=sensitivity, depth=0, max_depth=3)
         pad = 6
         padded: List[Tuple[int, int, int, int]] = []
@@ -358,13 +356,20 @@ def segment_composite_figure(
         outer = _tight_fg_box(fg, (0, 0, full_w, full_h), pad=6)
         candidate_boxes = [outer]
 
+    # Always preserve a 5 px safety margin on all 4 edges (prevent clipping X-axis ticks on panel (a))
+    safe_pad = 5 if norm_mode != "manual" else 0
     panels: List[SplitPanel] = []
     for idx, (x0, y0, x1, y1) in enumerate(candidate_boxes[:12]):
+        sx0 = max(0, x0 - safe_pad)
+        sy0 = max(0, y0 - safe_pad)
+        sx1 = min(full_w, x1 + safe_pad)
+        sy1 = min(full_h, y1 + safe_pad)
         label = chr(ord("a") + idx)
-        crop = im_rgba.crop((x0, y0, x1, y1))
+        crop = im_rgba.crop((sx0, sy0, sx1, sy1))
         out_p = out_dir / f"{file_prefix}_{label}.png"
         crop.save(str(out_p), format="PNG")
         tag = classify_panel_tag(crop, discipline=discipline, caption=caption)
+        x0, y0, x1, y1 = sx0, sy0, sx1, sy1
         panels.append(
             SplitPanel(
                 panel_id=f"{file_prefix}_{label}",

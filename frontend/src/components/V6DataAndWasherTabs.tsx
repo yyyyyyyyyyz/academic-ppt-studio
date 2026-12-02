@@ -52,6 +52,7 @@ interface V6DataAndWasherTabsProps {
   initialChartType?: string;
   initialHeaders?: string[];
   initialRows?: string[][];
+  initialYLabel?: string;
   initialTab?: "charts" | "washer" | "collage" | "export";
   initialWasherRelPath?: string;
   hasActiveSlide: boolean;
@@ -66,20 +67,20 @@ const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 const CHART_PREVIEW_CACHE = new Map<string, V6ChartRenderResult>();
 
 const QUICK_CHART_PALETTES: Array<{ id: string; label: string }> = [
-  { id: "nature_editorial", label: "Nature 清透默认" },
-  { id: "global", label: "跟随全局主题" },
+  { id: "nature_editorial", label: "默认阶梯色" },
+  { id: "global", label: "跟随模板色" },
   { id: "nature", label: "Nature" },
   { id: "science", label: "Science" },
   { id: "lancet", label: "Lancet" },
   { id: "cell", label: "Cell" },
-  { id: "morandi_blue", label: "莫兰迪蓝灰阶" },
-  { id: "morandi_warm", label: "莫兰迪暖棕阶" },
+  { id: "morandi_blue", label: "莫兰迪蓝灰" },
+  { id: "morandi_warm", label: "莫兰迪暖棕" },
   { id: "blue_red", label: "蓝红对比" },
 ];
 
 const SIG_MODE_OPTIONS: Array<{ id: V6SigMode; label: string; title: string }> = [
+  { id: "cld", label: "字母 a/b", title: "柱顶紧凑字母标记 (CLD: a, b, c, d)" },
   { id: "stars", label: "星号 *", title: "经典星号括号模式 (*, **, ***)" },
-  { id: "cld", label: "字母 a/b", title: "柱顶紧凑字母标记 (CLD: a, b, ab, bc, c)" },
   { id: "exact_p", label: "精确 P 值", title: "斜体精确 P 值标注 (P < 0.001 / P = 0.003)" },
 ];
 
@@ -92,26 +93,28 @@ function makeChartCacheKey(
   customColors: string[],
   sigMode: V6SigMode,
   title: string,
+  ylabel: string,
   nativeChartMode: boolean,
 ): string {
-  return JSON.stringify([chartType, headers, rows, paletteId, colorPreset, customColors, sigMode, title, nativeChartMode]);
+  return JSON.stringify([chartType, headers, rows, paletteId, colorPreset, customColors, sigMode, title, ylabel, nativeChartMode]);
 }
 
-function cleanStatsSummary(method: string, summary: string): { methodLabel: string; detailText: string } {
-  const m = (method || "").trim();
+function stripStatsMethodPrefix(method: string, summary: string): string {
   let body = (summary || "").trim();
+  const m = (method || "").trim();
   if (m && body.toLowerCase().startsWith(m.toLowerCase())) {
     body = body.slice(m.length).replace(/^[\s:：]+/, "").trim();
   }
-  return { methodLabel: m, detailText: body || summary };
+  body = body.replace(/^(?:Welch's\s*t|Student's\s*t|One-way\s*ANOVA|Kruskal-Wallis|Mann-Whitney)[^:：]*[:：]\s*/i, "").trim();
+  return body || summary;
 }
 
-const DEFAULT_HEADERS = ["Group", "Measured Value (%)", "Ratio (x)"];
+const DEFAULT_HEADERS = ["Group", "Performance (%)"];
 const DEFAULT_ROWS = [
-  ["Control", "62.4 ± 3.1", "1.0 ± 0.1"],
-  ["Group A", "76.8 ± 2.6", "1.6 ± 0.2"],
-  ["Group B", "85.2 ± 2.1", "2.3 ± 0.2"],
-  ["Optimal", "94.6 ± 1.4", "3.8 ± 0.3"],
+  ["Control", "32.4 ± 3.8"],
+  ["Method A", "54.6 ± 4.2"],
+  ["Method B", "73.8 ± 3.5"],
+  ["Ours", "91.5 ± 2.4"],
 ];
 
 export const V6DataAndWasherTabs: React.FC<V6DataAndWasherTabsProps> = ({
@@ -122,6 +125,7 @@ export const V6DataAndWasherTabs: React.FC<V6DataAndWasherTabsProps> = ({
   initialChartType,
   initialHeaders,
   initialRows,
+  initialYLabel = "",
   initialTab = "charts",
   initialWasherRelPath,
   hasActiveSlide,
@@ -132,15 +136,15 @@ export const V6DataAndWasherTabs: React.FC<V6DataAndWasherTabsProps> = ({
 }) => {
   const [tab, setTab] = useState<"charts" | "washer" | "collage" | "export">(initialTab);
 
-  // Tab 1: Data Studio & 24 Charts + v6.2.1 Nature Editorial Default + Crisp SVG Preview + 3 Sig Modes
+  // Tab 1: Data Studio & 24 Charts + v6.3 Stepped Nature Hierarchy + CLD Default + Crisp Wide SVG
   const [headers, setHeaders] = useState<string[]>(initialHeaders?.length ? initialHeaders : DEFAULT_HEADERS);
   const [rows, setRows] = useState<string[][]>(initialRows?.length ? initialRows : DEFAULT_ROWS);
   const [pasteBox, setPasteBox] = useState("");
   const [chartType, setChartType] = useState(initialChartType || "bar_swarm_sig");
   const [chartTitle, setChartTitle] = useState("");
-  const [colorPreset, setColorPreset] = useState<string>("nature_editorial");
+  const [colorPreset, setColorPreset] = useState<string>(layout === "compact" ? "global" : "nature_editorial");
   const [customColors, setCustomColors] = useState<string[]>([]);
-  const [sigMode, setSigMode] = useState<V6SigMode>("stars");
+  const [sigMode, setSigMode] = useState<V6SigMode>("cld");
   const [nativeChartMode, setNativeChartMode] = useState(false);
   const [activePurpose, setActivePurpose] = useState("group_compare");
   const [purposes, setPurposes] = useState<V6ChartPurpose[]>([]);
@@ -188,7 +192,7 @@ export const V6DataAndWasherTabs: React.FC<V6DataAndWasherTabsProps> = ({
     }
     void runRenderChart(nextChart, nextH, nextR, paletteId, false, false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [slideKey, paletteId, initialChartType]);
+  }, [slideKey, paletteId, initialChartType, initialYLabel]);
 
   useEffect(() => {
     if (initialWasherRelPath) setWashRelPath(initialWasherRelPath);
@@ -213,6 +217,7 @@ export const V6DataAndWasherTabs: React.FC<V6DataAndWasherTabsProps> = ({
     const effCustom = opts?.customColors ?? customColors;
     const effSig = opts?.sigMode ?? sigMode;
     const effDpi = opts?.dpi ?? 300;
+    const effYLabel = initialYLabel || "";
 
     const cacheKey = makeChartCacheKey(
       nextChartType,
@@ -223,6 +228,7 @@ export const V6DataAndWasherTabs: React.FC<V6DataAndWasherTabsProps> = ({
       effCustom,
       effSig,
       chartTitle,
+      effYLabel,
       nativeChartMode,
     );
     if (!forceRefresh && CHART_PREVIEW_CACHE.has(cacheKey)) {
@@ -266,6 +272,9 @@ export const V6DataAndWasherTabs: React.FC<V6DataAndWasherTabsProps> = ({
         custom_colors: effCustom.length ? effCustom : undefined,
         sig_mode: effSig,
         title: chartTitle,
+        ylabel: effYLabel,
+        width_in: 6.4,
+        height_in: 3.8,
         native_chart_mode: nativeChartMode,
         dpi: effDpi,
       });
@@ -487,10 +496,10 @@ export const V6DataAndWasherTabs: React.FC<V6DataAndWasherTabsProps> = ({
         }}
       >
         {[
-          { id: "charts" as const, label: layout === "wide" ? "① 24图表互转" : "① 24图表" },
-          { id: "washer" as const, label: layout === "wide" ? "② 深度洗图重标" : "② 洗图" },
+          { id: "charts" as const, label: layout === "wide" ? "① 24 种图表" : "① 图表" },
+          { id: "washer" as const, label: layout === "wide" ? "② 深度洗图" : "② 洗图" },
           { id: "collage" as const, label: layout === "wide" ? "③ 科研拼板" : "③ 拼板" },
-          { id: "export" as const, label: layout === "wide" ? "④ 放PPT/下载" : "④ 导出" },
+          { id: "export" as const, label: layout === "wide" ? "④ 下载导出" : "④ 导出" },
         ].map((t) => {
           const active = tab === t.id;
           return (
@@ -658,14 +667,14 @@ export const V6DataAndWasherTabs: React.FC<V6DataAndWasherTabsProps> = ({
             </div>
           </div>
 
-          {/* Live Chart Preview Card — Compact 560x360 Crisp SVG Vector Container */}
-          <div style={{ background: "#FFFFFF", border: "1px solid var(--rule-hairline)", borderRadius: 10, padding: layout === "wide" ? "12px 16px" : 8 }}>
+          {/* Live Chart Preview Card — Crisp Wide 16:9.5 SVG Vector Container */}
+          <div style={{ background: "#FFFFFF", border: "1px solid var(--rule-hairline)", borderRadius: 10, padding: layout === "wide" ? "10px 14px" : 8 }}>
             <div
               style={{
                 width: "100%",
-                maxWidth: 560,
-                maxHeight: 360,
-                aspectRatio: "16 / 10",
+                maxWidth: layout === "wide" ? 680 : 560,
+                maxHeight: layout === "wide" ? 390 : 320,
+                aspectRatio: "64 / 38",
                 margin: "0 auto",
                 background: "#FFFFFF",
                 display: "flex",
@@ -685,10 +694,10 @@ export const V6DataAndWasherTabs: React.FC<V6DataAndWasherTabsProps> = ({
                       img.src = chartRes.urls.png;
                     }
                   }}
-                  style={{ maxWidth: "100%", maxHeight: "100%", width: "auto", height: "auto", objectFit: "contain", display: "block" }}
+                  style={{ width: "100%", height: "100%", objectFit: "contain", display: "block" }}
                 />
               ) : (
-                <span style={{ fontSize: 11.5, color: "var(--ink-muted)" }}>正在计算统计与绘图...</span>
+                <span style={{ fontSize: 11.5, color: "var(--ink-muted)" }}>正在绘图...</span>
               )}
               {chartBusy && (
                 <div style={{ position: "absolute", inset: 0, background: "rgba(255,255,255,0.72)", display: "flex", alignItems: "center", justifyContent: "center" }}>
@@ -698,14 +707,13 @@ export const V6DataAndWasherTabs: React.FC<V6DataAndWasherTabsProps> = ({
             </div>
 
             {chartRes?.stats && (() => {
-              const cleaned = cleanStatsSummary(chartRes.stats.omnibus_test, chartRes.stats.summary_text);
+              const summaryLine = stripStatsMethodPrefix(chartRes.stats.omnibus_test, chartRes.stats.summary_text);
               return (
-                <div style={{ marginTop: 6, padding: "6px 8px", borderRadius: 6, background: "var(--paper-bg)", fontSize: 11, color: "var(--ink-secondary)", lineHeight: 1.45 }}>
-                  <strong style={{ color: accentColor }}>{cleaned.methodLabel}：</strong>
-                  {cleaned.detailText}
+                <div style={{ marginTop: 6, padding: "6px 9px", borderRadius: 6, background: "var(--paper-bg)", fontSize: 11.5, color: "var(--ink-secondary)", lineHeight: 1.45 }}>
+                  <span>{summaryLine}</span>
                   {chartRes.stats.outliers?.length > 0 && (
                     <div style={{ color: "#B45309", marginTop: 3 }}>
-                      离群值提示：检测到 {chartRes.stats.outliers.length} 个潜在离群点（Grubbs/IQR），请在原始记录中核查。
+                      检测到 {chartRes.stats.outliers.length} 个潜在离群点，请核查原始数据。
                     </div>
                   )}
                 </div>
@@ -786,21 +794,21 @@ export const V6DataAndWasherTabs: React.FC<V6DataAndWasherTabsProps> = ({
           {/* Inline Editable Data Grid + Upload .csv / .xlsx */}
           <div style={{ background: "#FFFFFF", border: "1px solid var(--rule-hairline)", borderRadius: 8, padding: 8, display: "flex", flexDirection: "column", gap: 6 }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
-              <span style={{ fontSize: 11.5, fontWeight: 700, color: "var(--ink-primary)", display: "inline-flex", alignItems: "center", gap: 4 }}>
-                <Table size={12} /> 实验数据表（改数实时重绘）
+              <span style={{ fontSize: 11.5, fontWeight: 700, color: "var(--ink-primary)", display: "inline-flex", alignItems: "center", gap: 4, whiteSpace: "nowrap", flexShrink: 0 }}>
+                <Table size={12} /> 实验数据
               </span>
-              <div style={{ display: "flex", gap: 4 }}>
-                <button type="button" className="studio-btn-ghost" style={{ height: 24, fontSize: 10.5, padding: "0 7px" }} onClick={() => tableFileRef.current?.click()}>
-                  <Upload size={10} /> .csv/.xlsx
+              <div style={{ display: "flex", gap: 4, flexShrink: 0 }}>
+                <button type="button" className="studio-btn-ghost" style={{ height: 24, fontSize: 10.5, padding: "0 7px", whiteSpace: "nowrap" }} onClick={() => tableFileRef.current?.click()}>
+                  <Upload size={10} /> 导入表
                 </button>
                 <button
                   type="button"
                   className="studio-btn-dark"
-                  style={{ height: 24, fontSize: 10.5, padding: "0 8px", background: accentColor }}
+                  style={{ height: 24, fontSize: 10.5, padding: "0 8px", background: accentColor, whiteSpace: "nowrap" }}
                   disabled={chartBusy}
                   onClick={() => runRenderChart(chartType, headers, rows, paletteId, true)}
                 >
-                  <RefreshCw size={10} /> 重绘并同步页面
+                  <RefreshCw size={10} /> 同步重绘
                 </button>
               </div>
               <input
@@ -883,7 +891,7 @@ export const V6DataAndWasherTabs: React.FC<V6DataAndWasherTabsProps> = ({
                 })
               }
             >
-              <Sparkles size={13} /> 同步写入当前幻灯片（联动标题数值/星号/备注）
+              <Sparkles size={13} /> 写入当前页
             </button>
           )}
         </div>

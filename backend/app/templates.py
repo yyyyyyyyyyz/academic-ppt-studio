@@ -532,9 +532,9 @@ TEMPLATE_PACKS: Dict[TemplatePackId, TemplatePackProfile] = {
         cover_template=CoverTemplateId.floating_rounded_hero_card,
         header_variant="diamond_minimal",
         design_style=DesignStyle.defense_modular,
-        recommended_palette_id="custom_465169_8F97AD",
+        recommended_palette_id="custom_5B4E6E_9E93B0",
         canvas_bg_hex="#FFFFFF",
-        theme_tags=["低饱和烟岚青", "双菱角极简栏", "硕博答辩首选"],
+        theme_tags=["低饱和暮紫灰", "节点导轨顶栏", "硕博答辩首选"],
         content_layouts=_MODULAR_LAYOUTS,
         blueprint=_content_blueprint(
             "硕士 / 博士学位论文答辩",
@@ -589,9 +589,9 @@ TEMPLATE_PACKS: Dict[TemplatePackId, TemplatePackProfile] = {
         cover_template=CoverTemplateId.chevron_v_cut_banner,
         header_variant="left_sidebar",
         design_style=DesignStyle.defense_modular,
-        recommended_palette_id="custom_364654_8D7B68",
+        recommended_palette_id="custom_6E5B43_B49D7E",
         canvas_bg_hex="#FFFFFF",
-        theme_tags=["低饱和石墨金", "左侧常驻导航", "博士大论文首选"],
+        theme_tags=["低饱和暖岩金", "左侧拱顶导航", "博士大论文首选"],
         content_layouts=_SIDEBAR_ARCH_LAYOUTS,
         blueprint=_content_blueprint(
             "博士学位论文综合答辩",

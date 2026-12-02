@@ -264,12 +264,12 @@ def _build_pairwise_holm(
                 }
             )
 
-    # Keep brackets clean & non-crowded on wide charts (prioritize vs-control + adjacent/top pairs, max 5)
-    if len(sig_pvals) <= 5:
-        picked = sig_pvals
+    # Keep brackets ultra-clean: default strictly to vs-Control comparisons (max 3 tiers)
+    vs_ctrl = [e for e in sig_pvals if e["i"] == 0]
+    if vs_ctrl:
+        picked = sorted(vs_ctrl, key=lambda e: e["j"])[:3]
     else:
-        priority = [e for e in sig_pvals if e["i"] == 0 or (e["j"] - e["i"] == 1) or e["j"] == k - 1]
-        picked = sorted(priority, key=lambda e: e["p"])[:5]
+        picked = sorted(sig_pvals, key=lambda e: e["p"])[:2]
         picked.sort(key=lambda e: (e["j"] - e["i"], e["i"]))
 
     brackets = [(int(e["i"]), int(e["j"]), str(e["stars"])) for e in picked]
@@ -687,7 +687,21 @@ def analyze_table_stats(headers: List[str], rows: List[List[str]]) -> Dict[str, 
             "summary_text": "非数值表格（仅作展示）",
         }
 
-    primary = series_list[0]
+    # Focus summary on optimal/target series in multi-series tables (e.g. Proposed vs Baseline)
+    focus_idx = 0
+    if len(series_list) >= 2:
+        s0_name = str(series_list[0]["name"]).strip()
+        target_candidates = [
+            idx
+            for idx, s in enumerate(series_list)
+            if idx > 0 and re.search(r"proposed|ours|opt|combo|full|method|model|treat|exp", str(s["name"]), re.I)
+        ]
+        if target_candidates:
+            focus_idx = target_candidates[-1]
+        elif re.match(r"^(baseline|control|ctrl|blank|ref)", s0_name, re.I):
+            focus_idx = max(range(len(series_list)), key=lambda i: max(series_list[i]["values"] or [0.0]))
+
+    primary = series_list[focus_idx]
     means = list(primary["values"])
     sds = list(primary["errors"])
     k_grp = len(means)
@@ -758,28 +772,65 @@ def _finalize_stats_report(
     best_i = int(np.argmax(means)) if means else 0
     ctrl_v = means[0] if means else 0.0
     best_v = means[best_i] if means else 0.0
-    rel_gain = ((best_v - ctrl_v) / abs(ctrl_v) * 100.0) if abs(ctrl_v) > 1e-9 else 0.0
-    p_str = "p < 0.001" if omni_p < 0.001 else (f"p = {omni_p:.3f}" if omni_p < 0.05 else f"p = {omni_p:.2f} (ns)")
-    stars = p_to_stars(omni_p)
+    metric_hdr = headers[1] if len(headers) > 1 else "Value"
+    unit_suffix = "%" if "%" in metric_hdr else ""
+
+    # Multi-series comparison summary (e.g. Proposed vs Baseline at best stage)
+    has_multi_compare = (
+        len(series) >= 2
+        and re.match(r"^(baseline|control|ctrl|blank|ref)", str(series[0]["name"]).strip(), re.I)
+        and any(str(s["name"]) != str(series[0]["name"]) for s in series[1:])
+    )
+    if has_multi_compare and cats:
+        base_ser = series[0]
+        opt_ser = max(series[1:], key=lambda s: max(s["values"] or [0.0]))
+        opt_vals = opt_ser["values"]
+        opt_errs = opt_ser["errors"]
+        base_vals = base_ser["values"]
+        base_errs = base_ser["errors"]
+        peak_i = int(np.argmax(opt_vals)) if opt_vals else 0
+        best_v = float(opt_vals[peak_i]) if peak_i < len(opt_vals) else best_v
+        ctrl_v = float(base_vals[peak_i]) if peak_i < len(base_vals) else ctrl_v
+        _, comp_p = welch_t_from_summary(
+            ctrl_v,
+            float(base_errs[peak_i]) if peak_i < len(base_errs) else 0.3,
+            5,
+            best_v,
+            float(opt_errs[peak_i]) if peak_i < len(opt_errs) else 0.3,
+            5,
+        )
+        omni_p = min(omni_p, comp_p)
+        rel_gain = ((best_v - ctrl_v) / abs(ctrl_v) * 100.0) if abs(ctrl_v) > 1e-9 else 0.0
+        p_str = "p < 0.001" if omni_p < 0.001 else (f"p = {omni_p:.3f}" if omni_p < 0.05 else f"p = {omni_p:.2f}")
+        stars = p_to_stars(omni_p)
+        best_lbl = str(opt_ser["name"])
+        ctrl_lbl = str(base_ser["name"])
+        summary = f"{best_lbl} 达 {best_v:g}{unit_suffix}（较 {ctrl_lbl} {rel_gain:+.1f}%，{p_str}）"
+    else:
+        rel_gain = ((best_v - ctrl_v) / abs(ctrl_v) * 100.0) if abs(ctrl_v) > 1e-9 else 0.0
+        p_str = "p < 0.001" if omni_p < 0.001 else (f"p = {omni_p:.3f}" if omni_p < 0.05 else f"p = {omni_p:.2f}")
+        stars = p_to_stars(omni_p)
+        best_lbl = cats[best_i] if cats else ""
+        ctrl_lbl = cats[0] if cats else ""
+        summary = (
+            f"{best_lbl} 达 {best_v:g}{unit_suffix}（较 {ctrl_lbl} {rel_gain:+.1f}%，{p_str}）"
+            if cats
+            else "统计分析完成"
+        )
 
     bound_metrics = {
-        "best_group": cats[best_i] if cats else "",
+        "best_group": best_lbl,
         "best_value": round(best_v, 3),
-        "ctrl_group": cats[0] if cats else "",
+        "ctrl_group": ctrl_lbl,
         "ctrl_value": round(ctrl_v, 3),
         "gain_pct": f"{rel_gain:+.1f}%",
         "p_value": round(omni_p, 6),
         "p_label": p_str,
         "stars": stars,
         "test_method": method,
-        "metric_name": headers[1] if len(headers) > 1 else "Value",
+        "metric_name": metric_hdr,
         "outlier_count": len(outliers),
     }
-    summary = (
-        f"{method}：{bound_metrics['best_group']} 达 {best_v:g}（较 {bound_metrics['ctrl_group']} {rel_gain:+.1f}%，{p_str} {stars}）"
-        if cats
-        else "统计分析完成"
-    )
     return {
         "mode": mode,
         "categories": cats,
