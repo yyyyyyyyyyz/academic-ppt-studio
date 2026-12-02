@@ -3,13 +3,14 @@ Deep Washer Pro, Dual-Channel Chart Reconstructor, 3-Round Self-Heal & Indie Mon
 
 from __future__ import annotations
 
+import io
 import json
 import os
 import re
 import shutil
 import uuid
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import StreamingResponse
@@ -18,8 +19,12 @@ from pydantic import BaseModel, Field
 
 from app.analytics import FunnelTracker, VALID_FUNNEL_EVENTS
 from app.billing import BillingError, BillingStore, default_billing_db_path
+from app.builder.ppt_core import compile_deck_to_pptx
+from app.builder.v5_layouts import get_v5_figure_box
 from app.config import get_settings
 from app.providers.llm_image_provider import ModelProvider, settings_from_request_headers
+from app.qa.slide_renderer import render_slide_preview_png
+from app.templates import get_template_pack
 from app.schemas.deck_spec import (
     ArchetypeId,
     AssetQAResult,
@@ -63,7 +68,7 @@ from renderer.pptx_compiler import compile_deck_v6_to_pptx, render_slide_v6_prev
 
 v6_router = APIRouter(prefix="/api/v6", tags=["v6"])
 
-PARADIGM_SHOWCASE_VERSION = "v6_2_paradigms_r1"
+PARADIGM_SHOWCASE_VERSION = "v6_2_1_paradigms_r1"
 
 MAX_DOC_UPLOAD_BYTES = 20 * 1024 * 1024   # Word / PDF <= 20 MB
 MAX_IMAGE_UPLOAD_BYTES = 10 * 1024 * 1024  # Image <= 10 MB
@@ -231,7 +236,7 @@ def ensure_paradigm_showcase_plates(artifacts_root: Optional[Path] = None, force
                 action_title=cfg["title"][:42],
                 kpi_anchor=KpiAnchorV6(value=cfg["kpi"][0], label=cfg["kpi"][1]),
                 bullets=cfg["bullets"][:3],
-                footer_note=f"Academic Studio v6.2 · {prof.name} · {prof.exclusive_component_label}",
+                footer_note=f"Academic Studio v6.2.1 · {prof.name} · {prof.exclusive_component_label}",
                 figure_assets=[
                     FigureAssetV6(asset_id=f"c_{pid}", image_path=str(comp_png), img_w_px=w1, img_h_px=h1, caption=prof.exclusive_component_label[:26]),
                     FigureAssetV6(asset_id=f"d_{pid}", image_path=str(chart_png), img_w_px=w2, img_h_px=h2, caption=f"确定性统计绘图 · {cfg['kpi'][0]}"),
@@ -291,6 +296,7 @@ def deck_v6_to_studio_deck(deck_v6: DeckSpecV6) -> DeckSpec:
         "versus_split": LayoutId.pdf_butterfly_vs,
     }
     tpl_id = TemplatePackId(deck_v6.theme.template_id) if deck_v6.theme.template_id in {t.value for t in TemplatePackId} else TemplatePackId.editorial_precision
+    pack = get_template_pack(tpl_id)
     slides_out: List[SlideSpec] = []
 
     nav_tabs = ["背景问题|Problem", "方法架构|Methods", "核心证据|Evidence", "对照验证|Benchmarks", "机制互证|Mechanism", "总结展望|Outlook"]
@@ -307,6 +313,7 @@ def deck_v6_to_studio_deck(deck_v6: DeckSpecV6) -> DeckSpec:
         if sp.kpi_anchor and sp.kpi_anchor.value:
             kpis.append(KpiItem(value=sp.kpi_anchor.value, label=sp.kpi_anchor.label or "核心指标", color_token="s1"))
 
+        bound_chart_type = sp.data_binding.chart_type if sp.data_binding else None
         assets = []
         for ai, fa in enumerate(sp.figure_assets):
             assets.append(
@@ -314,17 +321,20 @@ def deck_v6_to_studio_deck(deck_v6: DeckSpecV6) -> DeckSpec:
                     asset_id=fa.asset_id,
                     engine=EngineType.uploaded_image,
                     label=fa.caption[:24],
+                    preset=bound_chart_type if ai == 0 else None,
                     png_path=fa.image_path,
                     qa_result=AssetQAResult(vlm_aesthetic_score=9.5, passed=True),
                 )
             )
+        lid = layout_map.get(sp.layout_id, LayoutId.pdf_left_hero_fig_right_3stack)
+        fig_box = get_v5_figure_box(lid, pack.header_variant)
         fig_spec = None
         if assets:
             fig_spec = FigureSpec(
                 figure_id=f"fig_v6_{idx:02d}",
                 archetype=ArchetypeId.A06,
                 visual_story_scale="v6_native",
-                box_in=FigureBoxIn(left=0.60, top=1.58, width=7.50, height=4.85),
+                box_in=fig_box,
                 assets=assets,
                 caption=sp.figure_assets[0].caption[:68],
                 overall_qa_score=9.5,
@@ -333,12 +343,15 @@ def deck_v6_to_studio_deck(deck_v6: DeckSpecV6) -> DeckSpec:
         td = None
         if sp.table_data and sp.table_data.headers:
             td = TableData(headers=sp.table_data.headers, rows=sp.table_data.rows, caption=sp.table_data.footnote)
+        elif sp.data_binding and sp.data_binding.table_headers and sp.data_binding.table_rows:
+            td = TableData(headers=sp.data_binding.table_headers, rows=sp.data_binding.table_rows, caption=sp.action_title[:48])
 
         slides_out.append(
             SlideSpec(
                 slide_no=idx,
                 slide_type=SlideType.content,
-                layout_id=layout_map.get(sp.layout_id, LayoutId.pdf_left_hero_fig_right_3stack),
+                layout_id=lid,
+                header_variant=pack.header_variant,
                 section_name=nav_tabs[min(idx - 1, len(nav_tabs) - 1)].split("|")[0],
                 eyebrow=f"{prof.short_name} · {sp.layout_id}",
                 title=sp.action_title,
@@ -357,21 +370,35 @@ def deck_v6_to_studio_deck(deck_v6: DeckSpecV6) -> DeckSpec:
         meta=DeckMeta(
             deck_id=deck_v6.deck_id,
             deck_title=deck_v6.title,
-            author="Academic Studio v6.2",
+            author="Academic Studio v6.2.1",
             affiliation=f"{prof.name} · {deck_v6.scene}",
             scenario=scene_map.get(deck_v6.scene, ScenarioType.defense),
             target_slide_count=len(slides_out),
             palette_id=deck_v6.theme.palette_id,
             discipline=DisciplineId(prof.legacy_discipline_id),
-            design_style=DesignStyle.defense_modular,
-            cover_template=CoverTemplateId.hero_band_bottom_bar,
-            template_pack_id=tpl_id,
+            design_style=pack.design_style,
+            cover_template=pack.cover_template,
+            template_pack_id=pack.id,
             monogram=prof.monogram,
             major_label=prof.short_name,
             is_proposal=(deck_v6.scene == "proposal"),
         ),
         slides=slides_out,
     )
+
+
+def _render_studio_template_outputs(studio_deck: DeckSpec, work_dir: Path, bust: str) -> Tuple[Dict[str, str], Path]:
+    """Render template-faithful 1920x1080 previews + native .pptx honoring user-selected 01-05 template."""
+    previews_dir = work_dir / "studio_previews"
+    previews_dir.mkdir(parents=True, exist_ok=True)
+    preview_map: Dict[str, str] = {}
+    for sl in studio_deck.slides:
+        p_out = previews_dir / f"slide_{sl.slide_no:02d}.png"
+        render_slide_preview_png(sl, studio_deck, p_out)
+        preview_map[f"slide_{sl.slide_no:02d}"] = _artifact_url(p_out, bust=bust)
+    pptx_out = work_dir / f"{studio_deck.meta.deck_id}.pptx"
+    compile_deck_to_pptx(studio_deck, pptx_out)
+    return preview_map, pptx_out
 
 
 # ---------------------------------------------------------------------------
@@ -381,7 +408,7 @@ def deck_v6_to_studio_deck(deck_v6: DeckSpecV6) -> DeckSpec:
 @v6_router.get("/paradigms")
 def api_v6_paradigms() -> Dict[str, Any]:
     return {
-        "version": "6.2",
+        "version": "6.2.1",
         "paradigms": list_paradigms_payload(),
         "scenes": SCENE_CATALOG,
         "chart_purposes": PURPOSE_GROUPS,
@@ -431,16 +458,13 @@ async def api_v6_plan(
     bust = uuid.uuid4().hex[:6]
     studio_deck = deck_v6_to_studio_deck(deck_v6)
     (work_dir / "deck_spec.json").write_text(studio_deck.model_dump_json(by_alias=True, indent=2), encoding="utf-8")
-    preview_map = {
-        f"slide_{i + 1:02d}": _artifact_url(p, bust=bust)
-        for i, p in enumerate(heal_res["preview_paths"])
-    }
+    preview_map, studio_pptx = _render_studio_template_outputs(studio_deck, work_dir, bust=bust)
     return {
         "session_id": session_id,
         "deck_v6": deck_v6.model_dump(),
         "deck_spec": studio_deck.model_dump(by_alias=True),
         "artifact_urls": preview_map,
-        "pptx_url": _artifact_url(heal_res["pptx_path"], bust=bust),
+        "pptx_url": _artifact_url(studio_pptx, bust=bust),
         "audit": heal_res["audit"],
         "heal_history": heal_res["heal_history"],
         "paradigm_info": list_paradigms_payload(),
@@ -502,7 +526,7 @@ async def api_v6_plan_stream(
         studio_deck = deck_v6_to_studio_deck(deck_v6)
         (work_dir / "deck_spec.json").write_text(studio_deck.model_dump_json(by_alias=True, indent=2), encoding="utf-8")
         bust = uuid.uuid4().hex[:6]
-        preview_map = {f"slide_{i + 1:02d}": _artifact_url(p, bust=bust) for i, p in enumerate(heal_res["preview_paths"])}
+        preview_map, studio_pptx = _render_studio_template_outputs(studio_deck, work_dir, bust=bust)
         yield _sse(
             "done",
             {
@@ -510,7 +534,7 @@ async def api_v6_plan_stream(
                 "deck_v6": deck_v6.model_dump(),
                 "deck_spec": studio_deck.model_dump(by_alias=True),
                 "artifact_urls": preview_map,
-                "pptx_url": _artifact_url(heal_res["pptx_path"], bust=bust),
+                "pptx_url": _artifact_url(studio_pptx, bust=bust),
                 "audit": heal_res["audit"],
                 "heal_history": heal_res["heal_history"],
             },
@@ -562,7 +586,7 @@ class ChartRenderReq(BaseModel):
     headers: List[str]
     rows: List[List[str]]
     palette_id: str = "custom_2E475D_7D96A8"
-    color_preset: str = "global"
+    color_preset: str = "nature_editorial"
     custom_colors: Optional[List[str]] = None
     sig_mode: str = "stars"
     title: str = ""

@@ -630,7 +630,7 @@ def _render_template_visual_asset(
     box_w_in: float,
     box_h_in: float,
     discipline: str,
-) -> Tuple[str, EngineType, ArchetypeId]:
+) -> Tuple[str, EngineType, ArchetypeId, str, Optional[Dict[str, Any]]]:
     """Generate distinct publication-grade scientific visuals matched to discipline (universal by default)."""
     out_path.parent.mkdir(parents=True, exist_ok=True)
     is_general = discipline in ("general", "auto", "")
@@ -773,7 +773,7 @@ def _render_template_visual_asset(
             "art3d": (EngineType.sci3d_art, ArchetypeId.A01),
         }
         eng, arch = eng_map.get(kind, (EngineType.origin_plot, ArchetypeId.A06))
-        return str(out_path), eng, arch
+        return str(out_path), eng, arch, param, plot_data_override
 
     if kind == "origin":
         render_origin_plot(
@@ -785,7 +785,7 @@ def _render_template_visual_asset(
             dpi=220,
             plot_data=plot_data_override,
         )
-        return str(out_path), EngineType.origin_plot, ArchetypeId.A06
+        return str(out_path), EngineType.origin_plot, ArchetypeId.A06, param, plot_data_override
 
     if kind == "chem2d" and supports_mol:
         render_molecule(
@@ -795,7 +795,7 @@ def _render_template_visual_asset(
             fixed_bond_length_px=28,
             chem_style="shaded_scaffold",
         )
-        return str(out_path), EngineType.chemdraw_rdkit, ArchetypeId.A05
+        return str(out_path), EngineType.chemdraw_rdkit, ArchetypeId.A05, param, None
 
     if kind == "chem3d" and supports_mol:
         render_cylview3d(
@@ -804,7 +804,7 @@ def _render_template_visual_asset(
             palette_id=palette_id,
             style_3d="ball_stick",
         )
-        return str(out_path), EngineType.cylview_3d, ArchetypeId.A04
+        return str(out_path), EngineType.cylview_3d, ArchetypeId.A04, param, None
 
     if kind == "art3d":
         local_provider = ModelProvider(Settings(llm_provider_mode="local", figure_provider_mode="local"))
@@ -822,7 +822,7 @@ def _render_template_visual_asset(
             src_png = Path(pairs[0][0])
             if src_png.resolve() != out_path.resolve() and src_png.is_file():
                 out_path.write_bytes(src_png.read_bytes())
-            return str(out_path), EngineType.sci3d_art, ArchetypeId.A01
+            return str(out_path), EngineType.sci3d_art, ArchetypeId.A01, param, None
 
     render_vector_mechanism(
         mech_mode=param if kind == "mech" else "roadmap_4stage",
@@ -832,7 +832,7 @@ def _render_template_visual_asset(
         box_height_in=max(2.9, box_h_in),
         dpi=220,
     )
-    return str(out_path), EngineType.vector_mech, ArchetypeId.A10
+    return str(out_path), EngineType.vector_mech, ArchetypeId.A10, param, None
 
 
 def build_template_skeleton_deck(
@@ -937,10 +937,10 @@ def build_template_skeleton_deck(
 
             fig_spec_obj = None
             if lid not in _PURE_VECTOR_PDF_LAYOUTS:
-                pal_hash = hashlib.md5(f"{pal_id}_{disc_key}_v11".encode("utf-8")).hexdigest()[:8]
+                pal_hash = hashlib.md5(f"{pal_id}_{disc_key}_v621".encode("utf-8")).hexdigest()[:8]
                 box_tag = f"{int(round(fig_box.width * 10))}x{int(round(fig_box.height * 10))}"
                 vis_path = cache_root / pal_hash / f"vis_{content_slot_counter:02d}_{lid.value}_{box_tag}.png"
-                ph_path, eng_used, arch_used = _render_template_visual_asset(
+                ph_path, eng_used, arch_used, param_used, plot_data_used = _render_template_visual_asset(
                     vis_path,
                     pal_id,
                     content_slot_counter,
@@ -959,6 +959,10 @@ def build_template_skeleton_deck(
                             asset_id=f"fig_tpl_{s_no:02d}_slot",
                             engine=eng_used,
                             png_path=str(ph_path),
+                            preset=param_used if eng_used == EngineType.origin_plot else None,
+                            plot_data=dict(plot_data_used) if plot_data_used else {},
+                            mech_mode=param_used if eng_used == EngineType.vector_mech else None,
+                            smiles=param_used if eng_used in (EngineType.chemdraw_rdkit, EngineType.cylview_3d) else None,
                             qa_result=AssetQAResult(vlm_aesthetic_score=9.5, passed=True),
                             label="",
                         )

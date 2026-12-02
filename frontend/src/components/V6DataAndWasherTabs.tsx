@@ -49,6 +49,7 @@ interface V6DataAndWasherTabsProps {
   paletteId: string;
   accentColor: string;
   paradigm: ParadigmId;
+  initialChartType?: string;
   initialHeaders?: string[];
   initialRows?: string[][];
   initialTab?: "charts" | "washer" | "collage" | "export";
@@ -65,6 +66,7 @@ const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 const CHART_PREVIEW_CACHE = new Map<string, V6ChartRenderResult>();
 
 const QUICK_CHART_PALETTES: Array<{ id: string; label: string }> = [
+  { id: "nature_editorial", label: "Nature 清透默认" },
   { id: "global", label: "跟随全局主题" },
   { id: "nature", label: "Nature" },
   { id: "science", label: "Science" },
@@ -117,6 +119,7 @@ export const V6DataAndWasherTabs: React.FC<V6DataAndWasherTabsProps> = ({
   paletteId,
   accentColor,
   paradigm,
+  initialChartType,
   initialHeaders,
   initialRows,
   initialTab = "charts",
@@ -129,13 +132,13 @@ export const V6DataAndWasherTabs: React.FC<V6DataAndWasherTabsProps> = ({
 }) => {
   const [tab, setTab] = useState<"charts" | "washer" | "collage" | "export">(initialTab);
 
-  // Tab 1: Data Studio & 24 Charts + v6.2 Per-Chart Free Recolor + 3 Sig Modes
+  // Tab 1: Data Studio & 24 Charts + v6.2.1 Nature Editorial Default + Crisp SVG Preview + 3 Sig Modes
   const [headers, setHeaders] = useState<string[]>(initialHeaders?.length ? initialHeaders : DEFAULT_HEADERS);
   const [rows, setRows] = useState<string[][]>(initialRows?.length ? initialRows : DEFAULT_ROWS);
   const [pasteBox, setPasteBox] = useState("");
-  const [chartType, setChartType] = useState("bar_swarm_sig");
+  const [chartType, setChartType] = useState(initialChartType || "bar_swarm_sig");
   const [chartTitle, setChartTitle] = useState("");
-  const [colorPreset, setColorPreset] = useState<string>("global");
+  const [colorPreset, setColorPreset] = useState<string>("nature_editorial");
   const [customColors, setCustomColors] = useState<string[]>([]);
   const [sigMode, setSigMode] = useState<V6SigMode>("stars");
   const [nativeChartMode, setNativeChartMode] = useState(false);
@@ -166,15 +169,26 @@ export const V6DataAndWasherTabs: React.FC<V6DataAndWasherTabsProps> = ({
     setTab(initialTab);
   }, [initialTab]);
 
-  // Sync slide-bound table whenever user switches slides in workspace
+  // Sync slide-bound chart type, active purpose pill & table whenever user switches slides in workspace
   useEffect(() => {
     const nextH = initialHeaders?.length ? initialHeaders : DEFAULT_HEADERS;
     const nextR = initialRows?.length ? initialRows : DEFAULT_ROWS;
+    const nextChart = initialChartType || "bar_swarm_sig";
     setHeaders(nextH);
     setRows(nextR);
-    void runRenderChart(chartType, nextH, nextR, paletteId, false, false);
+    setChartType(nextChart);
+    if (["line_error_band", "dual_y_axis", "dose_response_4pl", "regression_ci", "parallel_trends", "stacked_area"].includes(nextChart)) {
+      setActivePurpose("trend_fit");
+    } else if (["heatmap_corr", "bubble_matrix", "radar_chart", "pareto_scatter", "confusion_matrix", "roc_auc", "coef_forest"].includes(nextChart)) {
+      setActivePurpose("multi_matrix");
+    } else if (["ridgeline_plot", "histogram_kde", "donut_journal"].includes(nextChart)) {
+      setActivePurpose("distribution");
+    } else {
+      setActivePurpose("group_compare");
+    }
+    void runRenderChart(nextChart, nextH, nextR, paletteId, false, false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [slideKey, paletteId]);
+  }, [slideKey, paletteId, initialChartType]);
 
   useEffect(() => {
     if (initialWasherRelPath) setWashRelPath(initialWasherRelPath);
@@ -217,6 +231,15 @@ export const V6DataAndWasherTabs: React.FC<V6DataAndWasherTabsProps> = ({
       setPurposes(cached.recommendation.purposes || []);
       setCatalog(cached.recommendation.charts || []);
       setChartErr(null);
+      const cachedName =
+        cached.recommendation.charts.find((c) => c.id === nextChartType)?.name || nextChartType;
+      addToCollageTray({
+        label: chartTitle.trim() || cachedName,
+        relPath: cached.png_rel_path,
+        url: cached.urls.svg || cached.urls.png,
+        fallbackUrl: cached.urls.png,
+        source: "chart",
+      });
       if (autoSyncSlide && hasActiveSlide && onApplyChartToSlide) {
         await onApplyChartToSlide({
           pngRelPath: cached.png_rel_path,
@@ -259,7 +282,8 @@ export const V6DataAndWasherTabs: React.FC<V6DataAndWasherTabsProps> = ({
       addToCollageTray({
         label: chartTitle.trim() || chartMetaName,
         relPath: res.png_rel_path,
-        url: res.urls.png,
+        url: res.urls.svg || res.urls.png,
+        fallbackUrl: res.urls.png,
         source: "chart",
       });
       if (autoSyncSlide && hasActiveSlide && onApplyChartToSlide) {
@@ -634,11 +658,15 @@ export const V6DataAndWasherTabs: React.FC<V6DataAndWasherTabsProps> = ({
             </div>
           </div>
 
-          {/* Live Chart Preview Card */}
-          <div style={{ background: "#FFFFFF", border: "1px solid var(--rule-hairline)", borderRadius: 10, padding: 8 }}>
+          {/* Live Chart Preview Card — Compact 560x360 Crisp SVG Vector Container */}
+          <div style={{ background: "#FFFFFF", border: "1px solid var(--rule-hairline)", borderRadius: 10, padding: layout === "wide" ? "12px 16px" : 8 }}>
             <div
               style={{
+                width: "100%",
+                maxWidth: 560,
+                maxHeight: 360,
                 aspectRatio: "16 / 10",
+                margin: "0 auto",
                 background: "#FFFFFF",
                 display: "flex",
                 alignItems: "center",
@@ -646,18 +674,25 @@ export const V6DataAndWasherTabs: React.FC<V6DataAndWasherTabsProps> = ({
                 position: "relative",
               }}
             >
-              {chartRes?.urls?.png ? (
+              {chartRes?.urls?.svg || chartRes?.urls?.png ? (
                 <img
-                  src={chartRes.urls.png}
+                  src={chartRes.urls.svg || chartRes.urls.png}
                   alt={chartType}
-                  style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }}
+                  onError={(ev) => {
+                    const img = ev.currentTarget;
+                    if (chartRes.urls.png && img.src !== chartRes.urls.png && !img.dataset.retried) {
+                      img.dataset.retried = "1";
+                      img.src = chartRes.urls.png;
+                    }
+                  }}
+                  style={{ maxWidth: "100%", maxHeight: "100%", width: "auto", height: "auto", objectFit: "contain", display: "block" }}
                 />
               ) : (
                 <span style={{ fontSize: 11.5, color: "var(--ink-muted)" }}>正在计算统计与绘图...</span>
               )}
               {chartBusy && (
-                <div style={{ position: "absolute", inset: 0, background: "rgba(255,255,255,0.7)", display: "flex", alignItems: "center", justifyContent: "center" }}>
-                  <Loader2 size={18} color={accentColor} />
+                <div style={{ position: "absolute", inset: 0, background: "rgba(255,255,255,0.72)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                  <Loader2 size={18} className="spin" color={accentColor} />
                 </div>
               )}
             </div>

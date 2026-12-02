@@ -24,7 +24,7 @@ export const DeckOutlinePanel: React.FC<DeckOutlinePanelProps> = ({
   return (
     <aside
       style={{
-        width: 248,
+        width: 192,
         background: "#FFFFFF",
         borderRight: "1px solid var(--rule-hairline)",
         borderTop: `2px solid ${accentColor}`,
@@ -37,8 +37,8 @@ export const DeckOutlinePanel: React.FC<DeckOutlinePanelProps> = ({
       {/* Clean Header */}
       <div
         style={{
-          height: 44,
-          padding: "0 14px",
+          height: 42,
+          padding: "0 10px",
           borderBottom: "1px solid var(--rule-hairline)",
           display: "flex",
           alignItems: "center",
@@ -46,16 +46,16 @@ export const DeckOutlinePanel: React.FC<DeckOutlinePanelProps> = ({
           flexShrink: 0,
         }}
       >
-        <div style={{ display: "flex", alignItems: "baseline", gap: 6 }}>
-          <span style={{ fontSize: 12.5, fontWeight: 700, color: "var(--ink-primary)" }}>幻灯片大纲</span>
-          <span className="font-mono" style={{ fontSize: 11, color: "var(--ink-muted)" }}>
+        <div style={{ display: "flex", alignItems: "baseline", gap: 5 }}>
+          <span style={{ fontSize: 12, fontWeight: 700, color: "var(--ink-primary)" }}>幻灯片大纲</span>
+          <span className="font-mono" style={{ fontSize: 10.5, color: "var(--ink-muted)" }}>
             ({slides.length} 页)
           </span>
         </div>
       </div>
 
       {/* Scrollable Slide List */}
-      <div style={{ flex: 1, overflowY: "auto", padding: 8, display: "flex", flexDirection: "column", gap: 4 }}>
+      <div style={{ flex: 1, overflowY: "auto", padding: 6, display: "flex", flexDirection: "column", gap: 3 }}>
         {slides.map((sl) => {
           const active = sl.slide_no === selectedSlideNo;
           const fig = sl.figure_spec;
@@ -85,8 +85,8 @@ export const DeckOutlinePanel: React.FC<DeckOutlinePanelProps> = ({
               key={sl.slide_no}
               onClick={() => onSelectSlide(sl.slide_no)}
               style={{
-                borderRadius: 8,
-                padding: "8px 10px",
+                borderRadius: 7,
+                padding: "6px 8px",
                 cursor: "pointer",
                 border: active ? "1px solid #CBD5E1" : "1px solid transparent",
                 borderLeft: active ? `3px solid ${accentColor}` : "1px solid transparent",

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { COVER_TEMPLATE_OPTIONS } from "../types/deckSpec";
 import type { CoverTemplateId, DeckSpec, LayoutId, SlideSpec } from "../types/deckSpec";
+import { SmoothSlideImage } from "./SmoothSlideImage";
 
 const LAYOUT_OPTIONS: Array<{ id: LayoutId; label: string }> = [
   { id: "pdf_summary_left2_rightfig", label: "PDF · 左二摘要+右图谱" },
@@ -97,10 +98,11 @@ export const SlideCanvasPreview: React.FC<SlideCanvasPreviewProps> = ({
     <main
       style={{
         flex: 1,
+        minWidth: 0,
         display: "flex",
         flexDirection: "column",
-        padding: "18px 22px",
-        gap: 14,
+        padding: "12px 14px",
+        gap: 10,
         overflowY: "auto",
         background: "var(--paper-bg)",
       }}
@@ -109,16 +111,16 @@ export const SlideCanvasPreview: React.FC<SlideCanvasPreviewProps> = ({
       <div
         style={{
           width: "100%",
-          maxWidth: 1120,
+          maxWidth: 1280,
           margin: "0 auto",
           display: "flex",
           flexWrap: "wrap",
           alignItems: "center",
           justifyContent: "space-between",
           gap: 10,
-          padding: "8px 12px",
+          padding: "7px 11px",
           background: "#FFFFFF",
-          borderRadius: 12,
+          borderRadius: 10,
           border: "1px solid var(--rule-hairline)",
           borderTop: `2px solid ${accentColor}`,
           boxShadow: "var(--shadow-xs)",
@@ -259,8 +261,8 @@ export const SlideCanvasPreview: React.FC<SlideCanvasPreviewProps> = ({
         </div>
       </div>
 
-      {/* 16:9 Slide Preview */}
-      <div style={{ width: "100%", maxWidth: 1120, margin: "0 auto", flexShrink: 0 }}>
+      {/* 16:9 Slide Preview — Smooth Preloaded Zero-Flash Presenter */}
+      <div style={{ width: "100%", maxWidth: 1280, margin: "0 auto", flexShrink: 0 }}>
         <div
           onClick={() => previewUrl && setZoomOpen(true)}
           title={previewUrl ? "点击高清全屏查看" : undefined}
@@ -268,9 +270,9 @@ export const SlideCanvasPreview: React.FC<SlideCanvasPreviewProps> = ({
             width: "100%",
             aspectRatio: "16 / 9",
             background: "#ffffff",
-            borderRadius: 2,
+            borderRadius: 4,
             border: "1px solid #D6D2C8",
-            boxShadow: "0 18px 42px rgba(23, 23, 23, 0.08)",
+            boxShadow: "0 14px 36px rgba(23, 23, 23, 0.08)",
             overflow: "hidden",
             display: "flex",
             alignItems: "center",
@@ -279,11 +281,10 @@ export const SlideCanvasPreview: React.FC<SlideCanvasPreviewProps> = ({
           }}
         >
           {previewUrl ? (
-            <img
-              key={previewUrl}
+            <SmoothSlideImage
               src={previewUrl}
               alt={`Slide ${slide.slide_no}`}
-              style={{ width: "100%", height: "100%", objectFit: "contain", display: "block" }}
+              style={{ width: "100%", height: "100%", objectFit: "contain" }}
             />
           ) : (
             <div style={{ color: "var(--ink-muted)", fontSize: 13 }}>正在渲染预览...</div>
@@ -295,13 +296,13 @@ export const SlideCanvasPreview: React.FC<SlideCanvasPreviewProps> = ({
       <div
         style={{
           width: "100%",
-          maxWidth: 1120,
+          maxWidth: 1280,
           margin: "0 auto",
           flexShrink: 0,
           background: "var(--surface-pure)",
-          borderRadius: 2,
+          borderRadius: 6,
           border: "1px solid var(--rule-hairline)",
-          padding: 14,
+          padding: 12,
           display: "flex",
           flexDirection: "column",
           gap: 10,

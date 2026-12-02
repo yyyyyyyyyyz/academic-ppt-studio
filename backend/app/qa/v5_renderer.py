@@ -20,6 +20,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 from ..builder.v5_layouts import (
     _clean_section_heading,
     _rounded_trapezoid_pts,
+    _sidebar_arch_top_pts,
     _split_bilingual,
     extract_visual_metric_bars,
     get_v5_figure_box,
@@ -341,8 +342,8 @@ def _wrap_styled_spans(
             cur_w += w_tok
             continue
 
-        # Tokenize into whitespace, ASCII words/numbers, or single CJK / punctuation chars
-        pieces = re.findall(r"\s+|[A-Za-z0-9._/%+-]+|.", sp_txt)
+        # Tokenize into whitespace, operator-glued ASCII numbers/units (e.g. `< 2.4%`), or single CJK / punctuation chars
+        pieces = re.findall(r"\s+|(?:[<>≤≥≈±]\s*)?[A-Za-z0-9._/%+-]+|.", sp_txt)
         for piece in pieces:
             w_p = draw.textlength(piece, font=fnt_use)
             is_kinsoku_start = len(piece) == 1 and piece in _CJK_NO_LINE_START
@@ -387,6 +388,33 @@ def _wrap_styled_spans(
 
     if cur_line:
         wrapped_lines.append(cur_line)
+
+    # Anti-orphan CJK balancing (v6.2.1): prevent 1-2 lonely trailing chars like "迁移稳健/性", "运行效/率"
+    if len(wrapped_lines) >= 2:
+        last_ln = wrapped_lines[-1]
+        prev_ln = wrapped_lines[-2]
+        last_plain = "".join(t for t, _, _, _ in last_ln).strip()
+        prev_plain = "".join(t for t, _, _, _ in prev_ln).strip()
+        # Trigger when final line is 1-2 chars (or 2-3 chars ending in punctuation)
+        clean_last = last_plain.rstrip("。，、；：！？.,;:!?)）]")
+        if 1 <= len(clean_last) <= 2 and len(prev_plain) >= 6:
+            prev_w = sum(draw.textlength(t, font=f) for t, f, _, _ in prev_ln)
+            last_w = sum(draw.textlength(t, font=f) for t, f, _, _ in last_ln)
+            if prev_w + last_w <= max_w * 1.015:
+                # Gently tuck orphan onto previous line without touching card edge
+                prev_ln.extend(last_ln)
+                wrapped_lines.pop()
+            elif prev_ln and prev_ln[-1][2] is None:
+                # Pull 2 trailing chars from previous line down to balance the last line
+                pt, pf, pbk, pcol = prev_ln[-1]
+                if len(pt) >= 5 and _has_cjk(pt[-2:]):
+                    pull_n = 2 if len(clean_last) == 1 else 1
+                    # Avoid splitting ASCII/digit runs
+                    if not re.search(r"[A-Za-z0-9.%]$", pt[:-pull_n]):
+                        carry = pt[-pull_n:]
+                        prev_ln[-1] = (pt[:-pull_n], pf, pbk, pcol)
+                        last_ln.insert(0, (carry, pf, pbk, pcol))
+
     return wrapped_lines or [[]]
 
 
@@ -468,8 +496,8 @@ def _draw_structured_card_body(
 
     use_bullet = len(points) >= 2 or bool(points[0][0])
     lead_color = "#FFFFFF" if on_dark else "#1A2029"
-    body_color = "#EEF2F6" if on_dark else color_hex
-    bullet_color = "#D8E2EC" if on_dark else accent_hex
+    body_color = "#FFFFFF" if on_dark else color_hex
+    bullet_color = "#FFFFFF" if on_dark else accent_hex
     metric_color = "#FFFFFF" if on_dark else accent_hex
 
     para_blocks: List[List[List[Tuple[str, ImageFont.FreeTypeFont, Optional[str], str]]]] = []
@@ -965,90 +993,130 @@ def render_v5_slide_preview(
         aff_hdr = disc.default_affiliation
 
     if variant == "diamond_minimal":
+        # Suite 02 (菱徽极简白 · 节点导轨): 0.75 pt horizontal progress rail + solid diamond active node + hollow circles
+        n_tabs = max(len(tabs_raw), 1)
+        x_first = 1.05
+        x_last = 12.28
+        rail_y = 0.23
+        step_x = (x_last - x_first) / max(n_tabs - 1, 1) if n_tabs > 1 else 0.0
+        if show_l2 and n_tabs > 1:
+            draw.line([_px(x_first), _px(rail_y), _px(x_last), _px(rail_y)], fill=hex_to_rgb("#CBD5E1"), width=2)
+            if active_idx > 0:
+                draw.line([_px(x_first), _px(rail_y), _px(x_first + active_idx * step_x), _px(rail_y)], fill=hex_to_rgb(pal.s1), width=2)
+        lbl_w = min(1.92, (12.40 / n_tabs) - 0.06)
+        for t_i, raw_tab in enumerate(tabs_raw):
+            nx = (x_first + t_i * step_x) if n_tabs > 1 else 6.666
+            cn_lbl, _ = _split_bilingual(raw_tab, t_i, en_subs=pl.get("en_subs"))
+            if t_i == active_idx:
+                if show_l2:
+                    r_dia = 0.065
+                    _draw_polygon(draw, [(nx, rail_y - r_dia), (nx + r_dia, rail_y), (nx, rail_y + r_dia), (nx - r_dia, rail_y)], pal.s1)
+                if show_l3:
+                    _draw_text_box(draw, nx - lbl_w * 0.5, 0.32, lbl_w, 0.26, cn_lbl, size_pt=12.0, bold=True, color_hex=pal.s1, align="center", ea_font=ea_f, latin_font=lat_f)
+            else:
+                if show_l2:
+                    r_dot = 0.048
+                    draw.ellipse([_px(nx - r_dot), _px(rail_y - r_dot), _px(nx + r_dot), _px(rail_y + r_dot)], fill=(255, 255, 255), outline=hex_to_rgb("#94A3B8"), width=2)
+                if show_l3:
+                    _draw_text_box(draw, nx - lbl_w * 0.5, 0.32, lbl_w, 0.26, cn_lbl, size_pt=11.0, bold=False, color_hex="#94A3B8", align="center", ea_font=ea_f, latin_font=lat_f)
         if show_l2:
-            _draw_polygon(draw, [(0.42, 0.42), (0.60, 0.22), (0.78, 0.42), (0.60, 0.62)], pal.s1)
-            _draw_polygon(draw, [(0.52, 0.42), (0.70, 0.22), (0.88, 0.42), (0.70, 0.62)], None, border_hex=pal.s1, border_px=2)
-            draw.line([_px(0.38), _px(0.74), _px(12.95), _px(0.74)], fill=hex_to_rgb(pal.s1), width=2)
-            if not is_pdf:
-                draw.line([_px(0.40), _px(1.34), _px(12.93), _px(1.34)], fill=hex_to_rgb("#CBD5E1"), width=2)
-        _draw_vector_crest_mini(draw, 9.64, 0.42, 0.44, pal.s1, disc_mono, ea_f, lat_f, show_l2=show_l2, show_l3=show_l3)
+            draw.line([_px(0.46), _px(0.61), _px(12.87), _px(0.61)], fill=hex_to_rgb("#E2E8F0"), width=1)
         if show_l3:
-            _draw_text_box(draw, 1.04, 0.20, 8.30, 0.44, sec_raw if is_pdf else sec_heading, size_pt=21.5, bold=True, color_hex=pal.s1, ea_font=ea_f, latin_font=lat_f)
-            _draw_text_box(draw, 9.96, 0.20, 2.98, 0.44, aff_hdr, size_pt=14.0, bold=True, color_hex=pal.s1, ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 0.46, 0.70, 11.80, 0.40, sec_raw if is_pdf else sec_heading, size_pt=20.5, bold=True, color_hex=pal.s1, ea_font=ea_f, latin_font=lat_f)
             if not is_pdf:
-                _draw_text_box(draw, 0.40, 0.86, 12.53, 0.42, spec.takeaway, size_pt=14.5, bold=True, color_hex=pal.ink, highlight_phrase=spec.takeaway_highlight, highlight_color_hex=c2, ea_font=ea_f, latin_font=lat_f)
+                _draw_text_box(draw, 0.46, 1.08, 12.41, 0.34, spec.takeaway, size_pt=14.0, bold=False, color_hex=pal.ink, highlight_phrase=spec.takeaway_highlight, highlight_color_hex=c2, ea_font=ea_f, latin_font=lat_f)
     elif variant == "trapezoid_hang":
+        # Suite 03 (倒梯形顶栏 · 斜切徽章): Top-left 15-deg chamfered dark badge + pure-white right progress bars
+        n_tabs = max(len(tabs_raw), 1)
+        active_cn, _ = _split_bilingual(tabs_raw[active_idx], active_idx, en_subs=pl.get("en_subs"))
+        badge_h = 0.56
         if show_l2:
-            draw.rectangle([0, 0, 1920, _px(0.58)], fill=hex_to_rgb("#F3F4F6"))
-        tab_w = 11.76 / max(len(tabs_raw), 1)
-        for t_i, raw_tab in enumerate(tabs_raw):
-            tx = 0.28 + t_i * tab_w
-            cn_lbl, _ = _split_bilingual(raw_tab, t_i, en_subs=pl.get("en_subs"))
-            if t_i == active_idx:
-                if show_l2:
-                    _draw_polygon(draw, _rounded_trapezoid_pts(tx - 0.06, 0.0, tab_w + 0.12, 0.66, inset=0.16, r=0.14), pal.s1)
-                if show_l3:
-                    _draw_text_box(draw, tx + 0.08, 0.06, tab_w - 0.16, 0.52, cn_lbl, size_pt=15.0, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
-            else:
-                if show_l3:
-                    _draw_text_box(draw, tx + 0.04, 0.06, tab_w - 0.08, 0.46, cn_lbl, size_pt=14.5, bold=True, color_hex=pal.s1, align="center", ea_font=ea_f, latin_font=lat_f)
-                if show_l2 and t_i < len(tabs_raw) - 1 and t_i + 1 != active_idx:
-                    draw.line([_px(tx + tab_w), _px(0.16), _px(tx + tab_w), _px(0.42)], fill=hex_to_rgb("#94A3B8"), width=2)
-        _draw_vector_crest_mini(draw, 12.56, 0.30, 0.46, pal.s1, disc_mono, ea_f, lat_f, show_l2=show_l2, show_l3=show_l3)
+            _draw_polygon(draw, [(0.0, 0.0), (3.78, 0.0), (3.63, badge_h), (0.0, badge_h)], pal.s1)
+            draw.line([_px(0.90), _px(0.14), _px(0.90), _px(0.42)], fill=hex_to_rgb(blend_with_white(pal.s1, 0.45)), width=2)
         if show_l3:
-            _draw_text_box(draw, 0.46, 0.72, 11.40, 0.40, sec_raw if is_pdf else sec_heading, size_pt=21.0, bold=True, color_hex=pal.s1, ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 0.28, 0.04, 0.56, 0.48, f"{active_idx + 1:02d}", size_pt=16.0, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 1.04, 0.04, 2.48, 0.48, active_cn[:10], size_pt=14.0, bold=True, color_hex="#FFFFFF", align="left", ea_font=ea_f, latin_font=lat_f)
+
+        bar_area_x = 4.24
+        bar_area_w = 8.62
+        gap_b = 0.18
+        seg_w = (bar_area_w - gap_b * (n_tabs - 1)) / n_tabs
+        for t_i, raw_tab in enumerate(tabs_raw):
+            sx = bar_area_x + t_i * (seg_w + gap_b)
+            cn_lbl, _ = _split_bilingual(raw_tab, t_i, en_subs=pl.get("en_subs"))
+            is_act = t_i == active_idx
+            if show_l3:
+                _draw_text_box(draw, sx, 0.10, seg_w, 0.22, f"{t_i + 1:02d} {cn_lbl[:5]}", size_pt=10.5 if is_act else 10.0, bold=is_act, color_hex=pal.s1 if is_act else "#94A3B8", align="left", ea_font=ea_f, latin_font=lat_f)
+            if show_l2:
+                bar_col = pal.s1 if is_act else (blend_with_white(pal.s1, 0.65) if t_i < active_idx else "#E2E8F0")
+                _draw_rounded_box(draw, sx, 0.38, seg_w, 0.055, fill_hex=bar_col, border_hex=None, radius=0.50)
+        if show_l2:
+            draw.line([0, _px(0.58), 1920, _px(0.58)], fill=hex_to_rgb("#E2E8F0"), width=1)
+        if show_l3:
+            _draw_text_box(draw, 0.46, 0.70, 11.80, 0.40, sec_raw if is_pdf else sec_heading, size_pt=20.5, bold=True, color_hex=pal.s1, ea_font=ea_f, latin_font=lat_f)
             if not is_pdf:
-                _draw_text_box(draw, 0.46, 1.08, 12.41, 0.34, spec.takeaway, size_pt=14.5, bold=True, color_hex=pal.ink, highlight_phrase=spec.takeaway_highlight, highlight_color_hex=c2, ea_font=ea_f, latin_font=lat_f)
+                _draw_text_box(draw, 0.46, 1.08, 12.41, 0.34, spec.takeaway, size_pt=14.0, bold=False, color_hex=pal.ink, highlight_phrase=spec.takeaway_highlight, highlight_color_hex=c2, ea_font=ea_f, latin_font=lat_f)
     elif variant == "top_tab_cards":
-        gap = 0.12
-        tab_w = (11.68 - gap * (len(tabs_raw) - 1)) / max(len(tabs_raw), 1)
+        # Suite 04 (胶囊页签 · 悬浮圆角药丸): Left short report title + Right full-rounded floating pills
+        short_deck_t = (deck.meta.deck_title or "学术专题汇报").strip()[:12]
+        if show_l2:
+            draw.rectangle([_px(0.46), _px(0.19), _px(0.505), _px(0.43)], fill=hex_to_rgb(pal.s1))
+        if show_l3:
+            _draw_text_box(draw, 0.60, 0.12, 3.10, 0.38, short_deck_t, size_pt=12.5, bold=True, color_hex=pal.ink, align="left", ea_font=ea_f, latin_font=lat_f)
+
+        n_tabs = max(len(tabs_raw), 1)
+        pill_area_x = 3.92
+        pill_area_w = 8.95
+        gap = 0.09
+        pill_w = (pill_area_w - gap * (n_tabs - 1)) / n_tabs
         for t_i, raw_tab in enumerate(tabs_raw):
-            tx = 0.46 + t_i * (tab_w + gap)
+            tx = pill_area_x + t_i * (pill_w + gap)
             cn_lbl, _ = _split_bilingual(raw_tab, t_i, en_subs=pl.get("en_subs"))
             if t_i == active_idx:
                 if show_l2:
-                    _draw_rounded_box(draw, tx, 0.12, tab_w, 0.54, fill_hex=pal.s1, border_hex=None, radius=0.14)
-                    draw.rectangle([_px(tx), _px(0.52), _px(tx + tab_w), _px(0.66)], fill=hex_to_rgb(pal.s1))
+                    _draw_rounded_box(draw, tx, 0.15, pill_w, 0.33, fill_hex=pal.s1, border_hex=None, radius=0.50)
                 if show_l3:
-                    _draw_text_box(draw, tx + 0.04, 0.14, tab_w - 0.08, 0.50, cn_lbl, size_pt=15.0, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
+                    _draw_text_box(draw, tx + 0.04, 0.15, pill_w - 0.08, 0.33, cn_lbl[:6], size_pt=11.5, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
             else:
                 if show_l2:
-                    _draw_rounded_box(draw, tx, 0.12, tab_w, 0.54, fill_hex="#F3F4F6", border_hex=None, radius=0.14)
-                    draw.rectangle([_px(tx), _px(0.52), _px(tx + tab_w), _px(0.66)], fill=hex_to_rgb("#F3F4F6"))
+                    _draw_rounded_box(draw, tx, 0.15, pill_w, 0.33, fill_hex=None, border_hex="#CBD5E1", border_px=2, radius=0.50)
                 if show_l3:
-                    _draw_text_box(draw, tx + 0.04, 0.14, tab_w - 0.08, 0.50, cn_lbl, size_pt=14.5, bold=True, color_hex=pal.s1, align="center", ea_font=ea_f, latin_font=lat_f)
-        _draw_vector_crest_mini(draw, 12.56, 0.38, 0.46, pal.s1, disc_mono, ea_f, lat_f, show_l2=show_l2, show_l3=show_l3)
+                    _draw_text_box(draw, tx + 0.04, 0.15, pill_w - 0.08, 0.33, cn_lbl[:6], size_pt=11.2, bold=False, color_hex="#64748B", align="center", ea_font=ea_f, latin_font=lat_f)
         if show_l2:
-            draw.line([_px(0.38), _px(0.66), _px(12.95), _px(0.66)], fill=hex_to_rgb(pal.s1), width=2)
+            draw.line([_px(0.46), _px(0.60), _px(12.87), _px(0.60)], fill=hex_to_rgb("#E2E8F0"), width=1)
         if show_l3:
-            _draw_text_box(draw, 0.46, 0.74, 11.60, 0.40, sec_raw if is_pdf else sec_heading, size_pt=21.0, bold=True, color_hex=pal.s1, ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 0.46, 0.70, 11.80, 0.40, sec_raw if is_pdf else sec_heading, size_pt=20.5, bold=True, color_hex=pal.s1, ea_font=ea_f, latin_font=lat_f)
             if not is_pdf:
-                _draw_text_box(draw, 0.46, 1.08, 12.41, 0.34, spec.takeaway, size_pt=14.5, bold=True, color_hex=pal.ink, highlight_phrase=spec.takeaway_highlight, highlight_color_hex=c2, ea_font=ea_f, latin_font=lat_f)
+                _draw_text_box(draw, 0.46, 1.08, 12.41, 0.34, spec.takeaway, size_pt=14.0, bold=False, color_hex=pal.ink, highlight_phrase=spec.takeaway_highlight, highlight_color_hex=c2, ea_font=ea_f, latin_font=lat_f)
     elif variant == "left_sidebar":
+        # Suite 05 (拱顶侧栏 · 左侧竖向目录): Ultra-narrow 1.35 in arch-dome dark left sidebar + 3pt accent bar
+        sb_w = 1.35
         if show_l2:
-            draw.rectangle([0, 0, _px(2.38), 1080], fill=hex_to_rgb(pal.s1))
-            draw.ellipse([_px(0.50), _px(0.24), _px(1.88), _px(1.62)], outline=(255, 255, 255), width=3)
-            draw.ellipse([_px(0.62), _px(0.36), _px(1.76), _px(1.50)], outline=(255, 255, 255), width=2)
+            _draw_polygon(draw, _sidebar_arch_top_pts(sb_w, crown_h=0.22, total_h=7.50), pal.s1)
+            draw.ellipse([_px(0.32), _px(0.28), _px(1.03), _px(0.99)], outline=hex_to_rgb(blend_with_white(pal.s1, 0.60)), width=2)
+            draw.line([_px(0.24), _px(1.14), _px(1.11), _px(1.14)], fill=hex_to_rgb(blend_with_white(pal.s1, 0.38)), width=1)
         if show_l3:
-            _draw_text_box(draw, 0.56, 0.44, 1.26, 0.96, disc_mono, size_pt=24.0, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
-        step_y = 0.80
-        start_y = 1.98
+            _draw_text_box(draw, 0.24, 0.34, 0.87, 0.58, disc_mono, size_pt=15.0, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
+        step_y = 0.88
+        start_y = 1.34
         for t_i, raw_tab in enumerate(tabs_raw):
             ty = start_y + t_i * step_y
             cn_lbl, _ = _split_bilingual(raw_tab, t_i, en_subs=pl.get("en_subs"))
             if t_i == active_idx:
                 if show_l2:
-                    _draw_elevated_box(canvas, 0.0, ty, 2.46, 0.66, fill_hex="#FFFFFF", border_hex=None, border_px=0, radius=0.0)
-                    draw = ImageDraw.Draw(canvas)
+                    _draw_rounded_box(draw, 0.12, ty, sb_w - 0.20, 0.72, fill_hex=blend_with_white(pal.s1, 0.14), border_hex=None, radius=0.10)
+                    draw.rectangle([_px(0.04), _px(ty + 0.08), _px(0.082), _px(ty + 0.64)], fill=hex_to_rgb(blend_with_white(pal.s1, 0.76)))
                 if show_l3:
-                    _draw_text_box(draw, 0.12, ty + 0.04, 2.22, 0.58, cn_lbl, size_pt=16.0, bold=True, color_hex=pal.s1, align="center", ea_font=ea_f, latin_font=lat_f)
+                    _draw_text_box(draw, 0.18, ty + 0.06, sb_w - 0.26, 0.24, f"{t_i + 1:02d}", size_pt=10.5, bold=True, color_hex="#FFFFFF", align="left", ea_font=ea_f, latin_font=lat_f)
+                    _draw_text_box(draw, 0.18, ty + 0.30, sb_w - 0.26, 0.36, cn_lbl[:5], size_pt=11.5, bold=True, color_hex="#FFFFFF", align="left", ea_font=ea_f, latin_font=lat_f)
             else:
                 if show_l3:
-                    _draw_text_box(draw, 0.12, ty + 0.04, 2.14, 0.58, cn_lbl, size_pt=15.5, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
-                if show_l2 and t_i < len(tabs_raw) - 1 and t_i + 1 != active_idx:
-                    _draw_dashed_line(draw, _px(0.48), _px(ty + 0.72), _px(1.90), _px(ty + 0.72), hex_to_rgb(blend_with_white(pal.s1, 0.45)), width=2, dash=4, gap=4)
+                    _draw_text_box(draw, 0.18, ty + 0.06, sb_w - 0.26, 0.24, f"{t_i + 1:02d}", size_pt=10.0, bold=False, color_hex="#CBD5E1", align="left", ea_font=ea_f, latin_font=lat_f)
+                    _draw_text_box(draw, 0.18, ty + 0.30, sb_w - 0.26, 0.36, cn_lbl[:5], size_pt=11.0, bold=False, color_hex="#E2E8F0", align="left", ea_font=ea_f, latin_font=lat_f)
         if show_l3:
-            _draw_text_box(draw, 2.66, 0.28, 9.80, 0.46, sec_raw if is_pdf else sec_heading, size_pt=21.5, bold=True, color_hex=pal.s1, ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 1.62, 0.26, 11.20, 0.46, sec_raw if is_pdf else sec_heading, size_pt=21.0, bold=True, color_hex=pal.s1, ea_font=ea_f, latin_font=lat_f)
+        if show_l2:
+            draw.line([_px(1.62), _px(0.78), _px(12.87), _px(0.78)], fill=hex_to_rgb("#E2E8F0"), width=1)
     elif variant == "editorial":
         if show_l2:
             for si in range(5):
@@ -1076,33 +1144,31 @@ def render_v5_slide_preview(
             _draw_text_box(draw, 0.40, 0.80, 1.24, 0.32, spec.takeaway_badge or "核心要点", size_pt=14.0, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
             _draw_text_box(draw, 1.76, 0.76, 11.17, 0.40, spec.takeaway, size_pt=14.5, bold=True, color_hex=pal.ink, highlight_phrase=spec.takeaway_highlight, highlight_color_hex=c2, ea_font=ea_f, latin_font=lat_f)
     else:
-        if show_l2:
-            draw.rectangle([0, 0, 1920, _px(0.56)], fill=hex_to_rgb(pal.s1))
-            draw.line([0, _px(0.56), 1920, _px(0.56)], fill=hex_to_rgb("#E2E8F0"), width=2)
-            draw.ellipse([_px(12.46), _px(0.06), _px(12.90), _px(0.50)], outline=(255, 255, 255), width=2)
-            draw.ellipse([_px(12.53), _px(0.13), _px(12.83), _px(0.43)], outline=(255, 255, 255), width=1)
-        if show_l3:
-            _draw_text_box(draw, 12.46, 0.06, 0.44, 0.44, disc_mono, size_pt=9.2 if len(disc_mono) >= 3 else 10.2, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
-
-        tab_w = 11.82 / max(len(tabs_raw), 1)
+        # Default & Suite 01 (典藏蓝 · 经典标尺线): Minimal horizontal text TOC + 2.5pt active underline + 0.5pt hairline
+        nav_start_x = 0.46
+        nav_total_w = 11.70
+        tab_w = nav_total_w / max(len(tabs_raw), 1)
         for t_i, raw_tab in enumerate(tabs_raw):
-            tx = 0.40 + t_i * tab_w
+            tx = nav_start_x + t_i * tab_w
             cn_lbl, _ = _split_bilingual(raw_tab, t_i, en_subs=pl.get("en_subs"))
             if t_i == active_idx:
-                if show_l2:
-                    draw.rectangle([_px(tx + 0.02), 0, _px(tx + tab_w - 0.02), _px(0.56)], fill=(255, 255, 255))
-                    draw.rectangle([_px(tx + 0.02), _px(0.52), _px(tx + tab_w - 0.02), _px(0.56)], fill=hex_to_rgb(pal.s2))
                 if show_l3:
-                    _draw_text_box(draw, tx + 0.06, 0.05, tab_w - 0.12, 0.46, cn_lbl, size_pt=14.5, bold=True, color_hex=pal.s1, align="center", ea_font=ea_f, latin_font=lat_f)
+                    _draw_text_box(draw, tx + 0.04, 0.11, tab_w - 0.08, 0.38, cn_lbl, size_pt=13.5, bold=True, color_hex=pal.s1, align="center", ea_font=ea_f, latin_font=lat_f)
+                if show_l2:
+                    ul_w = min(1.06, tab_w * 0.56)
+                    ul_x = tx + (tab_w - ul_w) * 0.5
+                    draw.rectangle([_px(ul_x), _px(0.545), _px(ul_x + ul_w), _px(0.58)], fill=hex_to_rgb(pal.s1))
             else:
                 if show_l3:
-                    _draw_text_box(draw, tx + 0.06, 0.05, tab_w - 0.12, 0.46, cn_lbl, size_pt=14.0, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
-                if show_l2 and t_i < len(tabs_raw) - 1 and t_i + 1 != active_idx:
-                    draw.line([_px(tx + tab_w), _px(0.15), _px(tx + tab_w), _px(0.41)], fill=hex_to_rgb(blend_with_white(pal.s4, 0.35)), width=2)
+                    _draw_text_box(draw, tx + 0.04, 0.11, tab_w - 0.08, 0.38, cn_lbl, size_pt=13.0, bold=False, color_hex="#64748B", align="center", ea_font=ea_f, latin_font=lat_f)
+        if show_l3:
+            _draw_text_box(draw, 12.28, 0.14, 0.58, 0.32, disc_mono, size_pt=10.0, bold=True, color_hex="#94A3B8", align="right", ea_font=ea_f, latin_font=lat_f)
+        if show_l2:
+            draw.line([_px(0.46), _px(0.58), _px(12.87), _px(0.58)], fill=hex_to_rgb("#CBD5E1"), width=1)
 
         if is_pdf:
             if show_l3:
-                _draw_text_box(draw, 0.46, 0.68, 11.60, 0.42, sec_raw, size_pt=21.0, bold=True, color_hex=pal.s1, ea_font=ea_f, latin_font=lat_f)
+                _draw_text_box(draw, 0.46, 0.70, 11.80, 0.40, sec_raw, size_pt=20.5, bold=True, color_hex=pal.s1, ea_font=ea_f, latin_font=lat_f)
         else:
             if show_l2:
                 draw.rectangle([_px(0.40), _px(0.70), _px(0.46), _px(0.94)], fill=hex_to_rgb(c1))

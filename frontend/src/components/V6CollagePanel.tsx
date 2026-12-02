@@ -343,6 +343,14 @@ export const V6CollagePanel: React.FC<V6CollagePanelProps> = ({
                       <img
                         src={slotItem.url}
                         alt={slotItem.label}
+                        decoding="async"
+                        onError={(ev) => {
+                          const img = ev.currentTarget;
+                          if (slotItem.fallbackUrl && img.src !== slotItem.fallbackUrl && !img.dataset.retried) {
+                            img.dataset.retried = "1";
+                            img.src = slotItem.fallbackUrl;
+                          }
+                        }}
                         style={{ width: "100%", height: "100%", objectFit: "contain", padding: 6 }}
                       />
                       <button
@@ -466,7 +474,19 @@ export const V6CollagePanel: React.FC<V6CollagePanelProps> = ({
                   }}
                 >
                   <div style={{ width: "100%", aspectRatio: "4 / 3", background: "#F8FAFC", borderRadius: 4, overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center" }}>
-                    <img src={item.url} alt={item.label} style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }} />
+                    <img
+                      src={item.url}
+                      alt={item.label}
+                      decoding="async"
+                      onError={(ev) => {
+                        const img = ev.currentTarget;
+                        if (item.fallbackUrl && img.src !== item.fallbackUrl && !img.dataset.retried) {
+                          img.dataset.retried = "1";
+                          img.src = item.fallbackUrl;
+                        }
+                      }}
+                      style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain", display: "block" }}
+                    />
                   </div>
                   <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 3 }}>
                     <span style={{ fontSize: 9.5, color: "var(--ink-primary)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flex: 1 }}>

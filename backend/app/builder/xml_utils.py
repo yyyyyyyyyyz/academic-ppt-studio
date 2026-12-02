@@ -308,8 +308,8 @@ def populate_structured_card_textbox(
     tf = tb.text_frame
     use_bullet = len(points) >= 2 or bool(points[0][0])
     lead_color = "#FFFFFF" if on_dark else "#1A2029"
-    body_color = "#EEF2F6" if on_dark else color_hex
-    bullet_color = "#D8E2EC" if on_dark else accent_hex
+    body_color = "#FFFFFF" if on_dark else color_hex
+    bullet_color = "#FFFFFF" if on_dark else accent_hex
     metric_color = "#FFFFFF" if on_dark else accent_hex
 
     for idx, (lead, body) in enumerate(points):

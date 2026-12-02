@@ -9,6 +9,7 @@ export interface CollageTrayAsset {
   label: string;
   relPath: string;
   url: string;
+  fallbackUrl?: string;
   source: "chart" | "washer" | "literature" | "upload";
   addedAt: number;
 }

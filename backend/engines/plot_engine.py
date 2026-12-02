@@ -70,8 +70,27 @@ ACADEMIC_RC: Dict[str, Any] = {
     "axes.unicode_minus": False,
 }
 
+# v6.2.1 Nature Editorial Default Palettes (Fresh, Publication-Grade, Zero Muddy Gray)
+NATURE_EDITORIAL_COLORS: List[str] = [
+    "#4E79A7",  # 柔和钢蓝
+    "#E6837A",  # 珊瑚粉
+    "#6BA59C",  # 雾松青
+    "#E8A864",  # 暖杏橙
+    "#9E84B6",  # 烟熏紫
+    "#8B95A5",  # 浅石板灰
+]
+
+NATURE_BLUE_PINK_RAMP: List[str] = [
+    "#768FC6",
+    "#A49FD1",
+    "#E7A5AD",
+    "#E57A76",
+    "#C84B55",
+]
+
 # Quick Per-Chart Academic Color Presets (independent of global slide theme)
 CHART_COLOR_PRESETS: Dict[str, List[str]] = {
+    "nature_editorial": list(NATURE_EDITORIAL_COLORS),
     "nature": ["#E64B35", "#4DBBD5", "#00A087", "#3C5488", "#F39B7F", "#8491B4"],
     "science": ["#3B4992", "#EE0000", "#008B45", "#631879", "#008280", "#BB0021"],
     "lancet": ["#00468B", "#ED0000", "#42B540", "#0099B4", "#925E9F", "#FDAF91"],
@@ -82,6 +101,7 @@ CHART_COLOR_PRESETS: Dict[str, List[str]] = {
 }
 
 CHART_COLOR_PRESET_CATALOG: List[Dict[str, Any]] = [
+    {"id": "nature_editorial", "name": "Nature 清透默认", "colors": list(NATURE_EDITORIAL_COLORS)},
     {"id": "global", "name": "跟随全局主题", "colors": []},
     {"id": "nature", "name": "Nature", "colors": CHART_COLOR_PRESETS["nature"]},
     {"id": "science", "name": "Science", "colors": CHART_COLOR_PRESETS["science"]},
@@ -238,22 +258,39 @@ def _annotate_significance(
     place_significance_brackets(ax, group_tops, pairs, fontsize=9.0, lw=0.8)
 
 
+def _sample_ramp(ramp: Sequence[str], n: int) -> List[str]:
+    if n <= 0:
+        return []
+    if n == 1:
+        return [ramp[0]]
+    m = len(ramp)
+    if n <= m:
+        idxs = [int(round(i * (m - 1) / max(n - 1, 1))) for i in range(n)]
+        return [ramp[idx] for idx in idxs]
+    return [ramp[i % m] for i in range(n)]
+
+
 def _resolve_chart_colors(
     pal: ScientificPalette,
     n: int,
     *,
-    color_preset: str = "global",
+    color_preset: str = "nature_editorial",
     custom_colors: Optional[Sequence[str]] = None,
-    tonal_ramp_for_global: bool = False,
+    single_series_ramp: bool = False,
 ) -> List[str]:
-    preset_key = (color_preset or "global").strip().lower()
-    if preset_key in CHART_COLOR_PRESETS:
+    preset_key = (color_preset or "nature_editorial").strip().lower()
+    if preset_key == "nature_editorial":
+        if single_series_ramp:
+            cols = _sample_ramp(NATURE_BLUE_PINK_RAMP, max(n, 1))
+        else:
+            cols = [NATURE_EDITORIAL_COLORS[i % len(NATURE_EDITORIAL_COLORS)] for i in range(max(n, 1))]
+    elif preset_key in CHART_COLOR_PRESETS:
         base = list(CHART_COLOR_PRESETS[preset_key])
         cols = [base[i % len(base)] for i in range(max(n, 1))]
     else:
         roles = pal.slide_roles()
         c1 = roles["c1"]
-        if tonal_ramp_for_global and n >= 2:
+        if single_series_ramp and n >= 2:
             cols = [blend_with_white(c1, max(0.0, 0.56 - 0.14 * min(i, 3))) for i in range(n - 1)] + [c1]
         else:
             base = [
@@ -279,10 +316,10 @@ def _resolve_chart_colors(
 def _series_colors(
     pal: ScientificPalette,
     n: int,
-    color_preset: str = "global",
+    color_preset: str = "nature_editorial",
     custom_colors: Optional[Sequence[str]] = None,
 ) -> List[str]:
-    return _resolve_chart_colors(pal, n, color_preset=color_preset, custom_colors=custom_colors, tonal_ramp_for_global=False)
+    return _resolve_chart_colors(pal, n, color_preset=color_preset, custom_colors=custom_colors, single_series_ramp=False)
 
 
 def _gaussian_kde(samples: np.ndarray, grid: np.ndarray) -> np.ndarray:
@@ -334,7 +371,7 @@ def _draw_chart(
     headers: List[str],
     rows: List[List[str]],
     title: str = "",
-    color_preset: str = "global",
+    color_preset: str = "nature_editorial",
     custom_colors: Optional[Sequence[str]] = None,
     sig_mode: str = "stars",
 ) -> Tuple[Dict[str, Any], List[str], List[str]]:
@@ -342,11 +379,12 @@ def _draw_chart(
     n = len(cats)
     n_ser = max(len(series), 1)
     is_series_chart = chart_type in _SERIES_COLOR_CHARTS
-    use_tonal_bar = chart_type == "bar_swarm_sig" and (color_preset or "global").strip().lower() == "global"
+    preset_norm = (color_preset or "nature_editorial").strip().lower()
+    use_single_ramp = chart_type in ("bar_swarm_sig", "lollipop_plot") and preset_norm in ("nature_editorial", "global")
 
     if is_series_chart:
         color_count = min(max(n_ser, 2), 6)
-        cols = _resolve_chart_colors(pal, max(color_count, 6), color_preset=color_preset, custom_colors=custom_colors, tonal_ramp_for_global=False)
+        cols = _resolve_chart_colors(pal, max(color_count, 6), color_preset=preset_norm, custom_colors=custom_colors, single_series_ramp=False)
         color_labels = [s["name"][:18] for s in series[:color_count]]
         if len(color_labels) < 2 and chart_type in ("dual_y_axis", "dumbbell_plot", "regression_ci"):
             color_labels.append("Secondary")
@@ -355,9 +393,9 @@ def _draw_chart(
         cols = _resolve_chart_colors(
             pal,
             max(n, 6),
-            color_preset=color_preset,
+            color_preset=preset_norm,
             custom_colors=custom_colors,
-            tonal_ramp_for_global=use_tonal_bar,
+            single_series_ramp=use_single_ramp,
         )
         color_labels = [c[:16] for c in cats[: min(n, 8)]]
         active_colors = cols[: len(color_labels)]
@@ -723,7 +761,10 @@ def _draw_chart(
         if chart_type == "confusion_matrix":
             row_sums = np.maximum(np.sum(np.abs(mat), axis=1, keepdims=True), 1e-6)
             mat = np.abs(mat) / row_sums
-        cmap = LinearSegmentedColormap.from_list("v6_hm", ["#F8FAFC", blend_with_white(c1, 0.45), c1])
+        if preset_norm == "nature_editorial" and not custom_colors:
+            cmap = LinearSegmentedColormap.from_list("v6_hm", ["#F8FAFC", "#A49FD1", "#E7A5AD", "#C84B55"])
+        else:
+            cmap = LinearSegmentedColormap.from_list("v6_hm", ["#F8FAFC", blend_with_white(c1, 0.45), c1])
         im = ax.imshow(mat, cmap=cmap, aspect="auto")
         for r_i in range(mat.shape[0]):
             for c_i in range(mat.shape[1]):
@@ -754,15 +795,47 @@ def _draw_chart(
         xv = np.asarray(series[1]["values"][:n] if len(series) >= 2 else np.linspace(10, 50, n), dtype=float)
         yv = np.asarray(series[0]["values"][:n], dtype=float)
         for i in range(n - 1):
-            ax.scatter([xv[i]], [yv[i]], s=48, facecolor=blend_with_white(cols[i], 0.20), edgecolor=cols[i], lw=0.8, label="Baselines" if i == 0 else None, zorder=3)
-        ax.scatter([xv[-1]], [yv[-1]], s=110, marker="*", facecolor=cols[n - 1], edgecolor="#FFFFFF", lw=0.6, label=cats[-1][:14], zorder=5)
+            ax.scatter([xv[i]], [yv[i]], s=48, facecolor=blend_with_white(cols[i], 0.18), edgecolor=cols[i], lw=0.8, label="Baselines" if i == 0 else None, zorder=3)
+        ax.scatter([xv[-1]], [yv[-1]], s=115, marker="*", facecolor=cols[n - 1], edgecolor="#FFFFFF", lw=0.6, label=cats[-1][:14], zorder=5)
         order_x = np.argsort(xv)
         ax.plot(xv[order_x], yv[order_x], color=cols[n - 1], ls="--", lw=1.0, alpha=0.65, zorder=2)
+
+        x_span = max(float(np.max(xv) - np.min(xv)), 1.0)
+        y_span = max(float(np.max(yv) - np.min(yv)), 1.0)
+        ax.set_xlim(float(np.min(xv)) - x_span * 0.22, float(np.max(xv)) + x_span * 0.26)
+        ax.set_ylim(float(np.min(yv)) - y_span * 0.26, float(np.max(yv)) + y_span * 0.22)
+
+        x_mid = 0.5 * (float(np.min(xv)) + float(np.max(xv)))
+        y_mid = 0.5 * (float(np.min(yv)) + float(np.max(yv)))
         for i in range(n):
-            ax.annotate(cats[i][:12], (xv[i], yv[i]), textcoords="offset points", xytext=(5, 4), fontsize=8.5, fontweight="normal", color=cols[n - 1] if i == n - 1 else "#222222")
+            xi, yi = float(xv[i]), float(yv[i])
+            if xi < x_mid and yi >= y_mid:
+                # Top-left star (Ours): place cleanly ABOVE-RIGHT above the frontier curve
+                ha, va, dx, dy = "left", "bottom", 7, 6
+            elif xi >= x_mid and yi >= y_mid:
+                # Upper-right / mid-upper point: place cleanly ABOVE-RIGHT outside the frontier
+                ha, va, dx, dy = "left", "bottom", 6, 7
+            elif xi >= x_mid and yi < y_mid:
+                # Bottom-right point: place cleanly BELOW-LEFT away from right border
+                ha, va, dx, dy = "right", "top", -7, -6
+            else:
+                ha, va, dx, dy = "left", "top", 7, -6
+            ax.annotate(
+                cats[i][:14],
+                (xi, yi),
+                textcoords="offset points",
+                xytext=(dx, dy),
+                ha=ha,
+                va=va,
+                fontsize=8.5,
+                fontweight="normal",
+                color=cols[n - 1] if i == n - 1 else "#222222",
+            )
         ax.set_xlabel((series[1]["name"] if len(series) >= 2 else "Cost / Latency")[:20], fontweight="normal")
         ax.set_ylabel(series[0]["name"][:20], fontweight="normal")
-        ax.legend(loc="lower right", frameon=False)
+        # Place legend in the least-occupied corner (lower left when high-x points sit lower right)
+        leg_loc = "lower left" if (xv[0] >= x_mid and yv[0] <= y_mid) else "lower right"
+        ax.legend(loc=leg_loc, frameon=False)
 
     elif chart_type == "roc_auc":
         fpr = np.linspace(0, 1, 100)
@@ -857,7 +930,7 @@ def render_chart_v6(
     *,
     output_png: Path | str,
     palette_id: str = "custom_2E475D_7D96A8",
-    color_preset: str = "global",
+    color_preset: str = "nature_editorial",
     custom_colors: Optional[Sequence[str]] = None,
     sig_mode: str = "stars",
     title: str = "",
@@ -959,7 +1032,7 @@ def export_single_slide_chart_pptx(
     *,
     output_pptx: Path | str,
     palette_id: str = "custom_2E475D_7D96A8",
-    color_preset: str = "global",
+    color_preset: str = "nature_editorial",
     custom_colors: Optional[Sequence[str]] = None,
     sig_mode: str = "stars",
     title: str = "Quantitative Data Chart",

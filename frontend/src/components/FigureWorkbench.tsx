@@ -87,36 +87,243 @@ const VIEW_PRESETS_3D: Array<{ label: string; deg: number[] }> = [
 
 type InspectorTab = "v6studio" | "style" | "params" | "replace";
 
-function deriveSlideTableData(
+const ORIGIN_TO_V6_CHART_MAP: Record<string, string> = {
+  nature_grouped_bar: "grouped_bar",
+  kinetics_spline: "line_error_band",
+  paired_gain_bar: "dumbbell_plot",
+  nature_horizontal_ranked: "lollipop_plot",
+  cs_roc_curve: "roc_auc",
+  benchmark_scatter: "pareto_scatter",
+  social_radar_profile: "radar_chart",
+  nature_step_drop_zoom: "bar_swarm_sig",
+  bio_volcano_plot: "pareto_scatter",
+  clinical_km_survival: "line_error_band",
+  clinical_forest_plot: "coef_forest",
+  social_coef_plot: "coef_forest",
+  cs_ablation_bar: "bar_swarm_sig",
+  cs_confusion_matrix: "confusion_matrix",
+  ml_parity_kde: "regression_ci",
+  electrochem_suite: "line_error_band",
+  xps_deconv: "line_error_band",
+  dft_energy_profile: "line_error_band",
+};
+
+const VALID_V6_CHART_IDS = new Set([
+  "bar_swarm_sig",
+  "grouped_bar",
+  "stacked_bar",
+  "box_jitter",
+  "violin_box",
+  "raincloud_plot",
+  "lollipop_plot",
+  "dumbbell_plot",
+  "line_error_band",
+  "dual_y_axis",
+  "dose_response_4pl",
+  "regression_ci",
+  "parallel_trends",
+  "stacked_area",
+  "heatmap_corr",
+  "bubble_matrix",
+  "radar_chart",
+  "pareto_scatter",
+  "confusion_matrix",
+  "roc_auc",
+  "coef_forest",
+  "ridgeline_plot",
+  "histogram_kde",
+  "donut_journal",
+]);
+
+function deriveSlideChartContext(
   slide: SlideSpec,
   discipline: DisciplineId,
   paradigm: ParadigmId,
-): { headers: string[]; rows: string[][] } {
+): { chartType: string; headers: string[]; rows: string[][] } {
+  const asset = slide.figure_spec?.assets?.[0];
+  const rawPreset = (asset?.preset || asset?.label || "").trim();
+  const mappedChart = VALID_V6_CHART_IDS.has(rawPreset)
+    ? rawPreset
+    : ORIGIN_TO_V6_CHART_MAP[rawPreset] || "";
+
   // 1. Exact bound slide table_data (highest priority)
   if (slide.table_data?.headers?.length && slide.table_data?.rows?.length) {
-    return { headers: slide.table_data.headers, rows: slide.table_data.rows };
+    const cleanRows = slide.table_data.rows.map((r) => r.map((c) => String(c ?? "")));
+    const hasNumeric = cleanRows.some((r) => r.slice(1).some((c) => /\d/.test(c)));
+    if (hasNumeric) {
+      return {
+        chartType: mappedChart || (slide.table_data.headers.length >= 3 ? "grouped_bar" : "bar_swarm_sig"),
+        headers: slide.table_data.headers.map(String),
+        rows: cleanRows,
+      };
+    }
   }
 
-  // 2. Real plot_data embedded in primary figure asset (categories + series)
-  const pd = slide.figure_spec?.assets?.[0]?.plot_data as
-    | { categories?: unknown[]; series?: Array<{ name?: string; values?: unknown[] }> }
+  // 2. Real plot_data embedded in primary figure asset (handles all Origin engine schemas!)
+  const pd = asset?.plot_data as
+    | {
+        categories?: unknown[];
+        dimensions?: unknown[];
+        labels?: unknown[];
+        values?: unknown[];
+        x?: unknown[];
+        control?: unknown[];
+        this_work?: unknown[];
+        control_label?: string;
+        work_label?: string;
+        xlabel?: string;
+        ylabel?: string;
+        series?: Array<{ name?: string; values?: unknown[]; errors?: unknown[]; y?: unknown[] }>;
+      }
     | undefined;
-  if (pd && Array.isArray(pd.categories) && pd.categories.length >= 2 && Array.isArray(pd.series) && pd.series.length >= 1) {
-    const headers = ["Group", ...pd.series.map((s, idx) => String(s.name || `Metric ${idx + 1}`))];
-    const rows = pd.categories.map((cat, ri) => [
-      String(cat),
-      ...pd.series!.map((s) => {
-        const val = Array.isArray(s.values) ? s.values[ri] : "";
-        return val !== undefined && val !== null ? String(val) : "0";
-      }),
-    ]);
-    return { headers, rows };
+
+  if (pd) {
+    // 2a. Kinetics / time-series spline: x + series[{ name, y }]
+    if (Array.isArray(pd.x) && pd.x.length >= 3 && Array.isArray(pd.series) && pd.series.length >= 1) {
+      const headers = [pd.xlabel || "Time / Step", ...pd.series.map((s, idx) => String(s.name || `Series ${idx + 1}`))];
+      const rows = pd.x.map((xv, ri) => [
+        String(xv),
+        ...pd.series!.map((s) => {
+          const arr = Array.isArray(s.y) ? s.y : Array.isArray(s.values) ? s.values : [];
+          const val = arr[ri];
+          return val !== undefined && val !== null ? String(val) : "0";
+        }),
+      ]);
+      return { chartType: mappedChart || "line_error_band", headers, rows };
+    }
+
+    // 2b. Grouped bar: categories + series[{ name, values, errors? }]
+    if (Array.isArray(pd.categories) && pd.categories.length >= 2 && Array.isArray(pd.series) && pd.series.length >= 1) {
+      const headers = ["Stage / Group", ...pd.series.map((s, idx) => String(s.name || `Metric ${idx + 1}`))];
+      const rows = pd.categories.map((cat, ri) => [
+        String(cat),
+        ...pd.series!.map((s) => {
+          const val = Array.isArray(s.values) ? s.values[ri] : "";
+          const err = Array.isArray(s.errors) ? s.errors[ri] : undefined;
+          if (val === undefined || val === null || val === "") return "0";
+          return err !== undefined && err !== null && err !== "" ? `${val} ± ${err}` : String(val);
+        }),
+      ]);
+      return {
+        chartType: mappedChart || (pd.series.length >= 2 ? "grouped_bar" : "bar_swarm_sig"),
+        headers,
+        rows,
+      };
+    }
+
+    // 2c. Paired gain bar: categories + control + this_work
+    if (Array.isArray(pd.categories) && pd.categories.length >= 2 && Array.isArray(pd.control) && Array.isArray(pd.this_work)) {
+      const headers = ["Group", pd.control_label || "Baseline", pd.work_label || "Proposed"];
+      const rows = pd.categories.map((cat, ri) => [
+        String(cat),
+        String(pd.control?.[ri] ?? "0"),
+        String(pd.this_work?.[ri] ?? "0"),
+      ]);
+      return { chartType: mappedChart || "dumbbell_plot", headers, rows };
+    }
+
+    // 2d. Radar profile: dimensions + series[{ name, values }]
+    if (Array.isArray(pd.dimensions) && pd.dimensions.length >= 3 && Array.isArray(pd.series) && pd.series.length >= 1) {
+      const headers = ["Dimension", ...pd.series.map((s, idx) => String(s.name || `Model ${idx + 1}`))];
+      const rows = pd.dimensions.map((dim, ri) => [
+        String(dim),
+        ...pd.series!.map((s) => String((Array.isArray(s.values) ? s.values[ri] : undefined) ?? "0")),
+      ]);
+      return { chartType: mappedChart || "radar_chart", headers, rows };
+    }
+
+    // 2e. Horizontal ranked bar: labels + values
+    if (Array.isArray(pd.labels) && pd.labels.length >= 2 && Array.isArray(pd.values) && pd.values.length >= 2) {
+      const headers = ["Method", pd.xlabel || "Score (%)"];
+      const rows = pd.labels.map((lbl, ri) => [String(lbl), String(pd.values?.[ri] ?? "0")]);
+      return { chartType: mappedChart || "lollipop_plot", headers, rows };
+    }
+
+    // 2f. ROC curve labels with embedded AUC numbers
+    if (rawPreset === "cs_roc_curve" && Array.isArray(pd.labels) && pd.labels.length >= 2) {
+      const headers = ["Model", "AUC (%)"];
+      const rows = pd.labels.map((lbl) => {
+        const s = String(lbl);
+        const m = s.match(/AUC\s*=\s*([0-9.]+)/i);
+        const aucPct = m ? (parseFloat(m[1]) <= 1.0 ? (parseFloat(m[1]) * 100).toFixed(1) : m[1]) : "88.0";
+        const cleanName = s.replace(/\s*\(AUC.*?\)/i, "").trim() || s;
+        return [cleanName, aucPct];
+      });
+      return { chartType: "roc_auc", headers, rows };
+    }
   }
 
-  // 3. Discipline / Paradigm-aware quantitative preset matching the active slide context
+  // 3. Preset-specific realistic fallback when preset is known on slide
+  if (rawPreset === "kinetics_spline") {
+    return {
+      chartType: "line_error_band",
+      headers: ["Time (min)", "Proposed (%)", "Baseline (%)"],
+      rows: [
+        ["0", "0", "0"],
+        ["15", "45 ± 2.4", "22 ± 2.1"],
+        ["30", "78 ± 2.2", "43 ± 2.5"],
+        ["45", "90 ± 1.8", "54 ± 2.3"],
+        ["60", "94 ± 1.5", "61 ± 2.1"],
+        ["90", "96 ± 1.2", "67 ± 2.0"],
+      ],
+    };
+  }
+  if (rawPreset === "cs_roc_curve") {
+    return {
+      chartType: "roc_auc",
+      headers: ["Model", "AUC (%)"],
+      rows: [
+        ["Proposed", "96.2"],
+        ["Model B", "91.4"],
+        ["Model A", "87.8"],
+        ["Linear", "82.1"],
+      ],
+    };
+  }
+  if (rawPreset === "benchmark_scatter") {
+    return {
+      chartType: "pareto_scatter",
+      headers: ["Model", "Accuracy (%)", "Complexity (ms)"],
+      rows: [
+        ["Baseline", "81.2", "42.6"],
+        ["Dense-SOTA", "89.4", "36.2"],
+        ["Ablation", "91.1", "26.5"],
+        ["Ours (Sparse)", "94.6", "18.4"],
+      ],
+    };
+  }
+  if (rawPreset === "social_radar_profile") {
+    return {
+      chartType: "radar_chart",
+      headers: ["Dimension", "Proposed", "Benchmark"],
+      rows: [
+        ["Accuracy", "92", "76"],
+        ["Robustness", "90", "74"],
+        ["Efficiency", "88", "72"],
+        ["Scalability", "91", "75"],
+        ["Generalization", "93", "73"],
+      ],
+    };
+  }
+
+  // 4. Slide KPIs fallback (for pure-vector slides with numeric KPI anchors)
+  if (slide.kpis && slide.kpis.length >= 2) {
+    const kpiRows = slide.kpis
+      .map((k) => {
+        const m = String(k.value || "").match(/-?\d+(?:\.\d+)?/);
+        return m ? [String(k.label || "指标"), m[0]] : null;
+      })
+      .filter((x): x is string[] => Boolean(x));
+    if (kpiRows.length >= 2) {
+      return { chartType: mappedChart || "lollipop_plot", headers: ["指标维度", "量化值"], rows: kpiRows };
+    }
+  }
+
+  // 5. Discipline / Paradigm-aware quantitative preset matching active slide context
   const textHint = `${slide.title || ""} ${slide.takeaway || ""} ${slide.section_name || ""}`.toLowerCase();
   if (discipline === "social_econ" || paradigm === "econ_soc" || /tfp|政策|回归|did|中介|社科|经济|企业/.test(textHint)) {
     return {
+      chartType: mappedChart || "parallel_trends",
       headers: ["Event Time", "Beta (TFP %)", "Std. Error"],
       rows: [
         ["t-3", "0.4 ± 1.5", "1.5"],
@@ -130,6 +337,7 @@ function deriveSlideTableData(
   }
   if (discipline === "bio_life" || discipline === "clinical_med" || paradigm === "life_med" || /细胞|蛋白|肿瘤|临床|生存|pfs|队列|免疫/.test(textHint)) {
     return {
+      chartType: mappedChart || "raincloud_plot",
       headers: ["Cohort / Group", "Response (%)", "CD8+ Fold"],
       rows: [
         ["Control", "24.5 ± 3.1", "1.0 ± 0.1"],
@@ -141,6 +349,7 @@ function deriveSlideTableData(
   }
   if (discipline === "chem_pharma" || discipline === "materials_energy" || paradigm === "chem_mat" || /催化|配体|产率|收率|能垒|过电位|电池|化合物|ic50/.test(textHint)) {
     return {
+      chartType: mappedChart || "bar_swarm_sig",
       headers: ["Condition", "Yield (%)", "Selectivity (%)"],
       rows: [
         ["Blank", "4.2 ± 0.8", "52.0 ± 2.5"],
@@ -152,12 +361,13 @@ function deriveSlideTableData(
   }
 
   return {
-    headers: ["Method", "Accuracy (%)", "Latency (ms)"],
+    chartType: mappedChart || "grouped_bar",
+    headers: ["Stage", "Baseline", "Proposed"],
     rows: [
-      ["Baseline", "78.4 ± 1.9", "42.6 ± 1.8"],
-      ["Dense-SOTA", "85.2 ± 1.6", "34.2 ± 1.5"],
-      ["Ablation", "89.1 ± 1.4", "25.4 ± 1.1"],
-      ["Ours (Full)", "94.6 ± 1.1", "18.4 ± 0.9"],
+      ["Stage I", "2.1 ± 0.2", "2.6 ± 0.2"],
+      ["Stage II", "2.8 ± 0.3", "4.7 ± 0.4"],
+      ["Stage III", "3.5 ± 0.3", "7.1 ± 0.4"],
+      ["Stage IV", "4.1 ± 0.3", "9.2 ± 0.5"],
     ],
   };
 }
@@ -197,14 +407,14 @@ export const FigureWorkbench: React.FC<FigureWorkbenchProps> = ({
     }
   }, [slide.slide_no, fig?.figure_id]);
 
-  if (!fig) {
+  if (slide.slide_type !== "content") {
     return (
       <aside
         style={{
-          width: 336,
+          width: 302,
           background: "#FFFFFF",
           borderLeft: "1px solid #E2E8F0",
-          padding: 24,
+          padding: 20,
           display: "flex",
           flexDirection: "column",
           justifyContent: "center",
@@ -212,7 +422,7 @@ export const FigureWorkbench: React.FC<FigureWorkbenchProps> = ({
           color: "#94A3B8",
           textAlign: "center",
           flexShrink: 0,
-          fontSize: 12.5,
+          fontSize: 12,
           lineHeight: 1.6,
         }}
       >
@@ -223,7 +433,7 @@ export const FigureWorkbench: React.FC<FigureWorkbenchProps> = ({
     );
   }
 
-  const primaryAsset = fig.assets[0];
+  const primaryAsset = fig?.assets?.[0];
   const bundle = primaryAsset ? assetUrls[primaryAsset.asset_id] : undefined;
   const activeUrl = bundle?.png_url;
   const is2D = primaryAsset?.engine === "chemdraw_rdkit";
@@ -346,7 +556,7 @@ export const FigureWorkbench: React.FC<FigureWorkbenchProps> = ({
   return (
     <aside
       style={{
-        width: 336,
+        width: 302,
         background: "#FFFFFF",
         borderLeft: "1px solid #E2E8F0",
         borderTop: `2px solid ${accentColor}`,
@@ -356,22 +566,26 @@ export const FigureWorkbench: React.FC<FigureWorkbenchProps> = ({
         flexShrink: 0,
       }}
     >
-      {/* Inspector Header + 3-Tab Switch */}
-      <div style={{ padding: "12px 14px 10px", borderBottom: "1px solid #E2E8F0", display: "flex", flexDirection: "column", gap: 10, flexShrink: 0 }}>
+      {/* Inspector Header + 4-Tab Switch */}
+      <div style={{ padding: "10px 12px 9px", borderBottom: "1px solid #E2E8F0", display: "flex", flexDirection: "column", gap: 8, flexShrink: 0 }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
             <span style={{ width: 8, height: 8, borderRadius: 99, backgroundColor: accentColor }} />
-            <span style={{ fontSize: 13, fontWeight: 700, color: "#0F172A" }}>科研配图检查器</span>
+            <span style={{ fontSize: 12.5, fontWeight: 700, color: "#0F172A" }}>
+              {fig ? "科研配图检查器" : "矢量正文检查器"}
+            </span>
           </div>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={onRegenerate}
-            className="studio-btn-dark"
-            style={{ height: 28, padding: "0 10px", fontSize: 11.5, backgroundColor: accentColor }}
-          >
-            <RefreshCw size={12} /> 重绘
-          </button>
+          {fig && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={onRegenerate}
+              className="studio-btn-dark"
+              style={{ height: 26, padding: "0 9px", fontSize: 11, backgroundColor: accentColor }}
+            >
+              <RefreshCw size={11} /> 重绘
+            </button>
+          )}
         </div>
 
         <div className="studio-tab-bar" style={{ gridTemplateColumns: "repeat(4, minmax(0, 1fr))" }}>
@@ -386,7 +600,7 @@ export const FigureWorkbench: React.FC<FigureWorkbenchProps> = ({
               type="button"
               onClick={() => setActiveTab(tb.id)}
               className={`studio-tab-btn ${activeTab === tb.id ? "active" : ""}`}
-              style={{ whiteSpace: "nowrap", fontSize: 11.5, padding: "0 4px" }}
+              style={{ whiteSpace: "nowrap", fontSize: 11, padding: "0 4px" }}
             >
               {tb.label}
             </button>
@@ -395,25 +609,43 @@ export const FigureWorkbench: React.FC<FigureWorkbenchProps> = ({
       </div>
 
       {/* Tab Body */}
-      <div style={{ flex: 1, overflowY: "auto", padding: 14, display: "flex", flexDirection: "column", gap: 14 }}>
+      <div style={{ flex: 1, overflowY: "auto", padding: 12, display: "flex", flexDirection: "column", gap: 12 }}>
         {activeTab === "v6studio" ? (() => {
-          const derived = deriveSlideTableData(slide, discipline, paradigm);
+          const derived = deriveSlideChartContext(slide, discipline, paradigm);
           return (
             <V6DataAndWasherTabs
-              slideKey={`${slide.slide_no}_${fig.figure_id}_${discipline}_${paradigm}`}
+              slideKey={`${slide.slide_no}_${fig?.figure_id || "vector"}_${primaryAsset?.preset || ""}_${discipline}_${paradigm}`}
               paletteId={paletteId}
               accentColor={accentColor}
               paradigm={paradigm}
+              initialChartType={derived.chartType}
               initialHeaders={derived.headers}
               initialRows={derived.rows}
-              hasActiveSlide={true}
+              hasActiveSlide={Boolean(fig)}
               layout="compact"
               onApplyChartToSlide={onApplyV6ChartToSlide}
               onApplyWashedToSlide={onApplyV6WashedToSlide}
               onApplyCollageToSlide={onApplyV6CollageToSlide}
             />
           );
-        })() : (
+        })() : !fig ? (
+          <div
+            style={{
+              padding: "16px 14px",
+              borderRadius: 10,
+              background: "var(--paper-bg)",
+              border: "1px solid var(--rule-hairline)",
+              fontSize: 12,
+              lineHeight: 1.6,
+              color: "var(--ink-secondary)",
+            }}
+          >
+            <div style={{ fontWeight: 700, color: "var(--ink-primary)", marginBottom: 6 }}>
+              当前为纯矢量正文信息图页（{slide.layout_id}）
+            </div>
+            本页采用原生矢量几何排版（如对比双翼、三环扇区、甘特矩阵等），无位图插槽。你可以在左侧「图表/洗图」标签页自由绘制 24 种顶刊图表并导出，或在中间画布顶部切换为含配图版式。
+          </div>
+        ) : (
         <>
         {/* Live Preview Box */}
         <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>

@@ -49,7 +49,7 @@ from app.schemas.deck_spec import (
 )
 
 
-SHOWCASE_SPECIMEN_VERSION = "v12_editorial_typog"
+SHOWCASE_SPECIMEN_VERSION = "v621_editorial_typog"
 
 
 # Curated museum-grade landing specimen definition for each of the 6 disciplines
@@ -338,13 +338,13 @@ def ensure_template_gallery_cache(artifacts_root: Optional[Path] = None) -> Dict
     root = Path(artifacts_root) if artifacts_root is not None else base_settings.artifacts_root
     gallery_root = root / "decks" / "template_gallery"
     gallery_root.mkdir(parents=True, exist_ok=True)
-    slot_cache = gallery_root / "slot_cache_v12"
+    slot_cache = gallery_root / "slot_cache_v621"
 
     built: Dict[str, Path] = {}
     for pack in list_template_packs():
         pal_id = pack.recommended_palette_id
         safe_pal = re.sub(r"[^A-Za-z0-9_-]", "_", pal_id)[:40]
-        cache_dir = gallery_root / f"v12_{pack.id.value}__{safe_pal}__general"
+        cache_dir = gallery_root / f"v621_{pack.id.value}__{safe_pal}__general"
         cache_dir.mkdir(parents=True, exist_ok=True)
         deck_json = cache_dir / "deck_spec.json"
         if deck_json.is_file():
@@ -374,6 +374,50 @@ def ensure_template_gallery_cache(artifacts_root: Optional[Path] = None) -> Dict
                     _rgb.thumbnail((480, 270), _PILImage.Resampling.LANCZOS)
                     _rgb.save(str(t_jpg), format="JPEG", quality=84, optimize=True)
         built[pack.id.value] = cache_dir
+    return built
+
+
+def ensure_paradigm_demo_skeleton_cache(artifacts_root: Optional[Path] = None) -> Dict[str, Path]:
+    """Pre-warm the 4 homepage paradigm demo skeleton decks so '体验 4 大范式示例' opens in <0.4s without ever hanging."""
+    import re
+    from app.templates import build_template_skeleton_deck
+
+    base_settings = get_settings(ensure_dirs=False)
+    root = Path(artifacts_root) if artifacts_root is not None else base_settings.artifacts_root
+    gallery_root = root / "decks" / "template_gallery"
+    gallery_root.mkdir(parents=True, exist_ok=True)
+    slot_cache = gallery_root / "slot_cache_v621"
+
+    demo_combos = [
+        (TemplatePackId.journal_2026_tabs, "custom_465169_8F97AD", "cs_engineering"),
+        (TemplatePackId.modular_defense, "custom_3A5B56_7E9E97", "bio_life"),
+        (TemplatePackId.editorial_precision, "custom_2E475D_7D96A8", "chem_pharma"),
+        (TemplatePackId.executive_minimal, "custom_7A4A48_B08A7E", "social_econ"),
+    ]
+    built: Dict[str, Path] = {}
+    for pack_id, pal_id, disc in demo_combos:
+        safe_pal = re.sub(r"[^A-Za-z0-9_-]", "_", pal_id)[:40]
+        cache_dir = gallery_root / f"v621_{pack_id.value}__{safe_pal}__{disc}"
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        deck_json = cache_dir / "deck_spec.json"
+        if deck_json.is_file():
+            deck = DeckSpec.model_validate_json(deck_json.read_text(encoding="utf-8"))
+        else:
+            deck = build_template_skeleton_deck(
+                pack_id,
+                palette_id=pal_id,
+                discipline=disc,
+                deck_id="template_gallery",
+                render_placeholders_dir=slot_cache,
+            )
+            deck_json.write_text(deck.model_dump_json(by_alias=True, indent=2), encoding="utf-8")
+        previews_dir = cache_dir / "previews"
+        previews_dir.mkdir(parents=True, exist_ok=True)
+        for sl in deck.slides:
+            p_png = previews_dir / f"slide_{sl.slide_no:02d}.png"
+            if not p_png.is_file() or p_png.stat().st_size < 4000:
+                render_slide_preview_png(sl, deck, p_png)
+        built[disc] = cache_dir
     return built
 
 
@@ -581,6 +625,7 @@ def main() -> int:
 
     ensure_paradigm_showcase_plates()
     ensure_template_gallery_cache()
+    ensure_paradigm_demo_skeleton_cache()
     ensure_free_2page_sample_pptx()
     ensure_sample_literature_composite()
     if args.init_only:

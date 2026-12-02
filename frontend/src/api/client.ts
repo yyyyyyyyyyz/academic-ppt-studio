@@ -578,15 +578,23 @@ export async function loadTemplateSkeleton(
   template_pack_id: TemplatePackId,
   palette_id?: string,
   discipline = "chem_pharma",
+  timeoutMs = 25000,
 ): Promise<{
   deck_spec: DeckSpec;
   artifact_urls: Record<string, string>;
   asset_urls: Record<string, AssetUrlBundle>;
 }> {
-  return jsonReq("/api/templates/skeleton", {
-    method: "POST",
-    body: JSON.stringify({ template_pack_id, palette_id, discipline }),
-  });
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await jsonReq("/api/templates/skeleton", {
+      method: "POST",
+      body: JSON.stringify({ template_pack_id, palette_id, discipline }),
+      signal: controller.signal,
+    });
+  } finally {
+    window.clearTimeout(timer);
+  }
 }
 
 export async function applyTemplatePack(

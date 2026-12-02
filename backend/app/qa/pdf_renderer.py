@@ -143,7 +143,7 @@ def render_pdf_layout_preview(
                 _draw_rounded_box(draw, lx + ww - val_w - 0.12, sy + 0.06, val_w, strip_h - 0.12, fill_hex=p_pale_soft, border_hex=None, radius=0.18)
             if show_l3:
                 _draw_text_box(draw, lx + 0.10, ty, tab_w - 0.20, tab_h, ins[idx].heading[:12], size_pt=14.5, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_font, latin_font=latin_font)
-                _draw_structured_card_body(draw, lx + 0.22, ty + tab_h + 0.12, ww - 0.44, hh - tab_h - strip_h - 0.24, ins[idx].body, size_pt=14.0, color_hex=INK_DARK, accent_hex=P, valign="middle", line_spacing=1.34, para_space_pt=5.0, max_points=2, max_chars=74, ea_font=ea_font, latin_font=latin_font)
+                _draw_structured_card_body(draw, lx + 0.15, ty + tab_h + 0.10, ww - 0.30, hh - tab_h - strip_h - 0.20, ins[idx].body, size_pt=14.0, color_hex=INK_DARK, accent_hex=P, valign="middle", line_spacing=1.34, para_space_pt=5.0, max_points=2, max_chars=74, ea_font=ea_font, latin_font=latin_font)
                 _draw_text_box(draw, lx + 0.18, sy, ww - val_w - 0.36, strip_h, f"▪ 核心锚点 · {hl_tag}", size_pt=14.0, color_hex=INK_MUTED, ea_font=ea_font, latin_font=latin_font)
                 _draw_text_box(draw, lx + ww - val_w - 0.12, sy + 0.04, val_w, strip_h - 0.08, str(kpis[idx].value)[:10], size_pt=14.0, bold=True, color_hex=P, align="center", ea_font=ea_font, latin_font=latin_font)
 
@@ -172,7 +172,7 @@ def render_pdf_layout_preview(
                     draw.rectangle([_px(lx + 0.01), _px(ty + 0.01), _px(lx + ww - 0.01), _px(ty + tab_h)], fill=hex_to_rgb(P_PALE))
                 if show_l3:
                     _draw_text_box(draw, lx + 0.14, ty + 0.01, ww - 0.28, tab_h, item.heading[:12], size_pt=14.5, bold=True, color_hex=P, align="center", ea_font=ea_font, latin_font=latin_font)
-                    _draw_structured_card_body(draw, lx + 0.20, ty + tab_h + 0.10, ww - 0.40, hh - tab_h - 0.18, item.body, size_pt=14.0, color_hex=INK_DARK, accent_hex=P, valign="middle", line_spacing=1.30, para_space_pt=4.5, max_points=2, max_chars=56, ea_font=ea_font, latin_font=latin_font)
+                    _draw_structured_card_body(draw, lx + 0.14, ty + tab_h + 0.08, ww - 0.28, hh - tab_h - 0.16, item.body, size_pt=14.0, color_hex=INK_DARK, accent_hex=P, valign="middle", line_spacing=1.30, para_space_pt=4.5, max_points=2, max_chars=56, ea_font=ea_font, latin_font=latin_font)
 
         cx, cy = reg.x(6.665), reg.y(4.13)
         rx_lobe, ry_lobe, off_x = reg.w(1.18), reg.h(1.42), reg.w(0.64)
@@ -235,7 +235,7 @@ def render_pdf_layout_preview(
             if show_l3:
                 _draw_text_box(draw, lx, reg.y(2.00), ww, reg.h(0.36), float_titles[ci], size_pt=16.5, bold=True, color_hex=P, align="center", ea_font=ea_font, latin_font=latin_font)
                 _draw_text_box(draw, lx + 0.16, cy, ww - 0.32, bar_h, bar_titles[ci][:22], size_pt=14.5, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_font, latin_font=latin_font)
-                _draw_structured_card_body(draw, lx + 0.24, cy + bar_h + 0.10, ww - 0.48, reg.h(1.16), ins[ci].body, size_pt=14.0, color_hex=INK_DARK, accent_hex=P, valign="middle", line_spacing=1.32, para_space_pt=4.5, max_points=2, max_chars=66, ea_font=ea_font, latin_font=latin_font)
+                _draw_structured_card_body(draw, lx + 0.16, cy + bar_h + 0.10, ww - 0.32, reg.h(1.16), ins[ci].body, size_pt=14.0, color_hex=INK_DARK, accent_hex=P, valign="middle", line_spacing=1.32, para_space_pt=4.5, max_points=2, max_chars=66, ea_font=ea_font, latin_font=latin_font)
 
         _composite_figure_assets(canvas, draw, spec, pal, fig_box, show_l1, show_l2, show_l3, ea_font=ea_font, latin_font=latin_font)
 
@@ -355,7 +355,7 @@ def render_pdf_layout_preview(
                     _draw_rounded_box(draw, sx, sy, sw, sh, fill_hex=GRAY_BG, border_hex=BORDER_SUBTLE, border_px=1, radius=0.04)
                 if show_l3:
                     _draw_text_box(draw, sx + 0.18, sy + 0.12, sw - 0.36, 0.36, f"▪ {item.heading[:12]}", size_pt=14.5, bold=True, color_hex=P, ea_font=ea_font, latin_font=latin_font)
-                    _draw_structured_card_body(draw, sx + 0.18, sy + 0.52, sw - 0.36, sh - 0.64, item.body, size_pt=14.0, color_hex=INK_DARK, accent_hex=P, valign="middle", line_spacing=1.32, para_space_pt=5.0, max_points=2, max_chars=58, ea_font=ea_font, latin_font=latin_font)
+                    _draw_structured_card_body(draw, sx + 0.13, sy + 0.52, sw - 0.26, sh - 0.64, item.body, size_pt=14.0, color_hex=INK_DARK, accent_hex=P, valign="middle", line_spacing=1.32, para_space_pt=5.0, max_points=2, max_chars=58, ea_font=ea_font, latin_font=latin_font)
 
         cx, cy, cw, ch = reg.x(4.48), reg.y(1.28), reg.w(4.37), reg.h(5.76)
         if show_l2:
@@ -408,7 +408,7 @@ def render_pdf_layout_preview(
             if show_l3:
                 _draw_text_box(draw, nx - node_d * 0.5, ny - node_d * 0.5, node_d, node_d, f"0{ci + 1}", size_pt=15.0, bold=True, color_hex=P, align="center", ea_font=ea_font, latin_font=latin_font)
                 _draw_text_box(draw, lx, ty, ww, reg.h(0.38), ins[ci].heading[:14], size_pt=15.5, bold=True, color_hex=P, align="left" if is_left else "right", ea_font=ea_font, latin_font=latin_font)
-                _draw_structured_card_body(draw, lx + 0.20, card_y + 0.10, ww - 0.40, card_h - foot_h - 0.20, ins[ci].body, size_pt=14.0, color_hex=INK_DARK, accent_hex=P, valign="middle", line_spacing=1.30, para_space_pt=4.5, max_points=2, max_chars=58, ea_font=ea_font, latin_font=latin_font)
+                _draw_structured_card_body(draw, lx + 0.14, card_y + 0.10, ww - 0.28, card_h - foot_h - 0.20, ins[ci].body, size_pt=14.0, color_hex=INK_DARK, accent_hex=P, valign="middle", line_spacing=1.30, para_space_pt=4.5, max_points=2, max_chars=58, ea_font=ea_font, latin_font=latin_font)
                 _draw_text_box(draw, lx + 0.16, fy_line + 0.02, ww - 0.32, foot_h - 0.02, f"▪ 核心锚点 · {hl_c}", size_pt=14.0, bold=True, color_hex=P, align="left" if is_left else "right", ea_font=ea_font, latin_font=latin_font)
 
         if show_l3:
@@ -433,7 +433,7 @@ def render_pdf_layout_preview(
                     _draw_polygon(draw, _chevron_right_pts(reg.x(bx + col_w + 0.17), reg.y(4.15), 0.18, 0.26), P)
             if show_l3:
                 _draw_text_box(draw, lx + 0.12, ty, ww - 0.24, bar_h, ins[ci].heading[:10] or default_cols[ci], size_pt=15.0, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_font, latin_font=latin_font)
-                _draw_structured_card_body(draw, lx + 0.20, ty + bar_h + 0.14, ww - 0.40, reg.h(1.90), ins[ci].body, size_pt=14.0, color_hex=INK_DARK, accent_hex=P, valign="middle", line_spacing=1.34, para_space_pt=5.0, max_points=2, max_chars=58, ea_font=ea_font, latin_font=latin_font)
+                _draw_structured_card_body(draw, lx + 0.14, ty + bar_h + 0.12, ww - 0.28, reg.h(1.90), ins[ci].body, size_pt=14.0, color_hex=INK_DARK, accent_hex=P, valign="middle", line_spacing=1.34, para_space_pt=5.0, max_points=2, max_chars=58, ea_font=ea_font, latin_font=latin_font)
 
         _composite_figure_assets(canvas, draw, spec, pal, fig_box, show_l1, show_l2, show_l3, ea_font=ea_font, latin_font=latin_font)
 
@@ -572,7 +572,7 @@ def render_pdf_layout_preview(
                 draw.line([_px(lx + 0.18), _px(ty + 0.62), _px(lx + ww - 0.18), _px(ty + 0.62)], fill=hex_to_rgb(blend_with_white(P, 0.50) if is_final else BORDER_SUBTLE), width=2)
             if show_l3:
                 _draw_text_box(draw, lx + 0.18, ty + 0.14, ww - 0.36, 0.40, f"0{ci + 1} · {ins[ci].heading[:6]}", size_pt=14.5, bold=True, color_hex="#FFFFFF" if is_final else P, ea_font=ea_font, latin_font=latin_font)
-                _draw_structured_card_body(draw, lx + 0.18, ty + 0.72, ww - 0.36, hh - 0.86, ins[ci].body, size_pt=14.0, color_hex=INK_DARK, accent_hex=P, on_dark=is_final, valign="middle", line_spacing=1.32, para_space_pt=5.0, max_points=2, max_chars=52, ea_font=ea_font, latin_font=latin_font)
+                _draw_structured_card_body(draw, lx + 0.13, ty + 0.72, ww - 0.26, hh - 0.86, ins[ci].body, size_pt=14.0, color_hex=INK_DARK, accent_hex=P, on_dark=is_final, valign="middle", line_spacing=1.32, para_space_pt=5.0, max_points=2, max_chars=52, ea_font=ea_font, latin_font=latin_font)
                 _draw_text_box(draw, lx, reg.y(6.54), ww, reg.h(0.44), dates[ci], size_pt=15.0, bold=True, color_hex=P, align="center", ea_font=ea_font, latin_font=latin_font)
 
     # 11. pdf_left_hero_fig_right_3stack (PDF P27)
@@ -601,4 +601,4 @@ def render_pdf_layout_preview(
             if show_l3:
                 _draw_text_box(draw, lx + 0.18, ty + 0.14, 0.48, 0.34, f"0{ci + 1}", size_pt=14.0, bold=True, color_hex=P, align="center", ea_font=ea_font, latin_font=latin_font)
                 _draw_text_box(draw, lx + 0.76, ty + 0.12, ww - 0.92, 0.38, ins[ci].heading[:16], size_pt=15.0, bold=True, color_hex=P, ea_font=ea_font, latin_font=latin_font)
-                _draw_structured_card_body(draw, lx + 0.24, ty + 0.58, ww - 0.44, hh - 0.70, ins[ci].body, size_pt=14.0, color_hex=INK_DARK, accent_hex=P, valign="middle", line_spacing=1.32, para_space_pt=4.5, max_points=2, max_chars=62, ea_font=ea_font, latin_font=latin_font)
+                _draw_structured_card_body(draw, lx + 0.16, ty + 0.58, ww - 0.30, hh - 0.70, ins[ci].body, size_pt=14.0, color_hex=INK_DARK, accent_hex=P, valign="middle", line_spacing=1.32, para_space_pt=4.5, max_points=2, max_chars=62, ea_font=ea_font, latin_font=latin_font)

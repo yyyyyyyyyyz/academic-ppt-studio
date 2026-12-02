@@ -330,7 +330,7 @@ def _build_pdf_summary_left2_rightfig(slide, spec: SlideSpec, deck: DeckSpec, pa
         )
         strip_h = 0.42
         add_structured_card_body(
-            slide, lx + 0.22, ty + tab_h + 0.12, ww - 0.44, hh - tab_h - strip_h - 0.24,
+            slide, lx + 0.15, ty + tab_h + 0.10, ww - 0.30, hh - tab_h - strip_h - 0.20,
             ins[idx].body, size_pt=14.0, color_hex=INK_DARK, accent_hex=P,
             anchor=MSO_ANCHOR.MIDDLE, line_spacing=1.34, para_space_pt=5.0, max_points=2, max_chars=74,
             name=f"L3_p5_body_{idx}", ea_font=ea_f, latin_font=lat_f,
@@ -410,7 +410,7 @@ def _build_pdf_butterfly_vs(slide, spec: SlideSpec, deck: DeckSpec, pal: Scienti
                 name=f"L3_p6_tab_{col_i}_{row_i}", ea_font=ea_f, latin_font=lat_f,
             )
             add_structured_card_body(
-                slide, lx + 0.20, ty + tab_h + 0.10, ww - 0.40, hh - tab_h - 0.18,
+                slide, lx + 0.14, ty + tab_h + 0.08, ww - 0.28, hh - tab_h - 0.16,
                 item.body, size_pt=14.0, color_hex=INK_DARK, accent_hex=P,
                 anchor=MSO_ANCHOR.MIDDLE, line_spacing=1.30, para_space_pt=4.5, max_points=2, max_chars=56,
                 name=f"L3_p6_body_{col_i}_{row_i}", ea_font=ea_f, latin_font=lat_f,
@@ -537,7 +537,7 @@ def _build_pdf_dual_header_fig_cards(slide, spec: SlideSpec, deck: DeckSpec, pal
             name=f"L3_p7_bar_{ci}", ea_font=ea_f, latin_font=lat_f,
         )
         add_structured_card_body(
-            slide, lx + 0.24, cy + bar_h + 0.10, ww - 0.48, reg.h(1.16),
+            slide, lx + 0.16, cy + bar_h + 0.10, ww - 0.32, reg.h(1.16),
             ins[ci].body, size_pt=14.0, color_hex=INK_DARK, accent_hex=P,
             anchor=MSO_ANCHOR.MIDDLE, line_spacing=1.32, para_space_pt=4.5, max_points=2, max_chars=66,
             name=f"L3_p7_prose_{ci}", ea_font=ea_f, latin_font=lat_f,
@@ -805,7 +805,7 @@ def _build_pdf_center_fig_dual_wings(slide, spec: SlideSpec, deck: DeckSpec, pal
                 name=f"L3_p13_bh_{wi}_{bi}", ea_font=ea_f, latin_font=lat_f,
             )
             add_structured_card_body(
-                slide, sx + 0.18, sy + 0.52, sw - 0.36, sh - 0.64,
+                slide, sx + 0.13, sy + 0.52, sw - 0.26, sh - 0.64,
                 item.body, size_pt=14.0, color_hex=INK_DARK, accent_hex=P,
                 anchor=MSO_ANCHOR.MIDDLE, line_spacing=1.32, para_space_pt=5.0, max_points=2, max_chars=58,
                 name=f"L3_p13_bb_{wi}_{bi}", ea_font=ea_f, latin_font=lat_f,
@@ -876,7 +876,7 @@ def _build_pdf_radial_4corner_ring(slide, spec: SlideSpec, deck: DeckSpec, pal: 
         )
         foot_h = 0.40
         add_structured_card_body(
-            slide, lx + 0.20, card_y + 0.10, ww - 0.40, card_h - foot_h - 0.20,
+            slide, lx + 0.14, card_y + 0.10, ww - 0.28, card_h - foot_h - 0.20,
             ins[ci].body, size_pt=14.0, color_hex=INK_DARK, accent_hex=P,
             anchor=MSO_ANCHOR.MIDDLE, line_spacing=1.30, para_space_pt=4.5, max_points=2, max_chars=58,
             name=f"L3_p14_cb_{ci}", ea_font=ea_f, latin_font=lat_f,
@@ -959,7 +959,7 @@ def _build_pdf_tri_column_fig_cards(slide, spec: SlideSpec, deck: DeckSpec, pal:
         )
         # Upper structured editorial points
         add_structured_card_body(
-            slide, lx + 0.20, ty + bar_h + 0.14, ww - 0.40, reg.h(1.90),
+            slide, lx + 0.14, ty + bar_h + 0.12, ww - 0.28, reg.h(1.90),
             ins[ci].body, size_pt=14.0, color_hex=INK_DARK, accent_hex=P,
             anchor=MSO_ANCHOR.MIDDLE, line_spacing=1.34, para_space_pt=5.0, max_points=2, max_chars=58,
             name=f"L3_p19_prose_{ci}", ea_font=ea_f, latin_font=lat_f,
@@ -1236,7 +1236,7 @@ def _build_pdf_ascending_4step_timeline(slide, spec: SlideSpec, deck: DeckSpec, 
             width_pt=0.8,
         )
         add_structured_card_body(
-            slide, lx + 0.18, ty + 0.72, ww - 0.36, hh - 0.86,
+            slide, lx + 0.13, ty + 0.72, ww - 0.26, hh - 0.86,
             ins[ci].body, size_pt=14.0, color_hex=INK_DARK, accent_hex=P, on_dark=is_final,
             anchor=MSO_ANCHOR.MIDDLE, line_spacing=1.32, para_space_pt=5.0, max_points=2, max_chars=52,
             name=f"L3_p22_cb_{ci}", ea_font=ea_f, latin_font=lat_f,
@@ -1307,7 +1307,7 @@ def _build_pdf_left_hero_fig_right_3stack(slide, spec: SlideSpec, deck: DeckSpec
             name=f"L3_p27_ch_{ci}", ea_font=ea_f, latin_font=lat_f,
         )
         add_structured_card_body(
-            slide, lx + 0.24, ty + 0.58, ww - 0.44, hh - 0.70,
+            slide, lx + 0.16, ty + 0.58, ww - 0.30, hh - 0.70,
             ins[ci].body, size_pt=14.0, color_hex=INK_DARK, accent_hex=P,
             anchor=MSO_ANCHOR.MIDDLE, line_spacing=1.32, para_space_pt=4.5, max_points=2, max_chars=62,
             name=f"L3_p27_cb_{ci}", ea_font=ea_f, latin_font=lat_f,

@@ -132,6 +132,45 @@ export function App() {
   const isAdminRoute = typeof window !== "undefined" && window.location.pathname.replace(/\/+$/, "") === "/admin/codes";
   const discDropdownRef = useRef<HTMLDivElement | null>(null);
   const [landingPaletteOverride, setLandingPaletteOverride] = useState<string | null>(null);
+  const [selectedTemplatePackId, setSelectedTemplatePackId] = useState<TemplatePackId>(() => {
+    try {
+      const raw = window.localStorage.getItem("academic_studio_selected_template");
+      if (
+        raw &&
+        ["editorial_precision", "modular_defense", "executive_minimal", "journal_2026_tabs", "sidebar_arch_curve"].includes(raw)
+      ) {
+        return raw as TemplatePackId;
+      }
+    } catch {
+      // ignore
+    }
+    return "editorial_precision";
+  });
+  const [selectedPaletteId, setSelectedPaletteId] = useState<string>(() => {
+    try {
+      return window.localStorage.getItem("academic_studio_selected_palette") || "";
+    } catch {
+      return "";
+    }
+  });
+  const persistTemplateChoice = (packId?: TemplatePackId | null, palId?: string | null) => {
+    if (packId) {
+      setSelectedTemplatePackId(packId);
+      try {
+        window.localStorage.setItem("academic_studio_selected_template", packId);
+      } catch {
+        // ignore
+      }
+    }
+    if (palId && palId.trim()) {
+      setSelectedPaletteId(palId.trim());
+      try {
+        window.localStorage.setItem("academic_studio_selected_palette", palId.trim());
+      } catch {
+        // ignore
+      }
+    }
+  };
   const [aiConfig, setAiConfig] = useState<AiConfig>(() => loadAiConfig());
   const [hostedCredits, setHostedCredits] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
@@ -250,6 +289,19 @@ export function App() {
     window.addEventListener("beforeunload", onBeforeUnload);
     return () => window.removeEventListener("beforeunload", onBeforeUnload);
   }, [deck]);
+
+  // Preload adjacent slide previews in workspace for instantaneous zero-flash flipping
+  useEffect(() => {
+    if (!deck) return;
+    const neighbors = [selectedSlideNo - 1, selectedSlideNo + 1, selectedSlideNo + 2];
+    for (const n of neighbors) {
+      const url = previewUrls[`slide_${String(n).padStart(2, "0")}`];
+      if (url) {
+        const im = new Image();
+        im.src = url;
+      }
+    }
+  }, [deck, selectedSlideNo, previewUrls]);
 
   // First-time 3-step workspace onboarding bubbles
   useEffect(() => {
@@ -604,6 +656,7 @@ export function App() {
       setDeck(res.deck_spec);
       setPreviewUrls(bustedPreviews);
       setAssetUrls(bustAssetBundleMap(res.asset_urls || {}, ts));
+      persistTemplateChoice(res.deck_spec.meta.template_pack_id, res.deck_spec.meta.palette_id);
       setPaletteOpen(false);
     } catch (err) {
       setErrorMsg(String(err));
@@ -625,6 +678,7 @@ export function App() {
     setDeck(res.deck_spec);
     setPreviewUrls(bustedPreviews);
     setAssetUrls(bustAssetBundleMap(res.asset_urls || {}, ts));
+    persistTemplateChoice(res.deck_spec.meta.template_pack_id, res.deck_spec.meta.palette_id);
     setSelectedSlideNo(res.deck_spec.slides[0]?.slide_no || 1);
     setBuildResult(null);
   };
@@ -642,6 +696,7 @@ export function App() {
     setDeck(res.deck_spec);
     setPreviewUrls(bustedPreviews);
     setAssetUrls(bustAssetBundleMap(res.asset_urls || {}, ts));
+    persistTemplateChoice(res.deck_spec.meta.template_pack_id, res.deck_spec.meta.palette_id);
     setBuildResult(null);
   };
 
@@ -774,7 +829,7 @@ export function App() {
       });
       const updatedAssets = currentSlide.figure_spec.assets.map((a) =>
         a.asset_id === primaryAsset.asset_id
-          ? { ...a, engine: "uploaded_image" as const, png_path: String(res.asset.png_path || ""), label: payload.chartType }
+          ? { ...a, engine: "uploaded_image" as const, png_path: String(res.asset.png_path || ""), label: payload.chartType, preset: payload.chartType }
           : a,
       );
       const nextKpis =
@@ -901,6 +956,7 @@ export function App() {
     setActiveParadigm(pId);
     setDeckV6(res.deck_v6);
     setDeck(res.deck_spec);
+    persistTemplateChoice(res.deck_spec.meta.template_pack_id, res.deck_spec.meta.palette_id);
     setPreviewUrls(res.artifact_urls || {});
     setSelectedSlideNo(1);
     setBuildResult(null);
@@ -1212,6 +1268,7 @@ export function App() {
           {deck && (
             <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
               <span
+                title={deck.meta.deck_title}
                 style={{
                   fontSize: 13.5,
                   fontWeight: 600,
@@ -1219,7 +1276,7 @@ export function App() {
                   overflow: "hidden",
                   textOverflow: "ellipsis",
                   whiteSpace: "nowrap",
-                  maxWidth: 200,
+                  maxWidth: 300,
                 }}
               >
                 {deck.meta.deck_title}
@@ -1996,7 +2053,7 @@ export function App() {
             >
               <span>4 大科研范式 · 5 套莫兰迪模板 · 24 种顶刊图表 · 深度洗图重标 · 原生可编辑 PPTX</span>
               <span style={{ fontSize: 11.5 }}>
-                Academic Studio v6.2 · 本地优先处理，文稿不用于模型训练
+                Academic Studio v6.2.1 · 本地优先处理，文稿不用于模型训练
               </span>
             </footer>
           </div>
@@ -2048,9 +2105,11 @@ export function App() {
         disciplines={disciplines}
         aiActive={isCloudAiActive(aiConfig)}
         initialDiscipline={landingDiscipline}
-        initialPaletteId={landingPaletteId}
+        initialTemplatePack={deck?.meta.template_pack_id || selectedTemplatePackId}
+        initialPaletteId={deck ? deck.meta.palette_id : selectedPaletteId || landingPaletteId}
         loading={busy}
         onClose={() => setImportOpen(false)}
+        onTemplateChoiceChanged={(packId, palId) => persistTemplateChoice(packId, palId)}
         onOpenSplitter={() => setSplitterOpen(true)}
         onOpenByok={() => {
           setModelSettingsInitTab("byok");
@@ -2165,8 +2224,9 @@ export function App() {
         onClose={() => setTemplateGalleryOpen(false)}
         palettes={palettes}
         activeDeck={deck}
-        currentPaletteId={deck?.meta.palette_id || landingPaletteId}
+        currentPaletteId={deck?.meta.palette_id || selectedPaletteId || landingPaletteId}
         discipline={deck?.meta.discipline || "general"}
+        onTemplateSelected={(packId, palId) => persistTemplateChoice(packId, palId)}
         onSkeletonLoaded={handleSkeletonLoaded}
         onPackApplied={handlePackApplied}
       />
@@ -2174,11 +2234,12 @@ export function App() {
       <PaletteSelector
         open={paletteOpen}
         palettes={palettes}
-        activePaletteId={deck ? deck.meta.palette_id : landingPaletteId}
+        activePaletteId={deck ? deck.meta.palette_id : selectedPaletteId || landingPaletteId}
         recommendedPaletteId={deck ? deckDiscInfo?.default_palette_id : activeLandingInfo?.default_palette_id}
         busy={busy}
         onClose={() => setPaletteOpen(false)}
         onApplyPalette={async (pid) => {
+          persistTemplateChoice(undefined, pid);
           if (deck) {
             await handleApplyPalette(pid);
           } else {

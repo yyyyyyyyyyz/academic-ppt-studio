@@ -7,6 +7,7 @@ import type { V6PlanDonePayload } from "../api/v6Client";
 import {
   buildCustomHexRamp,
   COVER_TEMPLATE_OPTIONS,
+  formatPaletteLabel,
   MORANDI_EDITORIAL_PRESETS,
   resolvePaletteAccent,
 } from "../types/deckSpec";
@@ -30,6 +31,7 @@ interface ImportModalProps {
   initialPaletteId?: string;
   loading: boolean;
   onClose: () => void;
+  onTemplateChoiceChanged?: (packId: TemplatePackId, paletteId: string) => void;
   onOpenSplitter?: () => void;
   onOpenByok?: () => void;
   onOpenPricing?: () => void;
@@ -66,6 +68,7 @@ const SCENE_UPLOAD_HINT: Record<"proposal" | "group_meeting" | "defense" | "pape
 
 const TEMPLATE_PACK_OPTIONS: Array<{
   id: TemplatePackId;
+  shortLabel: string;
   name: string;
   badge: string;
   desc: string;
@@ -75,45 +78,50 @@ const TEMPLATE_PACK_OPTIONS: Array<{
 }> = [
   {
     id: "editorial_precision",
-    name: "毕业答辩 · 典藏蓝",
+    shortLabel: "01 典藏蓝",
+    name: "01 典藏蓝 · 经典标尺线",
     badge: "答辩 / 典藏",
-    desc: "低饱和雾岚深蓝 · 顶栏章节导航",
+    desc: "低饱和雾岚深蓝 · 极简横排标尺线导航",
     cover: "hero_band_bottom_bar",
     style: "defense_modular",
     palette: "custom_2E475D_7D96A8",
   },
   {
     id: "modular_defense",
-    name: "硕博答辩 · 菱徽极简白",
+    shortLabel: "02 菱徽极简白",
+    name: "02 菱徽极简白 · 节点导轨",
     badge: "学位 / 极简",
-    desc: "烟岚黛青灰调 · 双菱角极简顶栏",
+    desc: "烟岚黛青灰调 · 极细导轨与实心菱形节点",
     cover: "floating_rounded_hero_card",
     style: "defense_modular",
     palette: "custom_465169_8F97AD",
   },
   {
     id: "executive_minimal",
-    name: "课题评审 · 倒梯形顶栏",
+    shortLabel: "03 倒梯形顶栏",
+    name: "03 倒梯形顶栏 · 斜切徽章",
     badge: "结题 / 评审",
-    desc: "檀棕绛灰温润调 · 倒梯形导航",
+    desc: "檀棕绛灰温润调 · 15° 斜切徽章与极简进度短条",
     cover: "top_bottom_bands_framed",
     style: "consulting_editorial",
     palette: "custom_7A4A48_B08A7E",
   },
   {
     id: "journal_2026_tabs",
-    name: "顶刊 2026 · 胶囊页签",
+    shortLabel: "04 胶囊页签",
+    name: "04 胶囊页签 · 悬浮圆角药丸",
     badge: "论文 / 顶刊",
-    desc: "苍松雾绿清雅调 · 圆角胶囊页签",
+    desc: "苍松雾绿清雅调 · 悬浮全圆角药丸页签",
     cover: "left_aligned_rounded_panel",
     style: "defense_modular",
     palette: "custom_3A5B56_7E9E97",
   },
   {
     id: "sidebar_arch_curve",
-    name: "学位汇报 · 拱顶侧栏",
+    shortLabel: "05 拱顶侧栏",
+    name: "05 拱顶侧栏 · 左侧竖向目录",
     badge: "博士 / 侧栏",
-    desc: "石墨砂金建筑感 · 全高侧栏导航",
+    desc: "石墨砂金建筑感 · 1.35 in 极窄拱顶竖排侧栏",
     cover: "chevron_v_cut_banner",
     style: "defense_modular",
     palette: "custom_364654_8D7B68",
@@ -183,6 +191,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
   initialPaletteId,
   loading,
   onClose,
+  onTemplateChoiceChanged,
   onOpenSplitter,
   onOpenByok,
   onOpenPricing,
@@ -229,15 +238,26 @@ export const ImportModal: React.FC<ImportModalProps> = ({
     if (!open) return;
     setOutlineErr(null);
     setDiscipline(initialDiscipline);
-    if (initialPaletteId) setPaletteId(initialPaletteId);
+    const nextPack = initialTemplatePack || "editorial_precision";
+    setTemplatePackId(nextPack);
+    const matchedPack = TEMPLATE_PACK_OPTIONS.find((t) => t.id === nextPack);
+    if (matchedPack) {
+      setCoverTemplate(matchedPack.cover);
+      setDesignStyle(matchedPack.style);
+    }
+    if (initialPaletteId) {
+      setPaletteId(initialPaletteId);
+    } else if (matchedPack) {
+      setPaletteId(matchedPack.palette);
+    }
     if (initialDiscipline !== "auto") {
       const found = disciplines.find((d) => d.id === initialDiscipline);
       if (found) {
         setAffiliation(found.default_affiliation);
-        if (!initialPaletteId && found.default_palette_id) setPaletteId(found.default_palette_id);
+        if (!initialPaletteId && !matchedPack && found.default_palette_id) setPaletteId(found.default_palette_id);
       }
     }
-  }, [open, initialDiscipline, initialPaletteId, disciplines]);
+  }, [open, initialDiscipline, initialTemplatePack, initialPaletteId, disciplines]);
 
   if (!open) return null;
 
@@ -519,6 +539,46 @@ export const ImportModal: React.FC<ImportModalProps> = ({
               </div>
             )}
 
+            {/* Auto-Inherited Template & Palette Banner */}
+            {(() => {
+              const curPack = TEMPLATE_PACK_OPTIONS.find((t) => t.id === templatePackId) || TEMPLATE_PACK_OPTIONS[0];
+              const curPalLabel = formatPaletteLabel(paletteId, palettes).replace(/^莫兰迪\s*·\s*/, "");
+              return (
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: 8,
+                    padding: "7px 12px",
+                    borderRadius: 8,
+                    background: `${previewPrimary}0D`,
+                    border: `1px solid ${previewPrimary}33`,
+                    fontSize: 12,
+                    color: "var(--ink-primary)",
+                  }}
+                >
+                  <span style={{ display: "inline-flex", alignItems: "center", gap: 7, fontWeight: 600 }}>
+                    <span
+                      style={{
+                        width: 8,
+                        height: 8,
+                        borderRadius: 99,
+                        background: previewPrimary,
+                        flexShrink: 0,
+                      }}
+                    />
+                    <span>
+                      已自动套用：{curPack.shortLabel} · {curPalLabel}（可在此修改）
+                    </span>
+                  </span>
+                  <span style={{ fontSize: 11, color: "var(--ink-muted)", whiteSpace: "nowrap" }}>
+                    工作台预览与导出 PPTX 全程一致
+                  </span>
+                </div>
+              );
+            })()}
+
             {/* Compact 4-control Bar — Scene-First De-Disciplined Creation */}
             <div
               className="studio-card"
@@ -559,11 +619,13 @@ export const ImportModal: React.FC<ImportModalProps> = ({
                     const nextId = e.target.value as TemplatePackId;
                     setTemplatePackId(nextId);
                     const found = TEMPLATE_PACK_OPTIONS.find((t) => t.id === nextId);
+                    const nextPal = found ? found.palette : paletteId;
                     if (found) {
                       setCoverTemplate(found.cover);
                       setDesignStyle(found.style);
                       setPaletteId(found.palette);
                     }
+                    onTemplateChoiceChanged?.(nextId, nextPal);
                   }}
                 >
                   {TEMPLATE_PACK_OPTIONS.map((pk) => (
@@ -579,7 +641,11 @@ export const ImportModal: React.FC<ImportModalProps> = ({
                 <select
                   className="editorial-select"
                   value={paletteId}
-                  onChange={(e) => setPaletteId(e.target.value)}
+                  onChange={(e) => {
+                    const nextPal = e.target.value;
+                    setPaletteId(nextPal);
+                    onTemplateChoiceChanged?.(templatePackId, nextPal);
+                  }}
                 >
                   <optgroup label="莫兰迪低饱和高定 (推荐)">
                     {MORANDI_EDITORIAL_PRESETS.map((mp) => (

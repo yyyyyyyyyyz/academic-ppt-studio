@@ -30,56 +30,67 @@ from ..mpl_lock import MPL_LOCK
 def _configure_origin_rcparams(latin_font: str = "Arial", ea_font: str = "微软雅黑") -> None:
     plt.rcParams.update({
         "font.family": "sans-serif" if "Times" not in latin_font else "serif",
-        "font.sans-serif": [ea_font, "Microsoft YaHei", "Noto Sans CJK SC", "WenQuanYi Zen Hei", latin_font, "Arial", "Liberation Sans", "DejaVu Sans"],
+        "font.sans-serif": [latin_font, "Arial", "Helvetica", ea_font, "Microsoft YaHei", "Noto Sans CJK SC", "Liberation Sans", "DejaVu Sans"],
         "font.serif": [latin_font, ea_font, "Times New Roman", "Liberation Serif", "SimSun", "Noto Serif CJK SC", "DejaVu Serif"],
+        "font.weight": "normal",
+        "axes.labelweight": "normal",
+        "axes.titleweight": "normal",
         "mathtext.fontset": "custom",
         "mathtext.rm": latin_font,
         "mathtext.it": f"{latin_font}:italic",
         "mathtext.bf": f"{latin_font}:bold",
         "axes.unicode_minus": False,
-        "font.size": 14.0,
-        "axes.titlesize": 15.0,
-        "axes.labelsize": 14.0,
-        "xtick.labelsize": 14.0,
-        "ytick.labelsize": 14.0,
-        "legend.fontsize": 14.0,
-        "axes.linewidth": 0.95,
+        "font.size": 9.5,
+        "axes.titlesize": 10.5,
+        "axes.labelsize": 10.5,
+        "xtick.labelsize": 9.5,
+        "ytick.labelsize": 9.5,
+        "legend.fontsize": 9.0,
+        "legend.frameon": False,
+        "legend.handlelength": 1.1,
+        "legend.handleheight": 0.7,
+        "legend.columnspacing": 1.0,
+        "axes.linewidth": 0.75,
         "xtick.direction": "in",
         "ytick.direction": "in",
-        "xtick.top": True,
-        "ytick.right": True,
-        "xtick.minor.visible": True,
-        "ytick.minor.visible": True,
-        "xtick.major.size": 5.0,
-        "ytick.major.size": 5.0,
-        "xtick.minor.size": 2.6,
-        "ytick.minor.size": 2.6,
-        "xtick.major.width": 0.9,
-        "ytick.major.width": 0.9,
-        "xtick.minor.width": 0.65,
-        "ytick.minor.width": 0.65,
+        "xtick.top": False,
+        "ytick.right": False,
+        "xtick.minor.visible": False,
+        "ytick.minor.visible": False,
+        "xtick.major.size": 3.5,
+        "ytick.major.size": 3.5,
+        "xtick.minor.size": 2.0,
+        "ytick.minor.size": 2.0,
+        "xtick.major.width": 0.75,
+        "ytick.major.width": 0.75,
+        "xtick.minor.width": 0.55,
+        "ytick.minor.width": 0.55,
         "axes.grid": False,
         "savefig.transparent": True,
     })
 
 
-def _style_origin_axes(ax: plt.Axes, border_color: str = "#334155") -> None:
+def _style_origin_axes(ax: plt.Axes, border_color: str = "#222222") -> None:
     ax.set_facecolor("#FFFFFF")
     ax.grid(False)
-    for spine in ("top", "bottom", "left", "right"):
+    for spine in ("top", "right"):
+        ax.spines[spine].set_visible(False)
+    for spine in ("bottom", "left"):
         ax.spines[spine].set_visible(True)
-        ax.spines[spine].set_linewidth(0.85)
+        ax.spines[spine].set_linewidth(0.75)
         ax.spines[spine].set_color(border_color)
     ax.tick_params(
         axis="both",
-        which="both",
+        which="major",
         direction="in",
-        top=True,
-        right=True,
+        top=False,
+        right=False,
         bottom=True,
         left=True,
+        width=0.75,
+        length=3.5,
         colors=border_color,
-        labelsize=14.0,
+        labelsize=9.5,
     )
 
 
@@ -133,7 +144,7 @@ def _gaussian_peak(x: np.ndarray, center: float, height: float, fwhm: float) -> 
 # ---------------------------------------------------------------------------
 
 def _plot_kinetics_spline(fig: plt.Figure, palette: ScientificPalette, data: Dict[str, Any]) -> None:
-    ax = fig.add_axes([0.13, 0.16, 0.72, 0.76])
+    ax = fig.add_axes([0.13, 0.16, 0.66, 0.74])
     _style_origin_axes(ax, palette.ink)
 
     x = data.get("x", [0, 10, 20, 30, 45, 60, 90, 120])
@@ -149,7 +160,7 @@ def _plot_kinetics_spline(fig: plt.Figure, palette: ScientificPalette, data: Dic
         sy = s["y"]
         y_all.extend(sy)
         sx_smooth, sy_smooth = _catmull_rom_spline(x, sy)
-        lw = 2.4 if idx == 0 else 1.8
+        lw = 1.6 if idx == 0 else 1.25
         ls = "-" if idx == 0 else ("--" if idx == 1 else ":")
         ax.plot(sx_smooth, sy_smooth, color=col, linewidth=lw, linestyle=ls, zorder=3 - idx * 0.2)
 
@@ -158,44 +169,45 @@ def _plot_kinetics_spline(fig: plt.Figure, palette: ScientificPalette, data: Dic
             x, sy,
             linestyle="none",
             marker=s.get("marker", "o"),
-            markersize=7.5,
+            markersize=4.8,
             markerfacecolor="#FFFFFF" if hollow else col,
             markeredgecolor=col,
-            markeredgewidth=1.6,
+            markeredgewidth=0.95,
             zorder=4,
         )
-        # Direct curve-end inline label (zero legend box overlap)
+        # Direct curve-end inline label cleanly inside right margin (zero edge clipping)
         ax.text(
-            x[-1] + (max(x) - min(x)) * 0.025,
+            x[-1] + (max(x) - min(x)) * 0.035,
             sy[-1],
-            s["name"],
+            str(s["name"]).strip(),
             color=col,
-            fontsize=14.0,
-            fontweight="bold" if idx == 0 else "normal",
+            fontsize=9.0,
+            fontweight="normal",
             va="center",
             ha="left",
             clip_on=False,
         )
 
-    # Peak / gain arrow annotation
+    # Peak / gain arrow annotation (strip any accidental surrounding quotes)
     top_y = series_list[0]["y"]
     peak_idx = int(np.argmax(top_y))
-    peak_x, peak_val = x[peak_idx], top_y[peak_idx]
+    peak_val = top_y[peak_idx]
+    raw_peak_note = str(data.get("peak_note", f"{peak_val:.0f}% in {x[4]} min")).strip().strip("'\"`")
     ax.annotate(
-        data.get("peak_note", f"{peak_val:.0f}% in {x[4]} min"),
+        raw_peak_note,
         xy=(x[min(4, len(x) - 1)], top_y[min(4, len(top_y) - 1)]),
-        xytext=(x[min(2, len(x) - 1)], max(y_all) * 1.01 if max(y_all) < 92 else 101),
-        fontsize=14.0,
-        fontweight="bold",
+        xytext=(x[min(2, len(x) - 1)], max(y_all) * 1.03 if max(y_all) < 92 else 102),
+        fontsize=8.8,
+        fontweight="normal",
         color=palette.s1,
-        arrowprops=dict(arrowstyle="->", color=palette.s1, lw=1.4, shrinkA=2, shrinkB=4),
+        arrowprops=dict(arrowstyle="->", color=palette.s1, lw=0.9, shrinkA=2, shrinkB=4),
         ha="center",
     )
 
-    ax.set_xlim(min(x) - 4, max(x) + 6)
-    ax.set_ylim(-4, max(108, max(y_all) * 1.14))
-    ax.set_xlabel(data.get("xlabel", "Reaction Time (min)"), fontsize=14.0, fontweight="bold", color=palette.ink)
-    ax.set_ylabel(data.get("ylabel", "Yield (%)"), fontsize=14.0, fontweight="bold", color=palette.ink)
+    ax.set_xlim(min(x) - 4, max(x) + (max(x) - min(x)) * 0.06)
+    ax.set_ylim(-4, max(110, max(y_all) * 1.16))
+    ax.set_xlabel(data.get("xlabel", "Reaction Time (min)"), fontsize=10.5, fontweight="normal", color=palette.ink)
+    ax.set_ylabel(data.get("ylabel", "Yield (%)"), fontsize=10.5, fontweight="normal", color=palette.ink)
 
 
 def _plot_paired_gain_bar(fig: plt.Figure, palette: ScientificPalette, data: Dict[str, Any]) -> None:
@@ -584,12 +596,9 @@ def _plot_benchmark_scatter(fig: plt.Figure, palette: ScientificPalette, data: D
 
 
 def _plot_nature_grouped_bar(fig: plt.Figure, palette: ScientificPalette, data: Dict[str, Any]) -> None:
-    """Image-1 Nature/Origin grouped bar chart: borderless top swatch legend, Tukey letters, italic P-value."""
-    ax = fig.add_axes([0.14, 0.17, 0.81, 0.67])
+    """Nature/Science slender grouped bar chart with generous top legend clearance (zero top clipping)."""
+    ax = fig.add_axes([0.13, 0.16, 0.82, 0.64])
     _style_origin_axes(ax, palette.ink)
-    ax.spines["top"].set_visible(False)
-    ax.spines["right"].set_visible(False)
-    ax.tick_params(which="both", top=False, right=False)
 
     categories = list(data.get("categories") or ["Ctrl", "Low", "Mid", "High"])
     raw_series = data.get("series") or [
@@ -599,9 +608,9 @@ def _plot_nature_grouped_bar(fig: plt.Figure, palette: ScientificPalette, data: 
     n_cat = max(1, len(categories))
     n_ser = max(1, len(raw_series))
     x = np.arange(n_cat, dtype=float)
-    total_w = min(0.76, 0.22 * n_ser + 0.18)
+    total_w = min(0.74, 0.22 * n_ser + 0.18)
     bar_w = total_w / n_ser
-    colors = [palette.s1, palette.s2, palette.s3, palette.alert, palette.s4, palette.s5]
+    colors = ["#4E79A7", "#E6837A", "#6BA59C", "#E8A864", "#9E84B6", "#8B95A5"]
 
     all_tops: List[float] = []
     letters = list(data.get("letters") or [])
@@ -616,10 +625,9 @@ def _plot_nature_grouped_bar(fig: plt.Figure, palette: ScientificPalette, data: 
         bars = ax.bar(
             x + offset,
             vals,
-            width=bar_w * 0.90,
+            width=bar_w * 0.88,
             color=col,
-            edgecolor=palette.ink,
-            linewidth=0.85,
+            edgecolor="none",
             label=str(ser.get("name", f"Series {s_idx + 1}")),
             zorder=3,
         )
@@ -629,19 +637,20 @@ def _plot_nature_grouped_bar(fig: plt.Figure, palette: ScientificPalette, data: 
                 vals,
                 yerr=err_arr,
                 fmt="none",
-                ecolor=palette.ink,
-                elinewidth=1.0,
-                capsize=3.0,
+                ecolor="#222222",
+                elinewidth=0.75,
+                capsize=2.8,
+                capthick=0.75,
                 zorder=4,
             )
         for b_idx, bar in enumerate(bars):
             top = bar.get_height() + (err_arr[b_idx] if err_arr else 0.0)
             all_tops.append(top)
             if letters and n_ser == 1 and b_idx < len(letters):
-                ax.text(bar.get_x() + bar.get_width() / 2.0, top, str(letters[b_idx]), ha="center", va="bottom", fontsize=14.0, fontweight="bold", color=palette.ink)
+                ax.text(bar.get_x() + bar.get_width() / 2.0, top, str(letters[b_idx]), ha="center", va="bottom", fontsize=9.0, fontweight="normal", color="#222222")
             elif n_cat <= 6 and n_ser <= 2:
                 txt = f"{vals[b_idx]:.1f}" if abs(vals[b_idx]) >= 1 else f"{vals[b_idx]:.2f}"
-                ax.text(bar.get_x() + bar.get_width() / 2.0, top, txt, ha="center", va="bottom", fontsize=13.5, color=palette.ink)
+                ax.text(bar.get_x() + bar.get_width() / 2.0, top, txt, ha="center", va="bottom", fontsize=8.5, fontweight="normal", color="#222222")
 
     ymax = max(all_tops) if all_tops else 1.0
     ax.set_ylim(0, ymax * 1.24 if not data.get("log_y") else ymax * 2.2)
@@ -650,27 +659,28 @@ def _plot_nature_grouped_bar(fig: plt.Figure, palette: ScientificPalette, data: 
         ax.set_ylim(max(0.05, min([v for v in all_tops if v > 0] or [0.1]) * 0.5), ymax * 2.5)
 
     ax.set_xticks(x)
-    ax.set_xticklabels([str(c)[:14] for c in categories], fontsize=14.0, color=palette.ink)
-    ax.set_ylabel(str(data.get("ylabel", "Response / Activity")), fontsize=14.0, fontweight="bold", color=palette.ink)
+    ax.set_xticklabels([str(c)[:14] for c in categories], fontsize=9.5, fontweight="normal", color="#222222")
+    ax.set_ylabel(str(data.get("ylabel", "Response / Activity")), fontsize=10.5, fontweight="normal", color="#222222")
     if data.get("xlabel"):
-        ax.set_xlabel(str(data["xlabel"]), fontsize=14.0, fontweight="bold", color=palette.ink)
+        ax.set_xlabel(str(data["xlabel"]), fontsize=10.5, fontweight="normal", color="#222222")
 
     p_val = str(data.get("p_value", "")).strip()
     if p_val:
-        ax.text(0.5, 0.94, p_val, transform=ax.transAxes, ha="center", va="top", fontsize=14.0, style="italic", color=palette.ink)
+        ax.text(0.5, 0.95, p_val, transform=ax.transAxes, ha="center", va="top", fontsize=9.0, style="italic", fontweight="normal", color="#222222")
 
-    panel_lbl = str(data.get("panel_label", "a")).strip()
+    panel_lbl = str(data.get("panel_label", "")).strip()
     if panel_lbl:
-        ax.text(-0.10, 1.11, panel_lbl, transform=ax.transAxes, fontsize=16.0, fontweight="bold", color=palette.ink)
+        ax.text(-0.10, 1.08, panel_lbl, transform=ax.transAxes, fontsize=12.0, fontweight="bold", color="#222222")
 
     if n_ser > 1:
         ax.legend(
             loc="lower center",
-            bbox_to_anchor=(0.5, 1.01),
+            bbox_to_anchor=(0.5, 1.04),
             ncol=min(5, n_ser),
             frameon=False,
-            fontsize=14.0,
-            handlelength=1.2,
+            fontsize=9.0,
+            handlelength=1.1,
+            handleheight=0.7,
             columnspacing=1.0,
         )
 
@@ -707,9 +717,9 @@ def _plot_nature_step_drop_zoom(fig: plt.Figure, palette: ScientificPalette, dat
     ax.set_xticklabels([str(c)[:12] for c in categories], fontsize=14.0, color=palette.ink)
     ax.set_ylim(0, max(values) * 1.24 if values else 50)
     ax.set_ylabel(str(data.get("ylabel", "Target Burden / Value")), fontsize=14.0, fontweight="bold", color=palette.ink)
-    panel_lbl = str(data.get("panel_label", "a")).strip()
+    panel_lbl = str(data.get("panel_label", "")).strip()
     if panel_lbl:
-        ax.text(-0.10, 1.05, panel_lbl, transform=ax.transAxes, fontsize=16.0, fontweight="bold", color=palette.ink)
+        ax.text(-0.10, 1.05, panel_lbl, transform=ax.transAxes, fontsize=12.0, fontweight="bold", color=palette.ink)
 
     # Inset zoom on last two small bars if dramatically smaller than max
     if n >= 5 and max(values[-2:]) < max(values) * 0.25:
@@ -754,9 +764,9 @@ def _plot_nature_horizontal_ranked(fig: plt.Figure, palette: ScientificPalette, 
     ax.set_yticklabels([str(l)[:18] for l in labels], fontsize=14.0, color=palette.ink)
     ax.set_xlim(0, max(values) * 1.24 if values else 100)
     ax.set_xlabel(str(data.get("xlabel", "Activity / Inhibition (%)")), fontsize=14.0, fontweight="bold", color=palette.ink)
-    panel_lbl = str(data.get("panel_label", "a")).strip()
+    panel_lbl = str(data.get("panel_label", "")).strip()
     if panel_lbl:
-        ax.text(-0.34, 1.04, panel_lbl, transform=ax.transAxes, fontsize=16.0, fontweight="bold", color=palette.ink)
+        ax.text(-0.34, 1.04, panel_lbl, transform=ax.transAxes, fontsize=12.0, fontweight="bold", color=palette.ink)
 
 
 # ---------------------------------------------------------------------------
@@ -957,14 +967,10 @@ def _plot_cs_ablation_bar(fig: plt.Figure, palette: ScientificPalette, data: Dic
 
 
 def _plot_cs_roc_curve(fig: plt.Figure, palette: ScientificPalette, data: Dict[str, Any]) -> None:
-    """CS / AI & Clinical Diagnostic: Multi-Model ROC Curves with AUROC comparison."""
-    roles = palette.slide_roles()
-    cols = [roles["alert"], roles["c1"], roles["c2"], roles["c3"]]
-    ax = fig.add_axes([0.14, 0.17, 0.80, 0.75])
+    """CS / AI & Clinical Diagnostic: Multi-Model ROC Curves with AUROC comparison (v6.2.1 slender style)."""
+    cols = ["#E6837A", "#4E79A7", "#6BA59C", "#E8A864"]
+    ax = fig.add_axes([0.14, 0.16, 0.80, 0.76])
     _style_origin_axes(ax, palette.ink)
-    ax.spines["top"].set_visible(False)
-    ax.spines["right"].set_visible(False)
-    ax.tick_params(which="both", top=False, right=False)
 
     fpr = np.linspace(0.0, 1.0, 60)
     exponents = data.get("exponents", [0.06, 0.14, 0.23, 0.34])
@@ -973,16 +979,16 @@ def _plot_cs_roc_curve(fig: plt.Figure, palette: ScientificPalette, data: Dict[s
         tpr = np.clip(fpr ** float(pw), 0.0, 1.0)
         tpr[0] = 0.0
         col = cols[idx % 4]
-        ax.plot(fpr, tpr, color=col, linewidth=2.8 if idx == 0 else 2.0, linestyle="-" if idx < 2 else "--", label=lbl, zorder=5 - idx)
+        ax.plot(fpr, tpr, color=col, linewidth=1.6 if idx == 0 else 1.2, linestyle="-" if idx < 2 else "--", label=lbl, zorder=5 - idx)
         if idx == 0:
             ax.fill_between(fpr, fpr, tpr, color=col, alpha=0.10, zorder=1)
-    ax.plot([0, 1], [0, 1], color=palette.muted, linestyle=":", linewidth=1.3, label="Random Chance")
+    ax.plot([0, 1], [0, 1], color="#94A3B8", linestyle=":", linewidth=0.9, label="Random Chance")
 
     ax.set_xlim(-0.02, 1.02)
     ax.set_ylim(-0.02, 1.04)
-    ax.set_xlabel("False Positive Rate", fontsize=14.0, fontweight="bold", color=palette.ink)
-    ax.set_ylabel("True Positive Rate", fontsize=14.0, fontweight="bold", color=palette.ink)
-    ax.legend(frameon=False, loc="lower right", fontsize=13.0)
+    ax.set_xlabel("False Positive Rate", fontsize=10.5, fontweight="normal", color="#222222")
+    ax.set_ylabel("True Positive Rate", fontsize=10.5, fontweight="normal", color="#222222")
+    ax.legend(frameon=False, loc="lower right", fontsize=8.8, handlelength=1.1, handleheight=0.7)
 
 
 def _plot_cs_confusion_matrix(fig: plt.Figure, palette: ScientificPalette, data: Dict[str, Any]) -> None:
@@ -1522,19 +1528,57 @@ PRESET_DISPATCH = {
 }
 
 
+def _enforce_slender_nature_typography(fig: plt.Figure) -> None:
+    """Apply Nature/Science slender regular typography & crisp line widths uniformly across all origin presets."""
+    for ax in fig.axes:
+        for sp_name, sp in ax.spines.items():
+            if sp.get_visible():
+                sp.set_linewidth(min(sp.get_linewidth(), 0.75))
+        ax.tick_params(axis="both", which="major", width=0.75, length=3.5, labelsize=9.5)
+        for lbl in (ax.xaxis.label, ax.yaxis.label):
+            if lbl.get_text():
+                lbl.set_fontweight("normal")
+                if lbl.get_fontsize() > 10.8:
+                    lbl.set_fontsize(10.5)
+        if ax.title and ax.title.get_text():
+            ax.title.set_fontweight("normal")
+            if ax.title.get_fontsize() > 11.5:
+                ax.title.set_fontsize(10.8)
+        for tlbl in list(ax.get_xticklabels()) + list(ax.get_yticklabels()):
+            tlbl.set_fontweight("normal")
+            if tlbl.get_fontsize() > 9.8:
+                tlbl.set_fontsize(9.5)
+        for txt in ax.texts:
+            raw_t = (txt.get_text() or "").strip()
+            is_panel_tag = raw_t in {"a", "b", "c", "d", "(a)", "(b)", "(c)", "(d)"}
+            if not is_panel_tag:
+                txt.set_fontweight("normal")
+                if txt.get_fontsize() > 9.5:
+                    txt.set_fontsize(8.8)
+            else:
+                txt.set_fontsize(min(txt.get_fontsize(), 12.0))
+        leg = ax.get_legend()
+        if leg is not None:
+            leg.set_frame_on(False)
+            for lt in leg.get_texts():
+                lt.set_fontweight("normal")
+                if lt.get_fontsize() > 9.2:
+                    lt.set_fontsize(9.0)
+
+
 def render_origin_plot(
     preset: str,
     output_png: Path | str,
     palette_id: str = "lancet",
-    box_width_in: float = 7.75,
-    box_height_in: float = 4.42,
+    box_width_in: float = 6.0,
+    box_height_in: float = 4.0,
     plot_data: Optional[Dict[str, Any]] = None,
     dpi: int = 600,
     latin_font: str = "Arial",
     ea_font: str = "微软雅黑",
     output_svg: Optional[Path | str] = None,
 ) -> Path:
-    """Render a 1:1 physical-size 600 DPI OriginPro-grade scientific chart (+ optional vector SVG)."""
+    """Render a publication-grade slender OriginPro/Nature chart (+ optional vector SVG) with tight zero-clip bounds."""
     out_p = Path(output_png)
     out_p.parent.mkdir(parents=True, exist_ok=True)
     with MPL_LOCK:
@@ -1542,14 +1586,15 @@ def render_origin_plot(
         palette = get_palette(palette_id)
         fn = PRESET_DISPATCH.get(preset or "kinetics_spline", _plot_kinetics_spline)
 
-        fig = plt.figure(figsize=(max(box_width_in, 3.2), max(box_height_in, 2.4)), dpi=dpi)
+        fig = plt.figure(figsize=(max(box_width_in, 3.6), max(box_height_in, 2.6)), dpi=dpi)
         fig.patch.set_alpha(0.0)
         fn(fig, palette, plot_data or {})
+        _enforce_slender_nature_typography(fig)
 
-        fig.savefig(str(out_p), dpi=dpi, transparent=True)
+        fig.savefig(str(out_p), dpi=dpi, transparent=True, bbox_inches="tight", pad_inches=0.10)
         if output_svg:
             svg_p = Path(output_svg)
             svg_p.parent.mkdir(parents=True, exist_ok=True)
-            fig.savefig(str(svg_p), format="svg", transparent=True)
+            fig.savefig(str(svg_p), format="svg", transparent=True, bbox_inches="tight", pad_inches=0.10)
         plt.close(fig)
     return out_p

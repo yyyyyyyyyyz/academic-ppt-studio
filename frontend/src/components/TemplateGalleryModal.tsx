@@ -15,6 +15,7 @@ import {
   previewTemplatePack,
 } from "../api/client";
 import type { TemplateShowcaseGridItem } from "../api/client";
+import { SmoothSlideImage } from "./SmoothSlideImage";
 
 interface TemplateGalleryModalProps {
   open: boolean;
@@ -23,6 +24,7 @@ interface TemplateGalleryModalProps {
   activeDeck: DeckSpec | null;
   currentPaletteId: string;
   discipline: string;
+  onTemplateSelected?: (packId: TemplatePackId, paletteId: string) => void;
   onSkeletonLoaded: (res: {
     deck_spec: DeckSpec;
     artifact_urls: Record<string, string>;
@@ -36,11 +38,11 @@ interface TemplateGalleryModalProps {
 }
 
 const COMPACT_PACK_LABELS: Record<TemplatePackId, { code: string; name: string; tag: string }> = {
-  editorial_precision: { code: "01", name: "典藏蓝", tag: "顶栏导航" },
-  modular_defense: { code: "02", name: "菱徽极简白", tag: "菱角极简" },
-  executive_minimal: { code: "03", name: "倒梯形顶栏", tag: "檀棕评审" },
-  journal_2026_tabs: { code: "04", name: "胶囊页签", tag: "2026 顶刊" },
-  sidebar_arch_curve: { code: "05", name: "拱顶侧栏", tag: "全高侧栏" },
+  editorial_precision: { code: "01", name: "典藏蓝", tag: "经典标尺线" },
+  modular_defense: { code: "02", name: "菱徽极简白", tag: "节点导轨" },
+  executive_minimal: { code: "03", name: "倒梯形顶栏", tag: "斜切徽章" },
+  journal_2026_tabs: { code: "04", name: "胶囊页签", tag: "悬浮药丸" },
+  sidebar_arch_curve: { code: "05", name: "拱顶侧栏", tag: "拱顶侧栏" },
 };
 
 const GALLERY_DISCIPLINE_TABS: Array<{ id: string; label: string }> = [
@@ -72,6 +74,7 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
   activeDeck,
   currentPaletteId,
   discipline,
+  onTemplateSelected,
   onSkeletonLoaded,
   onPackApplied,
 }) => {
@@ -138,7 +141,7 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
     };
   }, [open, paletteMode, overridePaletteId, selectedDisc]);
 
-  // Eagerly warm all 20 filmstrip thumbnails (01-20) so scrolling never displays blank white boxes
+  // Eagerly warm all 20 filmstrip thumbnails (01-20) + adjacent Full-HD slides for 0ms smooth flipping
   useEffect(() => {
     if (!carouselPack || carouselPages.length === 0) return;
     for (const pg of carouselPages) {
@@ -149,6 +152,17 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
       }
     }
   }, [carouselPack, carouselPages]);
+
+  useEffect(() => {
+    if (!carouselPack || carouselPages.length === 0) return;
+    const neighbors = [carouselIdx - 1, carouselIdx + 1, carouselIdx + 2];
+    for (const ni of neighbors) {
+      if (ni >= 0 && ni < carouselPages.length && carouselPages[ni]?.preview_url) {
+        const im = new Image();
+        im.src = carouselPages[ni].preview_url;
+      }
+    }
+  }, [carouselPack, carouselPages, carouselIdx]);
 
   // Keyboard ← / → / Esc navigation in 20-page Carousel
   useEffect(() => {
@@ -206,6 +220,7 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
     setApplyingKey(pk.id);
     setErrorMsg(null);
     try {
+      onTemplateSelected?.(pk.id, pk.active_palette_id);
       if (activeDeck) {
         const res = await applyTemplatePack(activeDeck, pk.id, pk.active_palette_id, false);
         onPackApplied(res);
@@ -676,6 +691,7 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                   alignItems: "center",
                   justifyContent: "center",
                   minHeight: 0,
+                  padding: "6px 12px",
                 }}
               >
                 {loadingCarousel ? (
@@ -683,19 +699,34 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                     <Loader2 size={18} className="spin" /> 正在载入 20 页高清预览...
                   </div>
                 ) : currentSlide?.preview_url ? (
-                  <img
-                    src={currentSlide.preview_url}
-                    alt={currentSlide.title}
+                  <div
                     style={{
-                      maxWidth: "100%",
-                      maxHeight: "100%",
-                      objectFit: "contain",
+                      width: "100%",
+                      maxWidth: 680,
+                      maxHeight: 382,
+                      aspectRatio: "16 / 9",
+                      margin: "0 auto",
                       background: "#FFFFFF",
                       border: "1px solid #D8D3C8",
-                      borderRadius: 6,
-                      boxShadow: "var(--shadow-md)",
+                      borderRadius: 8,
+                      boxShadow: "0 10px 28px rgba(15, 23, 42, 0.10)",
+                      overflow: "hidden",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
                     }}
-                  />
+                  >
+                    <SmoothSlideImage
+                      src={currentSlide.preview_url}
+                      fallbackSrc={currentSlide.thumb_url}
+                      alt={currentSlide.title}
+                      style={{
+                        width: "100%",
+                        height: "100%",
+                        objectFit: "contain",
+                      }}
+                    />
+                  </div>
                 ) : (
                   <span style={{ fontSize: 13, color: "var(--ink-muted)" }}>暂无预览图</span>
                 )}
