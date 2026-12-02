@@ -212,35 +212,50 @@ export const SlideCanvasPreview: React.FC<SlideCanvasPreviewProps> = ({
               高清放大
             </button>
           )}
-          <div style={{ display: "inline-flex", border: "1px solid #D5D1C8", borderRadius: 6, overflow: "hidden" }}>
-          {[
-            { id: "L1", label: "配图", title: "开关配图层：纯净实验底图与统计图表" },
-            { id: "L2", label: "版式框", title: "开关版式框层：原生矢量框线、分割线与三线表" },
-            { id: "L3", label: "文字", title: "开关文字层：大号可编辑标题、要点与洗图重标文字" },
-          ].map((ly, idx) => {
-            const on = activeLayers.includes(ly.id);
-            return (
-              <button
-                key={ly.id}
-                type="button"
-                title={ly.title}
-                onClick={() => onToggleLayer(ly.id)}
-                style={{
-                  fontSize: 11.5,
-                  padding: "4px 10px",
-                  cursor: "pointer",
-                  fontWeight: 600,
-                  border: "none",
-                  borderLeft: idx > 0 ? "1px solid #D5D1C8" : "none",
-                  background: on ? "var(--ink-primary)" : "var(--surface-pure)",
-                  color: on ? "#ffffff" : "var(--ink-secondary)",
-                }}
-              >
-                {ly.label}
-              </button>
-            );
-          })}
-        </div>
+          <div style={{ display: "inline-flex", gap: 4, alignItems: "center" }}>
+            {[
+              { id: "L1", label: "配图", title: "点击切换显示/隐藏配图层" },
+              { id: "L2", label: "版式框", title: "点击切换显示/隐藏版式框层" },
+              { id: "L3", label: "文字", title: "点击切换显示/隐藏文字层" },
+            ].map((ly) => {
+              const on = activeLayers.includes(ly.id);
+              return (
+                <button
+                  key={ly.id}
+                  type="button"
+                  aria-pressed={on}
+                  title={ly.title}
+                  onClick={() => onToggleLayer(ly.id)}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 4,
+                    fontSize: 11.5,
+                    padding: "4px 9px",
+                    borderRadius: 6,
+                    cursor: "pointer",
+                    fontWeight: on ? 700 : 500,
+                    border: on ? "1px solid var(--ink-primary)" : "1px dashed #C7C2B8",
+                    background: on ? "var(--ink-primary)" : "#F4F2EC",
+                    color: on ? "#FFFFFF" : "#94A3B8",
+                    transition: "all 140ms ease",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  <span
+                    style={{
+                      width: 6,
+                      height: 6,
+                      borderRadius: 99,
+                      background: on ? "#86EFAC" : "#CBD5E1",
+                      display: "inline-block",
+                    }}
+                  />
+                  <span>{ly.label}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
 

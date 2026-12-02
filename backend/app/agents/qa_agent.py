@@ -30,10 +30,14 @@ class SlideVisualQAAgent:
         previews_dir = out_dir / "previews"
         figs_dir = out_dir / "figures"
 
-        # Render any unrendered slide figures
+        # Render any unrendered content-slide figures (skip non-content slides like cover/toc/divider/closing)
         fonts = deck.locked_standards.fonts
         for slide in deck.slides:
-            if slide.figure_spec and any(not a.png_path or not Path(a.png_path).exists() for a in slide.figure_spec.assets):
+            if (
+                slide.slide_type == SlideType.content
+                and slide.figure_spec
+                and any(not a.png_path or not Path(a.png_path).exists() for a in slide.figure_spec.assets)
+            ):
                 self.factory.render_figure_spec(
                     slide.figure_spec,
                     output_dir=figs_dir / f"slide_{slide.slide_no:02d}",

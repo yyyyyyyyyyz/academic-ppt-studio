@@ -16,6 +16,7 @@ from fastapi.responses import StreamingResponse
 from PIL import Image
 from pydantic import BaseModel, Field
 
+from app.analytics import FunnelTracker, VALID_FUNNEL_EVENTS
 from app.billing import BillingError, BillingStore, default_billing_db_path
 from app.config import get_settings
 from app.providers.llm_image_provider import ModelProvider, settings_from_request_headers
@@ -62,6 +63,26 @@ from renderer.pptx_compiler import compile_deck_v6_to_pptx, render_slide_v6_prev
 v6_router = APIRouter(prefix="/api/v6", tags=["v6"])
 
 PARADIGM_SHOWCASE_VERSION = "v6_paradigms_r2"
+
+MAX_DOC_UPLOAD_BYTES = 20 * 1024 * 1024   # Word / PDF <= 20 MB
+MAX_IMAGE_UPLOAD_BYTES = 10 * 1024 * 1024  # Image <= 10 MB
+MAX_TABLE_UPLOAD_BYTES = 5 * 1024 * 1024   # CSV / XLSX <= 5 MB
+SIZE_LIMIT_FRIENDLY_MSG = "文件较大，建议截取核心章节或直接上传关键页截图。"
+SCANNED_PDF_FRIENDLY_MSG = "检测到扫描版 PDF（无可选文本层），建议直接截图上传至「文献拆图」或「深度洗图重标」处理。"
+
+
+def _funnel_tracker() -> FunnelTracker:
+    st = _settings()
+    return FunnelTracker(st.repo_root / "data" / "funnel_stats.json")
+
+
+def _check_bytes_limit(data: Optional[bytes], max_bytes: int, label: str) -> None:
+    if data is not None and len(data) > max_bytes:
+        mb = max(1, max_bytes // (1024 * 1024))
+        raise HTTPException(
+            status_code=413,
+            detail=f"{label}超过 {mb} MB 上限：{SIZE_LIMIT_FRIENDLY_MSG}",
+        )
 
 
 def _settings():
@@ -121,7 +142,7 @@ def ensure_paradigm_showcase_plates(artifacts_root: Optional[Path] = None, force
     specs_meta = {
         "life_med": {
             "title": "肿瘤微环境 CD8+ T 细胞重编程使抑瘤应答率提升 2.3 倍",
-            "caption": "暗底荧光显微洗图（严保 20 µm Scale bar）+ 雨云显著性检验",
+            "caption": "暗底荧光高清增强（严保 20 µm 比例尺）+ 雨云显著性检验",
             "kpi": ("+128%", "效应 T 细胞浸润 (p < 0.001)"),
             "bullets": [
                 "暗底荧光自动去雾并严保 20 µm 比例尺",
@@ -135,7 +156,7 @@ def ensure_paradigm_showcase_plates(artifacts_root: Optional[Path] = None, force
         },
         "chem_mat": {
             "title": "双功能配体 L2 催化常压偶联产率达 94.5%（选择性 > 99%）",
-            "caption": "ChemDraw ACS 1996 原生可拆反应式 + 条件筛选三线表最优行高亮",
+            "caption": "ChemDraw 原生可拆反应式 + 条件筛选最优工况高亮",
             "kpi": ("94.5%", "最优工况收率 (TOF 3.8×)"),
             "bullets": [
                 "分子、反应箭头与催化条件全独立可拖动",
@@ -149,7 +170,7 @@ def ensure_paradigm_showcase_plates(artifacts_root: Optional[Path] = None, force
         },
         "cs_eng": {
             "title": "稀疏跨模态门控架构使推理延迟降低 56.8%，精度达 94.6%",
-            "caption": "ELK 原生矢量系统架构图 + 顶会 SOTA 基准对标表（最优加粗/次优下划线）",
+            "caption": "ELK 原生矢量架构图 + SOTA 帕累托精度/延迟对标",
             "kpi": ("94.6%", "Top-1 Acc · 延迟 18.4 ms"),
             "bullets": [
                 "节点与连接线全原生可改，支持一键换色",
@@ -163,7 +184,7 @@ def ensure_paradigm_showcase_plates(artifacts_root: Optional[Path] = None, force
         },
         "econ_soc": {
             "title": "数字基建冲击使企业 TFP 净增 +8.6%（融资约束中介占比 46%）",
-            "caption": "原生中介/调节路径图 + 实证回归三线表（标准误 / 星号 / 固定效应）",
+            "caption": "原生中介/调节路径图 + DID 平行趋势实证曲线",
             "kpi": ("+8.6%", "政策净效应 (p < 0.001 ***)"),
             "bullets": [
                 "自动规范括号标准误、星号显著性与 FE 行",
@@ -443,6 +464,7 @@ async def api_v6_plan_stream(
     work_dir.mkdir(parents=True, exist_ok=True)
     file_bytes = await file.read() if file else None
     file_name = (file.filename or "") if file else ""
+    _check_bytes_limit(file_bytes, MAX_DOC_UPLOAD_BYTES, "上传文档")
 
     def _sse(event: str, data: Dict[str, Any]) -> str:
         return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
@@ -503,11 +525,15 @@ def _extract_bytes_document(
     title: str,
     img_dir: Path,
 ):
+    _check_bytes_limit(file_bytes, MAX_DOC_UPLOAD_BYTES, "上传文档")
     ext = Path(file_name or "").suffix.lower()
     if file_bytes and ext == ".docx":
         return extract_from_docx(file_bytes, image_out_dir=img_dir, title_hint=title or Path(file_name).stem)
     if file_bytes and ext == ".pdf":
-        return extract_from_pdf(file_bytes, title_hint=title or Path(file_name).stem)
+        doc = extract_from_pdf(file_bytes, title_hint=title or Path(file_name).stem)
+        if len((doc.raw_text or "").strip()) < 30 and not raw_text.strip():
+            raise HTTPException(status_code=422, detail=SCANNED_PDF_FRIENDLY_MSG)
+        return doc
     if file_bytes and not raw_text.strip():
         decoded = file_bytes.decode("utf-8", errors="ignore")
         return extract_from_plain_text(decoded, title_hint=title or Path(file_name).stem)
@@ -548,6 +574,7 @@ async def api_v6_parse_table(
     file: Optional[UploadFile] = File(default=None),
 ) -> Dict[str, Any]:
     fbytes = await file.read() if file else None
+    _check_bytes_limit(fbytes, MAX_TABLE_UPLOAD_BYTES, "数据表格")
     fname = (file.filename or "") if file else ""
     tbl = parse_tabular_file(filename=fname, file_bytes=fbytes, pasted_text=pasted_text)
     rec = recommend_charts_for_table(tbl.headers, tbl.rows)
@@ -665,6 +692,7 @@ async def api_v6_washer_process(
 
     if file is not None:
         raw_bytes = await file.read()
+        _check_bytes_limit(raw_bytes, MAX_IMAGE_UPLOAD_BYTES, "上传图片")
         with Image.open(io.BytesIO(raw_bytes)) as im:
             im.convert("RGB").save(before_p, "PNG")
     elif source_rel_path.strip():
@@ -721,6 +749,7 @@ async def api_v6_washer_reconstruct(
 
     if file is not None:
         raw_bytes = await file.read()
+        _check_bytes_limit(raw_bytes, MAX_IMAGE_UPLOAD_BYTES, "上传图片")
         with Image.open(io.BytesIO(raw_bytes)) as im:
             im.convert("RGB").save(img_p, "PNG")
     elif source_rel_path.strip():
@@ -791,6 +820,19 @@ def api_v6_admin_batch_tier(request: Request, req: BatchTierReq) -> Dict[str, An
         raise HTTPException(status_code=403, detail="管理员密钥无效")
     codes = _billing_mgr().batch_generate_for_tier(req.tier_id, count=req.count, label=req.label)
     return {"tier_id": req.tier_id, "codes": codes}
+
+
+class FunnelEventReq(BaseModel):
+    event: str
+
+
+@v6_router.post("/funnel/event")
+def api_v6_funnel_event(req: FunnelEventReq) -> Dict[str, Any]:
+    ev = (req.event or "").strip()
+    if ev not in VALID_FUNNEL_EVENTS:
+        return {"ok": False, "ignored": True}
+    bucket = _funnel_tracker().record(ev)
+    return {"ok": True, "event": ev, "today": bucket}
 
 
 import io  # noqa: E402

@@ -18,6 +18,8 @@ Implements all endpoints in Spec Section 6.4:
 
 from __future__ import annotations
 
+import asyncio
+from contextlib import asynccontextmanager
 from dataclasses import replace
 import hmac
 import json
@@ -40,7 +42,9 @@ from .agents.outline_agent import OutlineAgent, load_word_outline_skill
 from .agents.paper_figure_agent import PAPER_FIGURE_PRESETS, PaperFigureAgent, load_paper_to_figure_skill
 from .agents.planner_agent import PlannerAgent
 from .agents.qa_agent import SlideVisualQAAgent
+from .analytics import FunnelTracker
 from .billing import BillingError, BillingStore, default_billing_db_path
+from .builder.ppt_core import compile_deck_to_pptx
 from .builder.word_sync import sync_word_into_pptx
 from .config import Settings, get_settings
 from .disciplines import DISCIPLINES, get_discipline, list_disciplines
@@ -52,6 +56,7 @@ from .figure_factory.origin_engine import ORIGIN_PRESET_CATALOG
 from .figure_factory.palettes import get_palette, list_palettes
 from .figure_factory.vector_mech import MECH_MODE_CATALOG
 from .providers.llm_image_provider import ModelProvider, settings_from_request_headers
+from .qa.audit_pptx import audit_pptx
 from .qa.slide_renderer import render_slide_preview_png
 from .schemas.deck_spec import (
     ArchetypeId,
@@ -66,6 +71,7 @@ from .schemas.deck_spec import (
     PlanRequest,
     ScenarioType,
     SelectOrRefineFigureRequest,
+    SlideType,
     TemplatePackId,
 )
 from .templates import (
@@ -79,14 +85,49 @@ from .v6_router import v6_router
 
 settings = get_settings(ensure_dirs=False)
 billing_store = BillingStore(default_billing_db_path(settings.repo_root))
-app = FastAPI(title="Academic PPT Design Studio API", version="4.0.0")
+funnel_tracker = FunnelTracker(settings.repo_root / "data" / "funnel_stats.json")
 
 _RAW_ORIGINS = os.environ.get("ALLOWED_ORIGINS", "*").strip()
 _CORS_ORIGINS = ["*"] if not _RAW_ORIGINS or _RAW_ORIGINS == "*" else [o.strip() for o in _RAW_ORIGINS.split(",") if o.strip()]
 MAX_UPLOAD_BYTES = max(1, int(os.environ.get("MAX_UPLOAD_MB", "20"))) * 1024 * 1024
+MAX_IMAGE_UPLOAD_BYTES = 10 * 1024 * 1024
+MAX_TABLE_UPLOAD_BYTES = 5 * 1024 * 1024
 DECK_TTL_HOURS = float(os.environ.get("DECK_TTL_HOURS", "24"))
-_PROTECTED_DECK_IDS: Set[str] = {"nature_editorial_showcase", "science2021_nirmatrelvir", "discipline_showcase", "template_gallery", "paradigm_showcase_v6"}
+_PROTECTED_DECK_IDS: Set[str] = {
+    "nature_editorial_showcase",
+    "science2021_nirmatrelvir",
+    "discipline_showcase",
+    "template_gallery",
+    "paradigm_showcase_v6",
+    "sample_2page_v61",
+    "sample_lit_composite",
+}
 _last_cleanup_ts: float = 0.0
+
+
+async def _hourly_cleanup_loop() -> None:
+    while True:
+        try:
+            cleanup_old_temp_artifacts(settings.artifacts_root, ttl_hours=DECK_TTL_HOURS)
+        except Exception:
+            pass
+        await asyncio.sleep(3600)
+
+
+@asynccontextmanager
+async def _app_lifespan(_app: FastAPI):
+    task = asyncio.create_task(_hourly_cleanup_loop())
+    try:
+        yield
+    finally:
+        task.cancel()
+        try:
+            await task
+        except asyncio.CancelledError:
+            pass
+
+
+app = FastAPI(title="Academic PPT Design Studio API", version="6.1.0", lifespan=_app_lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -168,6 +209,33 @@ def cleanup_old_decks(
     return removed
 
 
+def cleanup_old_temp_artifacts(
+    artifacts_root: Path,
+    ttl_hours: float = 24.0,
+    keep_ids: Optional[Set[str]] = None,
+) -> int:
+    """Hourly disk-safety sweep across decks/, v6_charts/, v6_washer/ (>24h TTL)."""
+    removed = cleanup_old_decks(artifacts_root / "decks", ttl_hours=ttl_hours, keep_ids=keep_ids)
+    if ttl_hours <= 0:
+        return removed
+    cutoff = time.time() - ttl_hours * 3600.0
+    for sub in ("v6_charts", "v6_washer", "tmp"):
+        sub_dir = artifacts_root / sub
+        if not sub_dir.is_dir():
+            continue
+        for item in sub_dir.iterdir():
+            try:
+                if item.stat().st_mtime < cutoff:
+                    if item.is_dir():
+                        shutil.rmtree(item, ignore_errors=True)
+                    else:
+                        item.unlink(missing_ok=True)
+                    removed += 1
+            except OSError:
+                continue
+    return removed
+
+
 def _save_upload_limited(upload: UploadFile, target: Path, max_bytes: Optional[int] = None) -> None:
     limit = MAX_UPLOAD_BYTES if max_bytes is None else max_bytes
     written = 0
@@ -183,9 +251,10 @@ def _save_upload_limited(upload: UploadFile, target: Path, max_bytes: Optional[i
                     break
                 written += len(chunk)
                 if written > limit:
+                    mb = limit // (1024 * 1024) or 1
                     raise HTTPException(
                         status_code=413,
-                        detail=f"Uploaded file exceeds maximum allowed size ({limit // (1024 * 1024) or 1} MB).",
+                        detail=f"文件超过 {mb} MB 上限：文件较大，建议截取核心章节或直接上传关键页截图。",
                     )
                 f.write(chunk)
     except HTTPException:
@@ -334,7 +403,7 @@ def health() -> JSONResponse:
     return JSONResponse(
         content={
             "status": "ok",
-            "version": "6.0.0",
+            "version": "6.1.0",
             "build_sha": os.environ.get("APP_BUILD_SHA", "local"),
             "artifacts_root": str(settings.artifacts_root),
             "server_llm_backend": server_backend,
@@ -414,6 +483,12 @@ def api_admin_revoke_code(req: AdminRevokeCodeRequest, request: Request) -> Dict
     if not ok:
         raise HTTPException(status_code=404, detail="兑换码不存在")
     return {"ok": True, "code": req.code.strip().upper(), "active": req.active}
+
+
+@app.get("/api/admin/funnel")
+def api_admin_funnel(request: Request, days: int = 14) -> Dict[str, object]:
+    _verify_admin(request)
+    return funnel_tracker.summary(days=days)
 
 
 @app.post("/api/llm/test")
@@ -509,6 +584,11 @@ async def api_outline_from_file(
         image_output_dir=outline_dir / "word_images",
         default_title=fallback_title,
     )
+    if upload_p.suffix.lower() == ".pdf" and len((parsed_doc.raw_text or "").strip()) < 30:
+        raise HTTPException(
+            status_code=422,
+            detail="检测到扫描版 PDF（无可选文本层），建议直接截图上传至「文献拆图」或「深度洗图重标」处理。",
+        )
 
     try:
         _, provider, _ = _resolve_request_provider(request, consume_for_plan=False)
@@ -626,6 +706,11 @@ async def api_plan_upload(
         image_output_dir=d_dir / "word_images",
         default_title=fallback_title,
     )
+    if upload_p.suffix.lower() == ".pdf" and len((parsed_doc.raw_text or "").strip()) < 30:
+        raise HTTPException(
+            status_code=422,
+            detail="检测到扫描版 PDF（无可选文本层），建议直接截图上传至「文献拆图」或「深度洗图重标」处理。",
+        )
 
     req = PlanRequest(
         source_text=parsed_doc.raw_text,
@@ -793,7 +878,7 @@ async def api_figures_upload(
     up_dir.mkdir(parents=True, exist_ok=True)
     suffix = Path(file.filename or "figure.png").suffix or ".png"
     target = up_dir / f"slide_{slide_no:02d}_{asset_id}_{uuid.uuid4().hex[:6]}{suffix}"
-    _save_upload_limited(file, target)
+    _save_upload_limited(file, target, max_bytes=min(MAX_UPLOAD_BYTES, MAX_IMAGE_UPLOAD_BYTES))
 
     asset = FigureAsset(
         asset_id=asset_id,
@@ -816,7 +901,7 @@ def api_palettes_apply(req: PaletteApplyRequest) -> Dict[str, object]:
     bust = f"{safe_pid}_{uuid.uuid4().hex[:6]}"
 
     for sl in deck.slides:
-        if req.rerender_figures and sl.figure_spec:
+        if req.rerender_figures and sl.slide_type == SlideType.content and sl.figure_spec:
             factory.render_figure_spec(
                 sl.figure_spec,
                 output_dir=d_dir / "figures" / f"slide_{sl.slide_no:02d}_{safe_pid}",
@@ -857,8 +942,36 @@ def api_preview_slide(payload: Dict[str, object]) -> Dict[str, object]:
 def api_build_pptx(req: BuildPptxRequest) -> Dict[str, object]:
     deck = req.deck_spec
     d_dir = _deck_dir(deck.meta.deck_id)
-    qa_agent = SlideVisualQAAgent(factory=ScientificFigureFactory(settings=settings))
-    pptx_path, report, previews = qa_agent.build_and_verify(deck, d_dir, max_rounds=2 if req.run_qa_loop else 1)
+    if not req.run_qa_loop:
+        # Fast direct python-pptx compilation (2-4s): reuses already-rendered PNG assets and skips 20-page Pillow re-render
+        pptx_path = d_dir / f"{deck.meta.deck_id}.pptx"
+        factory = ScientificFigureFactory(settings=settings)
+        figs_dir = d_dir / "figures"
+        for sl in deck.slides:
+            if (
+                sl.slide_type == SlideType.content
+                and sl.figure_spec
+                and any(not a.png_path or not Path(a.png_path).exists() for a in sl.figure_spec.assets)
+            ):
+                factory.render_figure_spec(
+                    sl.figure_spec,
+                    output_dir=figs_dir / f"slide_{sl.slide_no:02d}",
+                    palette_id=deck.meta.palette_id,
+                    is_proposal=deck.meta.is_proposal,
+                    best_of_n=1,
+                    fonts=deck.locked_standards.fonts,
+                )
+        compile_deck_to_pptx(deck, pptx_path)
+        report = audit_pptx(pptx_path, deck_spec=deck)
+        previews_dir = d_dir / "previews"
+        previews = [
+            previews_dir / f"slide_{sl.slide_no:02d}.png"
+            for sl in deck.slides
+            if (previews_dir / f"slide_{sl.slide_no:02d}.png").is_file()
+        ]
+    else:
+        qa_agent = SlideVisualQAAgent(factory=ScientificFigureFactory(settings=settings))
+        pptx_path, report, previews = qa_agent.build_and_verify(deck, d_dir, max_rounds=2)
 
     spec_p = d_dir / "deck_spec.json"
     spec_p.write_text(deck.model_dump_json(by_alias=True, indent=2), encoding="utf-8")
@@ -869,6 +982,20 @@ def api_build_pptx(req: BuildPptxRequest) -> Dict[str, object]:
         "preview_urls": [_to_artifact_url(str(p)) for p in previews],
         "audit_report": report.model_dump(),
     }
+
+
+@app.get("/api/sample/pptx")
+def api_download_free_sample_pptx():
+    """Serve pre-built static 2-page native editable sample PPTX (zero runtime CPU)."""
+    from docker_entrypoint import ensure_free_2page_sample_pptx
+
+    sample_p = ensure_free_2page_sample_pptx(settings.artifacts_root)
+    return FileResponse(
+        str(sample_p),
+        media_type="application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        filename="Academic_Studio_2Page_Sample.pptx",
+        headers={"Cache-Control": "public, max-age=86400"},
+    )
 
 
 @app.post("/api/sync/word")
@@ -966,6 +1093,32 @@ class LiteratureBuildDeckRequest(BaseModel):
     cover_template: CoverTemplateId = CoverTemplateId.hero_band_bottom_bar
     template_pack_id: Optional[TemplatePackId] = None
     include_dividers: Optional[bool] = None
+
+
+@app.post("/api/literature/sample")
+def api_literature_sample(discipline: str = "general") -> Dict[str, object]:
+    """Load a built-in pre-cached 2x2 top-journal composite figure for 1-click Literature Splitter trial."""
+    from docker_entrypoint import ensure_sample_literature_composite
+
+    sample_img = ensure_sample_literature_composite(settings.artifacts_root)
+    session_id = f"lit_sample_{uuid.uuid4().hex[:8]}"
+    lit_dir = _deck_dir(session_id)
+    upload_p = lit_dir / "source_sample_composite_2x2.png"
+    shutil.copy2(sample_img, upload_p)
+    bundle = extract_literature_bundle(
+        upload_p,
+        lit_dir,
+        discipline=discipline or "auto",
+        auto_split=True,
+        sensitivity=0.5,
+    )
+    return {
+        "session_id": session_id,
+        "title": "顶刊 2×2 组合图内置示例（点击任意子图可直达深度洗图重标）",
+        "detected_discipline": bundle["detected_discipline"],
+        "raw_text_preview": bundle["raw_text_preview"],
+        "figures": [_serialize_lit_figure(f) for f in bundle.get("figures", [])],
+    }
 
 
 @app.post("/api/literature/extract")
@@ -1190,6 +1343,43 @@ def _render_gallery_page_entry(sl, deck: DeckSpec, cache_dir: Path) -> Dict[str,
     }
 
 
+@app.get("/api/templates/showcase-grid")
+def api_templates_showcase_grid(
+    discipline: str = "general",
+    palette_id: Optional[str] = None,
+) -> Dict[str, object]:
+    """Single fast batch call returning all 5 template packs with 1+3 mosaic (Cover + 3 inner pages) & 20-page URLs."""
+    items: List[Dict[str, object]] = []
+    for pack in list_template_packs():
+        eff_pal = (palette_id or "").strip() or pack.recommended_palette_id
+        req = TemplatePreviewRequest(template_pack_id=pack.id, palette_id=eff_pal, discipline=discipline or "general")
+        _, pal_id, cache_dir, deck = _load_or_build_gallery_deck(req)
+        by_no = {sl.slide_no: sl for sl in deck.slides}
+        # 1+3 Mosaic: right large cover (slide 1) + left 3 mini inner pages (TOC 2, Divider 3, Content/Chart 4)
+        cover_entry = _render_gallery_page_entry(by_no[1], deck, cache_dir) if 1 in by_no else None
+        mini_nums = [n for n in (2, 3, 4) if n in by_no]
+        mini_entries = [_render_gallery_page_entry(by_no[n], deck, cache_dir) for n in mini_nums]
+        # Include all 20 preview URLs immediately if already cached on disk (0ms 20-page carousel!)
+        all_cached = all((cache_dir / "previews" / f"slide_{sl.slide_no:02d}.png").is_file() for sl in deck.slides)
+        all_pages = [_render_gallery_page_entry(sl, deck, cache_dir) for sl in deck.slides] if all_cached else []
+        items.append(
+            {
+                "id": pack.id.value,
+                "name": pack.name,
+                "short_title": pack.short_title,
+                "subtitle": pack.subtitle,
+                "recommended_palette_id": pack.recommended_palette_id,
+                "active_palette_id": pal_id,
+                "signature_colors": get_palette(pal_id).slide_roles()["accents"],
+                "page_count": len(deck.slides),
+                "cover_slide": cover_entry,
+                "mini_slides": mini_entries,
+                "all_pages": all_pages,
+            }
+        )
+    return {"discipline": discipline, "packs": items}
+
+
 @app.post("/api/templates/poster")
 def api_templates_poster(req: TemplatePreviewRequest) -> Dict[str, object]:
     """Render the poster showcase slice (8 left thumbnails + 3 large hero slides) on demand."""
@@ -1234,16 +1424,27 @@ def api_templates_skeleton(req: TemplatePreviewRequest) -> Dict[str, object]:
     pal_id = (req.palette_id or "").strip() or pack.recommended_palette_id
     deck_id = f"deck_tpl_{uuid.uuid4().hex[:8]}"
     d_dir = _deck_dir(deck_id)
+    safe_pal = re.sub(r"[^A-Za-z0-9_-]", "_", pal_id)[:40]
+    gallery_cache = _deck_dir("template_gallery") / f"v12_{pack.id.value}__{safe_pal}__{req.discipline}"
+    shared_slots = _deck_dir("template_gallery") / "slot_cache_v12"
+
     deck = build_template_skeleton_deck(
         pack.id,
         palette_id=pal_id,
         discipline=req.discipline,
         deck_id=deck_id,
-        render_placeholders_dir=d_dir / "slot_cache",
+        render_placeholders_dir=shared_slots,
     )
     bust = uuid.uuid4().hex[:6]
+    previews_dir = d_dir / "previews"
+    previews_dir.mkdir(parents=True, exist_ok=True)
     for sl in deck.slides:
-        render_slide_preview_png(sl, deck, d_dir / "previews" / f"slide_{sl.slide_no:02d}.png")
+        dst_png = previews_dir / f"slide_{sl.slide_no:02d}.png"
+        cached_png = gallery_cache / "previews" / f"slide_{sl.slide_no:02d}.png"
+        if cached_png.is_file() and cached_png.stat().st_size > 4000:
+            shutil.copy2(cached_png, dst_png)
+        else:
+            render_slide_preview_png(sl, deck, dst_png)
     (d_dir / "deck_spec.json").write_text(deck.model_dump_json(by_alias=True, indent=2), encoding="utf-8")
     return {
         "deck_spec": deck.model_dump(by_alias=True),
@@ -1272,7 +1473,7 @@ def api_templates_apply(req: TemplateApplyRequest) -> Dict[str, object]:
     safe_pid = re.sub(r"[^A-Za-z0-9_-]", "_", deck.meta.palette_id)
 
     for sl in deck.slides:
-        if (req.rerender_figures or pal_changed) and sl.figure_spec:
+        if (req.rerender_figures or pal_changed) and sl.slide_type == SlideType.content and sl.figure_spec:
             factory.render_figure_spec(
                 sl.figure_spec,
                 output_dir=d_dir / "figures" / f"slide_{sl.slide_no:02d}_{safe_pid}",
@@ -1427,9 +1628,6 @@ def api_paper_figure_apply(req: PaperFigureApplyRequest) -> Dict[str, object]:
 app.include_router(v6_router)
 
 
-@app.post("/api/preview/slide")
-
-
 @app.get("/api/artifacts/{file_path:path}")
 def api_get_artifact(file_path: str):
     target = (settings.artifacts_root / file_path).resolve()
@@ -1438,7 +1636,12 @@ def api_get_artifact(file_path: str):
         raise HTTPException(status_code=403, detail="Forbidden artifact path")
     if not target.exists() or not target.is_file():
         raise HTTPException(status_code=404, detail="Artifact not found")
-    return FileResponse(str(target), headers={"Cache-Control": "no-cache"})
+    is_static_cache = any(
+        seg in file_path
+        for seg in ("template_gallery/", "paradigm_showcase_v6/", "discipline_showcase/", "sample_2page_v61/", "sample_lit_composite/")
+    )
+    cc = "public, max-age=86400" if is_static_cache else "no-cache"
+    return FileResponse(str(target), headers={"Cache-Control": cc})
 
 
 @app.get("/{full_path:path}")

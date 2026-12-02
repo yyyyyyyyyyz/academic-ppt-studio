@@ -35,7 +35,33 @@ function extractApiError(status: number, text: string): string {
   } catch {
     // plain text fallback
   }
-  return `API ${status}: ${text}`;
+  if (status === 401 || status === 403) {
+    return "API Key 无效或额度不足，请前往「AI 模型」检查 Key 格式与余额。";
+  }
+  if (status === 413) {
+    return "文件较大，建议截取核心章节或直接上传关键页截图。";
+  }
+  if (status === 504 || status === 502) {
+    return "云端模型响应超时，请稍后重试或切换模型线路。";
+  }
+  return `请求失败 (${status})：${text.slice(0, 180)}`;
+}
+
+export function formatFriendlyError(err: unknown): string {
+  if (err instanceof DOMException && err.name === "AbortError") {
+    return "请求超过 45 秒未响应，已自动中止。请重试或先保存 .astudio.json 工程文件。";
+  }
+  const msg = err instanceof Error ? err.message : String(err);
+  if (/aborted|timeout/i.test(msg)) {
+    return "请求超时（>45 秒），请检查网络或重试。";
+  }
+  if (/incorrect api key|invalid_api_key|authentication|401/i.test(msg)) {
+    return "API Key 格式有误或已失效，请在「AI 模型 → 高级设置」重新核对。";
+  }
+  if (/insufficient_quota|rate_limit|429|quota/i.test(msg)) {
+    return "当前 API Key 额度不足或触发限流，请切换其他 Key 或使用官方 Pro 兑换码。";
+  }
+  return msg.replace(/^Error:\s*/i, "");
 }
 
 export interface FeatureTierInfo {
@@ -149,6 +175,32 @@ export async function adminSetCodeActive(
     method: "POST",
     headers: { "X-Admin-Secret": adminSecret },
     body: JSON.stringify({ code, active }),
+  });
+}
+
+export interface FunnelDailyRow {
+  date: string;
+  home_visit: number;
+  open_studio_or_import: number;
+  click_export: number;
+  click_get_code: number;
+}
+
+export async function fetchAdminFunnel(
+  adminSecret: string,
+  days = 14,
+): Promise<{
+  totals: { home_visit: number; open_studio_or_import: number; click_export: number; click_get_code: number };
+  daily: FunnelDailyRow[];
+}> {
+  return jsonReq(`/api/admin/funnel?days=${days}`, {
+    headers: { "X-Admin-Secret": adminSecret },
+  });
+}
+
+export async function loadLiteratureSample(discipline = "general"): Promise<LiteratureExtractResult> {
+  return jsonReq(`/api/literature/sample?discipline=${encodeURIComponent(discipline)}`, {
+    method: "POST",
   });
 }
 
@@ -422,16 +474,50 @@ export async function renderSlideLayersPreview(
   });
 }
 
-export async function buildPptx(deck_spec: DeckSpec): Promise<{
+export async function buildPptx(
+  deck_spec: DeckSpec,
+  run_qa_loop = false,
+  timeoutMs = 45000,
+): Promise<{
   pptx_url: string;
   deck_spec_url: string;
   preview_urls: string[];
   audit_report: AuditReport;
 }> {
-  return jsonReq("/api/build/pptx", {
-    method: "POST",
-    body: JSON.stringify({ deck_spec, run_qa_loop: true }),
-  });
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await jsonReq("/api/build/pptx", {
+      method: "POST",
+      body: JSON.stringify({ deck_spec, run_qa_loop }),
+      signal: controller.signal,
+    });
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
+export interface TemplateShowcaseGridItem {
+  id: TemplatePackId;
+  name: string;
+  short_title: string;
+  subtitle: string;
+  recommended_palette_id: string;
+  active_palette_id: string;
+  signature_colors: string[];
+  page_count: number;
+  cover_slide: TemplatePreviewPage | null;
+  mini_slides: TemplatePreviewPage[];
+  all_pages: TemplatePreviewPage[];
+}
+
+export async function fetchTemplateShowcaseGrid(
+  discipline = "general",
+  palette_id?: string,
+): Promise<{ discipline: string; packs: TemplateShowcaseGridItem[] }> {
+  const qs = new URLSearchParams({ discipline });
+  if (palette_id) qs.set("palette_id", palette_id);
+  return jsonReq(`/api/templates/showcase-grid?${qs.toString()}`);
 }
 
 export async function syncWordToPptx(

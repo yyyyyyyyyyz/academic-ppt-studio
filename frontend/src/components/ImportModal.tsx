@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
-import { ChevronDown, ChevronRight, FileText, Layers, Plus, Sparkles, Trash2, Upload, X } from "lucide-react";
-import { fetchWordOutlineSkill, summarizeOutlineFromFile } from "../api/client";
+import { ChevronDown, ChevronRight, FileText, KeyRound, Layers, Lock, Plus, Sparkles, Trash2, Upload, X } from "lucide-react";
+import { formatFriendlyError, summarizeOutlineFromFile } from "../api/client";
 import type { WordOutlineResult } from "../api/client";
 import { planDeckV6Stream } from "../api/v6Client";
 import type { V6PlanDonePayload } from "../api/v6Client";
@@ -9,7 +9,6 @@ import {
   COVER_TEMPLATE_OPTIONS,
   MORANDI_EDITORIAL_PRESETS,
   resolvePaletteAccent,
-  resolvePaletteTint,
 } from "../types/deckSpec";
 import type {
   CoverTemplateId,
@@ -25,12 +24,16 @@ interface ImportModalProps {
   open: boolean;
   palettes: PaletteInfo[];
   disciplines: DisciplineInfo[];
+  aiActive?: boolean;
   initialDiscipline?: DisciplineOptionId;
   initialTemplatePack?: TemplatePackId;
   initialPaletteId?: string;
   loading: boolean;
   onClose: () => void;
   onOpenSplitter?: () => void;
+  onOpenByok?: () => void;
+  onOpenPricing?: () => void;
+  onOpenCharts?: () => void;
   onPlanText: (payload: {
     source_text: string;
     deck_title?: string;
@@ -52,6 +55,15 @@ interface ImportModalProps {
   onV6PlanReady?: (res: V6PlanDonePayload) => void;
 }
 
+const MAX_DOC_BYTES = 20 * 1024 * 1024;
+
+const SCENE_UPLOAD_HINT: Record<"proposal" | "group_meeting" | "defense" | "paper_reading", string> = {
+  defense: "点击上传毕业答辩文稿 / 论文",
+  proposal: "点击上传开题报告 / 论文",
+  group_meeting: "点击上传组会材料 / 实验草稿",
+  paper_reading: "点击上传精读文献 / 论文",
+};
+
 const TEMPLATE_PACK_OPTIONS: Array<{
   id: TemplatePackId;
   name: string;
@@ -63,45 +75,45 @@ const TEMPLATE_PACK_OPTIONS: Array<{
 }> = [
   {
     id: "editorial_precision",
-    name: "开题答辩 · 典藏蓝（雾岚深蓝）",
-    badge: "开题 / 答辩",
-    desc: "低饱和雾岚深蓝 · 顶栏章节导航 + 竖排目录",
+    name: "毕业答辩 · 典藏蓝",
+    badge: "答辩 / 典藏",
+    desc: "低饱和雾岚深蓝 · 顶栏章节导航",
     cover: "hero_band_bottom_bar",
     style: "defense_modular",
     palette: "custom_2E475D_7D96A8",
   },
   {
     id: "modular_defense",
-    name: "硕博答辩 · 菱徽极简白（烟岚黛青）",
+    name: "硕博答辩 · 菱徽极简白",
     badge: "学位 / 极简",
-    desc: "烟岚黛青灰调 · 双菱角极简顶栏 + 柔灰目录",
+    desc: "烟岚黛青灰调 · 双菱角极简顶栏",
     cover: "floating_rounded_hero_card",
     style: "defense_modular",
     palette: "custom_465169_8F97AD",
   },
   {
     id: "executive_minimal",
-    name: "课题汇报 · 倒梯形顶栏（檀棕绛灰）",
+    name: "课题评审 · 倒梯形顶栏",
     badge: "结题 / 评审",
-    desc: "檀棕绛灰温润调 · 倒梯形导航 + 错位阴影目录",
+    desc: "檀棕绛灰温润调 · 倒梯形导航",
     cover: "top_bottom_bands_framed",
     style: "consulting_editorial",
     palette: "custom_7A4A48_B08A7E",
   },
   {
     id: "journal_2026_tabs",
-    name: "顶刊 2026 · 胶囊页签（苍松雾绿）",
-    badge: "高颜 / 论文",
-    desc: "苍松雾绿清雅调 · 2026 圆角页签 + 描边目录",
+    name: "顶刊 2026 · 胶囊页签",
+    badge: "论文 / 顶刊",
+    desc: "苍松雾绿清雅调 · 圆角胶囊页签",
     cover: "left_aligned_rounded_panel",
     style: "defense_modular",
     palette: "custom_3A5B56_7E9E97",
   },
   {
     id: "sidebar_arch_curve",
-    name: "学位汇报 · 拱顶侧栏（石墨砂金）",
+    name: "学位汇报 · 拱顶侧栏",
     badge: "博士 / 侧栏",
-    desc: "石墨砂金建筑感 · 全高侧栏导航 + 穹顶弧线封面",
+    desc: "石墨砂金建筑感 · 全高侧栏导航",
     cover: "chevron_v_cut_banner",
     style: "defense_modular",
     palette: "custom_364654_8D7B68",
@@ -165,12 +177,16 @@ export const ImportModal: React.FC<ImportModalProps> = ({
   open,
   palettes,
   disciplines,
+  aiActive = false,
   initialDiscipline = "auto",
   initialTemplatePack = "editorial_precision",
   initialPaletteId,
   loading,
   onClose,
   onOpenSplitter,
+  onOpenByok,
+  onOpenPricing,
+  onOpenCharts,
   onPlanText,
   onPlanFile,
   onV6PlanReady,
@@ -194,7 +210,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
   const [author, setAuthor] = useState("汇报人");
   const [affiliation, setAffiliation] = useState("科研实验课题组");
   const [advisor, setAdvisor] = useState("");
-  const [dateStr, setDateStr] = useState("2026 年 11 月");
+  const [dateStr, setDateStr] = useState("2026 年 12 月");
   const [scenario, setScenario] = useState<ScenarioType>("defense");
   const [isProposal, setIsProposal] = useState<boolean>(false);
   const [includeDividers, setIncludeDividers] = useState<boolean>(true);
@@ -205,8 +221,6 @@ export const ImportModal: React.FC<ImportModalProps> = ({
   const [editableCards, setEditableCards] = useState<EditableOutlineCard[]>([]);
   const [expandedIdx, setExpandedIdx] = useState<number | null>(null);
   const [outlineView, setOutlineView] = useState<"cards" | "raw">("cards");
-  const [skillOpen, setSkillOpen] = useState<boolean>(false);
-  const [skillContent, setSkillContent] = useState<string>("");
   const [outlineErr, setOutlineErr] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -230,7 +244,6 @@ export const ImportModal: React.FC<ImportModalProps> = ({
   const classicPalettes = palettes.filter((p) => !p.id.startsWith("sci_") && p.id !== "custom_user");
   const sciPalettes = palettes.filter((p) => p.id.startsWith("sci_"));
   const previewPrimary = resolvePaletteAccent(paletteId, palettes);
-  const previewTint = resolvePaletteTint(paletteId, palettes);
   const activeRamp =
     palettes.find((p) => p.id === paletteId)?.series ||
     buildCustomHexRamp(paletteId.startsWith("custom_") ? `#${paletteId.slice(7, 13)}` : customHex, customAlertHex);
@@ -263,9 +276,15 @@ export const ImportModal: React.FC<ImportModalProps> = ({
     setOutlineErr(null);
   };
 
+  const isRawLongProse = sourceText.trim().length > 350 && !/^##\s+/m.test(sourceText);
+
   const handleGenerateOutline = async () => {
     setOutlineErr(null);
     if (selectedFile) {
+      if (!aiActive) {
+        setOutlineErr("Word / PDF 长文自主策划需 AI 引擎支持，请先填写自有 API Key（免费）或激活 Pro 兑换码。");
+        return;
+      }
       setOutlining(true);
       try {
         const fd = new FormData();
@@ -292,16 +311,15 @@ export const ImportModal: React.FC<ImportModalProps> = ({
         setShowOutline(true);
         setExpandedIdx(null);
       } catch (err) {
-        setOutlineErr(String(err));
+        setOutlineErr(formatFriendlyError(err));
       } finally {
         setOutlining(false);
       }
       return;
     }
 
-    if (!sourceText.trim() && !deckTitle.trim()) {
-      setOutlineErr("请先上传文稿（Word / PDF / Markdown）或输入研究摘要与要点。");
-      return;
+    if (!aiActive && isRawLongProse) {
+      setOutlineErr("长文自主拆解需 AI 引擎支持；免费模式可使用下方「手动编辑大纲卡片」直接套 5 套模板。");
     }
 
     const parsed = parseMarkdownToCards(sourceText);
@@ -309,7 +327,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
       setEditableCards(parsed);
     } else {
       const fallbackCards: EditableOutlineCard[] = [
-        { title: "研究背景与科学问题", takeaway: sourceText.trim().slice(0, 80) || deckTitle.trim(), visualMode: "chart", extraLines: [] },
+        { title: "研究背景与科学问题", takeaway: sourceText.trim().slice(0, 64) || deckTitle.trim() || "凝练领域核心痛点与研究空白", visualMode: "chart", extraLines: [] },
         { title: "核心方案与技术路线", takeaway: "构建实验设计、关键变量对照与作用机理模型", visualMode: "diagram", extraLines: [] },
         { title: "关键定量结果与对照分析", takeaway: "对比各组实验指标、统计显著性与误差区间", visualMode: "chart", extraLines: [] },
         { title: "创新亮点与下阶段计划", takeaway: "凝练创新点并明确答辩/实验时间节点", visualMode: "diagram", extraLines: [] },
@@ -321,21 +339,42 @@ export const ImportModal: React.FC<ImportModalProps> = ({
     setExpandedIdx(null);
   };
 
-  const toggleSkillPreview = async () => {
-    if (!skillOpen && !skillContent) {
-      try {
-        const res = await fetchWordOutlineSkill();
-        setSkillContent(res.content);
-      } catch (err) {
-        setOutlineErr(String(err));
-      }
-    }
-    setSkillOpen((v) => !v);
-  };
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setOutlineErr(null);
+
+    // Free engine lock on Word/PDF or unstructured long prose
+    if (!aiActive && (selectedFile || (isRawLongProse && !showOutline))) {
+      setOutlineErr("Word 长文自主策划与结构重构需 AI 引擎支持：请点击「填写自有 API Key (免费)」或「使用 Pro 兑换码」，也可先点「先预览大纲」手动填内容套模板。");
+      return;
+    }
+
+    // When AI is active and user uploaded a file or pasted raw prose without manual outline, run v6 adversarial SSE stream!
+    if (aiActive && !showOutline && onV6PlanReady && (selectedFile || isRawLongProse)) {
+      setV6Busy(true);
+      setV6Progress({ stage: "start", message: "正在识别科研范式与解析文稿结构...", percent: 10 });
+      try {
+        const fd = new FormData();
+        if (selectedFile) fd.append("file", selectedFile);
+        fd.append("raw_text", sourceText.trim());
+        fd.append("title", deckTitle.trim());
+        fd.append("scene", v6Scene);
+        fd.append("palette_id", paletteId);
+        fd.append("template_id", templatePackId);
+        const done = await planDeckV6Stream(fd, (stage, message, percent) => {
+          setV6Progress({ stage, message, percent });
+        });
+        setV6Progress(null);
+        onV6PlanReady(done);
+        return;
+      } catch (ex) {
+        setOutlineErr(formatFriendlyError(ex));
+        setV6Progress(null);
+        return;
+      } finally {
+        setV6Busy(false);
+      }
+    }
 
     if (selectedFile && !showOutline) {
       const fd = new FormData();
@@ -358,8 +397,8 @@ export const ImportModal: React.FC<ImportModalProps> = ({
       return;
     }
 
-    if (!sourceText.trim() && !deckTitle.trim()) {
-      setOutlineErr("请先上传文稿，或填写研究标题/摘要，或点击“加载学科示例”。");
+    if (!sourceText.trim() && !deckTitle.trim() && editableCards.length === 0) {
+      setOutlineErr("请填写汇报标题 / 大纲要点，或点击右上角「加载学科示例」。");
       return;
     }
 
@@ -492,7 +531,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
               }}
             >
               <div>
-                <div style={{ fontSize: 11, fontWeight: 700, color: "#475569", marginBottom: 4 }}>汇报场景（自动识别 4 大范式）</div>
+                <div style={{ fontSize: 11, fontWeight: 700, color: "#475569", marginBottom: 4 }}>汇报场景</div>
                 <select
                   className="editorial-select"
                   value={v6Scene}
@@ -504,10 +543,10 @@ export const ImportModal: React.FC<ImportModalProps> = ({
                     setDiscipline("auto");
                   }}
                 >
-                  <option value="defense">毕业答辩 · 证据链与评委追问</option>
-                  <option value="proposal">开题报告 · 研究空白与技术路线</option>
-                  <option value="group_meeting">组会汇报 · 阶段进展与异常排查</option>
-                  <option value="paper_reading">论文精读 · 顶刊拆解与方法对比</option>
+                  <option value="defense">毕业答辩（推荐）</option>
+                  <option value="proposal">开题报告</option>
+                  <option value="group_meeting">课题组会</option>
+                  <option value="paper_reading">论文精读</option>
                 </select>
               </div>
 
@@ -636,69 +675,139 @@ export const ImportModal: React.FC<ImportModalProps> = ({
               )}
             </div>
 
-            {/* File Dropzone + Optional Textarea */}
+            {/* File Dropzone (AI-Locked When on Free Basic Engine) + Outline/Title Input */}
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1.25fr", gap: 12 }}>
-              <div
-                onClick={() => fileInputRef.current?.click()}
-                style={{
-                  border: `1.5px dashed ${selectedFile ? previewPrimary : "#CBD5E1"}`,
-                  borderRadius: 10,
-                  background: selectedFile ? `${previewPrimary}08` : "#F8FAFC",
-                  padding: "14px 12px",
-                  cursor: "pointer",
-                  display: "flex",
-                  flexDirection: "column",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  textAlign: "center",
-                  minHeight: 114,
-                }}
-              >
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept=".docx,.pdf,.txt,.md"
-                  hidden
-                  onChange={(e) => {
-                    const f = e.target.files?.[0] || null;
-                    setSelectedFile(f);
-                    if (f && !deckTitle.trim()) {
-                      setDeckTitle(f.name.replace(/\.[^.]+$/, ""));
-                    }
+              {!aiActive ? (
+                <div
+                  style={{
+                    border: "1.5px dashed #CBD5E1",
+                    borderRadius: 10,
+                    background: "#F8FAFC",
+                    padding: "13px 14px",
+                    display: "flex",
+                    flexDirection: "column",
+                    justifyContent: "center",
+                    gap: 8,
+                    minHeight: 124,
                   }}
-                />
-                <Upload size={19} style={{ color: previewPrimary, marginBottom: 6 }} />
-                {selectedFile ? (
-                  <>
-                    <div style={{ fontSize: 12.5, fontWeight: 700, color: "#0F172A", wordBreak: "break-all" }}>
-                      {selectedFile.name}
-                    </div>
-                    <div style={{ fontSize: 11, color: "#64748B", marginTop: 4 }}>
-                      {(selectedFile.size / 1024).toFixed(0)} KB · 点击替换文件
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    <div style={{ fontSize: 12.5, fontWeight: 700, color: "#0F172A" }}>点击上传开题报告 / 论文</div>
-                    <div style={{ fontSize: 11, color: "#64748B", marginTop: 4 }}>支持 .docx / .pdf / .md / .txt</div>
-                  </>
-                )}
-              </div>
+                >
+                  <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, fontWeight: 700, color: "#0F172A" }}>
+                    <Lock size={14} color={previewPrimary} />
+                    <span>Word 长文自主策划与结构重构需 AI 引擎支持</span>
+                  </div>
+                  <div style={{ fontSize: 11, color: "#64748B", lineHeight: 1.55 }}>
+                    免费基础引擎支持右侧手动填大纲套 5 套模板，以及 24 种顶刊图表免费转换下载。
+                  </div>
+                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                    <button
+                      type="button"
+                      className="studio-btn-ghost"
+                      style={{ height: 28, fontSize: 11, padding: "0 10px" }}
+                      onClick={() => {
+                        onClose();
+                        onOpenByok?.();
+                      }}
+                    >
+                      <KeyRound size={11} /> 填写自有 API Key (免费)
+                    </button>
+                    <button
+                      type="button"
+                      className="studio-btn-dark"
+                      style={{ height: 28, fontSize: 11, padding: "0 10px", background: previewPrimary }}
+                      onClick={() => {
+                        onClose();
+                        onOpenPricing?.();
+                      }}
+                    >
+                      使用 Pro 兑换码 (¥4.9 起)
+                    </button>
+                  </div>
+                  {onOpenCharts && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onOpenCharts();
+                      }}
+                      style={{ alignSelf: "flex-start", border: "none", background: "transparent", padding: 0, fontSize: 11, color: previewPrimary, cursor: "pointer", textDecoration: "underline" }}
+                    >
+                      或免费使用 24 种顶刊图表工坊 →
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <div
+                  onClick={() => fileInputRef.current?.click()}
+                  style={{
+                    border: `1.5px dashed ${selectedFile ? previewPrimary : "#CBD5E1"}`,
+                    borderRadius: 10,
+                    background: selectedFile ? `${previewPrimary}08` : "#F8FAFC",
+                    padding: "14px 12px",
+                    cursor: "pointer",
+                    display: "flex",
+                    flexDirection: "column",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    textAlign: "center",
+                    minHeight: 114,
+                  }}
+                >
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept=".docx,.pdf,.txt,.md"
+                    hidden
+                    onChange={(e) => {
+                      const f = e.target.files?.[0] || null;
+                      e.target.value = "";
+                      if (f && f.size > MAX_DOC_BYTES) {
+                        setOutlineErr("文件超过 20 MB 上限：文件较大，建议截取核心章节或直接上传关键页截图。");
+                        return;
+                      }
+                      setOutlineErr(null);
+                      setSelectedFile(f);
+                      if (f && !deckTitle.trim()) {
+                        setDeckTitle(f.name.replace(/\.[^.]+$/, ""));
+                      }
+                    }}
+                  />
+                  <Upload size={19} style={{ color: previewPrimary, marginBottom: 6 }} />
+                  {selectedFile ? (
+                    <>
+                      <div style={{ fontSize: 12.5, fontWeight: 700, color: "#0F172A", wordBreak: "break-all" }}>
+                        {selectedFile.name}
+                      </div>
+                      <div style={{ fontSize: 11, color: "#64748B", marginTop: 4 }}>
+                        {(selectedFile.size / 1024).toFixed(0)} KB · 点击替换文件（≤ 20 MB）
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <div style={{ fontSize: 12.5, fontWeight: 700, color: "#0F172A" }}>{SCENE_UPLOAD_HINT[v6Scene]}</div>
+                      <div style={{ fontSize: 11, color: "#64748B", marginTop: 4 }}>支持 .docx / .pdf / .md / .txt（≤ 20 MB）</div>
+                    </>
+                  )}
+                </div>
+              )}
 
               <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                 <input
                   className="editorial-input"
-                  placeholder="汇报主标题（留空将自动从文稿提炼）"
+                  placeholder="汇报主标题（留空将自动提炼）"
                   value={deckTitle}
                   onChange={(e) => setDeckTitle(e.target.value)}
                 />
                 <textarea
                   className="editorial-textarea"
                   rows={3}
-                  placeholder="可粘贴研究摘要、实验要点或大纲草稿（若已上传文稿此处可留空）"
+                  placeholder={
+                    aiActive
+                      ? "粘贴论文摘要、实验要点或杂乱草稿（已上传文稿可留空）"
+                      : "免费模式可粘贴结构化大纲（如 ## 1. 背景），或点下方「先预览大纲」可视化编辑"
+                  }
                   value={sourceText}
                   onChange={(e) => setSourceText(e.target.value)}
-                  style={{ resize: "vertical", minHeight: 74 }}
+                  style={{ resize: "vertical", minHeight: 78 }}
                 />
               </div>
             </div>
@@ -706,7 +815,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
             {/* Collapsed Presentation Metadata Details */}
             <details style={{ border: "1px solid #E2E8F0", borderRadius: 8, padding: "8px 12px", background: "#FFFFFF" }}>
               <summary style={{ fontSize: 12, fontWeight: 600, color: "#475569", cursor: "pointer" }}>
-                高级选项（汇报人、单位、场次、开题无假图模式与封面微调 — 可选）
+                高级选项（汇报人、单位、场次与封面微调）
               </summary>
               <div style={{ marginTop: 10, display: "flex", flexDirection: "column", gap: 10 }}>
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 8 }}>
@@ -714,19 +823,25 @@ export const ImportModal: React.FC<ImportModalProps> = ({
                   <input className="editorial-input" placeholder="所在单位 / 课题组" value={affiliation} onChange={(e) => setAffiliation(e.target.value)} />
                   <input className="editorial-input" placeholder="指导教师（选填）" value={advisor} onChange={(e) => setAdvisor(e.target.value)} />
                   <input className="editorial-input" placeholder="日期" value={dateStr} onChange={(e) => setDateStr(e.target.value)} />
-                  <select className="editorial-select" value={scenario} onChange={(e) => setScenario(e.target.value as ScenarioType)}>
-                    <option value="defense">学位答辩</option>
-                    <option value="midterm">中期考核</option>
-                    <option value="group_meeting">组会汇报</option>
-                    <option value="literature_review">文献综述</option>
-                  </select>
-                  <select className="editorial-select" value={coverTemplate} onChange={(e) => setCoverTemplate(e.target.value as CoverTemplateId)}>
-                    {COVER_TEMPLATE_OPTIONS.map((tpl) => (
-                      <option key={tpl.id} value={tpl.id}>
-                        {tpl.name}
-                      </option>
-                    ))}
-                  </select>
+                  <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11.5, color: "#475569" }}>
+                    <span style={{ whiteSpace: "nowrap", fontWeight: 600 }}>汇报场次</span>
+                    <select className="editorial-select" value={scenario} onChange={(e) => setScenario(e.target.value as ScenarioType)} style={{ flex: 1 }}>
+                      <option value="defense">学位答辩</option>
+                      <option value="midterm">中期考核</option>
+                      <option value="group_meeting">组会汇报</option>
+                      <option value="literature_review">文献综述</option>
+                    </select>
+                  </label>
+                  <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11.5, color: "#475569" }}>
+                    <span style={{ whiteSpace: "nowrap", fontWeight: 600 }}>封面版式</span>
+                    <select className="editorial-select" value={coverTemplate} onChange={(e) => setCoverTemplate(e.target.value as CoverTemplateId)} style={{ flex: 1 }}>
+                      {COVER_TEMPLATE_OPTIONS.map((tpl) => (
+                        <option key={tpl.id} value={tpl.id}>
+                          {tpl.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
                 </div>
                 <div style={{ display: "flex", alignItems: "center", gap: 18, fontSize: 12, color: "#475569" }}>
                   <label style={{ display: "inline-flex", alignItems: "center", gap: 5, cursor: "pointer" }}>
@@ -737,32 +852,9 @@ export const ImportModal: React.FC<ImportModalProps> = ({
                     <input type="checkbox" checked={isProposal} onChange={(e) => setIsProposal(e.target.checked)} style={{ accentColor: previewPrimary }} />
                     <span>开题无假图模式（仅预期机理与路线）</span>
                   </label>
-                  <span className="font-mono" style={{ fontSize: 11, color: "#94A3B8" }}>
-                    PreviewAccent: {previewTint}
-                  </span>
                 </div>
               </div>
             </details>
-
-            {skillOpen && (
-              <pre
-                className="font-mono"
-                style={{
-                  margin: 0,
-                  maxHeight: 130,
-                  overflowY: "auto",
-                  padding: 10,
-                  fontSize: 11,
-                  lineHeight: 1.5,
-                  background: "#F8FAFC",
-                  border: "1px solid #E2E8F0",
-                  borderRadius: 8,
-                  whiteSpace: "pre-wrap",
-                }}
-              >
-                {skillContent || "正在加载..."}
-              </pre>
-            )}
 
             {/* Progressive Hierarchical Outline Drawer: Hidden Until Requested */}
             {showOutline && (
@@ -988,7 +1080,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
             )}
           </div>
 
-          {/* Clean Progressive Action Footer */}
+          {/* Clean 2-Button Footer */}
           <div
             style={{
               padding: "12px 20px",
@@ -997,90 +1089,27 @@ export const ImportModal: React.FC<ImportModalProps> = ({
               display: "flex",
               justifyContent: "space-between",
               alignItems: "center",
-              flexWrap: "wrap",
               gap: 10,
             }}
           >
-            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <button
-                type="button"
-                className="studio-btn-ghost"
-                disabled={outlining || loading || v6Busy}
-                onClick={() => void handleGenerateOutline()}
-                style={{ fontSize: 12 }}
-              >
-                <Sparkles size={13} />
-                {outlining ? "正在拆解大纲..." : showOutline ? "重新预览大纲" : "先预览大纲（推荐）"}
-              </button>
-              {onV6PlanReady && (
-                <button
-                  type="button"
-                  className="studio-btn-ghost"
-                  disabled={loading || outlining || v6Busy || (!selectedFile && !sourceText.trim())}
-                  style={{ fontSize: 12, borderColor: previewPrimary, color: previewPrimary }}
-                  onClick={async () => {
-                    setOutlineErr(null);
-                    setV6Busy(true);
-                    setV6Progress({ stage: "start", message: "启动 v6.0 四范式识别与无标题文稿对抗策划...", percent: 8 });
-                    try {
-                      const fd = new FormData();
-                      if (selectedFile) fd.append("file", selectedFile);
-                      fd.append("raw_text", sourceText.trim());
-                      fd.append("title", deckTitle.trim());
-                      fd.append("scene", v6Scene);
-                      fd.append("palette_id", paletteId);
-                      fd.append("template_id", templatePackId);
-                      const done = await planDeckV6Stream(fd, (stage, message, percent) => {
-                        setV6Progress({ stage, message, percent });
-                      });
-                      setV6Progress(null);
-                      onV6PlanReady(done);
-                    } catch (ex) {
-                      setOutlineErr(ex instanceof Error ? ex.message : String(ex));
-                      setV6Progress(null);
-                    } finally {
-                      setV6Busy(false);
-                    }
-                  }}
-                >
-                  {v6Busy ? "对抗策划与自愈中..." : "v6 智能成稿（含评委追问）"}
-                </button>
-              )}
-              {!showOutline && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (editableCards.length === 0 && sourceText.trim()) {
-                      setEditableCards(parseMarkdownToCards(sourceText));
-                    } else if (editableCards.length === 0) {
-                      setEditableCards([
-                        { title: "研究背景与意义", takeaway: "凝练核心科学问题与实验瓶颈", visualMode: "chart", extraLines: [] },
-                        { title: "研究方案与创新", takeaway: "拟定关键实验路线与验证节点", visualMode: "diagram", extraLines: [] },
-                      ]);
-                    }
-                    setShowOutline(true);
-                  }}
-                  style={{
-                    border: "none",
-                    background: "transparent",
-                    fontSize: 11.5,
-                    color: "#64748B",
-                    cursor: "pointer",
-                    textDecoration: "underline",
-                  }}
-                >
-                  手动编辑大纲
-                </button>
-              )}
-            </div>
+            <button
+              type="button"
+              className="studio-btn-ghost"
+              disabled={outlining || loading || v6Busy}
+              onClick={() => void handleGenerateOutline()}
+              style={{ fontSize: 12.5, padding: "0 14px" }}
+            >
+              <Sparkles size={13} />
+              {outlining ? "正在拆解大纲..." : showOutline ? "刷新大纲层级" : "先预览大纲（推荐）"}
+            </button>
 
             <button
               type="submit"
               className="studio-btn-dark"
               disabled={loading || outlining || v6Busy}
-              style={{ background: previewPrimary, borderColor: previewPrimary, padding: "8px 18px", fontSize: 13 }}
+              style={{ background: previewPrimary, borderColor: previewPrimary, padding: "8px 20px", fontSize: 13 }}
             >
-              {loading ? "正在生成 PPT..." : showOutline && editableCards.length > 0 ? "按此大纲生成 PPT" : "直接生成整套 PPT"}
+              {loading || v6Busy ? "正在生成 PPT..." : showOutline && editableCards.length > 0 ? "按此大纲生成 PPT" : "直接生成整套 PPT"}
             </button>
           </div>
         </form>

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { extractLiterature, resplitLiteratureFigure } from "../api/client";
+import { extractLiterature, loadLiteratureSample, resplitLiteratureFigure } from "../api/client";
 import { resolvePaletteAccent } from "../types/deckSpec";
 import type {
   DisciplineId,
@@ -98,7 +98,43 @@ export const LiteratureSplitterModal: React.FC<LiteratureSplitterModalProps> = (
   const activeFigure: LiteratureFigure | undefined =
     session?.figures.find((f) => f.figure_id === activeFigId) || session?.figures[0];
 
+  const applyExtractedSession = (res: LiteratureExtractResult) => {
+    setSession(res);
+    setActiveFigId(res.figures[0]?.figure_id || "");
+    setManualMode(false);
+    setCustomBoxes([]);
+    const nextSel: Record<string, boolean> = {};
+    const nextTag: Record<string, string> = {};
+    for (const f of res.figures) {
+      for (const p of f.panels) {
+        nextSel[p.panel_id] = true;
+        nextTag[p.panel_id] = p.panel_tag;
+      }
+    }
+    setSelectedMap(nextSel);
+    setTagMap(nextTag);
+  };
+
+  const handleLoadBuiltInSample = async () => {
+    setExtracting(true);
+    setErr(null);
+    try {
+      const res = await loadLiteratureSample(selectedDisc === "auto" ? "general" : selectedDisc);
+      applyExtractedSession(res);
+    } catch (e) {
+      setErr(String(e));
+    } finally {
+      setExtracting(false);
+    }
+  };
+
   const handleUploadFile = async (file: File) => {
+    const isImage = /\.(png|jpe?g|webp|bmp|tiff?)$/i.test(file.name);
+    const maxBytes = isImage ? 10 * 1024 * 1024 : 20 * 1024 * 1024;
+    if (file.size > maxBytes) {
+      setErr(`文件超过 ${isImage ? 10 : 20} MB 上限：文件较大，建议截取核心章节或直接上传关键页截图。`);
+      return;
+    }
     setExtracting(true);
     setErr(null);
     try {
@@ -108,20 +144,7 @@ export const LiteratureSplitterModal: React.FC<LiteratureSplitterModalProps> = (
       fd.append("auto_split", "true");
       fd.append("sensitivity", String(sensitivity));
       const res = await extractLiterature(fd);
-      setSession(res);
-      setActiveFigId(res.figures[0]?.figure_id || "");
-      setManualMode(false);
-      setCustomBoxes([]);
-      const nextSel: Record<string, boolean> = {};
-      const nextTag: Record<string, string> = {};
-      for (const f of res.figures) {
-        for (const p of f.panels) {
-          nextSel[p.panel_id] = true;
-          nextTag[p.panel_id] = p.panel_tag;
-        }
-      }
-      setSelectedMap(nextSel);
-      setTagMap(nextTag);
+      applyExtractedSession(res);
     } catch (e) {
       setErr(String(e));
     } finally {
@@ -265,10 +288,19 @@ export const LiteratureSplitterModal: React.FC<LiteratureSplitterModalProps> = (
 
             <button
               type="button"
+              className="btn-editorial-ghost"
+              disabled={extracting}
+              onClick={() => void handleLoadBuiltInSample()}
+              style={{ padding: "6px 12px", fontSize: 12, whiteSpace: "nowrap" }}
+            >
+              试用顶刊组合图示例
+            </button>
+            <button
+              type="button"
               className="btn-editorial-primary"
               disabled={extracting}
               onClick={() => fileRef.current?.click()}
-              style={{ background: accent, borderColor: accent, padding: "6px 14px", fontSize: 12 }}
+              style={{ background: accent, borderColor: accent, padding: "6px 14px", fontSize: 12, whiteSpace: "nowrap" }}
             >
               {extracting ? "提取分割中..." : session ? "重新上传文献 / 图片" : "上传 PDF / Word / 组合图"}
             </button>
@@ -347,9 +379,21 @@ export const LiteratureSplitterModal: React.FC<LiteratureSplitterModalProps> = (
               <div className="font-serif" style={{ fontSize: 21, fontWeight: 700, color: "var(--ink-primary)", marginBottom: 8 }}>
                 点击上传顶刊 PDF 文献、Word 或多面板组合图
               </div>
-              <div style={{ fontSize: 13, color: "var(--ink-secondary)", lineHeight: 1.7 }}>
-                自动识别白底曲线图与暗底荧光显微图空白沟槽，精准分割出 (a) (b) (c) 独立高清子图并匹配学科类别标签；支持手动拖拽自定义框选。
+              <div style={{ fontSize: 13, color: "var(--ink-secondary)", lineHeight: 1.7, marginBottom: 16 }}>
+                自动切分 (a)(b)(c) 独立高清子图，拆完可一键直达「深度洗图重标」或「提取数据重绘图」。
               </div>
+              <button
+                type="button"
+                className="studio-btn-dark"
+                disabled={extracting}
+                style={{ background: accent, fontSize: 12.5, padding: "0 16px" }}
+                onClick={(ev) => {
+                  ev.stopPropagation();
+                  void handleLoadBuiltInSample();
+                }}
+              >
+                {extracting ? "正在自动切分示例图..." : "一键载入内置顶刊 2×2 组合图试拆"}
+              </button>
             </div>
           </div>
         ) : (

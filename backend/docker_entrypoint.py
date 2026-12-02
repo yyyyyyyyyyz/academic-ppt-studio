@@ -329,6 +329,239 @@ def ensure_discipline_showcase_plates(
     return result
 
 
+def ensure_template_gallery_cache(artifacts_root: Optional[Path] = None) -> Dict[str, Path]:
+    """Pre-build all 5 default Morandi template packs (all 20 slides) at Docker build time for 0ms modal opening."""
+    import re
+    from app.templates import build_template_skeleton_deck, list_template_packs
+
+    base_settings = get_settings(ensure_dirs=False)
+    root = Path(artifacts_root) if artifacts_root is not None else base_settings.artifacts_root
+    gallery_root = root / "decks" / "template_gallery"
+    gallery_root.mkdir(parents=True, exist_ok=True)
+    slot_cache = gallery_root / "slot_cache_v12"
+
+    built: Dict[str, Path] = {}
+    for pack in list_template_packs():
+        pal_id = pack.recommended_palette_id
+        safe_pal = re.sub(r"[^A-Za-z0-9_-]", "_", pal_id)[:40]
+        cache_dir = gallery_root / f"v12_{pack.id.value}__{safe_pal}__general"
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        deck_json = cache_dir / "deck_spec.json"
+        if deck_json.is_file():
+            deck = DeckSpec.model_validate_json(deck_json.read_text(encoding="utf-8"))
+        else:
+            deck = build_template_skeleton_deck(
+                pack.id,
+                palette_id=pal_id,
+                discipline="general",
+                deck_id="template_gallery",
+                render_placeholders_dir=slot_cache,
+            )
+            deck_json.write_text(deck.model_dump_json(by_alias=True, indent=2), encoding="utf-8")
+
+        previews_dir = cache_dir / "previews"
+        previews_dir.mkdir(parents=True, exist_ok=True)
+        for sl in deck.slides:
+            p_png = previews_dir / f"slide_{sl.slide_no:02d}.png"
+            if not p_png.is_file() or p_png.stat().st_size < 4000:
+                render_slide_preview_png(sl, deck, p_png)
+        built[pack.id.value] = cache_dir
+    return built
+
+
+def ensure_free_2page_sample_pptx(artifacts_root: Optional[Path] = None, force: bool = False) -> Path:
+    """Pre-build a static 2-page 100% native editable sample .pptx (zero runtime CPU on user download).
+
+    Slide 1: Top-journal three-line table (zero vertical lines, optimal row highlight, Arial + Microsoft YaHei >=14pt) + KPI anchor.
+    Slide 2: Native editable PowerPoint Chart + 600 DPI figure + reviewer Q&A speaker notes.
+    """
+    from pptx import Presentation
+    from pptx.chart.data import CategoryChartData
+    from pptx.dml.color import RGBColor
+    from pptx.enum.chart import XL_CHART_TYPE
+    from pptx.util import Inches
+
+    from app.figure_factory.palettes import hex_to_rgb
+    from engines.plot_engine import render_chart_v6
+    from planner.multi_agent_planner import (
+        DataBindingV6,
+        DeckSpecV6,
+        KpiAnchorV6,
+        ReviewerQAV6,
+        SlideV6,
+        SpeakerNotesV6,
+        TablePayloadV6,
+        build_theme_v6,
+    )
+    from renderer.pptx_compiler import compile_deck_v6_to_pptx
+
+    base_settings = get_settings(ensure_dirs=False)
+    root = Path(artifacts_root) if artifacts_root is not None else base_settings.artifacts_root
+    out_dir = root / "decks" / "sample_2page_v61"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    pptx_p = out_dir / "Academic_Studio_2Page_Sample.pptx"
+    stamp_p = out_dir / ".version"
+    ver = "v61_sample_r1"
+    if not force and pptx_p.is_file() and pptx_p.stat().st_size > 25_000 and stamp_p.is_file() and stamp_p.read_text(encoding="utf-8").strip() == ver:
+        return pptx_p
+
+    pal_id = "custom_2E475D_7D96A8"
+    theme = build_theme_v6(pal_id, "editorial_precision")
+    headers = ["Method / Group", "Accuracy (%)", "F1-Score (%)", "Latency (ms)"]
+    rows = [
+        ["Baseline (Dense)", "81.2 ± 1.8", "79.5 ± 1.9", "42.6"],
+        ["Ablation (w/o Gate)", "88.4 ± 1.5", "87.2 ± 1.6", "28.9"],
+        ["Ours (Sparse Gate)", "94.6 ± 1.1", "93.9 ± 1.2", "18.4"],
+    ]
+
+    slide1 = SlideV6(
+        slide_id="SAMPLE_01",
+        layout_id="academic_three_line_table",
+        action_title="跨模态稀疏门控使推理精度跃升至 94.6%，延迟降低 56.8%",
+        kpi_anchor=KpiAnchorV6(value="+13.4%", label="较基线精度绝对提升 (p < 0.001)"),
+        bullets=[
+            "顶刊无竖线三线表：文字、单元格与配色全部原生可编辑",
+            "最优指标自动加粗高亮，次优指标自动下划线对齐",
+            "中英双字体 XML 规范：微软雅黑 + Arial，正文 ≥ 14pt",
+        ],
+        footer_note="Academic Studio v6.1 免费 2 页原生可编辑示例 · 支持 PowerPoint / WPS / Mac 打开即改",
+        table_data=TablePayloadV6(
+            headers=headers,
+            rows=rows,
+            highlight_row_idx=2,
+            table_style="sota_bold_underline",
+            footnote="注：均值 ± SD（n = 5）；最优行为高亮显示，所有单元格可直接双击编辑。",
+        ),
+        speaker_notes=SpeakerNotesV6(
+            oral_script="本页展示顶刊规范三线表与量化锚点，支持在 PowerPoint / WPS 中直接修改任意文字、表格数值与主题配色。",
+            reviewer_qa=[
+                ReviewerQAV6(
+                    question="精度提升是否以显存或推理延迟增加为代价？",
+                    defense_answer="恰恰相反，稀疏门控在提升 +13.4% 精度的同时，将推理延迟由 42.6 ms 压缩至 18.4 ms（-56.8%）。",
+                )
+            ],
+        ),
+    )
+
+    slide2 = SlideV6(
+        slide_id="SAMPLE_02",
+        layout_id="asymmetric_63_37",
+        action_title="确定性统计图表与原生可编辑柱状图双模校验（零幻觉）",
+        kpi_anchor=KpiAnchorV6(value="2.3×", label="端到端吞吐加速比 (*** p < 0.001)"),
+        bullets=[
+            "左侧为 PowerPoint 原生可编辑数据图表（右键可改 Excel 数据）",
+            "支持 24 种顶刊形态一键切换与 600 DPI SVG / PDF 导出",
+            "演讲备注内自动附带答辩评委高危追问与防御话术",
+        ],
+        footer_note="Academic Studio v6.1 免费 2 页原生可编辑示例 · 双击图表即可修改底层数据",
+        data_binding=DataBindingV6(
+            source_id="SAMPLE_TBL",
+            chart_type="bar_swarm_sig",
+            table_headers=["Group", "Accuracy (%)"],
+            table_rows=[["Baseline", "81.2 ± 1.8"], ["Ablation", "88.4 ± 1.5"], ["Ours", "94.6 ± 1.1"]],
+        ),
+        speaker_notes=SpeakerNotesV6(
+            oral_script="第 2 页内嵌 PowerPoint 原生可编辑图表对象，在 Windows PowerPoint、WPS 演示及 Mac PowerPoint 中均可直接双击编辑数据系列。",
+            reviewer_qa=[
+                ReviewerQAV6(
+                    question="统计学显著性检验方法与样本前提是否合规？",
+                    defense_answer="确定性统计引擎先校验正态性与方差齐性，再执行 Welch t / ANOVA 与 Holm-Bonferroni 校正，杜绝人工算错。",
+                )
+            ],
+        ),
+    )
+
+    deck_v6 = DeckSpecV6(
+        deck_id="sample_2page_v61",
+        title="Academic Studio v6.1 原生可编辑示例（2 页）",
+        scene="defense",
+        paradigm="cs_eng",
+        theme=theme,
+        slides=[slide1, slide2],
+    )
+    compile_deck_v6_to_pptx(deck_v6, pptx_p, assets_dir=out_dir / "assets")
+
+    # Replace Slide 2's picture with a real native PowerPoint editable Chart object for cross-platform editing demo
+    prs = Presentation(str(pptx_p))
+    if len(prs.slides) >= 2:
+        sl2 = prs.slides[1]
+        for shp in list(sl2.shapes):
+            if shp.shape_type == 13:  # MSO_SHAPE_TYPE.PICTURE
+                shp._element.getparent().remove(shp._element)
+        cd = CategoryChartData()
+        cd.categories = ["Baseline", "Ablation", "Ours (Sparse)"]
+        cd.add_series("Accuracy (%)", (81.2, 88.4, 94.6))
+        cd.add_series("F1-Score (%)", (79.5, 87.2, 93.9))
+        chart_shp = sl2.shapes.add_chart(
+            XL_CHART_TYPE.COLUMN_CLUSTERED,
+            Inches(0.60),
+            Inches(1.62),
+            Inches(7.45),
+            Inches(4.75),
+            cd,
+        )
+        chart_shp.name = "L1_native_editable_chart"
+        for idx, ser in enumerate(chart_shp.chart.series):
+            hex_c = theme.colors.primary if idx == 0 else theme.colors.accent
+            r, g, b = hex_to_rgb(hex_c)
+            ser.format.fill.solid()
+            ser.format.fill.fore_color.rgb = RGBColor(r, g, b)
+        prs.save(str(pptx_p))
+
+    # Also keep one crisp reference chart PNG in out_dir for fast preview if needed
+    render_chart_v6(
+        "bar_swarm_sig",
+        ["Group", "Accuracy (%)"],
+        [["Baseline", "81.2 ± 1.8"], ["Ablation", "88.4 ± 1.5"], ["Ours", "94.6 ± 1.1"]],
+        output_png=out_dir / "sample_chart.png",
+        palette_id=pal_id,
+        dpi=200,
+    )
+    stamp_p.write_text(ver, encoding="utf-8")
+    return pptx_p
+
+
+def ensure_sample_literature_composite(artifacts_root: Optional[Path] = None, force: bool = False) -> Path:
+    """Pre-build a crisp 2x2 top-journal composite figure for 1-click Literature Splitter trial."""
+    from PIL import Image, ImageDraw
+    from app.qa.font_resolver import resolve_pil_font
+    from engines.plot_engine import render_chart_v6
+
+    base_settings = get_settings(ensure_dirs=False)
+    root = Path(artifacts_root) if artifacts_root is not None else base_settings.artifacts_root
+    out_dir = root / "decks" / "sample_lit_composite"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    comp_p = out_dir / "sample_composite_2x2.png"
+    if not force and comp_p.is_file() and comp_p.stat().st_size > 20_000:
+        return comp_p
+
+    panels_cfg = [
+        ("a", "bar_swarm_sig", "custom_2E475D_7D96A8", ["Group", "Yield (%)"], [["Ctrl", "38.2 ± 2.8"], ["L1", "68.5 ± 2.1"], ["L2", "94.5 ± 1.3"]]),
+        ("b", "raincloud_plot", "custom_3A5B56_7E9E97", ["Cohort", "Response (%)"], [["Ctrl", "24.5 ± 3.1"], ["Mono", "51.4 ± 3.6"], ["Combo", "84.2 ± 2.9"]]),
+        ("c", "line_error_band", "custom_465169_8F97AD", ["Time", "Model A", "Ours"], [["0h", "42 ± 2", "45 ± 2"], ["6h", "58 ± 3", "74 ± 2"], ["12h", "67 ± 3", "89 ± 2"], ["24h", "71 ± 3", "95 ± 1"]]),
+        ("d", "heatmap_corr", "custom_7A4A48_B08A7E", ["Metric", "M1", "M2", "M3"], [["Acc", "78", "86", "95"], ["F1", "76", "85", "94"], ["Speed", "42", "68", "92"]]),
+    ]
+    cell_w, cell_h, gap, pad = 640, 440, 46, 36
+    canvas = Image.new("RGB", (pad * 2 + cell_w * 2 + gap, pad * 2 + cell_h * 2 + gap), (255, 255, 255))
+    draw = ImageDraw.Draw(canvas)
+    lbl_fnt = resolve_pil_font(28, is_cjk=False, bold=True)
+
+    for idx, (tag, ctype, pid, hdrs, rws) in enumerate(panels_cfg):
+        sub_p = out_dir / f"panel_{tag}.png"
+        render_chart_v6(ctype, hdrs, rws, output_png=sub_p, palette_id=pid, width_in=5.4, height_in=3.7, dpi=150)
+        with Image.open(sub_p) as im:
+            rgb = im.convert("RGB")
+            rgb.thumbnail((cell_w - 28, cell_h - 24), Image.Resampling.LANCZOS)
+            col_i, row_i = idx % 2, idx // 2
+            ox = pad + col_i * (cell_w + gap)
+            oy = pad + row_i * (cell_h + gap)
+            canvas.paste(rgb, (ox + 26, oy + 16))
+            draw.text((ox + 4, oy + 4), f"({tag})", fill=(26, 32, 41), font=lbl_fnt)
+
+    canvas.save(str(comp_p), "PNG")
+    return comp_p
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Bootstrap Academic Studio showcase & launch Uvicorn.")
     parser.add_argument("--init-only", action="store_true", help="Pre-build showcase artifacts and exit.")
@@ -339,6 +572,9 @@ def main() -> int:
     from app.v6_router import ensure_paradigm_showcase_plates
 
     ensure_paradigm_showcase_plates()
+    ensure_template_gallery_cache()
+    ensure_free_2page_sample_pptx()
+    ensure_sample_literature_composite()
     if args.init_only:
         return 0
 

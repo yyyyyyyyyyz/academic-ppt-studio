@@ -5,7 +5,7 @@
 import React, { useEffect, useState } from "react";
 import { Check, ExternalLink, Sparkles, X } from "lucide-react";
 import { checkAccessCode } from "../api/client";
-import { fetchV6BillingPlans } from "../api/v6Client";
+import { fetchV6BillingPlans, trackFunnelEvent } from "../api/v6Client";
 import type { V6IndiePricingConfig } from "../api/v6Client";
 
 interface V6PricingRedeemModalProps {
@@ -134,7 +134,10 @@ export const V6PricingRedeemModal: React.FC<V6PricingRedeemModalProps> = ({
                     type="button"
                     className={plan.recommended ? "studio-btn-dark" : "studio-btn-ghost"}
                     style={plan.recommended ? { width: "100%", height: 34, background: accentColor } : { width: "100%", height: 34 }}
-                    onClick={() => setShopOpen(true)}
+                    onClick={() => {
+                      trackFunnelEvent("click_get_code");
+                      setShopOpen(true);
+                    }}
                   >
                     获取{plan.name}兑换码
                   </button>

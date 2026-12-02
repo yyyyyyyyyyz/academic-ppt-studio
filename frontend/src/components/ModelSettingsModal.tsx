@@ -1,19 +1,18 @@
 import React, { useEffect, useState } from "react";
 import {
-  adminGenerateCodes,
-  adminListCodes,
-  adminSetCodeActive,
   checkAccessCode,
   fetchBillingStatus,
   testAiConnection,
 } from "../api/client";
-import type { AdminCodeItem, BillingStatus, RedeemCheckResult } from "../api/client";
+import type { BillingStatus, RedeemCheckResult } from "../api/client";
+import { trackFunnelEvent } from "../api/v6Client";
 import { AI_PRESETS, DEFAULT_AI_CONFIG } from "../types/aiConfig";
 import type { AiConfig, FigureProviderMode } from "../types/aiConfig";
 
 interface ModelSettingsModalProps {
   open: boolean;
   initialConfig: AiConfig;
+  initialModeTab?: "local" | "byok" | "hosted";
   accentColor?: string;
   onClose: () => void;
   onSaved: (cfg: AiConfig) => void;
@@ -25,6 +24,7 @@ type ModeTab = "local" | "byok" | "hosted";
 export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
   open,
   initialConfig,
+  initialModeTab,
   accentColor = "var(--nature-crimson)",
   onClose,
   onSaved,
@@ -33,9 +33,6 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
   const [draft, setDraft] = useState<AiConfig>(initialConfig);
   const [showKey, setShowKey] = useState(false);
   const [showFigKey, setShowFigKey] = useState(false);
-  const [byokExpanded, setByokExpanded] = useState(
-    initialConfig.provider !== "local" && initialConfig.provider !== "hosted",
-  );
   const [shopTipOpen, setShopTipOpen] = useState(false);
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<{
@@ -50,30 +47,32 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
   const [checkingCode, setCheckingCode] = useState(false);
   const [redeemResult, setRedeemResult] = useState<RedeemCheckResult | null>(null);
 
-  const [adminOpen, setAdminOpen] = useState(false);
-  const [adminSecret, setAdminSecret] = useState("");
-  const [adminBusy, setAdminBusy] = useState(false);
-  const [adminError, setAdminError] = useState<string | null>(null);
-  const [adminCodes, setAdminCodes] = useState<AdminCodeItem[]>([]);
-  const [newCount, setNewCount] = useState(5);
-  const [newCredits, setNewCredits] = useState(5);
-  const [newPrefix, setNewPrefix] = useState("PRO");
-  const [newLabel, setNewLabel] = useState("");
-  const [newValidDays, setNewValidDays] = useState("");
-  const [lastCreatedCodes, setLastCreatedCodes] = useState<string[]>([]);
-  const [copiedFlag, setCopiedFlag] = useState(false);
-
   useEffect(() => {
     if (open) {
-      setDraft(initialConfig);
+      let nextDraft = initialConfig;
+      if (initialModeTab === "byok" && (initialConfig.provider === "local" || initialConfig.provider === "hosted")) {
+        const firstByok = AI_PRESETS.find((p) => p.category === "byok");
+        if (firstByok) {
+          nextDraft = {
+            ...initialConfig,
+            presetId: firstByok.id,
+            provider: firstByok.provider,
+            baseUrl: firstByok.baseUrl,
+            model: firstByok.model,
+          };
+        }
+      } else if (initialModeTab === "hosted" && initialConfig.provider !== "hosted") {
+        nextDraft = { ...initialConfig, presetId: "hosted", provider: "hosted", baseUrl: "", model: "官方 Pro" };
+      }
+      setDraft(nextDraft);
       setTestResult(null);
       setRedeemResult(null);
       setShowKey(false);
       fetchBillingStatus()
         .then((st) => setBillingStatus(st))
         .catch(() => setBillingStatus(null));
-      if (initialConfig.provider === "hosted" && initialConfig.accessCode.trim()) {
-        checkAccessCode(initialConfig.accessCode.trim())
+      if (nextDraft.provider === "hosted" && nextDraft.accessCode.trim()) {
+        checkAccessCode(nextDraft.accessCode.trim())
           .then((res) => {
             setRedeemResult(res);
             onCreditsUpdated?.(res.valid ? res.credits_left : 0);
@@ -81,7 +80,7 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
           .catch(() => {});
       }
     }
-  }, [open, initialConfig]);
+  }, [open, initialConfig, initialModeTab]);
 
   if (!open) return null;
 
@@ -171,65 +170,6 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
       });
     } finally {
       setTesting(false);
-    }
-  };
-
-  const handleAdminLoad = async () => {
-    if (!adminSecret.trim()) {
-      setAdminError("请输入管理员密钥");
-      return;
-    }
-    setAdminBusy(true);
-    setAdminError(null);
-    try {
-      const res = await adminListCodes(adminSecret.trim());
-      setAdminCodes(res.codes);
-    } catch (err) {
-      setAdminError(String(err));
-    } finally {
-      setAdminBusy(false);
-    }
-  };
-
-  const handleAdminGenerate = async () => {
-    if (!adminSecret.trim()) {
-      setAdminError("请输入管理员密钥");
-      return;
-    }
-    setAdminBusy(true);
-    setAdminError(null);
-    setCopiedFlag(false);
-    try {
-      const validDaysNum = newValidDays.trim() ? Number(newValidDays.trim()) : null;
-      const res = await adminGenerateCodes(adminSecret.trim(), {
-        count: Math.max(1, Math.min(100, newCount || 1)),
-        credits: Math.max(1, Math.min(10000, newCredits || 1)),
-        prefix: newPrefix || "PRO",
-        label: newLabel.trim(),
-        valid_days: validDaysNum && validDaysNum > 0 ? validDaysNum : null,
-      });
-      setLastCreatedCodes(res.codes.map((c) => `${c.code} (${c.credits_left}次)`));
-      const listed = await adminListCodes(adminSecret.trim());
-      setAdminCodes(listed.codes);
-    } catch (err) {
-      setAdminError(String(err));
-    } finally {
-      setAdminBusy(false);
-    }
-  };
-
-  const handleToggleCodeActive = async (code: string, nextActive: boolean) => {
-    if (!adminSecret.trim()) return;
-    setAdminBusy(true);
-    setAdminError(null);
-    try {
-      await adminSetCodeActive(adminSecret.trim(), code, nextActive);
-      const listed = await adminListCodes(adminSecret.trim());
-      setAdminCodes(listed.codes);
-    } catch (err) {
-      setAdminError(String(err));
-    } finally {
-      setAdminBusy(false);
     }
   };
 
@@ -338,10 +278,7 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
                 <button
                   key={tab.id}
                   type="button"
-                  onClick={() => {
-                    handleSelectMode(tab.id);
-                    if (tab.id === "byok") setByokExpanded(true);
-                  }}
+                  onClick={() => handleSelectMode(tab.id)}
                   style={{
                     textAlign: "left",
                     padding: "9px 12px",
@@ -372,42 +309,20 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
                 gap: 8,
               }}
             >
-              <div style={{ fontSize: 13, fontWeight: 700, color: "var(--ink-primary)" }}>免费基础引擎（快速本地排布与绘图 · 已就绪）</div>
+              <div style={{ fontSize: 13, fontWeight: 700, color: "var(--ink-primary)" }}>免费基础引擎（已就绪）</div>
               <div style={{ fontSize: 12, color: "var(--ink-secondary)", lineHeight: 1.75 }}>
-                • 4 大科研范式自动适配：无需手动选学科，自动解析 Word/PDF 与无标题杂乱草稿并挖掘实验表格<br />
-                • 24 种顶刊多形态图表一键互转：确定性统计检验 + 显著性括号，支持导出科研源码包（含 .svg / .csv / .py）<br />
-                • 本地优先处理，文稿不用于模型训练，无需配置任何云端 API Key 即可完整使用
+                • 手动大纲套用 5 套莫兰迪模板、15 套顶刊配色与原生可编辑 PPTX 导出<br />
+                • 24 种顶刊多形态图表免费在线转换与下载（确定性统计检验，支持 .svg / .pdf / .pptx / .csv）<br />
+                • 如需上传 Word / PDF 长文自动重构 PPT 结构，请切至上方「满血兑换码」或「高级设置」填写自有 API Key
               </div>
-              <button
-                type="button"
-                className="btn-editorial-ghost"
-                style={{ alignSelf: "flex-start", fontSize: 11.5, marginTop: 4 }}
-                onClick={() => {
-                  handleSelectMode("byok");
-                  setByokExpanded(true);
-                }}
-              >
-                ▸ 高级设置：自带 API Key / 本地模型
-              </button>
             </div>
           )}
 
           {activeMode === "byok" && (
             <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                <div style={{ fontSize: 11.5, fontWeight: 700, color: "var(--ink-secondary)" }}>
-                  高级设置：自带 API Key / 本地模型（免费使用）
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setByokExpanded((v) => !v)}
-                  style={{ border: "none", background: "transparent", cursor: "pointer", fontSize: 11, color: "var(--ink-muted)" }}
-                >
-                  {byokExpanded ? "▾ 收起配置" : "▸ 展开配置"}
-                </button>
+              <div style={{ fontSize: 11.5, fontWeight: 700, color: "var(--ink-secondary)" }}>
+                自带 API Key / 本地模型（仅保存在当前浏览器本地）
               </div>
-              {byokExpanded && (
-                <>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 7 }}>
                 {byokPresets.map((preset) => {
                   const selected = activePreset.id === preset.id;
@@ -671,8 +586,6 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
                   </div>
                 )}
               </div>
-                </>
-              )}
             </div>
           )}
 
@@ -722,7 +635,10 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
                     type="button"
                     className="btn-editorial-ghost"
                     style={{ borderColor: accentColor, color: accentColor }}
-                    onClick={() => setShopTipOpen((v) => !v)}
+                    onClick={() => {
+                      trackFunnelEvent("click_get_code");
+                      setShopTipOpen((v) => !v);
+                    }}
                   >
                     获取兑换码
                   </button>
@@ -760,12 +676,12 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
                   {(billingStatus?.feature_tiers && billingStatus.feature_tiers.length > 0
                     ? billingStatus.feature_tiers
                     : [
-                        { id: "templates_10palettes", name: "三大期刊模板 & 10 大顶刊配色", tier: "free" as const, badge: "免费可用", desc: "纯白刊版骨架与本地规则重排" },
-                        { id: "word_pptx_compile", name: "本地大纲解析与原生 PPTX 导出", tier: "free" as const, badge: "免费可用", desc: "含矢量图表、CDXML/SDF 源码与视觉质检" },
-                        { id: "lit_splitter", name: "文献 PDF 多面板智能拆图", tier: "free" as const, badge: "免费可用", desc: "自动切分 (a)(b)(c) 子图并一键插页" },
-                        { id: "cloud_llm_plan", name: "AI 深度论文总结与多页逻辑规划", tier: "pro" as const, badge: "Pro 解锁", desc: "精准提炼课题机理、数据对照与全套排篇" },
-                        { id: "paper_to_figure", name: "论文生成发表级配图 (科研生图)", tier: "pro" as const, badge: "Pro 解锁", desc: "一键产出机制图、600 DPI 统计图与 Prompt" },
-                        { id: "ai_3d_art", name: "BioRender / C4D 3D 图形摘要", tier: "pro" as const, badge: "Pro 解锁", desc: "高定微界面 3D 渲染与 Alpha 抠图嵌入" },
+                        { id: "templates_15palettes", name: "5 套莫兰迪模板 & 15 套顶刊配色", tier: "free" as const, badge: "免费可用", desc: "手动大纲套用 5 套模板与 15 套配色并导出原生 PPTX" },
+                        { id: "charts_24_free", name: "24 种顶刊多形态图表转换与下载", tier: "free" as const, badge: "免费可用", desc: "确定性统计检验，免费导出 SVG / PDF / PPTX / CSV" },
+                        { id: "lit_splitter", name: "文献 PDF 多面板智能拆图", tier: "free" as const, badge: "免费可用", desc: "自动切分 (a)(b)(c) 子图并一键插页或洗图" },
+                        { id: "cloud_llm_plan", name: "Word / PDF 长文 AI 自主策划", tier: "pro" as const, badge: "Pro / Key 解锁", desc: "精准提炼课题机理、数据对照、评委追问与全套排篇" },
+                        { id: "paper_to_figure", name: "深度洗图重标 Pro & 论文全文生图", tier: "pro" as const, badge: "Pro 解锁", desc: "荧光/电镜比例尺严保增强、中英大字重标与源码包" },
+                        { id: "team_batch", name: "课题组批量授权与专享皮肤", tier: "pro" as const, badge: "LAB 团购", desc: "多人共享兑换码、专属院标与组内模板沉淀" },
                       ]
                   ).map((item) => {
                     const isPro = item.tier === "pro";
@@ -804,134 +720,6 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
                     );
                   })}
                 </div>
-              </div>
-
-              <div style={{ borderTop: "1px dashed var(--rule-hairline)", paddingTop: 8 }}>
-                <button
-                  type="button"
-                  onClick={() => setAdminOpen((v) => !v)}
-                  style={{
-                    background: "transparent",
-                    border: "none",
-                    padding: 0,
-                    cursor: "pointer",
-                    fontSize: 11.5,
-                    fontWeight: 600,
-                    color: "var(--ink-muted)",
-                  }}
-                >
-                  {adminOpen ? "▾ 收起站长发码管理" : "▸ 站长发码管理"}
-                </button>
-
-                {adminOpen && (
-                  <div style={{ marginTop: 10, padding: 12, background: "#FAF8F5", border: "1px solid var(--rule-hairline)", display: "flex", flexDirection: "column", gap: 10 }}>
-                    <div style={{ display: "flex", gap: 8 }}>
-                      <input
-                        className="editorial-input"
-                        type="password"
-                        value={adminSecret}
-                        onChange={(e) => setAdminSecret(e.target.value)}
-                        placeholder="ADMIN_SECRET"
-                        style={{ flex: 1, fontFamily: "var(--font-mono)" }}
-                      />
-                      <button type="button" className="btn-editorial-ghost" disabled={adminBusy} onClick={handleAdminLoad} style={{ fontSize: 12 }}>
-                        列表
-                      </button>
-                    </div>
-
-                    <div style={{ display: "grid", gridTemplateColumns: "repeat(5, minmax(0, 1fr))", gap: 8 }}>
-                      <label style={{ fontSize: 11 }}>
-                        <div style={{ color: "var(--ink-muted)", marginBottom: 3 }}>前缀</div>
-                        <select className="editorial-select" value={newPrefix} onChange={(e) => setNewPrefix(e.target.value)}>
-                          {(billingStatus?.code_prefixes && billingStatus.code_prefixes.length > 0
-                            ? billingStatus.code_prefixes
-                            : [
-                                { prefix: "PRO", label: "标准 Pro 码", channel: "站内兑换" },
-                                { prefix: "XHS", label: "小红书引流码", channel: "小红书" },
-                                { prefix: "LAB", label: "课题组团购码", channel: "课题组" },
-                              ]
-                          ).map((cp) => (
-                            <option key={cp.prefix} value={cp.prefix}>
-                              {cp.prefix} · {cp.label}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      <label style={{ fontSize: 11 }}>
-                        <div style={{ color: "var(--ink-muted)", marginBottom: 3 }}>数量</div>
-                        <input className="editorial-input" type="number" min={1} max={100} value={newCount} onChange={(e) => setNewCount(Number(e.target.value))} />
-                      </label>
-                      <label style={{ fontSize: 11 }}>
-                        <div style={{ color: "var(--ink-muted)", marginBottom: 3 }}>次数</div>
-                        <input className="editorial-input" type="number" min={1} max={10000} value={newCredits} onChange={(e) => setNewCredits(Number(e.target.value))} />
-                      </label>
-                      <label style={{ fontSize: 11 }}>
-                        <div style={{ color: "var(--ink-muted)", marginBottom: 3 }}>标签</div>
-                        <input className="editorial-input" value={newLabel} onChange={(e) => setNewLabel(e.target.value)} placeholder="5次卡" />
-                      </label>
-                      <label style={{ fontSize: 11 }}>
-                        <div style={{ color: "var(--ink-muted)", marginBottom: 3 }}>天数</div>
-                        <input className="editorial-input" type="number" min={1} value={newValidDays} onChange={(e) => setNewValidDays(e.target.value)} placeholder="30" />
-                      </label>
-                    </div>
-
-                    <div style={{ display: "flex", gap: 8 }}>
-                      <button type="button" className="btn-editorial-primary" disabled={adminBusy} onClick={handleAdminGenerate} style={{ fontSize: 12 }}>
-                        生成兑换码
-                      </button>
-                      {lastCreatedCodes.length > 0 && (
-                        <button
-                          type="button"
-                          className="btn-editorial-ghost"
-                          style={{ fontSize: 12 }}
-                          onClick={() => {
-                            navigator.clipboard?.writeText(lastCreatedCodes.join("\n"));
-                            setCopiedFlag(true);
-                          }}
-                        >
-                          {copiedFlag ? "已复制" : "复制"}
-                        </button>
-                      )}
-                    </div>
-
-                    {adminError && <div style={{ fontSize: 12, color: "var(--nature-crimson)" }}>{adminError}</div>}
-
-                    {lastCreatedCodes.length > 0 && (
-                      <div className="font-mono" style={{ padding: 8, background: "#FFF", border: "1px solid var(--rule-hairline)", fontSize: 11, whiteSpace: "pre-wrap" }}>
-                        {lastCreatedCodes.join("\n")}
-                      </div>
-                    )}
-
-                    {adminCodes.length > 0 && (
-                      <div style={{ maxHeight: 150, overflowY: "auto", border: "1px solid var(--rule-hairline)", background: "#FFF" }}>
-                        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 11 }}>
-                          <thead>
-                            <tr style={{ background: "var(--paper-bg)", textAlign: "left" }}>
-                              <th style={{ padding: "5px 8px" }}>兑换码</th>
-                              <th style={{ padding: "5px 8px" }}>余/总</th>
-                              <th style={{ padding: "5px 8px" }}>状态</th>
-                              <th style={{ padding: "5px 8px" }}>操作</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {adminCodes.map((row) => (
-                              <tr key={row.code} style={{ borderTop: "1px solid var(--rule-hairline)" }}>
-                                <td className="font-mono" style={{ padding: "5px 8px" }}>{row.code}</td>
-                                <td className="font-mono" style={{ padding: "5px 8px" }}>{row.credits_left}/{row.credits_total}</td>
-                                <td style={{ padding: "5px 8px" }}>{!row.active ? "停用" : row.expired ? "过期" : row.credits_left <= 0 ? "用尽" : "有效"}</td>
-                                <td style={{ padding: "5px 8px" }}>
-                                  <button type="button" className="btn-editorial-ghost" style={{ padding: "2px 6px", fontSize: 10.5 }} onClick={() => handleToggleCodeActive(row.code, !row.active)}>
-                                    {row.active ? "停用" : "启用"}
-                                  </button>
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    )}
-                  </div>
-                )}
               </div>
             </div>
           )}

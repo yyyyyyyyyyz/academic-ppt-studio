@@ -39,6 +39,7 @@ export interface V6WasherApplyPayload {
 }
 
 interface V6DataAndWasherTabsProps {
+  slideKey?: string;
   paletteId: string;
   accentColor: string;
   paradigm: ParadigmId;
@@ -47,19 +48,45 @@ interface V6DataAndWasherTabsProps {
   initialTab?: "charts" | "washer" | "export";
   initialWasherRelPath?: string;
   hasActiveSlide: boolean;
+  layout?: "compact" | "wide";
   onApplyChartToSlide?: (payload: V6DataSyncPayload) => Promise<void>;
   onApplyWashedToSlide?: (payload: V6WasherApplyPayload) => Promise<void>;
 }
 
-const DEFAULT_HEADERS = ["Group", "Accuracy (%)", "Speedup (x)"];
+const MAX_TABLE_BYTES = 5 * 1024 * 1024;
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+const CHART_PREVIEW_CACHE = new Map<string, V6ChartRenderResult>();
+
+function makeChartCacheKey(
+  chartType: string,
+  headers: string[],
+  rows: string[][],
+  paletteId: string,
+  title: string,
+  nativeChartMode: boolean,
+): string {
+  return JSON.stringify([chartType, headers, rows, paletteId, title, nativeChartMode]);
+}
+
+function cleanStatsSummary(method: string, summary: string): { methodLabel: string; detailText: string } {
+  const m = (method || "").trim();
+  let body = (summary || "").trim();
+  if (m && body.toLowerCase().startsWith(m.toLowerCase())) {
+    body = body.slice(m.length).replace(/^[\s:：]+/, "").trim();
+  }
+  return { methodLabel: m, detailText: body || summary };
+}
+
+const DEFAULT_HEADERS = ["Group", "Measured Value (%)", "Ratio (x)"];
 const DEFAULT_ROWS = [
   ["Control", "62.4 ± 3.1", "1.0 ± 0.1"],
-  ["Baseline-A", "76.8 ± 2.6", "1.6 ± 0.2"],
-  ["Baseline-B", "85.2 ± 2.1", "2.3 ± 0.2"],
-  ["Ours (Full)", "94.6 ± 1.4", "3.8 ± 0.3"],
+  ["Group A", "76.8 ± 2.6", "1.6 ± 0.2"],
+  ["Group B", "85.2 ± 2.1", "2.3 ± 0.2"],
+  ["Optimal", "94.6 ± 1.4", "3.8 ± 0.3"],
 ];
 
 export const V6DataAndWasherTabs: React.FC<V6DataAndWasherTabsProps> = ({
+  slideKey = "standalone",
   paletteId,
   accentColor,
   paradigm,
@@ -68,6 +95,7 @@ export const V6DataAndWasherTabs: React.FC<V6DataAndWasherTabsProps> = ({
   initialTab = "charts",
   initialWasherRelPath,
   hasActiveSlide,
+  layout = "compact",
   onApplyChartToSlide,
   onApplyWashedToSlide,
 }) => {
@@ -106,25 +134,50 @@ export const V6DataAndWasherTabs: React.FC<V6DataAndWasherTabsProps> = ({
     setTab(initialTab);
   }, [initialTab]);
 
+  // Sync slide-bound table whenever user switches slides in workspace
   useEffect(() => {
-    if (initialHeaders?.length && initialRows?.length) {
-      setHeaders(initialHeaders);
-      setRows(initialRows);
-    }
-  }, [initialHeaders, initialRows]);
+    const nextH = initialHeaders?.length ? initialHeaders : DEFAULT_HEADERS;
+    const nextR = initialRows?.length ? initialRows : DEFAULT_ROWS;
+    setHeaders(nextH);
+    setRows(nextR);
+    void runRenderChart(chartType, nextH, nextR, paletteId, false, false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [slideKey, paletteId]);
 
   useEffect(() => {
     if (initialWasherRelPath) setWashRelPath(initialWasherRelPath);
   }, [initialWasherRelPath]);
 
-  // Auto-render & re-color chart whenever paletteId or chartType changes (1-2s live palette broadcast!)
+  // Cached chart renderer: skips backend roundtrip when (chartType, headers, rows, paletteId, title) are unchanged!
   const runRenderChart = async (
     nextChartType = chartType,
     nextHeaders = headers,
     nextRows = rows,
     nextPalette = paletteId,
     autoSyncSlide = false,
+    forceRefresh = false,
   ) => {
+    const cacheKey = makeChartCacheKey(nextChartType, nextHeaders, nextRows, nextPalette, chartTitle, nativeChartMode);
+    if (!forceRefresh && CHART_PREVIEW_CACHE.has(cacheKey)) {
+      const cached = CHART_PREVIEW_CACHE.get(cacheKey)!;
+      setChartRes(cached);
+      setPurposes(cached.recommendation.purposes || []);
+      setCatalog(cached.recommendation.charts || []);
+      setChartErr(null);
+      if (autoSyncSlide && hasActiveSlide && onApplyChartToSlide) {
+        await onApplyChartToSlide({
+          pngRelPath: cached.png_rel_path,
+          pngUrl: cached.urls.png,
+          chartType: nextChartType,
+          headers: nextHeaders,
+          rows: nextRows,
+          stats: cached.stats,
+          nativeChartMode,
+        });
+      }
+      return;
+    }
+
     setChartBusy(true);
     setChartErr(null);
     try {
@@ -137,6 +190,11 @@ export const V6DataAndWasherTabs: React.FC<V6DataAndWasherTabsProps> = ({
         native_chart_mode: nativeChartMode,
         dpi: 300,
       });
+      if (CHART_PREVIEW_CACHE.size > 60) {
+        const firstKey = CHART_PREVIEW_CACHE.keys().next().value;
+        if (firstKey) CHART_PREVIEW_CACHE.delete(firstKey);
+      }
+      CHART_PREVIEW_CACHE.set(cacheKey, res);
       setChartRes(res);
       setPurposes(res.recommendation.purposes || []);
       setCatalog(res.recommendation.charts || []);
@@ -158,12 +216,11 @@ export const V6DataAndWasherTabs: React.FC<V6DataAndWasherTabsProps> = ({
     }
   };
 
-  useEffect(() => {
-    runRenderChart(chartType, headers, rows, paletteId, false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [paletteId]);
-
   const handleUploadTable = async (file: File) => {
+    if (file.size > MAX_TABLE_BYTES) {
+      setChartErr("数据表格超过 5 MB 上限：文件较大，建议截取核心实验数据表上传。");
+      return;
+    }
     setChartBusy(true);
     setChartErr(null);
     try {
@@ -343,17 +400,20 @@ export const V6DataAndWasherTabs: React.FC<V6DataAndWasherTabsProps> = ({
               )}
             </div>
 
-            {chartRes?.stats && (
-              <div style={{ marginTop: 6, padding: "6px 8px", borderRadius: 6, background: "var(--paper-bg)", fontSize: 11, color: "var(--ink-secondary)", lineHeight: 1.45 }}>
-                <strong style={{ color: accentColor }}>{chartRes.stats.omnibus_test}：</strong>
-                {chartRes.stats.summary_text}
-                {chartRes.stats.outliers?.length > 0 && (
-                  <div style={{ color: "#B45309", marginTop: 3 }}>
-                    离群值提示：检测到 {chartRes.stats.outliers.length} 个潜在离群点（Grubbs/IQR），请在原始记录中核查。
-                  </div>
-                )}
-              </div>
-            )}
+            {chartRes?.stats && (() => {
+              const cleaned = cleanStatsSummary(chartRes.stats.omnibus_test, chartRes.stats.summary_text);
+              return (
+                <div style={{ marginTop: 6, padding: "6px 8px", borderRadius: 6, background: "var(--paper-bg)", fontSize: 11, color: "var(--ink-secondary)", lineHeight: 1.45 }}>
+                  <strong style={{ color: accentColor }}>{cleaned.methodLabel}：</strong>
+                  {cleaned.detailText}
+                  {chartRes.stats.outliers?.length > 0 && (
+                    <div style={{ color: "#B45309", marginTop: 3 }}>
+                      离群值提示：检测到 {chartRes.stats.outliers.length} 个潜在离群点（Grubbs/IQR），请在原始记录中核查。
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
           </div>
 
           {/* Expressive Purpose Pills */}
@@ -532,93 +592,108 @@ export const V6DataAndWasherTabs: React.FC<V6DataAndWasherTabsProps> = ({
         </div>
       )}
 
-      {/* TAB 2: Deep Figure Washer Pro (Before/After Slider + Scale Bar Protection + Chart Reconstructor) */}
+      {/* TAB 2: Deep Figure Washer Pro — Compact 2-Column Split in Wide Modal Mode */}
       {tab === "washer" && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-          <div
-            onClick={() => washFileRef.current?.click()}
-            style={{
-              padding: "10px 12px",
-              borderRadius: 8,
-              border: `1.5px dashed ${washFile || washRelPath ? accentColor : "#CBD5E1"}`,
-              background: "#FFFFFF",
-              cursor: "pointer",
-              display: "flex",
-              alignItems: "center",
-              gap: 8,
-            }}
-          >
-            <Upload size={15} color={accentColor} />
-            <div style={{ fontSize: 11.5, color: "var(--ink-primary)", fontWeight: 600 }}>
-              {washFile ? washFile.name : washRelPath ? "已载入文献子图（点击可换图）" : "上传论文原图 / 荧光显微 / 电镜图"}
-            </div>
-            <input
-              ref={washFileRef}
-              type="file"
-              accept="image/*"
-              hidden
-              onChange={(e) => {
-                const f = e.target.files?.[0];
-                e.target.value = "";
-                if (f) {
-                  setWashFile(f);
-                  setWashRelPath("");
-                }
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: layout === "wide" ? "minmax(290px, 0.92fr) minmax(360px, 1.25fr)" : "1fr",
+            gap: 12,
+            alignItems: "start",
+          }}
+        >
+          {/* Left Pane: Upload + Protection & Enhancement Controls */}
+          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            <div
+              onClick={() => washFileRef.current?.click()}
+              style={{
+                padding: "11px 12px",
+                borderRadius: 8,
+                border: `1.5px dashed ${washFile || washRelPath ? accentColor : "#CBD5E1"}`,
+                background: "#FFFFFF",
+                cursor: "pointer",
+                display: "flex",
+                alignItems: "center",
+                gap: 8,
               }}
-            />
-          </div>
-
-          <div style={{ background: "#FFFFFF", border: "1px solid var(--rule-hairline)", borderRadius: 8, padding: 10, display: "flex", flexDirection: "column", gap: 7, fontSize: 11.5 }}>
-            <label style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
-              <input type="checkbox" checked={protectScalebar} onChange={(e) => setProtectScalebar(e.target.checked)} style={{ accentColor }} />
-              <span>严保并重绘高清比例尺 (Scale bar) & Colorbar</span>
-            </label>
-            <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-              <span style={{ color: "var(--ink-muted)", fontSize: 11 }}>重绘比例尺标签：</span>
+            >
+              <Upload size={15} color={accentColor} />
+              <div style={{ fontSize: 11.5, color: "var(--ink-primary)", fontWeight: 600 }}>
+                {washFile ? washFile.name : washRelPath ? "已载入文献子图（点击可换图）" : "上传论文原图 / 荧光显微 / 电镜图（≤ 10 MB）"}
+              </div>
               <input
-                className="editorial-input"
-                value={scalebarLabel}
-                onChange={(e) => setScalebarLabel(e.target.value)}
-                placeholder="如 20 µm / 500 nm"
-                style={{ flex: 1, height: 26, fontSize: 11 }}
+                ref={washFileRef}
+                type="file"
+                accept="image/*"
+                hidden
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  e.target.value = "";
+                  if (f) {
+                    if (f.size > MAX_IMAGE_BYTES) {
+                      setWashErr("图片超过 10 MB 上限：文件较大，建议裁切核心子图或导出标准 PNG 后上传。");
+                      return;
+                    }
+                    setWashErr(null);
+                    setWashFile(f);
+                    setWashRelPath("");
+                  }
+                }}
               />
             </div>
-            <label style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
-              <input type="checkbox" checked={fluorescenceEnhance} onChange={(e) => setFluorescenceEnhance(e.target.checked)} style={{ accentColor }} />
-              <span>暗底荧光 / 显微通道增强（去雾保黑底）</span>
-            </label>
-            <label style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
-              <input type="checkbox" checked={bleachWhiteBg} onChange={(e) => setBleachWhiteBg(e.target.checked)} style={{ accentColor }} />
-              <span>白底学术图表漂白提纯 + 2× 锐化超分</span>
-            </label>
 
-            <div style={{ display: "flex", gap: 6, marginTop: 2 }}>
-              <button
-                type="button"
-                disabled={washBusy}
-                className="studio-btn-dark"
-                style={{ flex: 1, height: 32, background: accentColor, fontSize: 11.5 }}
-                onClick={handleRunWash}
-              >
-                {washBusy ? <Loader2 size={13} /> : <Wand2 size={13} />} 深度洗图与大字重标
-              </button>
-              <button
-                type="button"
-                disabled={washBusy}
-                className="studio-btn-ghost"
-                style={{ height: 32, fontSize: 11, padding: "0 9px" }}
-                onClick={handleReconstructToCharts}
-                title="提取文献柱图/折线图数据并进入 24 种图表工坊重绘"
-              >
-                反演进图表
-              </button>
+            <div style={{ background: "#FFFFFF", border: "1px solid var(--rule-hairline)", borderRadius: 8, padding: 10, display: "flex", flexDirection: "column", gap: 8, fontSize: 11.5 }}>
+              <label style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
+                <input type="checkbox" checked={protectScalebar} onChange={(e) => setProtectScalebar(e.target.checked)} style={{ accentColor }} />
+                <span>严保并重绘高清比例尺 (Scale bar) & Colorbar</span>
+              </label>
+              <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                <span style={{ color: "var(--ink-muted)", fontSize: 11, whiteSpace: "nowrap" }}>比例尺标注：</span>
+                <input
+                  className="editorial-input"
+                  value={scalebarLabel}
+                  onChange={(e) => setScalebarLabel(e.target.value)}
+                  placeholder="如 20 µm / 500 nm"
+                  style={{ flex: 1, height: 26, fontSize: 11 }}
+                />
+              </div>
+              <label style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
+                <input type="checkbox" checked={fluorescenceEnhance} onChange={(e) => setFluorescenceEnhance(e.target.checked)} style={{ accentColor }} />
+                <span>暗底荧光 / 显微通道增强（去雾保黑底）</span>
+              </label>
+              <label style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
+                <input type="checkbox" checked={bleachWhiteBg} onChange={(e) => setBleachWhiteBg(e.target.checked)} style={{ accentColor }} />
+                <span>白底学术图表漂白提纯 + 2× 锐化超分</span>
+              </label>
+
+              <div style={{ display: "flex", gap: 6, marginTop: 2 }}>
+                <button
+                  type="button"
+                  disabled={washBusy}
+                  className="studio-btn-dark"
+                  style={{ flex: 1, height: 32, background: accentColor, fontSize: 11.5 }}
+                  onClick={handleRunWash}
+                >
+                  {washBusy ? <Loader2 size={13} className="spin" /> : <Wand2 size={13} />} 深度洗图与大字重标
+                </button>
+                <button
+                  type="button"
+                  disabled={washBusy}
+                  className="studio-btn-ghost"
+                  style={{ height: 32, fontSize: 11, padding: "0 9px" }}
+                  onClick={handleReconstructToCharts}
+                  title="提取文献柱图/折线图数据并进入 24 种图表工坊重绘"
+                >
+                  反演进图表
+                </button>
+              </div>
             </div>
+
+            {washErr && <div style={{ fontSize: 11, color: "#B91C1C" }}>{washErr}</div>}
           </div>
 
-          {washErr && <div style={{ fontSize: 11, color: "#B91C1C" }}>{washErr}</div>}
-
-          {/* Interactive Before / After Split Slider */}
-          {washRes && (
+          {/* Right Pane: Interactive Before / After Slider + Editable Overlays */}
+          {washRes ? (
             <div style={{ background: "#FFFFFF", border: "1px solid var(--rule-hairline)", borderRadius: 10, padding: 10, display: "flex", flexDirection: "column", gap: 8 }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 11 }}>
                 <span style={{ fontWeight: 700, color: "var(--ink-primary)" }}>左右滑块对比：原图 vs 高清重标图</span>
@@ -648,7 +723,6 @@ export const V6DataAndWasherTabs: React.FC<V6DataAndWasherTabsProps> = ({
                 style={{ width: "100%", accentColor }}
               />
 
-              {/* Editable Bilingual Overlay Textboxes (>=14pt) */}
               {overlays.length > 0 && (
                 <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
                   <div style={{ fontSize: 11, fontWeight: 700, color: "var(--ink-secondary)" }}>
@@ -711,6 +785,30 @@ export const V6DataAndWasherTabs: React.FC<V6DataAndWasherTabsProps> = ({
                     插入当前幻灯片（文字层可改）
                   </button>
                 )}
+              </div>
+            </div>
+          ) : (
+            <div
+              style={{
+                background: "#FFFFFF",
+                border: "1px dashed var(--rule-hover)",
+                borderRadius: 10,
+                padding: "28px 18px",
+                minHeight: layout === "wide" ? 245 : 130,
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                justifyContent: "center",
+                textAlign: "center",
+                color: "var(--ink-muted)",
+                fontSize: 12,
+                gap: 6,
+              }}
+            >
+              <ShieldCheck size={22} color={accentColor} style={{ opacity: 0.7 }} />
+              <div style={{ fontWeight: 600, color: "var(--ink-secondary)" }}>左右滑块高清对比预览区</div>
+              <div style={{ fontSize: 11, maxWidth: 320, lineHeight: 1.55 }}>
+                上传文献原图或荧光/电镜显微图后，点击左侧「深度洗图与大字重标」即可在此拖动对比清洗前后效果与修改 ≥14pt 双语标注。
               </div>
             </div>
           )}

@@ -162,19 +162,19 @@ export const PaperFigureModal: React.FC<PaperFigureModalProps> = ({
               <Sparkles size={15} />
             </div>
             <div>
-                <div style={{ fontSize: 14, fontWeight: 700, color: "var(--ink-primary)", display: "flex", alignItems: "center", gap: 8 }}>
-                <span>OriginPro &amp; Blender 级科研生图工作台</span>
-                <span className="studio-chip" style={{ background: "var(--paper-bg)", borderColor: "var(--rule-hairline)", color: accent }}>
-                  Paper-to-Figure v2
+              <div style={{ fontSize: 14, fontWeight: 700, color: "var(--ink-primary)", display: "flex", alignItems: "center", gap: 8, whiteSpace: "nowrap" }}>
+                <span>科研绘图工坊 · 数据图表与深度洗图</span>
+                <span className="studio-chip" style={{ background: "var(--paper-bg)", borderColor: "var(--rule-hairline)", color: accent, whiteSpace: "nowrap" }}>
+                  24 形态免费可用
                 </span>
               </div>
-              <div style={{ fontSize: 11, color: "var(--ink-muted)", marginTop: 1 }}>
-                依据 Word/PDF 数据表与机理文本，直出 OriginPro 600 DPI 统计图（SVG+CSV）与 Blender 物理 3D 渲染（含 Cycles .py 脚本）
+              <div style={{ fontSize: 11, color: "var(--ink-muted)", marginTop: 1, whiteSpace: "nowrap" }}>
+                真实验数据一键互转 24 种顶刊图表 · 文献原图高清洗图重标 · 导出 SVG / PDF / PPTX
               </div>
             </div>
           </div>
 
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
             <div style={{ display: "inline-flex", padding: 2, borderRadius: 8, background: "var(--paper-bg)", border: "1px solid var(--rule-hairline)" }}>
               <button
                 type="button"
@@ -186,11 +186,12 @@ export const PaperFigureModal: React.FC<PaperFigureModalProps> = ({
                   borderRadius: 6,
                   border: "none",
                   cursor: "pointer",
+                  whiteSpace: "nowrap",
                   background: studioMode === "v6studio" ? "#FFFFFF" : "transparent",
                   color: studioMode === "v6studio" ? accent : "var(--ink-secondary)",
                 }}
               >
-                24种图表 &amp; 深度洗图
+                24 图表 &amp; 洗图
               </button>
               <button
                 type="button"
@@ -202,21 +203,22 @@ export const PaperFigureModal: React.FC<PaperFigureModalProps> = ({
                   borderRadius: 6,
                   border: "none",
                   cursor: "pointer",
+                  whiteSpace: "nowrap",
                   background: studioMode === "paper" ? "#FFFFFF" : "transparent",
                   color: studioMode === "paper" ? accent : "var(--ink-secondary)",
                 }}
               >
-                论文全文生图 &amp; 源码包
+                论文配图 &amp; 源码
               </button>
             </div>
             <button
               type="button"
               className="studio-btn-ghost"
-              style={{ height: 30, fontSize: 11.5 }}
+              style={{ height: 30, fontSize: 11.5, whiteSpace: "nowrap" }}
               onClick={() => setSkillOpen((v) => !v)}
             >
               <FileText size={13} />
-              {skillOpen ? "收起规范" : "生图规范"}
+              {skillOpen ? "收起规范" : "绘图规范"}
             </button>
             <button type="button" onClick={onClose} className="studio-icon-btn" title="关闭">
               <X size={16} />
@@ -227,21 +229,23 @@ export const PaperFigureModal: React.FC<PaperFigureModalProps> = ({
         {skillOpen && (
           <div style={{ padding: "10px 18px", borderBottom: "1px solid #E2E8F0", background: "#F8FAFC", maxHeight: 160, overflowY: "auto" }}>
             <pre className="font-mono" style={{ margin: 0, fontSize: 11, lineHeight: 1.5, color: "#334155", whiteSpace: "pre-wrap" }}>
-              {skillContent || "正在加载科研生图规范..."}
+              {skillContent || "正在加载科研绘图规范..."}
             </pre>
           </div>
         )}
 
         {studioMode === "v6studio" ? (
-          <div style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: 20, background: "var(--paper-bg)" }}>
-            <div style={{ maxWidth: 760, margin: "0 auto" }}>
+          <div style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: 18, background: "var(--paper-bg)" }}>
+            <div style={{ maxWidth: 980, margin: "0 auto" }}>
               <V6DataAndWasherTabs
+                slideKey={`modal_${activeParadigm}`}
                 paletteId={paletteId}
                 accentColor={accent}
                 paradigm={activeParadigm}
                 initialTab={initialV6SubTab}
                 initialWasherRelPath={initialWasherRelPath}
                 hasActiveSlide={hasActiveSlide}
+                layout="wide"
                 onApplyChartToSlide={onApplyV6ChartToSlide}
                 onApplyWashedToSlide={onApplyV6WashedToSlide}
               />

@@ -132,9 +132,9 @@ PARADIGM_PROFILES: Dict[str, ParadigmProfile] = {
     "cs_eng": ParadigmProfile(
         id="cs_eng",
         name="计算、AI 与工程",
-        short_name="算工范式",
+        short_name="计算 / AI 范式",
         monogram="AI",
-        tagline="ELK/Graphviz 原生矢量架构图 · SOTA 顶会加粗下划线对标表 · 消融与帕累托前沿",
+        tagline="ELK 原生架构图 · SOTA 对标表 · 消融与帕累托前沿",
         default_palette_id="custom_465169_8F97AD",
         default_template_id="journal_2026_tabs",
         exclusive_component="elk_native_architecture",

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Coffee, Download, CheckCircle2, AlertTriangle, FileJson, FileText, X } from "lucide-react";
-import { fetchV6BillingPlans } from "../api/v6Client";
+import { Coffee, Download, CheckCircle2, AlertTriangle, FileJson, FileText, Loader2, X } from "lucide-react";
+import { fetchV6BillingPlans, trackFunnelEvent } from "../api/v6Client";
 import type { V6IndiePricingConfig } from "../api/v6Client";
 import type { AuditReport, DeckSpec } from "../types/deckSpec";
 
@@ -16,9 +16,10 @@ interface ExportPanelProps {
   } | null;
   syncedUrl: string | null;
   busy: boolean;
+  exportError?: string | null;
   isFreeUser?: boolean;
   onClose: () => void;
-  onBuildPptx: () => Promise<void>;
+  onBuildPptx: (runQaLoop?: boolean) => Promise<void>;
   onSyncWord: (file: File) => Promise<void>;
   onSaveProjectFile?: () => void;
 }
@@ -30,6 +31,7 @@ export const ExportPanel: React.FC<ExportPanelProps> = ({
   buildResult,
   syncedUrl,
   busy,
+  exportError = null,
   isFreeUser = true,
   onClose,
   onBuildPptx,
@@ -39,6 +41,8 @@ export const ExportPanel: React.FC<ExportPanelProps> = ({
   const docxRef = useRef<HTMLInputElement | null>(null);
   const [tipCfg, setTipCfg] = useState<V6IndiePricingConfig | null>(null);
   const [showTipQr, setShowTipQr] = useState(false);
+  const [deepQaLoop, setDeepQaLoop] = useState(false);
+  const [compileSlideStep, setCompileSlideStep] = useState(0);
 
   useEffect(() => {
     if (!open) return;
@@ -46,6 +50,19 @@ export const ExportPanel: React.FC<ExportPanelProps> = ({
       .then(setTipCfg)
       .catch(() => {});
   }, [open]);
+
+  useEffect(() => {
+    if (!busy) {
+      setCompileSlideStep(0);
+      return;
+    }
+    const total = Math.max(1, deck.slides.length);
+    setCompileSlideStep(1);
+    const id = window.setInterval(() => {
+      setCompileSlideStep((cur) => (cur < total ? cur + 1 : total));
+    }, 260);
+    return () => window.clearInterval(id);
+  }, [busy, deck.slides.length]);
 
   if (!open) return null;
 
@@ -113,21 +130,83 @@ export const ExportPanel: React.FC<ExportPanelProps> = ({
           </button>
         </div>
 
-        <div style={{ padding: 24, display: "flex", flexDirection: "column", gap: 16 }}>
+        <div style={{ padding: 24, display: "flex", flexDirection: "column", gap: 14 }}>
           <div style={{ display: "flex", gap: 10 }}>
             <button
               type="button"
               className="btn-editorial-primary"
               disabled={busy}
-              onClick={onBuildPptx}
+              onClick={() => {
+                trackFunnelEvent("click_export");
+                void onBuildPptx(deepQaLoop);
+              }}
               style={{ flex: 1, padding: "11px 18px", background: accentColor, borderColor: accentColor }}
             >
-              {busy ? "正在编译并执行质检..." : "编译原生 .pptx 并执行合规质检"}
+              {busy ? (
+                <>
+                  <Loader2 size={14} className="spin" />
+                  正在编译第 {compileSlideStep || 1}/{deck.slides.length} 页...
+                </>
+              ) : (
+                "极速编译原生 .pptx（约 2–5 秒）"
+              )}
             </button>
             <button type="button" className="btn-editorial-ghost" onClick={onSaveProjectFile || downloadDeckJson}>
-              <FileJson size={14} /> 保存工程文件 (.astudio.json)
+              <FileJson size={14} /> 保存工程 (.astudio.json)
             </button>
           </div>
+
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8, fontSize: 11.5, color: "var(--ink-secondary)" }}>
+            <label style={{ display: "inline-flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
+              <input
+                type="checkbox"
+                checked={deepQaLoop}
+                onChange={(e) => setDeepQaLoop(e.target.checked)}
+                style={{ accentColor }}
+              />
+              <span>附带深度视觉自愈复检（全页重渲，耗时较长）</span>
+            </label>
+            <a
+              href="/api/sample/pptx"
+              download="Academic_Studio_2Page_Sample.pptx"
+              style={{ color: accentColor, fontWeight: 600, textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 4 }}
+            >
+              <Download size={12} /> 免费下载 2 页原生示例 PPTX
+            </a>
+          </div>
+
+          {busy && (
+            <div style={{ padding: "8px 12px", borderRadius: 8, background: "var(--paper-bg)", border: "1px solid var(--rule-hairline)", display: "flex", flexDirection: "column", gap: 6 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11.5, fontWeight: 600, color: accentColor }}>
+                <span>编译第 {compileSlideStep || 1}/{deck.slides.length} 页原生矢量与三线表（45s 超时自动兜底）</span>
+                <span className="font-mono">{Math.min(96, Math.round(((compileSlideStep || 1) / Math.max(1, deck.slides.length)) * 100))}%</span>
+              </div>
+              <div style={{ height: 4, borderRadius: 99, background: "#E2E8F0", overflow: "hidden" }}>
+                <div
+                  style={{
+                    width: `${Math.min(96, Math.round(((compileSlideStep || 1) / Math.max(1, deck.slides.length)) * 100))}%`,
+                    height: "100%",
+                    background: accentColor,
+                    transition: "width 200ms ease",
+                  }}
+                />
+              </div>
+            </div>
+          )}
+
+          {exportError && (
+            <div style={{ padding: "10px 12px", borderRadius: 8, background: "#FDF2F2", border: "1px solid #E5B4B4", color: "#991B1B", fontSize: 12, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
+              <span>{exportError}</span>
+              <button
+                type="button"
+                className="btn-editorial-ghost"
+                style={{ padding: "4px 10px", fontSize: 11.5, flexShrink: 0 }}
+                onClick={() => void onBuildPptx(false)}
+              >
+                重试极速导出
+              </button>
+            </div>
+          )}
 
           {buildResult && (
             <div

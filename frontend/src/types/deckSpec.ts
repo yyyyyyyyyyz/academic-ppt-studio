@@ -547,7 +547,7 @@ export const DISCIPLINE_SPECIMEN_PACK_MAP: Record<
   bio_life: { packId: "modular_defense", paletteId: "custom_3A5B56_7E9E97" },
   clinical_med: { packId: "executive_minimal", paletteId: "custom_7A4A48_B08A7E" },
   materials_energy: { packId: "sidebar_arch_curve", paletteId: "custom_364654_8D7B68" },
-  social_econ: { packId: "editorial_precision", paletteId: "custom_2E475D_7D96A8" },
+  social_econ: { packId: "executive_minimal", paletteId: "custom_7A4A48_B08A7E" },
   chem_pharma: { packId: "editorial_precision", paletteId: "custom_2E475D_7D96A8" },
 };
 

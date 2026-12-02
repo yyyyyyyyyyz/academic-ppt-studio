@@ -86,6 +86,81 @@ const VIEW_PRESETS_3D: Array<{ label: string; deg: number[] }> = [
 
 type InspectorTab = "v6studio" | "style" | "params" | "replace";
 
+function deriveSlideTableData(
+  slide: SlideSpec,
+  discipline: DisciplineId,
+  paradigm: ParadigmId,
+): { headers: string[]; rows: string[][] } {
+  // 1. Exact bound slide table_data (highest priority)
+  if (slide.table_data?.headers?.length && slide.table_data?.rows?.length) {
+    return { headers: slide.table_data.headers, rows: slide.table_data.rows };
+  }
+
+  // 2. Real plot_data embedded in primary figure asset (categories + series)
+  const pd = slide.figure_spec?.assets?.[0]?.plot_data as
+    | { categories?: unknown[]; series?: Array<{ name?: string; values?: unknown[] }> }
+    | undefined;
+  if (pd && Array.isArray(pd.categories) && pd.categories.length >= 2 && Array.isArray(pd.series) && pd.series.length >= 1) {
+    const headers = ["Group", ...pd.series.map((s, idx) => String(s.name || `Metric ${idx + 1}`))];
+    const rows = pd.categories.map((cat, ri) => [
+      String(cat),
+      ...pd.series!.map((s) => {
+        const val = Array.isArray(s.values) ? s.values[ri] : "";
+        return val !== undefined && val !== null ? String(val) : "0";
+      }),
+    ]);
+    return { headers, rows };
+  }
+
+  // 3. Discipline / Paradigm-aware quantitative preset matching the active slide context
+  const textHint = `${slide.title || ""} ${slide.takeaway || ""} ${slide.section_name || ""}`.toLowerCase();
+  if (discipline === "social_econ" || paradigm === "econ_soc" || /tfp|政策|回归|did|中介|社科|经济|企业/.test(textHint)) {
+    return {
+      headers: ["Event Time", "Beta (TFP %)", "Std. Error"],
+      rows: [
+        ["t-3", "0.4 ± 1.5", "1.5"],
+        ["t-2", "-0.6 ± 1.4", "1.4"],
+        ["t-1", "0.2 ± 1.3", "1.3"],
+        ["t+1", "5.2 ± 1.6", "1.6"],
+        ["t+2", "7.4 ± 1.7", "1.7"],
+        ["t+3", "8.6 ± 1.8", "1.8"],
+      ],
+    };
+  }
+  if (discipline === "bio_life" || discipline === "clinical_med" || paradigm === "life_med" || /细胞|蛋白|肿瘤|临床|生存|pfs|队列|免疫/.test(textHint)) {
+    return {
+      headers: ["Cohort / Group", "Response (%)", "CD8+ Fold"],
+      rows: [
+        ["Control", "24.5 ± 3.1", "1.0 ± 0.1"],
+        ["Low Dose", "46.8 ± 3.6", "1.9 ± 0.2"],
+        ["High Dose", "69.4 ± 2.9", "2.8 ± 0.2"],
+        ["Combo (Opt.)", "84.6 ± 2.4", "3.6 ± 0.3"],
+      ],
+    };
+  }
+  if (discipline === "chem_pharma" || discipline === "materials_energy" || paradigm === "chem_mat" || /催化|配体|产率|收率|能垒|过电位|电池|化合物|ic50/.test(textHint)) {
+    return {
+      headers: ["Condition", "Yield (%)", "Selectivity (%)"],
+      rows: [
+        ["Blank", "4.2 ± 0.8", "52.0 ± 2.5"],
+        ["Ligand L1", "64.2 ± 2.4", "86.5 ± 1.8"],
+        ["Ligand L2", "81.6 ± 1.9", "94.2 ± 1.1"],
+        ["L2 (Opt.)", "94.5 ± 1.3", "99.1 ± 0.4"],
+      ],
+    };
+  }
+
+  return {
+    headers: ["Method", "Accuracy (%)", "Latency (ms)"],
+    rows: [
+      ["Baseline", "78.4 ± 1.9", "42.6 ± 1.8"],
+      ["Dense-SOTA", "85.2 ± 1.6", "34.2 ± 1.5"],
+      ["Ablation", "89.1 ± 1.4", "25.4 ± 1.1"],
+      ["Ours (Full)", "94.6 ± 1.1", "18.4 ± 0.9"],
+    ],
+  };
+}
+
 export const FigureWorkbench: React.FC<FigureWorkbenchProps> = ({
   paletteId,
   paradigm = "cs_eng",
@@ -297,10 +372,10 @@ export const FigureWorkbench: React.FC<FigureWorkbenchProps> = ({
           </button>
         </div>
 
-        <div className="studio-tab-bar">
+        <div className="studio-tab-bar" style={{ gridTemplateColumns: "repeat(4, minmax(0, 1fr))" }}>
           {[
-            { id: "v6studio" as const, label: "24图/洗图" },
-            { id: "style" as const, label: "图谱样式" },
+            { id: "v6studio" as const, label: "图表/洗图" },
+            { id: "style" as const, label: "样式" },
             { id: "params" as const, label: "微调" },
             { id: "replace" as const, label: "换图" },
           ].map((tb) => (
@@ -309,6 +384,7 @@ export const FigureWorkbench: React.FC<FigureWorkbenchProps> = ({
               type="button"
               onClick={() => setActiveTab(tb.id)}
               className={`studio-tab-btn ${activeTab === tb.id ? "active" : ""}`}
+              style={{ whiteSpace: "nowrap", fontSize: 11.5, padding: "0 4px" }}
             >
               {tb.label}
             </button>
@@ -318,18 +394,23 @@ export const FigureWorkbench: React.FC<FigureWorkbenchProps> = ({
 
       {/* Tab Body */}
       <div style={{ flex: 1, overflowY: "auto", padding: 14, display: "flex", flexDirection: "column", gap: 14 }}>
-        {activeTab === "v6studio" ? (
-          <V6DataAndWasherTabs
-            paletteId={paletteId}
-            accentColor={accentColor}
-            paradigm={paradigm}
-            initialHeaders={slide.table_data?.headers}
-            initialRows={slide.table_data?.rows}
-            hasActiveSlide={true}
-            onApplyChartToSlide={onApplyV6ChartToSlide}
-            onApplyWashedToSlide={onApplyV6WashedToSlide}
-          />
-        ) : (
+        {activeTab === "v6studio" ? (() => {
+          const derived = deriveSlideTableData(slide, discipline, paradigm);
+          return (
+            <V6DataAndWasherTabs
+              slideKey={`${slide.slide_no}_${fig.figure_id}_${discipline}_${paradigm}`}
+              paletteId={paletteId}
+              accentColor={accentColor}
+              paradigm={paradigm}
+              initialHeaders={derived.headers}
+              initialRows={derived.rows}
+              hasActiveSlide={true}
+              layout="compact"
+              onApplyChartToSlide={onApplyV6ChartToSlide}
+              onApplyWashedToSlide={onApplyV6WashedToSlide}
+            />
+          );
+        })() : (
         <>
         {/* Live Preview Box */}
         <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>

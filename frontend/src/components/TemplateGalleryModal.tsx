@@ -1,22 +1,20 @@
 import React, { useEffect, useState } from "react";
-import { ArrowLeft, Check, Layers, LayoutGrid, Loader2, Maximize2, Sparkles, X } from "lucide-react";
+import { ArrowLeft, Check, ChevronLeft, ChevronRight, LayoutGrid, Loader2, Sparkles, X } from "lucide-react";
 import type {
   AssetUrlBundle,
   DeckSpec,
   PaletteInfo,
   TemplatePackId,
-  TemplatePackInfo,
-  TemplatePosterResult,
   TemplatePreviewPage,
 } from "../types/deckSpec";
-import { formatPaletteLabel, MORANDI_EDITORIAL_PRESETS } from "../types/deckSpec";
+import { MORANDI_EDITORIAL_PRESETS } from "../types/deckSpec";
 import {
   applyTemplatePack,
-  fetchTemplatePacks,
-  fetchTemplatePoster,
+  fetchTemplateShowcaseGrid,
   loadTemplateSkeleton,
   previewTemplatePack,
 } from "../api/client";
+import type { TemplateShowcaseGridItem } from "../api/client";
 
 interface TemplateGalleryModalProps {
   open: boolean;
@@ -37,52 +35,35 @@ interface TemplateGalleryModalProps {
   }) => void;
 }
 
-const GALLERY_DISCIPLINE_TABS: Array<{ id: string; label: string; badge: string }> = [
-  { id: "general", label: "全学科通用", badge: "AC" },
-  { id: "cs_engineering", label: "计算机 AI", badge: "AI" },
-  { id: "bio_life", label: "生命科学", badge: "Bio" },
-  { id: "clinical_med", label: "临床医学", badge: "MD" },
-  { id: "materials_energy", label: "材料能源", badge: "Mat" },
-  { id: "social_econ", label: "经管社科", badge: "SS" },
-  { id: "chem_pharma", label: "药学化学", badge: "Rx" },
+const COMPACT_PACK_LABELS: Record<TemplatePackId, { code: string; name: string; tag: string }> = {
+  editorial_precision: { code: "01", name: "典藏蓝", tag: "顶栏导航" },
+  modular_defense: { code: "02", name: "菱徽极简白", tag: "菱角极简" },
+  executive_minimal: { code: "03", name: "倒梯形顶栏", tag: "檀棕评审" },
+  journal_2026_tabs: { code: "04", name: "胶囊页签", tag: "2026 顶刊" },
+  sidebar_arch_curve: { code: "05", name: "拱顶侧栏", tag: "全高侧栏" },
+};
+
+const GALLERY_DISCIPLINE_TABS: Array<{ id: string; label: string }> = [
+  { id: "general", label: "全学科通用" },
+  { id: "cs_engineering", label: "计算 AI" },
+  { id: "bio_life", label: "生命科学" },
+  { id: "clinical_med", label: "临床医学" },
+  { id: "materials_energy", label: "材料能源" },
+  { id: "social_econ", label: "经管社科" },
+  { id: "chem_pharma", label: "化学药学" },
 ];
 
-const LAYOUT_SHORT_ZH: Record<string, string> = {
+const SLIDE_KIND_ZH: Record<string, string> = {
   cover: "封面首页",
   toc: "目录总览",
   part_divider: "章节过渡页",
   closing: "致谢尾页",
-  pdf_summary_left2_rightfig: "左二摘要 + 右主图谱",
-  pdf_butterfly_vs: "蝴蝶对撞双翼 + VS",
-  pdf_dual_header_fig_cards: "研究目标 + 双拼实证",
-  pdf_donut_3sector_right: "三环扇区 + 右实证",
-  pdf_banner_dualfig_bottom: "顶部结论 + 三栏底卡",
-  pdf_center_fig_dual_wings: "中心全景 + 六翼实证",
-  pdf_radial_4corner_ring: "四角中心辐射环",
-  pdf_tri_column_fig_cards: "三栏立柱图卡",
-  pdf_gantt_5yr_matrix: "五阶段甘特矩阵",
-  pdf_ascending_4step_timeline: "四阶梯递进跃迁",
-  pdf_left_hero_fig_right_3stack: "左大图 + 右三叠标签",
-  bento_mosaic_grid: "Bento 六区全景",
-  fishbone_cause_matrix: "多维因果鱼骨",
-  concentric_target_layers: "三层同心架构",
-  funnel_screening_flow: "四级漏斗筛选",
-  step_ladder_evolution: "四阶柱梯跃迁",
-  swimlane_roadmap_grid: "四×三泳道甘特",
-  lit_overview_dual_card: "文献双栏卡片",
-  bg_top_summary_3box: "立题三框总览",
-  hub_spoke_radial: "中心辐射拓扑",
-  mechanism_3col_flow: "三栏机理流",
-  data_dashboard_table: "定量仪表台",
-  quadrant_2x2_matrix: "双维四象限",
-  vs_center_wing: "左右对撞 VS",
-  fig_left_3step_chain: "左图右三步链",
-  tri_column_showcase: "三柱亮点展示",
-  pain_points_left_arrows: "痛点箭头拆解",
-  dual_compare_cards: "优劣双栏对比",
-  timeline_chevron_flow: "箭头推进时序",
-  roadmap_layered_matrix: "分层路线矩阵",
+  content: "正文与图表页",
 };
+
+// Module-level static cache so reopening the template modal is 0ms instant
+const GRID_CACHE = new Map<string, TemplateShowcaseGridItem[]>();
+const PAGES_CACHE = new Map<string, TemplatePreviewPage[]>();
 
 export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
   open,
@@ -94,27 +75,26 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
   onSkeletonLoaded,
   onPackApplied,
 }) => {
-  const [packs, setPacks] = useState<TemplatePackInfo[]>([]);
-  const [posters, setPosters] = useState<Partial<Record<TemplatePackId, TemplatePosterResult>>>({});
+  const [packs, setPacks] = useState<TemplateShowcaseGridItem[]>([]);
   const [paletteMode, setPaletteMode] = useState<"recommended" | "override">("recommended");
   const [overridePaletteId, setOverridePaletteId] = useState<string>(
     currentPaletteId || "custom_2E475D_7D96A8",
   );
   const [selectedDisc, setSelectedDisc] = useState<string>("general");
-  const [loadingPosters, setLoadingPosters] = useState(false);
+  const [loadingGrid, setLoadingGrid] = useState(false);
 
-  // Drill-down 20-page inspection for a single pack
-  const [drillPackId, setDrillPackId] = useState<TemplatePackId | null>(null);
-  const [drillPages, setDrillPages] = useState<TemplatePreviewPage[]>([]);
-  const [loadingDrill, setLoadingDrill] = useState(false);
+  // 20-page HD Carousel Lightbox state
+  const [carouselPack, setCarouselPack] = useState<TemplateShowcaseGridItem | null>(null);
+  const [carouselPages, setCarouselPages] = useState<TemplatePreviewPage[]>([]);
+  const [carouselIdx, setCarouselIdx] = useState<number>(0);
+  const [loadingCarousel, setLoadingCarousel] = useState(false);
 
-  const [applyingPackId, setApplyingPackId] = useState<string | null>(null);
-  const [zoomPage, setZoomPage] = useState<TemplatePreviewPage | null>(null);
+  const [applyingKey, setApplyingKey] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) return;
-    setDrillPackId(null);
+    setCarouselPack(null);
     setOverridePaletteId(activeDeck?.meta.palette_id || currentPaletteId || "custom_2E475D_7D96A8");
     const initDisc = !discipline || discipline === "auto" ? "general" : discipline;
     setSelectedDisc(initDisc);
@@ -123,201 +103,232 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
   useEffect(() => {
     if (!open) return;
     let cancelled = false;
-    setLoadingPosters(true);
+    const palKey = paletteMode === "override" ? overridePaletteId : "__rec__";
+    const cacheKey = `${selectedDisc}::${palKey}`;
+    const cached = GRID_CACHE.get(cacheKey);
+    if (cached) {
+      setPacks(cached);
+      setLoadingGrid(false);
+      return;
+    }
+
+    setLoadingGrid(true);
     setErrorMsg(null);
-
-    const loadAll = async () => {
-      try {
-        const list = packs.length > 0 ? packs : await fetchTemplatePacks();
+    fetchTemplateShowcaseGrid(selectedDisc, paletteMode === "override" ? overridePaletteId : undefined)
+      .then((res) => {
         if (cancelled) return;
-        if (packs.length === 0) setPacks(list);
-
-        const entries = await Promise.all(
-          list.map(async (pk) => {
-            const palId = paletteMode === "override" ? overridePaletteId : pk.recommended_palette_id;
-            const res = await fetchTemplatePoster(pk.id, palId, selectedDisc);
-            return [pk.id, res] as const;
-          }),
-        );
-        if (!cancelled) {
-          const map: Partial<Record<TemplatePackId, TemplatePosterResult>> = {};
-          for (const [id, data] of entries) {
-            map[id] = data;
+        const list = res.packs || [];
+        GRID_CACHE.set(cacheKey, list);
+        for (const item of list) {
+          if (item.all_pages && item.all_pages.length > 0) {
+            PAGES_CACHE.set(`${item.id}::${item.active_palette_id}::${selectedDisc}`, item.all_pages);
           }
-          setPosters(map);
         }
-      } catch (err) {
+        setPacks(list);
+      })
+      .catch((err) => {
         if (!cancelled) setErrorMsg(err instanceof Error ? err.message : String(err));
-      } finally {
-        if (!cancelled) setLoadingPosters(false);
-      }
-    };
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingGrid(false);
+      });
 
-    loadAll();
     return () => {
       cancelled = true;
     };
   }, [open, paletteMode, overridePaletteId, selectedDisc]);
 
+  // Keyboard ← / → / Esc navigation in 20-page Carousel
   useEffect(() => {
-    if (!zoomPage) return;
+    if (!open) return;
     const onKey = (ev: KeyboardEvent) => {
-      if (ev.key === "Escape") setZoomPage(null);
+      if (ev.key === "Escape") {
+        if (carouselPack) setCarouselPack(null);
+        else onClose();
+      } else if (carouselPack && carouselPages.length > 0) {
+        if (ev.key === "ArrowLeft") {
+          setCarouselIdx((idx) => (idx > 0 ? idx - 1 : carouselPages.length - 1));
+        } else if (ev.key === "ArrowRight") {
+          setCarouselIdx((idx) => (idx < carouselPages.length - 1 ? idx + 1 : 0));
+        }
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [zoomPage]);
+  }, [open, carouselPack, carouselPages.length, onClose]);
 
   if (!open) return null;
 
-  const openFull20Drill = async (pk: TemplatePackInfo) => {
-    setDrillPackId(pk.id);
-    setLoadingDrill(true);
+  const openCarousel = async (pk: TemplateShowcaseGridItem, startSlideNo = 1) => {
+    setCarouselPack(pk);
     setErrorMsg(null);
+    const pKey = `${pk.id}::${pk.active_palette_id}::${selectedDisc}`;
+    const cachedPages =
+      (pk.all_pages && pk.all_pages.length >= 10 ? pk.all_pages : null) || PAGES_CACHE.get(pKey);
+    if (cachedPages && cachedPages.length > 0) {
+      setCarouselPages(cachedPages);
+      const foundIdx = cachedPages.findIndex((p) => p.slide_no === startSlideNo);
+      setCarouselIdx(foundIdx >= 0 ? foundIdx : 0);
+      setLoadingCarousel(false);
+      return;
+    }
+
+    setLoadingCarousel(true);
+    setCarouselPages([]);
+    setCarouselIdx(0);
     try {
-      const palId = paletteMode === "override" ? overridePaletteId : pk.recommended_palette_id;
-      const res = await previewTemplatePack(pk.id, palId, selectedDisc);
-      setDrillPages(res.pages || []);
+      const res = await previewTemplatePack(pk.id, pk.active_palette_id, selectedDisc);
+      const pages = res.pages || [];
+      PAGES_CACHE.set(pKey, pages);
+      setCarouselPages(pages);
+      const foundIdx = pages.findIndex((p) => p.slide_no === startSlideNo);
+      setCarouselIdx(foundIdx >= 0 ? foundIdx : 0);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : String(err));
     } finally {
-      setLoadingDrill(false);
+      setLoadingCarousel(false);
     }
   };
 
-  const handleLoadSkeleton = async (pk: TemplatePackInfo) => {
-    const palId = paletteMode === "override" ? overridePaletteId : pk.recommended_palette_id;
-    setApplyingPackId(`sk_${pk.id}`);
+  const handleApplyOrLoad = async (pk: TemplateShowcaseGridItem) => {
+    setApplyingKey(pk.id);
     setErrorMsg(null);
     try {
-      const res = await loadTemplateSkeleton(pk.id, palId, selectedDisc);
-      onSkeletonLoaded(res);
+      if (activeDeck) {
+        const res = await applyTemplatePack(activeDeck, pk.id, pk.active_palette_id, false);
+        onPackApplied(res);
+      } else {
+        const res = await loadTemplateSkeleton(pk.id, pk.active_palette_id, selectedDisc);
+        onSkeletonLoaded(res);
+      }
       onClose();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : String(err));
     } finally {
-      setApplyingPackId(null);
+      setApplyingKey(null);
     }
   };
 
-  const handleApplyToActive = async (pk: TemplatePackInfo) => {
-    if (!activeDeck) return;
-    const palId = paletteMode === "override" ? overridePaletteId : pk.recommended_palette_id;
-    setApplyingPackId(`ap_${pk.id}`);
-    setErrorMsg(null);
-    try {
-      const res = await applyTemplatePack(activeDeck, pk.id, palId, false);
-      onPackApplied(res);
-      onClose();
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : String(err));
-    } finally {
-      setApplyingPackId(null);
-    }
-  };
-
-  const scrollToPoster = (id: TemplatePackId) => {
-    const el = document.getElementById(`poster-card-${id}`);
-    if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
-  };
-
-  const drillPack = drillPackId ? packs.find((p) => p.id === drillPackId) : null;
+  const currentSlide = carouselPages[carouselIdx] || null;
+  const activePackMeta = carouselPack ? COMPACT_PACK_LABELS[carouselPack.id] : null;
 
   return (
-    <div className="studio-modal-backdrop" onClick={onClose}>
+    <div className="studio-modal-backdrop" onClick={onClose} style={{ padding: 14 }}>
       <div
         className="studio-modal-shell editorial-fade-in"
-        style={{ maxWidth: 1260, height: "91vh" }}
+        style={{ maxWidth: 1380, height: "min(88vh, 780px)" }}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Top Header Bar */}
-        <div className="studio-modal-header" style={{ padding: "12px 22px" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-            <div
-              style={{
-                width: 34,
-                height: 34,
-                borderRadius: 9,
-                background: "var(--morandi-slate)",
-                color: "#FFFFFF",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <LayoutGrid size={17} />
-            </div>
-            <div>
-              <div style={{ fontSize: 15, fontWeight: 700, color: "var(--ink-primary)", letterSpacing: "-0.01em" }}>
-                高定学术模板陈列馆 · 5 套低饱和莫兰迪 20 页答辩体系
+        {/* Top Modal Header */}
+        <div className="studio-modal-header" style={{ padding: "10px 18px", gap: 10 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
+            {carouselPack ? (
+              <button
+                type="button"
+                className="studio-btn-ghost"
+                style={{ height: 30, padding: "0 10px", fontSize: 12 }}
+                onClick={() => setCarouselPack(null)}
+              >
+                <ArrowLeft size={14} /> 返回 5 套总览
+              </button>
+            ) : (
+              <div
+                style={{
+                  width: 30,
+                  height: 30,
+                  borderRadius: 8,
+                  background: "var(--morandi-slate)",
+                  color: "#FFFFFF",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  flexShrink: 0,
+                }}
+              >
+                <LayoutGrid size={15} />
               </div>
-              <div style={{ fontSize: 11.5, color: "var(--ink-muted)", marginTop: 1 }}>
-                默认全学科通用内容与徽标，可一键切换 6 大学科内容语境；点击任意幻灯片 1:1 高清检视
+            )}
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontSize: 14.5, fontWeight: 700, color: "var(--ink-primary)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                {carouselPack && activePackMeta
+                  ? `${activePackMeta.code} ${activePackMeta.name} · 20 页全套高清预览`
+                  : "学术模板陈列馆 · 5 套低饱和莫兰迪 20 页答辩体系"}
+              </div>
+              <div style={{ fontSize: 11, color: "var(--ink-muted)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                {carouselPack
+                  ? "支持左右按钮或键盘 ← / → 键翻页，点击底部缩略图跳转任意页"
+                  : "5 套横排一屏对比 · 每套「左 3 内页 + 右大封面」预览，点击即可翻阅全部 20 页"}
               </div>
             </div>
           </div>
 
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <div className="studio-pill-group">
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+            {carouselPack ? (
               <button
                 type="button"
-                onClick={() => setPaletteMode("recommended")}
-                className={`studio-pill-btn ${paletteMode === "recommended" ? "active" : ""}`}
-                style={{ height: 28, fontSize: 11.5 }}
-              >
-                各套原配莫兰迪配色
-              </button>
-              <button
-                type="button"
-                onClick={() => setPaletteMode("override")}
-                className={`studio-pill-btn ${paletteMode === "override" ? "active" : ""}`}
-                style={{ height: 28, fontSize: 11.5 }}
-              >
-                统一指定配色
-              </button>
-            </div>
-
-            {paletteMode === "override" && (
-              <select
-                value={overridePaletteId}
-                onChange={(e) => setOverridePaletteId(e.target.value)}
-                className="editorial-select"
+                className="studio-btn-dark"
+                disabled={applyingKey !== null}
                 style={{
-                  width: "auto",
                   height: 32,
-                  padding: "0 10px",
                   fontSize: 12,
-                  maxWidth: 205,
+                  background: carouselPack.signature_colors?.[0] || "var(--morandi-slate)",
                 }}
+                onClick={() => handleApplyOrLoad(carouselPack)}
               >
-                <optgroup label="莫兰迪低饱和高定 (推荐)">
-                  {MORANDI_EDITORIAL_PRESETS.map((mp) => (
-                    <option key={mp.id} value={mp.id}>
-                      {mp.name}
-                    </option>
-                  ))}
-                </optgroup>
-                <optgroup label="10 大顶刊经典配色">
-                  {palettes
-                    .filter((p) => !p.id.startsWith("sci_") && p.id !== "custom_user")
-                    .map((pal) => (
-                      <option key={pal.id} value={pal.id}>
-                        {pal.name}
-                      </option>
-                    ))}
-                </optgroup>
-                {palettes.some((p) => p.id.startsWith("sci_")) && (
-                  <optgroup label="科研专题拓展">
-                    {palettes
-                      .filter((p) => p.id.startsWith("sci_"))
-                      .map((pal) => (
-                        <option key={pal.id} value={pal.id}>
-                          {pal.name}
+                {applyingKey === carouselPack.id ? (
+                  <Loader2 size={13} className="spin" />
+                ) : (
+                  <Sparkles size={13} />
+                )}
+                {activeDeck ? "直接应用此套模板" : "直接载入此套模板"}
+              </button>
+            ) : (
+              <>
+                <div className="studio-pill-group">
+                  <button
+                    type="button"
+                    onClick={() => setPaletteMode("recommended")}
+                    className={`studio-pill-btn ${paletteMode === "recommended" ? "active" : ""}`}
+                    style={{ height: 26, fontSize: 11.5, padding: "0 9px" }}
+                  >
+                    原配莫兰迪
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPaletteMode("override")}
+                    className={`studio-pill-btn ${paletteMode === "override" ? "active" : ""}`}
+                    style={{ height: 26, fontSize: 11.5, padding: "0 9px" }}
+                  >
+                    统一配色
+                  </button>
+                </div>
+
+                {paletteMode === "override" && (
+                  <select
+                    value={overridePaletteId}
+                    onChange={(e) => setOverridePaletteId(e.target.value)}
+                    className="editorial-select"
+                    style={{ width: "auto", height: 30, padding: "0 8px", fontSize: 11.5, maxWidth: 185 }}
+                  >
+                    <optgroup label="莫兰迪低饱和 (推荐)">
+                      {MORANDI_EDITORIAL_PRESETS.map((mp) => (
+                        <option key={mp.id} value={mp.id}>
+                          {mp.name}
                         </option>
                       ))}
-                  </optgroup>
+                    </optgroup>
+                    <optgroup label="顶刊经典配色">
+                      {palettes
+                        .filter((p) => !p.id.startsWith("sci_") && p.id !== "custom_user")
+                        .map((pal) => (
+                          <option key={pal.id} value={pal.id}>
+                            {pal.name}
+                          </option>
+                        ))}
+                    </optgroup>
+                  </select>
                 )}
-              </select>
+              </>
             )}
 
             <button type="button" onClick={onClose} className="studio-icon-btn" title="关闭">
@@ -326,24 +337,23 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
           </div>
         </div>
 
-        {/* Discipline Context + Quick Jump Bar */}
-        {!drillPackId && (
+        {/* Discipline Context Switch Strip (Overview Mode Only) */}
+        {!carouselPack && (
           <div
             style={{
               display: "flex",
               alignItems: "center",
               justifyContent: "space-between",
-              padding: "9px 22px",
+              padding: "7px 18px",
               background: "var(--surface-subtle)",
               borderBottom: "1px solid var(--rule-hairline)",
-              gap: 12,
-              flexWrap: "wrap",
+              gap: 10,
+              flexShrink: 0,
             }}
           >
-            {/* Cross-Disciplinary Content Context Switcher */}
-            <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-              <span style={{ fontSize: 11, fontWeight: 700, color: "var(--ink-muted)", marginRight: 2 }}>
-                示例学科语境:
+            <div style={{ display: "flex", alignItems: "center", gap: 5, flexWrap: "nowrap", overflowX: "auto" }}>
+              <span style={{ fontSize: 11, fontWeight: 700, color: "var(--ink-muted)", whiteSpace: "nowrap" }}>
+                示例语境：
               </span>
               {GALLERY_DISCIPLINE_TABS.map((tab) => {
                 const active = selectedDisc === tab.id;
@@ -353,519 +363,387 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                     type="button"
                     onClick={() => setSelectedDisc(tab.id)}
                     style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: 5,
-                      padding: "4px 10px",
+                      padding: "3px 9px",
                       borderRadius: 999,
                       border: `1px solid ${active ? "var(--ink-primary)" : "var(--rule-hairline)"}`,
                       background: active ? "var(--ink-primary)" : "#FFFFFF",
                       color: active ? "#FFFFFF" : "var(--ink-secondary)",
-                      fontSize: 11.5,
+                      fontSize: 11,
                       fontWeight: active ? 600 : 500,
                       cursor: "pointer",
-                      transition: "all 140ms ease",
+                      whiteSpace: "nowrap",
                     }}
                   >
-                    <span className="font-mono" style={{ fontSize: 9.5, opacity: active ? 0.85 : 0.65 }}>
-                      {tab.badge}
-                    </span>
-                    <span>{tab.label}</span>
+                    {tab.label}
                   </button>
                 );
               })}
             </div>
-
-            {/* Suite Quick Jump or Sync Indicator */}
-            <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-              {loadingPosters ? (
-                <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 11.5, color: "var(--morandi-slate)", fontWeight: 600 }}>
-                  <Loader2 size={13} className="spin" /> 同步 5 套高清海报样本…
-                </span>
-              ) : (
-                packs.map((pk, idx) => (
-                  <button
-                    key={pk.id}
-                    type="button"
-                    onClick={() => scrollToPoster(pk.id)}
-                    style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: 5,
-                      padding: "3px 9px",
-                      borderRadius: 999,
-                      border: "1px solid var(--rule-hairline)",
-                      background: "#FFFFFF",
-                      fontSize: 11,
-                      fontWeight: 600,
-                      color: "var(--ink-primary)",
-                      cursor: "pointer",
-                    }}
-                  >
-                    <span className="font-mono" style={{ color: pk.signature_colors?.[0] || "var(--morandi-slate)", fontWeight: 700 }}>
-                      0{idx + 1}
-                    </span>
-                    <span>{pk.short_title}</span>
-                  </button>
-                ))
-              )}
-            </div>
+            {loadingGrid && (
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 11, color: "var(--morandi-slate)", fontWeight: 600, whiteSpace: "nowrap" }}>
+                <Loader2 size={12} className="spin" /> 加载模板预览...
+              </span>
+            )}
           </div>
         )}
 
-        {/* Main Scrollable Content */}
-        <div
-          style={{
-            flex: 1,
-            overflowY: "auto",
-            padding: "20px 22px 28px",
-            background: "var(--paper-bg)",
-            display: "flex",
-            flexDirection: "column",
-            gap: 24,
-          }}
-        >
-          {errorMsg && (
-            <div
-              style={{
-                padding: "9px 14px",
-                borderRadius: 9,
-                background: "#FAF1F0",
-                border: "1px solid #DFC2BF",
-                color: "#7A3B39",
-                fontSize: 12,
-              }}
-            >
-              {errorMsg}
-            </div>
-          )}
+        {errorMsg && (
+          <div
+            style={{
+              padding: "8px 18px",
+              background: "#FAF1F0",
+              borderBottom: "1px solid #DFC2BF",
+              color: "#7A3B39",
+              fontSize: 12,
+            }}
+          >
+            {errorMsg}
+          </div>
+        )}
 
-          {drillPack ? (
-            /* 20-Page Full Grid Drill-Down */
-            <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  background: "#FFFFFF",
-                  padding: "13px 18px",
-                  borderRadius: 12,
-                  border: "1px solid var(--rule-hairline)",
-                  boxShadow: "var(--shadow-xs)",
-                  flexWrap: "wrap",
-                  gap: 10,
-                }}
-              >
-                <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-                  <button
-                    type="button"
-                    onClick={() => setDrillPackId(null)}
-                    className="studio-btn-ghost"
-                  >
-                    <ArrowLeft size={14} /> 返回 5 套海报总览
-                  </button>
-                  <div>
-                    <div style={{ fontSize: 14.5, fontWeight: 700, color: "var(--ink-primary)" }}>
-                      {drillPack.name} · 全部 20 页逐页实拍图谱
-                    </div>
-                    <div style={{ fontSize: 11.5, color: "var(--ink-muted)" }}>{drillPack.subtitle}</div>
-                  </div>
-                </div>
-                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                  <button
-                    type="button"
-                    disabled={!!applyingPackId}
-                    onClick={() => handleLoadSkeleton(drillPack)}
-                    className="studio-btn-primary"
-                    style={{ background: drillPack.signature_colors?.[0] || "var(--morandi-slate)" }}
-                  >
-                    <Sparkles size={13} /> 载入 20 页标准骨架
-                  </button>
-                  {activeDeck && (
-                    <button
-                      type="button"
-                      disabled={!!applyingPackId}
-                      onClick={() => handleApplyToActive(drillPack)}
-                      className="studio-btn-ghost"
-                    >
-                      <Check size={13} /> 套用至当前文稿
-                    </button>
-                  )}
-                </div>
-              </div>
+        {/* Main Body: Either 5-Column Single-Row Overview OR 20-Page HD Carousel */}
+        {!carouselPack ? (
+          <div
+            style={{
+              flex: 1,
+              minHeight: 0,
+              padding: "16px 18px",
+              background: "var(--paper-bg)",
+              display: "flex",
+              flexDirection: "column",
+              justifyContent: "center",
+              overflowY: "auto",
+            }}
+          >
+            {/* Strict 5-Column Equal Horizontal Grid — Never Wraps on Desktop */}
+            <div className="template-gallery-5col">
+              {(packs.length > 0 ? packs : []).map((pk) => {
+                const meta = COMPACT_PACK_LABELS[pk.id] || { code: "01", name: pk.short_title, tag: "20页" };
+                const primary = pk.signature_colors?.[0] || "#2E475D";
+                const isActive = activeDeck?.meta.template_pack_id === pk.id;
+                const minis = pk.mini_slides.slice(0, 3);
 
-              {loadingDrill ? (
-                <div style={{ padding: 64, textAlign: "center", color: "var(--ink-muted)", fontSize: 13 }}>
-                  <Loader2 size={24} className="spin" style={{ marginBottom: 8 }} />
-                  <div>正在渲染全套 20 页高清幻灯片…</div>
-                </div>
-              ) : (
-                <div className="template-page-grid">
-                  {drillPages.map((pg) => (
-                    <div
-                      key={pg.slide_no}
-                      onClick={() => setZoomPage(pg)}
-                      className="template-page-card"
-                    >
-                      <div style={{ position: "relative", width: "100%", aspectRatio: "16/9", background: "var(--surface-subtle)" }}>
-                        <img
-                          src={pg.preview_url}
-                          alt={`P${pg.slide_no} ${pg.title}`}
-                          style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
-                        />
-                        <span
-                          className="font-mono"
-                          style={{
-                            position: "absolute",
-                            top: 6,
-                            left: 6,
-                            padding: "2px 6px",
-                            borderRadius: 5,
-                            background: "rgba(26, 32, 41, 0.78)",
-                            color: "#FFFFFF",
-                            fontSize: 10,
-                            fontWeight: 600,
-                          }}
-                        >
-                          P{String(pg.slide_no).padStart(2, "0")}
-                        </span>
-                      </div>
-                      <div style={{ padding: "8px 11px" }}>
-                        <div
-                          style={{
-                            fontSize: 11.5,
-                            fontWeight: 600,
-                            color: "var(--ink-primary)",
-                            whiteSpace: "nowrap",
-                            overflow: "hidden",
-                            textOverflow: "ellipsis",
-                          }}
-                        >
-                          {pg.title}
-                        </div>
-                        <div style={{ fontSize: 10.5, color: "var(--ink-muted)", marginTop: 2 }}>
-                          {LAYOUT_SHORT_ZH[pg.layout_id] || pg.layout_id}
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          ) : (
-            /* 5 Scrollable Luxury Editorial Posters */
-            packs.map((pk, pkIdx) => {
-              const poster = posters[pk.id];
-              const isActiveDeckPack = activeDeck?.meta.template_pack_id === pk.id;
-              const suiteAccent = pk.signature_colors?.[0] || "#2E475D";
-              const palDisplay = formatPaletteLabel(
-                poster?.palette_id || (paletteMode === "override" ? overridePaletteId : pk.recommended_palette_id),
-                palettes,
-              );
-
-              return (
-                <section
-                  key={pk.id}
-                  id={`poster-card-${pk.id}`}
-                  style={{
-                    background: "#FFFFFF",
-                    border: isActiveDeckPack ? `1.5px solid ${suiteAccent}` : "1px solid var(--rule-hairline)",
-                    borderTop: `3px solid ${suiteAccent}`,
-                    borderRadius: 14,
-                    padding: "18px 20px 20px",
-                    boxShadow: "var(--shadow-sm)",
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: 15,
-                  }}
-                >
-                  {/* Poster Top Identity & Action Bar */}
+                return (
                   <div
+                    key={pk.id}
+                    className={`studio-card ${isActive ? "active" : ""}`}
                     style={{
                       display: "flex",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      gap: 12,
-                      paddingBottom: 13,
-                      borderBottom: "1px solid var(--rule-hairline)",
-                      flexWrap: "wrap",
+                      flexDirection: "column",
+                      overflow: "hidden",
+                      borderTop: `2.5px solid ${primary}`,
+                      background: "#FFFFFF",
                     }}
                   >
-                    <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
-                      <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-                        <span
-                          className="font-mono"
-                          style={{
-                            padding: "2px 8px",
-                            borderRadius: 6,
-                            background: suiteAccent,
-                            color: "#FFFFFF",
-                            fontSize: 10.5,
-                            fontWeight: 700,
-                          }}
-                        >
-                          SUITE 0{pkIdx + 1}
-                        </span>
-                        <h3 style={{ margin: 0, fontSize: 15.5, fontWeight: 700, color: "var(--ink-primary)", letterSpacing: "-0.01em" }}>
-                          {pk.name}
-                        </h3>
-                        <span style={{ fontSize: 11.5, color: "var(--ink-muted)", fontWeight: 500 }}>
-                          {palDisplay}
-                        </span>
-                        {pk.signature_colors && (
-                          <span style={{ display: "inline-flex", alignItems: "center", gap: 3 }}>
-                            {pk.signature_colors.slice(0, 5).map((hex, ci) => (
-                              <span
-                                key={`${pk.id}-sw-${ci}`}
-                                title={hex}
-                                style={{
-                                  width: 11,
-                                  height: 11,
-                                  borderRadius: 999,
-                                  background: hex,
-                                  border: "1px solid rgba(26,32,41,0.12)",
-                                }}
-                              />
-                            ))}
-                          </span>
-                        )}
-                      </div>
-                      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                        <span style={{ fontSize: 12, color: "var(--ink-secondary)" }}>{pk.description}</span>
-                        {pk.theme_tags.map((tg) => (
-                          <span key={tg} className="studio-chip">
-                            {tg}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                      <button
-                        type="button"
-                        onClick={() => openFull20Drill(pk)}
-                        className="studio-btn-ghost"
-                      >
-                        <Layers size={13} /> 查看全部 20 页
-                      </button>
-                      <button
-                        type="button"
-                        disabled={!!applyingPackId}
-                        onClick={() => handleLoadSkeleton(pk)}
-                        className="studio-btn-primary"
-                        style={{ background: suiteAccent }}
-                      >
-                        {applyingPackId === `sk_${pk.id}` ? (
-                          <Loader2 size={13} className="spin" />
-                        ) : (
-                          <Sparkles size={13} />
-                        )}
-                        载入 20 页骨架
-                      </button>
-                      {activeDeck && (
-                        <button
-                          type="button"
-                          disabled={!!applyingPackId}
-                          onClick={() => handleApplyToActive(pk)}
-                          className="studio-btn-ghost"
-                          style={{ borderColor: suiteAccent, color: suiteAccent }}
-                        >
-                          <Check size={13} /> 套用至当前文稿
-                        </button>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Editorial Poster Collage: Left 8 Stacked Mini Thumbs (~23%) + Right 3 Stacked Hero Slides */}
-                  {!poster ? (
+                    {/* 1+3 Standard Mosaic: Left 28% (3 stacked mini inner pages) + Right 72% (1 large Cover) */}
                     <div
-                      style={{
-                        height: 320,
-                        borderRadius: 10,
-                        background: "var(--surface-subtle)",
-                        border: "1px dashed var(--rule-hover)",
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        gap: 8,
-                        color: "var(--ink-muted)",
-                        fontSize: 12.5,
-                      }}
-                    >
-                      <Loader2 size={16} className="spin" /> 正在渲染高定实景海报样本…
-                    </div>
-                  ) : (
-                    <div
+                      onClick={() => void openCarousel(pk, 1)}
+                      title={`点击浏览 ${meta.code} ${meta.name} 全部 20 页`}
                       style={{
                         display: "grid",
-                        gridTemplateColumns: "23% minmax(0, 1fr)",
-                        gap: 14,
-                        background: "var(--paper-bg)",
-                        padding: 13,
-                        borderRadius: 11,
-                        border: "1px solid var(--rule-hairline)",
+                        gridTemplateColumns: "28% 72%",
+                        gap: 5,
+                        padding: 8,
+                        background: "#F4F2EC",
+                        cursor: "pointer",
                         alignItems: "stretch",
                       }}
                     >
-                      {/* Left Column: 8 Stacked Mini Thumbnails */}
-                      <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", gap: 8 }}>
-                        {poster.left_thumbs.map((pg) => (
-                          <div
-                            key={`${pk.id}-lt-${pg.slide_no}`}
-                            onClick={() => setZoomPage(pg)}
-                            title={`P${pg.slide_no} ${pg.title} · 点击放大`}
-                            style={{
-                              position: "relative",
-                              width: "100%",
-                              aspectRatio: "16/9",
-                              borderRadius: 6,
-                              overflow: "hidden",
-                              background: "#FFFFFF",
-                              border: "1px solid var(--rule-hairline)",
-                              boxShadow: "var(--shadow-xs)",
-                              cursor: "zoom-in",
-                            }}
-                          >
-                            <img
-                              src={pg.preview_url}
-                              alt={`P${pg.slide_no} ${pg.title}`}
-                              style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
-                            />
-                            <span
+                      {/* Left 3 Small Inner Pages (TOC, Divider, Content/Chart) */}
+                      <div style={{ display: "flex", flexDirection: "column", gap: 4, justifyContent: "space-between" }}>
+                        {[0, 1, 2].map((mi) => {
+                          const mini = minis[mi];
+                          return (
+                            <div
+                              key={mi}
+                              onClick={(ev) => {
+                                ev.stopPropagation();
+                                void openCarousel(pk, mini?.slide_no || mi + 2);
+                              }}
                               style={{
-                                position: "absolute",
-                                bottom: 3,
-                                left: 4,
-                                padding: "1px 5px",
-                                borderRadius: 4,
-                                background: "rgba(26, 32, 41, 0.74)",
-                                color: "#FFFFFF",
-                                fontSize: 9.5,
-                                fontWeight: 600,
+                                width: "100%",
+                                aspectRatio: "16 / 9",
+                                background: "#FFFFFF",
+                                borderRadius: 3,
+                                border: "1px solid #DDD8CE",
+                                overflow: "hidden",
+                                display: "flex",
+                                alignItems: "center",
+                                justifyContent: "center",
                               }}
                             >
-                              P{String(pg.slide_no).padStart(2, "0")} · {LAYOUT_SHORT_ZH[pg.layout_id] || pg.slide_type}
-                            </span>
-                          </div>
-                        ))}
+                              {mini?.preview_url ? (
+                                <img
+                                  src={mini.preview_url}
+                                  alt={mini.title}
+                                  loading="lazy"
+                                  style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+                                />
+                              ) : (
+                                <span style={{ fontSize: 9, color: "#94A3B8" }}>P{mi + 2}</span>
+                              )}
+                            </div>
+                          );
+                        })}
                       </div>
 
-                      {/* Right Column: 3 Large Stacked Hero Slides */}
-                      <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", gap: 12 }}>
-                        {poster.hero_slides.map((pg) => (
-                          <div
-                            key={`${pk.id}-hr-${pg.slide_no}`}
-                            onClick={() => setZoomPage(pg)}
-                            title={`P${pg.slide_no} ${pg.title} · 点击 1:1 放大`}
-                            style={{
-                              position: "relative",
-                              width: "100%",
-                              aspectRatio: "16/9",
-                              borderRadius: 8,
-                              overflow: "hidden",
-                              background: "#FFFFFF",
-                              border: "1px solid var(--rule-hairline)",
-                              boxShadow: "var(--shadow-sm)",
-                              cursor: "zoom-in",
-                            }}
-                          >
-                            <img
-                              src={pg.preview_url}
-                              alt={`P${pg.slide_no} ${pg.title}`}
-                              style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
-                            />
-                            <div
-                              style={{
-                                position: "absolute",
-                                bottom: 9,
-                                right: 11,
-                                display: "inline-flex",
-                                alignItems: "center",
-                                gap: 6,
-                                padding: "3px 10px",
-                                borderRadius: 999,
-                                background: "rgba(26, 32, 41, 0.78)",
-                                backdropFilter: "blur(4px)",
-                                color: "#FFFFFF",
-                                fontSize: 11,
-                                fontWeight: 600,
-                              }}
-                            >
-                              <span className="font-mono">P{String(pg.slide_no).padStart(2, "0")}</span>
-                              <span>·</span>
-                              <span>{LAYOUT_SHORT_ZH[pg.layout_id] || pg.title}</span>
-                              <Maximize2 size={11} />
-                            </div>
-                          </div>
-                        ))}
+                      {/* Right 1 Large Cover Preview */}
+                      <div
+                        style={{
+                          width: "100%",
+                          height: "100%",
+                          minHeight: 118,
+                          background: "#FFFFFF",
+                          borderRadius: 4,
+                          border: "1px solid #D8D3C8",
+                          overflow: "hidden",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                        }}
+                      >
+                        {pk.cover_slide?.preview_url ? (
+                          <img
+                            src={pk.cover_slide.preview_url}
+                            alt={meta.name}
+                            style={{ width: "100%", height: "100%", objectFit: "contain", display: "block", background: "#FFFFFF" }}
+                          />
+                        ) : (
+                          <Loader2 size={16} className="spin" style={{ color: primary }} />
+                        )}
                       </div>
                     </div>
-                  )}
-                </section>
-              );
-            })
-          )}
-        </div>
-      </div>
 
-      {/* 1:1 Lightbox Zoom Overlay */}
-      {zoomPage && (
-        <div
-          onClick={() => setZoomPage(null)}
-          style={{
-            position: "fixed",
-            inset: 0,
-            zIndex: 1200,
-            background: "rgba(20, 26, 34, 0.86)",
-            backdropFilter: "blur(8px)",
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            justifyContent: "center",
-            padding: 24,
-            gap: 12,
-          }}
-        >
+                    {/* Concise Card Footer: Name + 2 Single-Line Buttons */}
+                    <div style={{ padding: "10px 10px 11px", display: "flex", flexDirection: "column", gap: 8 }}>
+                      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 4 }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: 5, minWidth: 0 }}>
+                          <span className="font-mono" style={{ fontSize: 11, fontWeight: 700, color: primary, flexShrink: 0 }}>
+                            {meta.code}
+                          </span>
+                          <span
+                            style={{
+                              fontSize: 12.5,
+                              fontWeight: 700,
+                              color: "var(--ink-primary)",
+                              whiteSpace: "nowrap",
+                              overflow: "hidden",
+                              textOverflow: "ellipsis",
+                            }}
+                          >
+                            {meta.name}
+                          </span>
+                        </div>
+                        <span
+                          style={{
+                            width: 9,
+                            height: 9,
+                            borderRadius: 99,
+                            background: primary,
+                            flexShrink: 0,
+                          }}
+                          title={meta.tag}
+                        />
+                      </div>
+
+                      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
+                        <button
+                          type="button"
+                          className="studio-btn-ghost"
+                          style={{
+                            height: 29,
+                            padding: "0 6px",
+                            fontSize: 11,
+                            whiteSpace: "nowrap",
+                          }}
+                          onClick={() => void openCarousel(pk, 1)}
+                        >
+                          浏览 20 页
+                        </button>
+                        <button
+                          type="button"
+                          className="studio-btn-dark"
+                          disabled={applyingKey !== null}
+                          style={{
+                            height: 29,
+                            padding: "0 6px",
+                            fontSize: 11,
+                            background: primary,
+                            whiteSpace: "nowrap",
+                          }}
+                          onClick={() => void handleApplyOrLoad(pk)}
+                        >
+                          {applyingKey === pk.id ? (
+                            <Loader2 size={11} className="spin" />
+                          ) : isActive ? (
+                            <>
+                              <Check size={11} /> 已应用
+                            </>
+                          ) : (
+                            "应用此套系"
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+
+              {packs.length === 0 && loadingGrid &&
+                [1, 2, 3, 4, 5].map((sk) => (
+                  <div
+                    key={sk}
+                    className="studio-card"
+                    style={{ height: 220, display: "flex", alignItems: "center", justifyContent: "center", color: "var(--ink-muted)", fontSize: 12 }}
+                  >
+                    <Loader2 size={16} className="spin" />
+                  </div>
+                ))}
+            </div>
+          </div>
+        ) : (
+          /* 20-Page High-Res Carousel / Lightbox */
           <div
-            onClick={(e) => e.stopPropagation()}
             style={{
-              maxWidth: 1180,
-              width: "100%",
-              background: "#FFFFFF",
-              borderRadius: 14,
-              overflow: "hidden",
-              boxShadow: "var(--shadow-lg)",
+              flex: 1,
+              minHeight: 0,
+              display: "flex",
+              flexDirection: "column",
+              background: "var(--paper-bg)",
+              padding: "14px 20px 12px",
+              gap: 10,
             }}
           >
+            {/* Central Stage with Fixed Left ‹ 上一张 and Right 下一张 › Buttons */}
             <div
               style={{
-                display: "flex",
+                flex: 1,
+                minHeight: 0,
+                display: "grid",
+                gridTemplateColumns: "92px minmax(0, 1fr) 92px",
                 alignItems: "center",
-                justifyContent: "space-between",
-                padding: "11px 18px",
-                borderBottom: "1px solid var(--rule-hairline)",
+                gap: 14,
               }}
             >
-              <div style={{ fontSize: 13.5, fontWeight: 700, color: "var(--ink-primary)" }}>
-                <span className="font-mono" style={{ marginRight: 6 }}>P{String(zoomPage.slide_no).padStart(2, "0")}</span>
-                {zoomPage.title}
-                <span style={{ marginLeft: 10, fontSize: 11.5, color: "var(--ink-muted)", fontWeight: 500 }}>
-                  {LAYOUT_SHORT_ZH[zoomPage.layout_id] || zoomPage.layout_id}
-                </span>
+              <button
+                type="button"
+                className="studio-btn-ghost"
+                disabled={carouselPages.length === 0}
+                onClick={() =>
+                  setCarouselIdx((idx) => (idx > 0 ? idx - 1 : Math.max(0, carouselPages.length - 1)))
+                }
+                style={{ height: 42, fontSize: 12, padding: "0 10px", justifyContent: "center" }}
+              >
+                <ChevronLeft size={15} /> 上一张
+              </button>
+
+              <div
+                style={{
+                  height: "100%",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  minHeight: 0,
+                }}
+              >
+                {loadingCarousel ? (
+                  <div style={{ display: "flex", alignItems: "center", gap: 8, color: "var(--ink-muted)", fontSize: 13 }}>
+                    <Loader2 size={18} className="spin" /> 正在载入 20 页高清预览...
+                  </div>
+                ) : currentSlide?.preview_url ? (
+                  <img
+                    src={currentSlide.preview_url}
+                    alt={currentSlide.title}
+                    style={{
+                      maxWidth: "100%",
+                      maxHeight: "100%",
+                      objectFit: "contain",
+                      background: "#FFFFFF",
+                      border: "1px solid #D8D3C8",
+                      borderRadius: 6,
+                      boxShadow: "var(--shadow-md)",
+                    }}
+                  />
+                ) : (
+                  <span style={{ fontSize: 13, color: "var(--ink-muted)" }}>暂无预览图</span>
+                )}
               </div>
-              <button type="button" onClick={() => setZoomPage(null)} className="studio-icon-btn">
-                <X size={16} />
+
+              <button
+                type="button"
+                className="studio-btn-ghost"
+                disabled={carouselPages.length === 0}
+                onClick={() =>
+                  setCarouselIdx((idx) => (idx < carouselPages.length - 1 ? idx + 1 : 0))
+                }
+                style={{ height: 42, fontSize: 12, padding: "0 10px", justifyContent: "center" }}
+              >
+                下一张 <ChevronRight size={15} />
               </button>
             </div>
-            <img
-              src={zoomPage.preview_url}
-              alt={zoomPage.title}
-              style={{ width: "100%", height: "auto", display: "block", aspectRatio: "16/9" }}
-            />
+
+            {/* Bottom Page Progress + Clickable Horizontal 20-Page Filmstrip */}
+            <div style={{ display: "flex", flexDirection: "column", gap: 7, flexShrink: 0 }}>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 10, fontSize: 12, color: "var(--ink-primary)", fontWeight: 600 }}>
+                <span className="font-mono" style={{ color: carouselPack.signature_colors?.[0] || "var(--morandi-slate)" }}>
+                  {String(carouselIdx + 1).padStart(2, "0")} / {String(carouselPages.length || 20).padStart(2, "0")}
+                </span>
+                <span>·</span>
+                <span>
+                  {currentSlide
+                    ? `${SLIDE_KIND_ZH[currentSlide.slide_type] || currentSlide.section_name} · ${currentSlide.title}`
+                    : "加载中"}
+                </span>
+              </div>
+
+              <div
+                style={{
+                  display: "flex",
+                  gap: 6,
+                  overflowX: "auto",
+                  padding: "4px 2px 6px",
+                }}
+              >
+                {carouselPages.map((pg, idx) => {
+                  const active = idx === carouselIdx;
+                  const primary = carouselPack.signature_colors?.[0] || "#2E475D";
+                  return (
+                    <button
+                      key={pg.slide_no}
+                      type="button"
+                      onClick={() => setCarouselIdx(idx)}
+                      style={{
+                        flexShrink: 0,
+                        width: 82,
+                        padding: 2,
+                        borderRadius: 5,
+                        border: active ? `2px solid ${primary}` : "1px solid var(--rule-hairline)",
+                        background: "#FFFFFF",
+                        cursor: "pointer",
+                        opacity: active ? 1 : 0.72,
+                        transition: "all 120ms ease",
+                      }}
+                      title={`${String(pg.slide_no).padStart(2, "0")} · ${pg.title}`}
+                    >
+                      <div style={{ width: "100%", aspectRatio: "16 / 9", overflow: "hidden", borderRadius: 3, background: "#F8FAFC" }}>
+                        <img
+                          src={pg.preview_url}
+                          alt={`P${pg.slide_no}`}
+                          loading="lazy"
+                          style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+                        />
+                      </div>
+                      <div className="font-mono" style={{ fontSize: 9.5, textAlign: "center", color: active ? primary : "var(--ink-muted)", marginTop: 2, fontWeight: active ? 700 : 500 }}>
+                        {String(pg.slide_no).padStart(2, "0")}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           </div>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 };

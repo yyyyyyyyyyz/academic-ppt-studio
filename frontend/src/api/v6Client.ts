@@ -209,6 +209,21 @@ export async function fetchV6BillingPlans(): Promise<V6IndiePricingConfig> {
   return v6Json("/api/v6/billing/plans");
 }
 
+export function trackFunnelEvent(
+  event: "home_visit" | "open_studio_or_import" | "click_export" | "click_get_code",
+): void {
+  try {
+    fetch("/api/v6/funnel/event", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ event }),
+      keepalive: true,
+    }).catch(() => {});
+  } catch {
+    // non-blocking telemetry
+  }
+}
+
 export async function planDeckV6Stream(
   formData: FormData,
   onProgress: (stage: string, message: string, percent: number) => void,
