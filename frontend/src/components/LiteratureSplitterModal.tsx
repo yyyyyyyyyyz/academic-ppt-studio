@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { extractLiterature, loadLiteratureSample, resplitLiteratureFigure } from "../api/client";
 import { resolvePaletteAccent } from "../types/deckSpec";
+import { addToCollageTray } from "../utils/collageTray";
 import type {
   DisciplineId,
   DisciplineInfo,
@@ -23,6 +24,7 @@ interface LiteratureSplitterModalProps {
   onInsertPanelToSlide?: (panel: LiteraturePanel, fig: LiteratureFigure) => Promise<void>;
   onSendPanelToWasher?: (panel: LiteraturePanel) => void;
   onSendPanelToChartReconstruct?: (panel: LiteraturePanel) => void;
+  onSendPanelToCollage?: (panel: LiteraturePanel) => void;
   onBuildDeckFromPanels: (params: {
     session_id: string;
     deck_title: string;
@@ -54,6 +56,7 @@ export const LiteratureSplitterModal: React.FC<LiteratureSplitterModalProps> = (
   onInsertPanelToSlide,
   onSendPanelToWasher,
   onSendPanelToChartReconstruct,
+  onSendPanelToCollage,
   onBuildDeckFromPanels,
 }) => {
   const fileRef = useRef<HTMLInputElement | null>(null);
@@ -774,8 +777,8 @@ export const LiteratureSplitterModal: React.FC<LiteratureSplitterModalProps> = (
                       )}
                     </div>
 
-                    {(onSendPanelToWasher || onSendPanelToChartReconstruct) && (
-                      <div style={{ display: "flex", gap: 5 }}>
+                    {(onSendPanelToWasher || onSendPanelToChartReconstruct || onSendPanelToCollage) && (
+                      <div style={{ display: "flex", gap: 5, flexWrap: "wrap" }}>
                         {onSendPanelToWasher && (
                           <button
                             type="button"
@@ -796,6 +799,22 @@ export const LiteratureSplitterModal: React.FC<LiteratureSplitterModalProps> = (
                             提取数据重绘图
                           </button>
                         )}
+                        <button
+                          type="button"
+                          className="btn-editorial-ghost"
+                          style={{ padding: "3px 7px", fontSize: 10.5, whiteSpace: "nowrap" }}
+                          onClick={() => {
+                            addToCollageTray({
+                              label: `文献子图 ${pan.label}`,
+                              relPath: pan.rel_path,
+                              url: pan.png_url || "",
+                              source: "literature",
+                            });
+                            onSendPanelToCollage?.(pan);
+                          }}
+                        >
+                          加入拼板
+                        </button>
                       </div>
                     )}
                   </div>

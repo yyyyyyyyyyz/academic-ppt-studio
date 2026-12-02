@@ -149,6 +149,133 @@ def p_to_stars(p: float) -> str:
     return "ns"
 
 
+def format_exact_p(p: float) -> str:
+    """Format publication-standard exact P value string (P < 0.001 or P = 0.003)."""
+    if not math.isfinite(p):
+        return "P = 1.000"
+    p_clamped = max(0.0, min(1.0, float(p)))
+    if p_clamped < 0.001:
+        return "P < 0.001"
+    return f"P = {p_clamped:.3f}"
+
+
+def compute_cld_letters(
+    means: Sequence[float],
+    p_matrix: Sequence[Sequence[float]],
+    alpha: float = 0.05,
+) -> List[str]:
+    """Deterministic Compact Letter Display (Piepho 2004 insert-and-absorb) sorted by means descending.
+
+    Groups sharing at least one letter do not differ significantly (p >= alpha);
+    groups with no shared letter differ significantly (p < alpha).
+    Highest-mean group always starts with 'a'.
+    """
+    k = len(means)
+    if k == 0:
+        return []
+    if k == 1:
+        return ["a"]
+
+    order = sorted(range(k), key=lambda idx: (-float(means[idx]), idx))
+    # Represent each letter column as a frozenset of positions 0..k-1 in `order`
+    columns: List[set[int]] = [set(range(k))]
+
+    for u in range(k):
+        for v in range(u + 1, k):
+            orig_u, orig_v = order[u], order[v]
+            p_uv = 1.0
+            if orig_u < len(p_matrix) and orig_v < len(p_matrix[orig_u]):
+                p_uv = float(p_matrix[orig_u][orig_v])
+            if p_uv < alpha:
+                next_cols: List[set[int]] = []
+                for col in columns:
+                    if u in col and v in col:
+                        c1 = set(col)
+                        c1.discard(v)
+                        c2 = set(col)
+                        c2.discard(u)
+                        if c1:
+                            next_cols.append(c1)
+                        if c2:
+                            next_cols.append(c2)
+                    else:
+                        next_cols.append(col)
+                # Absorb: drop any column strictly or identically contained in another column
+                dedup: List[set[int]] = []
+                for cand in next_cols:
+                    if any(cand <= existing for existing in dedup):
+                        continue
+                    dedup = [ex for ex in dedup if not (ex <= cand)]
+                    dedup.append(cand)
+                columns = dedup
+
+    # Canonical publication ordering: earliest highest-mean member first, then furthest reach
+    columns.sort(key=lambda c: (min(c), max(c), len(c)))
+    alphabet = "abcdefghijklmnopqrstuvwxyz"
+
+    def _letter_for_idx(ci: int) -> str:
+        if ci < len(alphabet):
+            return alphabet[ci]
+        q, r = divmod(ci, len(alphabet))
+        return alphabet[(q - 1) % len(alphabet)] + alphabet[r]
+
+    ordered_letters = ["" for _ in range(k)]
+    for ci, col in enumerate(columns):
+        ch = _letter_for_idx(ci)
+        for pos in col:
+            ordered_letters[pos] += ch
+
+    result = ["" for _ in range(k)]
+    for pos, orig_idx in enumerate(order):
+        result[orig_idx] = ordered_letters[pos] or "a"
+    return result
+
+
+def _build_pairwise_holm(
+    k: int,
+    raw_pair_p: Dict[Tuple[int, int], float],
+) -> Tuple[List[List[float]], List[Dict[str, Any]], List[Tuple[int, int, str]]]:
+    """Apply Holm-Bonferroni correction to all pairs (i < j) -> full p_matrix, pairwise_pvalues, brackets."""
+    p_mat: List[List[float]] = [[1.0 for _ in range(k)] for _ in range(k)]
+    pairs_list = [(i, j, float(p)) for (i, j), p in raw_pair_p.items() if 0 <= i < j < k]
+    m_tests = max(len(pairs_list), 1)
+    pairs_sorted = sorted(pairs_list, key=lambda t: t[2])
+
+    adj_map: Dict[Tuple[int, int], float] = {}
+    running_max = 0.0
+    for rank, (i, j, p_raw) in enumerate(pairs_sorted):
+        p_adj = min(1.0, max(running_max, p_raw * (m_tests - rank)))
+        running_max = p_adj
+        adj_map[(i, j)] = p_adj
+        p_mat[i][j] = p_adj
+        p_mat[j][i] = p_adj
+
+    sig_pvals: List[Dict[str, Any]] = []
+    for (i, j), p_adj in sorted(adj_map.items(), key=lambda kv: (kv[0][1] - kv[0][0], kv[0][0])):
+        st = p_to_stars(p_adj)
+        if st != "ns":
+            sig_pvals.append(
+                {
+                    "i": i,
+                    "j": j,
+                    "p": round(p_adj, 6),
+                    "stars": st,
+                    "p_text": format_exact_p(p_adj),
+                }
+            )
+
+    # Keep brackets clean & non-crowded on wide charts (prioritize vs-control + adjacent/top pairs, max 5)
+    if len(sig_pvals) <= 5:
+        picked = sig_pvals
+    else:
+        priority = [e for e in sig_pvals if e["i"] == 0 or (e["j"] - e["i"] == 1) or e["j"] == k - 1]
+        picked = sorted(priority, key=lambda e: e["p"])[:5]
+        picked.sort(key=lambda e: (e["j"] - e["i"], e["i"]))
+
+    brackets = [(int(e["i"]), int(e["j"]), str(e["stars"])) for e in picked]
+    return p_mat, picked, brackets
+
+
 # ---------------------------------------------------------------------------
 # Core Statistical Tests (Optional scipy acceleration + exact fallback)
 # ---------------------------------------------------------------------------
@@ -443,6 +570,9 @@ def analyze_table_stats(headers: List[str], rows: List[List[str]]) -> Dict[str, 
             "omnibus_test": "N/A",
             "omnibus_p": 1.0,
             "pairwise_brackets": [],
+            "pairwise_pvalues": [],
+            "pairwise_matrix": [],
+            "cld_letters": [],
             "outliers": [],
             "bound_metrics": {},
             "summary_text": "暂无数值数据",
@@ -486,23 +616,15 @@ def analyze_table_stats(headers: List[str], rows: List[List[str]]) -> Dict[str, 
                     stat, omni_p = kruskal_wallis(arrays)
                     method = "Kruskal-Wallis H"
 
-            # Pairwise post-hoc brackets (comparing control idx 0 vs each + best vs second)
-            raw_pairs: List[Tuple[int, int, float]] = []
-            for j in range(1, len(arrays)):
-                _, pj = welch_t_test(arrays[0], arrays[j]) if all_normal else mann_whitney_u(arrays[0], arrays[j])
-                raw_pairs.append((0, j, pj))
-            if len(arrays) >= 3:
-                _, p_last = welch_t_test(arrays[-2], arrays[-1]) if all_normal else mann_whitney_u(arrays[-2], arrays[-1])
-                raw_pairs.append((len(arrays) - 2, len(arrays) - 1, p_last))
-            # Holm-Bonferroni adjustment
-            m_tests = max(len(raw_pairs), 1)
-            indexed = sorted(enumerate(raw_pairs), key=lambda kv: kv[1][2])
-            brackets: List[Tuple[int, int, str]] = []
-            for rank, (_, (i, j, p_raw)) in enumerate(indexed):
-                p_adj = min(1.0, p_raw * (m_tests - rank))
-                star = p_to_stars(p_adj)
-                if star != "ns":
-                    brackets.append((i, j, star))
+            # Full k x k pairwise post-hoc matrix with Holm-Bonferroni correction (powers Stars, CLD & Exact P)
+            k_grp = len(arrays)
+            raw_pair_p: Dict[Tuple[int, int], float] = {}
+            for i in range(k_grp):
+                for j in range(i + 1, k_grp):
+                    _, pij = welch_t_test(arrays[i], arrays[j]) if all_normal else mann_whitney_u(arrays[i], arrays[j])
+                    raw_pair_p[(i, j)] = pij
+            p_matrix, pairwise_pvalues, brackets = _build_pairwise_holm(k_grp, raw_pair_p)
+            cld_letters = compute_cld_letters(means, p_matrix, alpha=0.05)
 
             outliers: List[Dict[str, Any]] = []
             for lb, arr in valid_groups:
@@ -521,6 +643,9 @@ def analyze_table_stats(headers: List[str], rows: List[List[str]]) -> Dict[str, 
                 levene_p=lev_p,
                 normal_ok=all_normal,
                 brackets=brackets,
+                pairwise_pvalues=pairwise_pvalues,
+                pairwise_matrix=p_matrix,
+                cld_letters=cld_letters,
                 outliers=outliers,
             )
 
@@ -554,6 +679,9 @@ def analyze_table_stats(headers: List[str], rows: List[List[str]]) -> Dict[str, 
             "omnibus_test": "Descriptive",
             "omnibus_p": 1.0,
             "pairwise_brackets": [],
+            "pairwise_pvalues": [],
+            "pairwise_matrix": [],
+            "cld_letters": [],
             "outliers": [],
             "bound_metrics": {},
             "summary_text": "非数值表格（仅作展示）",
@@ -562,16 +690,25 @@ def analyze_table_stats(headers: List[str], rows: List[List[str]]) -> Dict[str, 
     primary = series_list[0]
     means = list(primary["values"])
     sds = list(primary["errors"])
-    brackets = []
+    k_grp = len(means)
+    brackets: List[Tuple[int, int, str]] = []
+    pairwise_pvalues: List[Dict[str, Any]] = []
+    p_matrix: List[List[float]] = [[1.0 for _ in range(k_grp)] for _ in range(k_grp)]
+    cld_letters: List[str] = ["a"] * k_grp
     omni_p = 1.0
-    if len(means) >= 2:
-        # Summary Welch t-test assuming conservative n=5 replicates when only mean ± SD is provided
+    if k_grp >= 2:
+        # Full k x k pairwise summary Welch t-test (conservative n=5 when only mean ± SD provided)
+        raw_pair_p_sum: Dict[Tuple[int, int], float] = {}
+        for i in range(k_grp):
+            for j in range(i + 1, k_grp):
+                _, pij = welch_t_from_summary(means[i], sds[i], 5, means[j], sds[j], 5)
+                raw_pair_p_sum[(i, j)] = pij
+        p_matrix, pairwise_pvalues, brackets = _build_pairwise_holm(k_grp, raw_pair_p_sum)
+        cld_letters = compute_cld_letters(means, p_matrix, alpha=0.05)
+
         best_i = int(np.argmax(means))
         ref_i = 0 if best_i != 0 else 1
-        _, omni_p = welch_t_from_summary(means[ref_i], sds[ref_i], 5, means[best_i], sds[best_i], 5)
-        st = p_to_stars(omni_p)
-        if st != "ns":
-            brackets.append((min(ref_i, best_i), max(ref_i, best_i), st))
+        omni_p = p_matrix[min(ref_i, best_i)][max(ref_i, best_i)]
 
     # Deterministic synthetic jitter replicates seeded from real mean & SD strictly for beeswarm display
     rng = np.random.default_rng(42)
@@ -592,6 +729,9 @@ def analyze_table_stats(headers: List[str], rows: List[List[str]]) -> Dict[str, 
         levene_p=1.0,
         normal_ok=True,
         brackets=brackets,
+        pairwise_pvalues=pairwise_pvalues,
+        pairwise_matrix=p_matrix,
+        cld_letters=cld_letters,
         outliers=[],
     )
 
@@ -610,6 +750,9 @@ def _finalize_stats_report(
     levene_p: float,
     normal_ok: bool,
     brackets: List[Tuple[int, int, str]],
+    pairwise_pvalues: Optional[List[Dict[str, Any]]] = None,
+    pairwise_matrix: Optional[List[List[float]]] = None,
+    cld_letters: Optional[List[str]] = None,
     outliers: List[Dict[str, Any]],
 ) -> Dict[str, Any]:
     best_i = int(np.argmax(means)) if means else 0
@@ -649,6 +792,9 @@ def _finalize_stats_report(
         "normality_passed": normal_ok,
         "levene_p": round(levene_p, 4),
         "pairwise_brackets": brackets,
+        "pairwise_pvalues": pairwise_pvalues or [],
+        "pairwise_matrix": pairwise_matrix or [],
+        "cld_letters": cld_letters or (["a"] * len(cats)),
         "outliers": outliers,
         "bound_metrics": bound_metrics,
         "summary_text": summary,

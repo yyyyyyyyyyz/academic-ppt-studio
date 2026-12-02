@@ -155,6 +155,7 @@ export interface TemplatePreviewPage {
   title: string;
   section_name: string;
   preview_url: string;
+  thumb_url?: string;
 }
 
 export interface TemplatePosterResult {

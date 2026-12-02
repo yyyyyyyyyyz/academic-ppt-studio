@@ -62,6 +62,10 @@ export interface V6ChartCatalogItem {
   reason?: string;
 }
 
+export type V6SigMode = "stars" | "cld" | "exact_p";
+export type V6CollageLayout = "1x2" | "2x1" | "2x2";
+export type V6CollageLabelStyle = "plain" | "paren";
+
 export interface V6StatsReport {
   mode: string;
   categories: string[];
@@ -71,6 +75,8 @@ export interface V6StatsReport {
   omnibus_p: number;
   normality_passed?: boolean;
   pairwise_brackets: Array<[number, number, string]>;
+  pairwise_pvalues?: Array<{ i: number; j: number; p: number; stars: string; p_text: string }>;
+  cld_letters?: string[];
   outliers: Array<{ group: string; index: number; value: number; method: string }>;
   bound_metrics: {
     best_group?: string;
@@ -92,6 +98,10 @@ export interface V6ChartRenderResult {
   run_id: string;
   chart_type: string;
   palette_id: string;
+  color_preset?: string;
+  sig_mode?: V6SigMode;
+  active_colors?: string[];
+  color_labels?: string[];
   png_rel_path: string;
   urls: {
     png: string;
@@ -106,6 +116,24 @@ export interface V6ChartRenderResult {
     default_chart: string;
     purposes: V6ChartPurpose[];
     charts: V6ChartCatalogItem[];
+  };
+}
+
+export interface V6CollageComposeResult {
+  run_id: string;
+  collage_rel_path: string;
+  layout: V6CollageLayout;
+  width_px: number;
+  height_px: number;
+  dpi: number;
+  filled_count: number;
+  show_labels: boolean;
+  label_style: V6CollageLabelStyle;
+  urls: {
+    preview: string;
+    png: string;
+    png_transparent: string;
+    pdf: string;
   };
 }
 
@@ -296,6 +324,9 @@ export async function renderChartV6(payload: {
   headers: string[];
   rows: string[][];
   palette_id: string;
+  color_preset?: string;
+  custom_colors?: string[];
+  sig_mode?: V6SigMode;
   title?: string;
   width_in?: number;
   height_in?: number;
@@ -303,6 +334,35 @@ export async function renderChartV6(payload: {
   dpi?: number;
 }): Promise<V6ChartRenderResult> {
   return v6Json("/api/v6/charts/render", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function uploadCollageImageV6(file: File): Promise<{
+  rel_path: string;
+  url: string;
+  name: string;
+}> {
+  const fd = new FormData();
+  fd.append("file", file);
+  const res = await fetch("/api/v6/collage/upload", {
+    method: "POST",
+    headers: buildAiHeaders(loadAiConfig()),
+    body: fd,
+  });
+  if (!res.ok) throw new Error(await res.text());
+  return res.json();
+}
+
+export async function composeCollageV6(payload: {
+  layout: V6CollageLayout;
+  slots: Array<string | null>;
+  show_labels: boolean;
+  label_style: V6CollageLabelStyle;
+  dpi?: number;
+}): Promise<V6CollageComposeResult> {
+  return v6Json("/api/v6/collage/compose", {
     method: "POST",
     body: JSON.stringify(payload),
   });

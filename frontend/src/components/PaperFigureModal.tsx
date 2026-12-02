@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Check, Copy, Download, FileText, Loader2, Maximize2, Sparkles, Upload, X } from "lucide-react";
 import { fetchPaperFigureSkill, generatePaperFigures } from "../api/client";
 import { V6DataAndWasherTabs } from "./V6DataAndWasherTabs";
-import type { V6DataSyncPayload, V6WasherApplyPayload } from "./V6DataAndWasherTabs";
+import type { V6CollageApplyPayload, V6DataSyncPayload, V6WasherApplyPayload } from "./V6DataAndWasherTabs";
 import type { ParadigmId } from "../utils/draftStorage";
 import { MORANDI_EDITORIAL_PRESETS, resolvePaletteAccent } from "../types/deckSpec";
 import type {
@@ -22,7 +22,7 @@ interface PaperFigureModalProps {
   activePaletteId?: string;
   activeParadigm?: ParadigmId;
   initialStudioTab?: "v6studio" | "paper";
-  initialV6SubTab?: "charts" | "washer" | "export";
+  initialV6SubTab?: "charts" | "washer" | "collage" | "export";
   initialWasherRelPath?: string;
   hasActiveSlide: boolean;
   busy?: boolean;
@@ -30,6 +30,7 @@ interface PaperFigureModalProps {
   onInsertFigureToSlide?: (fig: GeneratedPaperFigure) => Promise<void>;
   onApplyV6ChartToSlide?: (payload: V6DataSyncPayload) => Promise<void>;
   onApplyV6WashedToSlide?: (payload: V6WasherApplyPayload) => Promise<void>;
+  onApplyV6CollageToSlide?: (payload: V6CollageApplyPayload) => Promise<void>;
   onCreditsUpdated?: (credits: number) => void;
 }
 
@@ -58,6 +59,7 @@ export const PaperFigureModal: React.FC<PaperFigureModalProps> = ({
   onInsertFigureToSlide,
   onApplyV6ChartToSlide,
   onApplyV6WashedToSlide,
+  onApplyV6CollageToSlide,
   onCreditsUpdated,
 }) => {
   const fileRef = useRef<HTMLInputElement | null>(null);
@@ -169,7 +171,7 @@ export const PaperFigureModal: React.FC<PaperFigureModalProps> = ({
                 </span>
               </div>
               <div style={{ fontSize: 11, color: "var(--ink-muted)", marginTop: 1, whiteSpace: "nowrap" }}>
-                真实验数据一键互转 24 种顶刊图表 · 文献原图高清洗图重标 · 导出 SVG / PDF / PPTX
+                24 种顶刊图表自由换色与 3 模显著性 · 文献原图洗图重标 · 1×2 / 2×2 600 DPI 科研拼板
               </div>
             </div>
           </div>
@@ -248,6 +250,7 @@ export const PaperFigureModal: React.FC<PaperFigureModalProps> = ({
                 layout="wide"
                 onApplyChartToSlide={onApplyV6ChartToSlide}
                 onApplyWashedToSlide={onApplyV6WashedToSlide}
+                onApplyCollageToSlide={onApplyV6CollageToSlide}
               />
             </div>
           </div>

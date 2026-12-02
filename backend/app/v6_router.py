@@ -44,9 +44,10 @@ from app.schemas.deck_spec import (
 from billing.redeem_codes import RedeemCodeManager, get_indie_pricing_config
 from engines.chart_recommender import CHART_CATALOG_V6, PURPOSE_GROUPS, recommend_charts_for_table
 from engines.chart_reconstructor import reconstruct_chart_data
+from engines.collage_composer import compose_scientific_collage
 from engines.figure_washer_pro import wash_figure_pro
 from engines.paradigm_components import render_paradigm_component_png
-from engines.plot_engine import export_single_slide_chart_pptx, render_chart_v6
+from engines.plot_engine import CHART_COLOR_PRESET_CATALOG, export_single_slide_chart_pptx, render_chart_v6
 from engines.stats_engine import analyze_table_stats
 from parsers.docx_extractor import (
     extract_from_docx,
@@ -62,7 +63,7 @@ from renderer.pptx_compiler import compile_deck_v6_to_pptx, render_slide_v6_prev
 
 v6_router = APIRouter(prefix="/api/v6", tags=["v6"])
 
-PARADIGM_SHOWCASE_VERSION = "v6_paradigms_r2"
+PARADIGM_SHOWCASE_VERSION = "v6_2_paradigms_r1"
 
 MAX_DOC_UPLOAD_BYTES = 20 * 1024 * 1024   # Word / PDF <= 20 MB
 MAX_IMAGE_UPLOAD_BYTES = 10 * 1024 * 1024  # Image <= 10 MB
@@ -108,7 +109,7 @@ def _artifact_url(abs_path: Path | str, bust: str = "") -> str:
 
 def _resolve_rel(rel_path: str) -> Path:
     st = _settings()
-    clean = (rel_path or "").strip().lstrip("/")
+    clean = (rel_path or "").strip().split("?", 1)[0].lstrip("/")
     if clean.startswith("api/artifacts/"):
         clean = clean[len("api/artifacts/") :]
     target = (st.artifacts_root / clean).resolve()
@@ -230,7 +231,7 @@ def ensure_paradigm_showcase_plates(artifacts_root: Optional[Path] = None, force
                 action_title=cfg["title"][:42],
                 kpi_anchor=KpiAnchorV6(value=cfg["kpi"][0], label=cfg["kpi"][1]),
                 bullets=cfg["bullets"][:3],
-                footer_note=f"Academic Studio v6.0 · {prof.name} · {prof.exclusive_component_label}",
+                footer_note=f"Academic Studio v6.2 · {prof.name} · {prof.exclusive_component_label}",
                 figure_assets=[
                     FigureAssetV6(asset_id=f"c_{pid}", image_path=str(comp_png), img_w_px=w1, img_h_px=h1, caption=prof.exclusive_component_label[:26]),
                     FigureAssetV6(asset_id=f"d_{pid}", image_path=str(chart_png), img_w_px=w2, img_h_px=h2, caption=f"确定性统计绘图 · {cfg['kpi'][0]}"),
@@ -356,7 +357,7 @@ def deck_v6_to_studio_deck(deck_v6: DeckSpecV6) -> DeckSpec:
         meta=DeckMeta(
             deck_id=deck_v6.deck_id,
             deck_title=deck_v6.title,
-            author="Academic Studio v6.0",
+            author="Academic Studio v6.2",
             affiliation=f"{prof.name} · {deck_v6.scene}",
             scenario=scene_map.get(deck_v6.scene, ScenarioType.defense),
             target_slide_count=len(slides_out),
@@ -380,11 +381,12 @@ def deck_v6_to_studio_deck(deck_v6: DeckSpecV6) -> DeckSpec:
 @v6_router.get("/paradigms")
 def api_v6_paradigms() -> Dict[str, Any]:
     return {
-        "version": "6.0",
+        "version": "6.2",
         "paradigms": list_paradigms_payload(),
         "scenes": SCENE_CATALOG,
         "chart_purposes": PURPOSE_GROUPS,
         "chart_catalog": CHART_CATALOG_V6,
+        "chart_color_presets": CHART_COLOR_PRESET_CATALOG,
         "pricing": get_indie_pricing_config(),
     }
 
@@ -560,9 +562,12 @@ class ChartRenderReq(BaseModel):
     headers: List[str]
     rows: List[List[str]]
     palette_id: str = "custom_2E475D_7D96A8"
+    color_preset: str = "global"
+    custom_colors: Optional[List[str]] = None
+    sig_mode: str = "stars"
     title: str = ""
-    width_in: float = 7.5
-    height_in: float = 4.85
+    width_in: float = 6.0
+    height_in: float = 4.0
     transparent: bool = False
     native_chart_mode: bool = False
     dpi: int = 300
@@ -608,32 +613,25 @@ def api_v6_chart_render(req: ChartRenderReq) -> Dict[str, Any]:
     csv_p = out_dir / f"{req.chart_type}.csv"
     pptx_p = out_dir / f"{req.chart_type}.pptx"
 
+    eff_dpi = max(150, min(600, req.dpi))
     res = render_chart_v6(
         req.chart_type,
         req.headers,
         req.rows,
         output_png=png_p,
         palette_id=req.palette_id,
+        color_preset=req.color_preset,
+        custom_colors=req.custom_colors,
+        sig_mode=req.sig_mode,
         title=req.title,
         width_in=req.width_in,
         height_in=req.height_in,
-        dpi=max(150, min(600, req.dpi)),
+        dpi=eff_dpi,
         transparent=False,
+        output_png_transparent=png_trans_p,
         output_svg=svg_p,
         output_pdf=pdf_p,
         output_csv=csv_p,
-    )
-    render_chart_v6(
-        req.chart_type,
-        req.headers,
-        req.rows,
-        output_png=png_trans_p,
-        palette_id=req.palette_id,
-        title=req.title,
-        width_in=req.width_in,
-        height_in=req.height_in,
-        dpi=max(150, min(600, req.dpi)),
-        transparent=True,
     )
     export_single_slide_chart_pptx(
         req.chart_type,
@@ -641,6 +639,9 @@ def api_v6_chart_render(req: ChartRenderReq) -> Dict[str, Any]:
         req.rows,
         output_pptx=pptx_p,
         palette_id=req.palette_id,
+        color_preset=req.color_preset,
+        custom_colors=req.custom_colors,
+        sig_mode=req.sig_mode,
         title=req.title or "Quantitative Research Figure",
         native_chart_mode=req.native_chart_mode,
         png_path=png_p,
@@ -652,6 +653,10 @@ def api_v6_chart_render(req: ChartRenderReq) -> Dict[str, Any]:
         "run_id": run_id,
         "chart_type": req.chart_type,
         "palette_id": req.palette_id,
+        "color_preset": res["color_preset"],
+        "sig_mode": res["sig_mode"],
+        "active_colors": res["active_colors"],
+        "color_labels": res["color_labels"],
         "png_rel_path": rel_png,
         "urls": {
             "png": _artifact_url(png_p, bust=bust),
@@ -663,6 +668,98 @@ def api_v6_chart_render(req: ChartRenderReq) -> Dict[str, Any]:
         },
         "stats": res["stats"],
         "recommendation": recommend_charts_for_table(req.headers, req.rows),
+    }
+
+
+# ---------------------------------------------------------------------------
+# Engine 2B: Lightweight Scientific Multi-Panel Collage Composer (1x2 / 2x1 / 2x2)
+# ---------------------------------------------------------------------------
+
+class CollageComposeReq(BaseModel):
+    layout: str = "1x2"  # 1x2 | 2x1 | 2x2
+    slots: List[Optional[str]] = Field(default_factory=list)
+    show_labels: bool = True
+    label_style: str = "plain"  # plain (a,b,c,d) | paren ((a),(b),(c),(d))
+    dpi: int = 600
+
+
+@v6_router.post("/collage/upload")
+async def api_v6_collage_upload(file: UploadFile = File(...)) -> Dict[str, Any]:
+    """Upload a local scientific image (<=10MB) into the collage tray for multi-panel assembly."""
+    st = _settings()
+    raw_bytes = await file.read()
+    _check_bytes_limit(raw_bytes, MAX_IMAGE_UPLOAD_BYTES, "上传图片")
+    run_id = f"slot_{uuid.uuid4().hex[:10]}"
+    out_dir = st.artifacts_root / "v6_collages" / "uploads"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    dst_p = out_dir / f"{run_id}.png"
+    try:
+        with Image.open(io.BytesIO(raw_bytes)) as im:
+            im.convert("RGBA").save(dst_p, "PNG")
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"无法解析图片文件：{exc}") from exc
+    rel = dst_p.resolve().relative_to(st.artifacts_root.resolve()).as_posix()
+    return {
+        "rel_path": rel,
+        "url": _artifact_url(dst_p, bust=run_id[-6:]),
+        "name": Path(file.filename or "figure.png").stem[:28],
+    }
+
+
+@v6_router.post("/collage/compose")
+def api_v6_collage_compose(req: CollageComposeReq) -> Dict[str, Any]:
+    """Compose 2 or 4 figures into an aligned 600 DPI multi-panel plate (PNG / Transparent PNG / PDF)."""
+    st = _settings()
+    resolved_paths: List[Optional[Path]] = []
+    valid_count = 0
+    for item in req.slots[:4]:
+        if item and str(item).strip():
+            resolved_paths.append(_resolve_rel(str(item)))
+            valid_count += 1
+        else:
+            resolved_paths.append(None)
+
+    if valid_count == 0:
+        raise HTTPException(status_code=400, detail="请至少在拼板格位中放入 1 张图表或子图。")
+
+    run_id = f"col_{uuid.uuid4().hex[:10]}"
+    out_dir = st.artifacts_root / "v6_collages" / run_id
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    png_p = out_dir / f"collage_{req.layout}_600dpi.png"
+    trans_p = out_dir / f"collage_{req.layout}_transparent.png"
+    pdf_p = out_dir / f"collage_{req.layout}_600dpi.pdf"
+    prev_p = out_dir / f"collage_{req.layout}_preview.png"
+
+    meta = compose_scientific_collage(
+        resolved_paths,
+        layout=req.layout,
+        output_png=png_p,
+        output_png_transparent=trans_p,
+        output_pdf=pdf_p,
+        output_preview_png=prev_p,
+        show_labels=req.show_labels,
+        label_style=req.label_style,
+        dpi=max(150, min(600, req.dpi)),
+    )
+    bust = uuid.uuid4().hex[:6]
+    rel_png = png_p.resolve().relative_to(st.artifacts_root.resolve()).as_posix()
+    return {
+        "run_id": run_id,
+        "collage_rel_path": rel_png,
+        "layout": meta["layout"],
+        "width_px": meta["width_px"],
+        "height_px": meta["height_px"],
+        "dpi": meta["dpi"],
+        "filled_count": meta["filled_count"],
+        "show_labels": meta["show_labels"],
+        "label_style": meta["label_style"],
+        "urls": {
+            "preview": _artifact_url(prev_p, bust=bust),
+            "png": _artifact_url(png_p, bust=bust),
+            "png_transparent": _artifact_url(trans_p, bust=bust),
+            "pdf": _artifact_url(pdf_p, bust=bust),
+        },
     }
 
 

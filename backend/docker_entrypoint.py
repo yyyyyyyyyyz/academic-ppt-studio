@@ -361,10 +361,18 @@ def ensure_template_gallery_cache(artifacts_root: Optional[Path] = None) -> Dict
 
         previews_dir = cache_dir / "previews"
         previews_dir.mkdir(parents=True, exist_ok=True)
+        from PIL import Image as _PILImage
+
         for sl in deck.slides:
             p_png = previews_dir / f"slide_{sl.slide_no:02d}.png"
             if not p_png.is_file() or p_png.stat().st_size < 4000:
                 render_slide_preview_png(sl, deck, p_png)
+            t_jpg = previews_dir / f"thumb_{sl.slide_no:02d}.jpg"
+            if not t_jpg.is_file() or t_jpg.stat().st_size < 1500 or t_jpg.stat().st_mtime < p_png.stat().st_mtime:
+                with _PILImage.open(p_png) as _im:
+                    _rgb = _im.convert("RGB")
+                    _rgb.thumbnail((480, 270), _PILImage.Resampling.LANCZOS)
+                    _rgb.save(str(t_jpg), format="JPEG", quality=84, optimize=True)
         built[pack.id.value] = cache_dir
     return built
 
@@ -401,7 +409,7 @@ def ensure_free_2page_sample_pptx(artifacts_root: Optional[Path] = None, force: 
     out_dir.mkdir(parents=True, exist_ok=True)
     pptx_p = out_dir / "Academic_Studio_2Page_Sample.pptx"
     stamp_p = out_dir / ".version"
-    ver = "v61_sample_r1"
+    ver = "v62_sample_r1"
     if not force and pptx_p.is_file() and pptx_p.stat().st_size > 25_000 and stamp_p.is_file() and stamp_p.read_text(encoding="utf-8").strip() == ver:
         return pptx_p
 
@@ -424,7 +432,7 @@ def ensure_free_2page_sample_pptx(artifacts_root: Optional[Path] = None, force: 
             "最优指标自动加粗高亮，次优指标自动下划线对齐",
             "中英双字体 XML 规范：微软雅黑 + Arial，正文 ≥ 14pt",
         ],
-        footer_note="Academic Studio v6.1 免费 2 页原生可编辑示例 · 支持 PowerPoint / WPS / Mac 打开即改",
+        footer_note="Academic Studio v6.2 免费 2 页原生可编辑示例 · 支持 PowerPoint / WPS / Mac 打开即改",
         table_data=TablePayloadV6(
             headers=headers,
             rows=rows,
@@ -453,7 +461,7 @@ def ensure_free_2page_sample_pptx(artifacts_root: Optional[Path] = None, force: 
             "支持 24 种顶刊形态一键切换与 600 DPI SVG / PDF 导出",
             "演讲备注内自动附带答辩评委高危追问与防御话术",
         ],
-        footer_note="Academic Studio v6.1 免费 2 页原生可编辑示例 · 双击图表即可修改底层数据",
+        footer_note="Academic Studio v6.2 免费 2 页原生可编辑示例 · 双击图表即可修改底层数据",
         data_binding=DataBindingV6(
             source_id="SAMPLE_TBL",
             chart_type="bar_swarm_sig",
@@ -473,7 +481,7 @@ def ensure_free_2page_sample_pptx(artifacts_root: Optional[Path] = None, force: 
 
     deck_v6 = DeckSpecV6(
         deck_id="sample_2page_v61",
-        title="Academic Studio v6.1 原生可编辑示例（2 页）",
+        title="Academic Studio v6.2 原生可编辑示例（2 页）",
         scene="defense",
         paradigm="cs_eng",
         theme=theme,

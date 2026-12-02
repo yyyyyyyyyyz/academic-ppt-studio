@@ -40,7 +40,7 @@ import {
 } from "./utils/draftStorage";
 import type { ParadigmId, StudioDraftPayload } from "./utils/draftStorage";
 import { V6PricingRedeemModal } from "./components/V6PricingRedeemModal";
-import type { V6DataSyncPayload, V6WasherApplyPayload } from "./components/V6DataAndWasherTabs";
+import type { V6CollageApplyPayload, V6DataSyncPayload, V6WasherApplyPayload } from "./components/V6DataAndWasherTabs";
 import {
   DISCIPLINE_SPECIMEN_PACK_MAP,
   formatPaletteLabel,
@@ -102,7 +102,7 @@ export function App() {
   const [projectMenuOpen, setProjectMenuOpen] = useState(false);
   const [pricingOpen, setPricingOpen] = useState(false);
   const [paperFigureTab, setPaperFigureTab] = useState<"v6studio" | "paper">("v6studio");
-  const [paperFigureV6SubTab, setPaperFigureV6SubTab] = useState<"charts" | "washer" | "export">("charts");
+  const [paperFigureV6SubTab, setPaperFigureV6SubTab] = useState<"charts" | "washer" | "collage" | "export">("charts");
   const [washerPreloadRelPath, setWasherPreloadRelPath] = useState<string>("");
   const [onboardStep, setOnboardStep] = useState<number>(0); // 0 = off, 1..3 = active bubble
   const projectFileInputRef = useRef<HTMLInputElement | null>(null);
@@ -852,6 +852,50 @@ export function App() {
     }
   };
 
+  const handleApplyV6CollageToSlide = async (payload: V6CollageApplyPayload) => {
+    if (!deck || !currentSlide?.figure_spec) return;
+    const primaryAsset = currentSlide.figure_spec.assets[0];
+    if (!primaryAsset) return;
+    setBusy(true);
+    setErrorMsg(null);
+    try {
+      const layoutLabel = payload.layout === "2x2" ? "2×2 四宫格拼板" : payload.layout === "2x1" ? "2×1 竖排拼板" : "1×2 横排拼板";
+      const res = await applyPaperFigureToSlide({
+        deck_id: deck.meta.deck_id,
+        slide_no: currentSlide.slide_no,
+        asset_id: primaryAsset.asset_id,
+        figure_rel_path: payload.collageRelPath,
+        label: layoutLabel,
+        sublabel: "600 DPI 多联科研拼板",
+      });
+      const updatedAssets = currentSlide.figure_spec.assets.map((a) =>
+        a.asset_id === primaryAsset.asset_id
+          ? { ...a, engine: "uploaded_image" as const, png_path: String(res.asset.png_path || ""), label: layoutLabel }
+          : a,
+      );
+      const updatedSlide: SlideSpec = {
+        ...currentSlide,
+        figure_spec: {
+          ...currentSlide.figure_spec,
+          caption: `Fig. ${currentSlide.slide_no}  ${layoutLabel}（600 DPI 出版级组合图）`,
+          assets: updatedAssets,
+        },
+      };
+      const nextDeck = { ...deck, slides: deck.slides.map((s) => (s.slide_no === updatedSlide.slide_no ? updatedSlide : s)) };
+      setDeck(nextDeck);
+      setAssetUrls((prev) => ({
+        ...prev,
+        [primaryAsset.asset_id]: { png_url: appendCacheBust(res.png_url, Date.now()) },
+      }));
+      setPaperFigureOpen(false);
+      await refreshSlidePreview(nextDeck, updatedSlide.slide_no, activeLayers);
+    } catch (err) {
+      setErrorMsg(String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleV6PlanReady = (res: V6PlanDonePayload) => {
     const pId = (String(res.deck_v6?.paradigm || "cs_eng") as ParadigmId) || "cs_eng";
     setActiveParadigm(pId);
@@ -1443,6 +1487,7 @@ export function App() {
             }}
             onApplyV6ChartToSlide={handleApplyV6ChartToSlide}
             onApplyV6WashedToSlide={handleApplyV6WashedToSlide}
+            onApplyV6CollageToSlide={handleApplyV6CollageToSlide}
             onRefineOrSwitch={handleRefineOrSwitch}
             onUploadReplacement={handleUploadReplacement}
           />
@@ -1951,7 +1996,7 @@ export function App() {
             >
               <span>4 大科研范式 · 5 套莫兰迪模板 · 24 种顶刊图表 · 深度洗图重标 · 原生可编辑 PPTX</span>
               <span style={{ fontSize: 11.5 }}>
-                Academic Studio v6.1 · 本地优先处理，文稿不用于模型训练
+                Academic Studio v6.2 · 本地优先处理，文稿不用于模型训练
               </span>
             </footer>
           </div>
@@ -2049,6 +2094,12 @@ export function App() {
           setSplitterOpen(false);
           setPaperFigureOpen(true);
         }}
+        onSendPanelToCollage={() => {
+          setPaperFigureTab("v6studio");
+          setPaperFigureV6SubTab("collage");
+          setSplitterOpen(false);
+          setPaperFigureOpen(true);
+        }}
         onBuildDeckFromPanels={handleBuildFromLiterature}
       />
 
@@ -2068,6 +2119,7 @@ export function App() {
         onInsertFigureToSlide={handleInsertPaperFigure}
         onApplyV6ChartToSlide={handleApplyV6ChartToSlide}
         onApplyV6WashedToSlide={handleApplyV6WashedToSlide}
+        onApplyV6CollageToSlide={handleApplyV6CollageToSlide}
         onCreditsUpdated={setHostedCredits}
       />
 

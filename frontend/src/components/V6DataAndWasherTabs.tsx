@@ -1,10 +1,10 @@
 /**
- * Academic Studio v6.0 — 3-Tab Live-Linked Data Studio (24 Charts) + Deep Figure Washer Pro
- * (Before/After Slider + Scale Bar Lock + Bilingual >=14pt Overlays + Chart Reconstructor) + Multi-Format Export.
+ * Academic Studio v6.2 — 4-Tab Live-Linked Data Studio (24 Charts + Free Recolor + 3 Sig Modes)
+ * + Deep Figure Washer Pro + Multi-Panel Scientific Collage (1x2 / 2x1 / 2x2) + Multi-Format Export.
  */
 
 import React, { useEffect, useRef, useState } from "react";
-import { Download, Loader2, RefreshCw, ShieldCheck, Sparkles, Table, Upload, Wand2 } from "lucide-react";
+import { Download, Loader2, RefreshCw, RotateCcw, ShieldCheck, Sparkles, Table, Upload, Wand2 } from "lucide-react";
 import {
   parseTableV6,
   reconstructChartV6,
@@ -16,10 +16,16 @@ import type {
   V6ChartPurpose,
   V6ChartRenderResult,
   V6OverlayTextbox,
+  V6SigMode,
   V6StatsReport,
   V6WasherResult,
 } from "../api/v6Client";
 import type { ParadigmId } from "../utils/draftStorage";
+import { addToCollageTray } from "../utils/collageTray";
+import { V6CollagePanel } from "./V6CollagePanel";
+import type { V6CollageApplyPayload } from "./V6CollagePanel";
+
+export type { V6CollageApplyPayload };
 
 export interface V6DataSyncPayload {
   pngRelPath: string;
@@ -45,27 +51,48 @@ interface V6DataAndWasherTabsProps {
   paradigm: ParadigmId;
   initialHeaders?: string[];
   initialRows?: string[][];
-  initialTab?: "charts" | "washer" | "export";
+  initialTab?: "charts" | "washer" | "collage" | "export";
   initialWasherRelPath?: string;
   hasActiveSlide: boolean;
   layout?: "compact" | "wide";
   onApplyChartToSlide?: (payload: V6DataSyncPayload) => Promise<void>;
   onApplyWashedToSlide?: (payload: V6WasherApplyPayload) => Promise<void>;
+  onApplyCollageToSlide?: (payload: V6CollageApplyPayload) => Promise<void>;
 }
 
 const MAX_TABLE_BYTES = 5 * 1024 * 1024;
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 const CHART_PREVIEW_CACHE = new Map<string, V6ChartRenderResult>();
 
+const QUICK_CHART_PALETTES: Array<{ id: string; label: string }> = [
+  { id: "global", label: "跟随全局主题" },
+  { id: "nature", label: "Nature" },
+  { id: "science", label: "Science" },
+  { id: "lancet", label: "Lancet" },
+  { id: "cell", label: "Cell" },
+  { id: "morandi_blue", label: "莫兰迪蓝灰阶" },
+  { id: "morandi_warm", label: "莫兰迪暖棕阶" },
+  { id: "blue_red", label: "蓝红对比" },
+];
+
+const SIG_MODE_OPTIONS: Array<{ id: V6SigMode; label: string; title: string }> = [
+  { id: "stars", label: "星号 *", title: "经典星号括号模式 (*, **, ***)" },
+  { id: "cld", label: "字母 a/b", title: "柱顶紧凑字母标记 (CLD: a, b, ab, bc, c)" },
+  { id: "exact_p", label: "精确 P 值", title: "斜体精确 P 值标注 (P < 0.001 / P = 0.003)" },
+];
+
 function makeChartCacheKey(
   chartType: string,
   headers: string[],
   rows: string[][],
   paletteId: string,
+  colorPreset: string,
+  customColors: string[],
+  sigMode: V6SigMode,
   title: string,
   nativeChartMode: boolean,
 ): string {
-  return JSON.stringify([chartType, headers, rows, paletteId, title, nativeChartMode]);
+  return JSON.stringify([chartType, headers, rows, paletteId, colorPreset, customColors, sigMode, title, nativeChartMode]);
 }
 
 function cleanStatsSummary(method: string, summary: string): { methodLabel: string; detailText: string } {
@@ -98,15 +125,19 @@ export const V6DataAndWasherTabs: React.FC<V6DataAndWasherTabsProps> = ({
   layout = "compact",
   onApplyChartToSlide,
   onApplyWashedToSlide,
+  onApplyCollageToSlide,
 }) => {
-  const [tab, setTab] = useState<"charts" | "washer" | "export">(initialTab);
+  const [tab, setTab] = useState<"charts" | "washer" | "collage" | "export">(initialTab);
 
-  // Tab 1: Data Studio & 24 Charts
+  // Tab 1: Data Studio & 24 Charts + v6.2 Per-Chart Free Recolor + 3 Sig Modes
   const [headers, setHeaders] = useState<string[]>(initialHeaders?.length ? initialHeaders : DEFAULT_HEADERS);
   const [rows, setRows] = useState<string[][]>(initialRows?.length ? initialRows : DEFAULT_ROWS);
   const [pasteBox, setPasteBox] = useState("");
   const [chartType, setChartType] = useState("bar_swarm_sig");
   const [chartTitle, setChartTitle] = useState("");
+  const [colorPreset, setColorPreset] = useState<string>("global");
+  const [customColors, setCustomColors] = useState<string[]>([]);
+  const [sigMode, setSigMode] = useState<V6SigMode>("stars");
   const [nativeChartMode, setNativeChartMode] = useState(false);
   const [activePurpose, setActivePurpose] = useState("group_compare");
   const [purposes, setPurposes] = useState<V6ChartPurpose[]>([]);
@@ -115,6 +146,7 @@ export const V6DataAndWasherTabs: React.FC<V6DataAndWasherTabsProps> = ({
   const [chartBusy, setChartBusy] = useState(false);
   const [chartErr, setChartErr] = useState<string | null>(null);
   const tableFileRef = useRef<HTMLInputElement | null>(null);
+  const colorDebounceRef = useRef<number | null>(null);
 
   // Tab 2: Deep Washer Pro & Reconstructor
   const [washFile, setWashFile] = useState<File | null>(null);
@@ -148,7 +180,7 @@ export const V6DataAndWasherTabs: React.FC<V6DataAndWasherTabsProps> = ({
     if (initialWasherRelPath) setWashRelPath(initialWasherRelPath);
   }, [initialWasherRelPath]);
 
-  // Cached chart renderer: skips backend roundtrip when (chartType, headers, rows, paletteId, title) are unchanged!
+  // Cached chart renderer: skips backend roundtrip when chart parameters are unchanged!
   const runRenderChart = async (
     nextChartType = chartType,
     nextHeaders = headers,
@@ -156,8 +188,29 @@ export const V6DataAndWasherTabs: React.FC<V6DataAndWasherTabsProps> = ({
     nextPalette = paletteId,
     autoSyncSlide = false,
     forceRefresh = false,
+    opts?: {
+      colorPreset?: string;
+      customColors?: string[];
+      sigMode?: V6SigMode;
+      dpi?: number;
+    },
   ) => {
-    const cacheKey = makeChartCacheKey(nextChartType, nextHeaders, nextRows, nextPalette, chartTitle, nativeChartMode);
+    const effPreset = opts?.colorPreset ?? colorPreset;
+    const effCustom = opts?.customColors ?? customColors;
+    const effSig = opts?.sigMode ?? sigMode;
+    const effDpi = opts?.dpi ?? 300;
+
+    const cacheKey = makeChartCacheKey(
+      nextChartType,
+      nextHeaders,
+      nextRows,
+      nextPalette,
+      effPreset,
+      effCustom,
+      effSig,
+      chartTitle,
+      nativeChartMode,
+    );
     if (!forceRefresh && CHART_PREVIEW_CACHE.has(cacheKey)) {
       const cached = CHART_PREVIEW_CACHE.get(cacheKey)!;
       setChartRes(cached);
@@ -186,9 +239,12 @@ export const V6DataAndWasherTabs: React.FC<V6DataAndWasherTabsProps> = ({
         headers: nextHeaders,
         rows: nextRows,
         palette_id: nextPalette,
+        color_preset: effPreset,
+        custom_colors: effCustom.length ? effCustom : undefined,
+        sig_mode: effSig,
         title: chartTitle,
         native_chart_mode: nativeChartMode,
-        dpi: 300,
+        dpi: effDpi,
       });
       if (CHART_PREVIEW_CACHE.size > 60) {
         const firstKey = CHART_PREVIEW_CACHE.keys().next().value;
@@ -198,6 +254,14 @@ export const V6DataAndWasherTabs: React.FC<V6DataAndWasherTabsProps> = ({
       setChartRes(res);
       setPurposes(res.recommendation.purposes || []);
       setCatalog(res.recommendation.charts || []);
+      const chartMetaName =
+        res.recommendation.charts.find((c) => c.id === nextChartType)?.name || nextChartType;
+      addToCollageTray({
+        label: chartTitle.trim() || chartMetaName,
+        relPath: res.png_rel_path,
+        url: res.urls.png,
+        source: "chart",
+      });
       if (autoSyncSlide && hasActiveSlide && onApplyChartToSlide) {
         await onApplyChartToSlide({
           pngRelPath: res.png_rel_path,
@@ -214,6 +278,54 @@ export const V6DataAndWasherTabs: React.FC<V6DataAndWasherTabsProps> = ({
     } finally {
       setChartBusy(false);
     }
+  };
+
+  const handleChangeColorPreset = (nextPreset: string) => {
+    setColorPreset(nextPreset);
+    setCustomColors([]);
+    void runRenderChart(chartType, headers, rows, paletteId, false, false, {
+      colorPreset: nextPreset,
+      customColors: [],
+      sigMode,
+    });
+  };
+
+  const handlePickSwatchColor = (idx: number, hexVal: string) => {
+    const baseColors =
+      customColors.length > 0
+        ? [...customColors]
+        : [...(chartRes?.active_colors || [])];
+    while (baseColors.length <= idx) {
+      baseColors.push(hexVal);
+    }
+    baseColors[idx] = hexVal.toUpperCase();
+    setCustomColors(baseColors);
+    if (colorDebounceRef.current) window.clearTimeout(colorDebounceRef.current);
+    colorDebounceRef.current = window.setTimeout(() => {
+      void runRenderChart(chartType, headers, rows, paletteId, false, false, {
+        colorPreset,
+        customColors: baseColors,
+        sigMode,
+      });
+    }, 180);
+  };
+
+  const handleResetCustomColors = () => {
+    setCustomColors([]);
+    void runRenderChart(chartType, headers, rows, paletteId, false, false, {
+      colorPreset,
+      customColors: [],
+      sigMode,
+    });
+  };
+
+  const handleChangeSigMode = (nextMode: V6SigMode) => {
+    setSigMode(nextMode);
+    void runRenderChart(chartType, headers, rows, paletteId, false, false, {
+      colorPreset,
+      customColors,
+      sigMode: nextMode,
+    });
   };
 
   const handleUploadTable = async (file: File) => {
@@ -291,6 +403,12 @@ export const V6DataAndWasherTabs: React.FC<V6DataAndWasherTabsProps> = ({
       const res = await washFigureProV6(fd);
       setWashRes(res);
       setOverlays(res.overlay_textboxes || []);
+      addToCollageTray({
+        label: washFile ? `洗图·${washFile.name.slice(0, 14)}` : "高清洗图结果",
+        relPath: res.washed_rel_path,
+        url: res.after_url,
+        source: "washer",
+      });
     } catch (err) {
       setWashErr(err instanceof Error ? err.message : String(err));
     } finally {
@@ -326,14 +444,17 @@ export const V6DataAndWasherTabs: React.FC<V6DataAndWasherTabsProps> = ({
   };
 
   const filteredCatalog = catalog.filter((c) => c.purpose === activePurpose);
+  const displaySwatches =
+    customColors.length > 0 ? customColors : chartRes?.active_colors || [];
+  const swatchLabels = chartRes?.color_labels || [];
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-      {/* 3-Tab Real-Time Switcher */}
+      {/* 4-Tab Real-Time Switcher */}
       <div
         style={{
           display: "grid",
-          gridTemplateColumns: "repeat(3, 1fr)",
+          gridTemplateColumns: "repeat(4, minmax(0, 1fr))",
           gap: 3,
           padding: 3,
           background: "var(--paper-bg)",
@@ -342,9 +463,10 @@ export const V6DataAndWasherTabs: React.FC<V6DataAndWasherTabsProps> = ({
         }}
       >
         {[
-          { id: "charts" as const, label: "① 24图表互转" },
-          { id: "washer" as const, label: "② 深度洗图重标" },
-          { id: "export" as const, label: "③ 放PPT/下载" },
+          { id: "charts" as const, label: layout === "wide" ? "① 24图表互转" : "① 24图表" },
+          { id: "washer" as const, label: layout === "wide" ? "② 深度洗图重标" : "② 洗图" },
+          { id: "collage" as const, label: layout === "wide" ? "③ 科研拼板" : "③ 拼板" },
+          { id: "export" as const, label: layout === "wide" ? "④ 放PPT/下载" : "④ 导出" },
         ].map((t) => {
           const active = tab === t.id;
           return (
@@ -353,14 +475,15 @@ export const V6DataAndWasherTabs: React.FC<V6DataAndWasherTabsProps> = ({
               type="button"
               onClick={() => setTab(t.id)}
               style={{
-                padding: "6px 4px",
-                fontSize: 11,
+                padding: "6px 3px",
+                fontSize: 10.8,
                 fontWeight: active ? 700 : 500,
                 borderRadius: 6,
                 border: active ? `1px solid ${accentColor}` : "1px solid transparent",
                 background: active ? "#FFFFFF" : "transparent",
                 color: active ? accentColor : "var(--ink-secondary)",
                 cursor: "pointer",
+                whiteSpace: "nowrap",
               }}
             >
               {t.label}
@@ -371,7 +494,146 @@ export const V6DataAndWasherTabs: React.FC<V6DataAndWasherTabsProps> = ({
 
       {/* TAB 1: Data Table & 24 Publication Chart Morphologies */}
       {tab === "charts" && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 9 }}>
+          {/* Minimalist Per-Chart Free Recoloring Bar + 3-Mode Significance Switch */}
+          <div
+            style={{
+              background: "#FFFFFF",
+              border: "1px solid var(--rule-hairline)",
+              borderRadius: 9,
+              padding: "7px 9px",
+              display: "flex",
+              flexDirection: "column",
+              gap: 6,
+            }}
+          >
+            {/* Row 1: Quick Academic Palette Dropdown + Per-Group/Series Interactive Color Dots */}
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, flexWrap: "wrap" }}>
+              <div style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+                <span style={{ fontSize: 10.5, fontWeight: 600, color: "var(--ink-muted)", whiteSpace: "nowrap" }}>
+                  单图换色
+                </span>
+                <select
+                  aria-label="快捷学术色板"
+                  value={colorPreset}
+                  onChange={(e) => handleChangeColorPreset(e.target.value)}
+                  className="editorial-select"
+                  style={{ height: 25, fontSize: 11, padding: "0 6px", width: "auto", minWidth: 106, borderRadius: 6 }}
+                >
+                  {QUICK_CHART_PALETTES.map((qp) => (
+                    <option key={qp.id} value={qp.id}>
+                      {qp.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div style={{ display: "inline-flex", alignItems: "center", gap: 5, flexWrap: "wrap" }}>
+                {displaySwatches.slice(0, 6).map((hex, idx) => (
+                  <label
+                    key={`${idx}-${swatchLabels[idx] || idx}`}
+                    title={`点击修改「${swatchLabels[idx] || `分组 ${idx + 1}`}」颜色 (${hex})`}
+                    style={{
+                      width: 18,
+                      height: 18,
+                      borderRadius: "50%",
+                      background: hex,
+                      border: "1.5px solid rgba(15, 23, 42, 0.22)",
+                      boxShadow: "inset 0 0 0 1.5px rgba(255,255,255,0.65)",
+                      cursor: "pointer",
+                      display: "inline-block",
+                      position: "relative",
+                      flexShrink: 0,
+                    }}
+                  >
+                    <input
+                      type="color"
+                      value={/^#[0-9A-Fa-f]{6}$/.test(hex) ? hex : "#2E475D"}
+                      onChange={(e) => handlePickSwatchColor(idx, e.target.value)}
+                      style={{
+                        position: "absolute",
+                        inset: 0,
+                        opacity: 0,
+                        width: "100%",
+                        height: "100%",
+                        cursor: "pointer",
+                        padding: 0,
+                        border: "none",
+                      }}
+                    />
+                  </label>
+                ))}
+                {customColors.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleResetCustomColors}
+                    title="还原当前色板默认配色"
+                    style={{
+                      height: 20,
+                      padding: "0 5px",
+                      borderRadius: 5,
+                      border: "1px solid var(--rule-hairline)",
+                      background: "var(--paper-bg)",
+                      color: "var(--ink-secondary)",
+                      fontSize: 10,
+                      cursor: "pointer",
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 2,
+                    }}
+                  >
+                    <RotateCcw size={10} /> 还原
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Row 2: 3-Mode Top-Journal Statistical Significance Toggle */}
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, flexWrap: "wrap" }}>
+              <span style={{ fontSize: 10.5, fontWeight: 600, color: "var(--ink-muted)", whiteSpace: "nowrap" }}>
+                显著性标注
+              </span>
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(3, 1fr)",
+                  gap: 2,
+                  padding: 2,
+                  borderRadius: 6,
+                  background: "var(--paper-bg)",
+                  border: "1px solid var(--rule-hairline)",
+                  flex: layout === "compact" ? 1 : "0 0 auto",
+                }}
+              >
+                {SIG_MODE_OPTIONS.map((opt) => {
+                  const active = sigMode === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      title={opt.title}
+                      onClick={() => handleChangeSigMode(opt.id)}
+                      style={{
+                        padding: "3px 8px",
+                        borderRadius: 4,
+                        border: "none",
+                        fontSize: 10.5,
+                        fontWeight: active ? 700 : 500,
+                        background: active ? "#FFFFFF" : "transparent",
+                        color: active ? accentColor : "var(--ink-secondary)",
+                        boxShadow: active ? "0 1px 2px rgba(15,23,42,0.06)" : "none",
+                        cursor: "pointer",
+                        whiteSpace: "nowrap",
+                      }}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
           {/* Live Chart Preview Card */}
           <div style={{ background: "#FFFFFF", border: "1px solid var(--rule-hairline)", borderRadius: 10, padding: 8 }}>
             <div
@@ -815,7 +1077,17 @@ export const V6DataAndWasherTabs: React.FC<V6DataAndWasherTabsProps> = ({
         </div>
       )}
 
-      {/* TAB 3: Insert to PPT + Standalone Multi-Format Download */}
+      {/* TAB 3: Lightweight Scientific Multi-Panel Collage (1x2 / 2x1 / 2x2) */}
+      {tab === "collage" && (
+        <V6CollagePanel
+          accentColor={accentColor}
+          hasActiveSlide={hasActiveSlide}
+          layoutMode={layout}
+          onApplyCollageToSlide={onApplyCollageToSlide}
+        />
+      )}
+
+      {/* TAB 4: Insert to PPT + Standalone Multi-Format Download */}
       {tab === "export" && (
         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           <div style={{ background: "#FFFFFF", border: "1px solid var(--rule-hairline)", borderRadius: 10, padding: 12, display: "flex", flexDirection: "column", gap: 8 }}>
@@ -847,9 +1119,9 @@ export const V6DataAndWasherTabs: React.FC<V6DataAndWasherTabsProps> = ({
               disabled={chartBusy}
               className="studio-btn-dark"
               style={{ height: 32, background: accentColor, fontSize: 12 }}
-              onClick={() => runRenderChart(chartType, headers, rows, paletteId, false)}
+              onClick={() => runRenderChart(chartType, headers, rows, paletteId, false, true, { dpi: 600 })}
             >
-              {chartBusy ? "正在生成 600 DPI 全套格式..." : "刷新全格式导出包"}
+              {chartBusy ? "正在生成 600 DPI 全套格式..." : "刷新 600 DPI 全格式导出包"}
             </button>
 
             {chartRes?.urls && (

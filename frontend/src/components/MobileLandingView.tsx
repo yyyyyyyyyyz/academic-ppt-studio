@@ -113,7 +113,7 @@ export const MobileLandingView: React.FC<MobileLandingViewProps> = ({ plates }) 
           </span>
         </div>
         <span className="studio-chip" style={{ fontSize: 10.5 }}>
-          v6.1 · 电脑端工作台
+          v6.2 · 电脑端工作台
         </span>
       </header>
 

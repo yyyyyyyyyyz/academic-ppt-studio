@@ -138,6 +138,18 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
     };
   }, [open, paletteMode, overridePaletteId, selectedDisc]);
 
+  // Eagerly warm all 20 filmstrip thumbnails (01-20) so scrolling never displays blank white boxes
+  useEffect(() => {
+    if (!carouselPack || carouselPages.length === 0) return;
+    for (const pg of carouselPages) {
+      const src = pg.thumb_url || pg.preview_url;
+      if (src) {
+        const im = new Image();
+        im.src = src;
+      }
+    }
+  }, [carouselPack, carouselPages]);
+
   // Keyboard ← / → / Esc navigation in 20-page Carousel
   useEffect(() => {
     if (!open) return;
@@ -439,24 +451,25 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                       background: "#FFFFFF",
                     }}
                   >
-                    {/* 1+3 Standard Mosaic: Left 28% (3 stacked mini inner pages) + Right 72% (1 large Cover) */}
+                    {/* 1+3 Exact 16:9 Matched Mosaic: Left 24% (3 stacked 16:9 inner pages) + Right 76% (1 large 16:9 Cover) */}
                     <div
                       onClick={() => void openCarousel(pk, 1)}
                       title={`点击浏览 ${meta.code} ${meta.name} 全部 20 页`}
                       style={{
                         display: "grid",
-                        gridTemplateColumns: "28% 72%",
+                        gridTemplateColumns: "24% 76%",
                         gap: 5,
                         padding: 8,
                         background: "#F4F2EC",
                         cursor: "pointer",
-                        alignItems: "stretch",
+                        alignItems: "center",
                       }}
                     >
                       {/* Left 3 Small Inner Pages (TOC, Divider, Content/Chart) */}
-                      <div style={{ display: "flex", flexDirection: "column", gap: 4, justifyContent: "space-between" }}>
+                      <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
                         {[0, 1, 2].map((mi) => {
                           const mini = minis[mi];
+                          const miniSrc = mini?.thumb_url || mini?.preview_url || "";
                           return (
                             <div
                               key={mi}
@@ -467,20 +480,27 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                               style={{
                                 width: "100%",
                                 aspectRatio: "16 / 9",
-                                background: "#FFFFFF",
+                                background: "#EDEAE2",
                                 borderRadius: 3,
-                                border: "1px solid #DDD8CE",
+                                border: "1px solid #D8D3C8",
                                 overflow: "hidden",
                                 display: "flex",
                                 alignItems: "center",
                                 justifyContent: "center",
                               }}
                             >
-                              {mini?.preview_url ? (
+                              {miniSrc ? (
                                 <img
-                                  src={mini.preview_url}
-                                  alt={mini.title}
-                                  loading="lazy"
+                                  src={miniSrc}
+                                  alt={mini?.title || `P${mi + 2}`}
+                                  decoding="async"
+                                  onError={(ev) => {
+                                    const img = ev.currentTarget;
+                                    if (mini?.preview_url && img.src !== mini.preview_url && !img.dataset.retried) {
+                                      img.dataset.retried = "1";
+                                      img.src = mini.preview_url;
+                                    }
+                                  }}
                                   style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
                                 />
                               ) : (
@@ -491,26 +511,34 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                         })}
                       </div>
 
-                      {/* Right 1 Large Cover Preview */}
+                      {/* Right 1 Large 16:9 Cover Preview — Edge-to-Edge Zero White Letterbox Bars */}
                       <div
                         style={{
                           width: "100%",
-                          height: "100%",
-                          minHeight: 118,
-                          background: "#FFFFFF",
+                          aspectRatio: "16 / 9",
+                          background: "#EDEAE2",
                           borderRadius: 4,
                           border: "1px solid #D8D3C8",
                           overflow: "hidden",
                           display: "flex",
                           alignItems: "center",
                           justifyContent: "center",
+                          boxShadow: "0 1px 3px rgba(15, 23, 42, 0.06)",
                         }}
                       >
-                        {pk.cover_slide?.preview_url ? (
+                        {pk.cover_slide?.thumb_url || pk.cover_slide?.preview_url ? (
                           <img
-                            src={pk.cover_slide.preview_url}
+                            src={pk.cover_slide.thumb_url || pk.cover_slide.preview_url}
                             alt={meta.name}
-                            style={{ width: "100%", height: "100%", objectFit: "contain", display: "block", background: "#FFFFFF" }}
+                            decoding="async"
+                            onError={(ev) => {
+                              const img = ev.currentTarget;
+                              if (pk.cover_slide?.preview_url && img.src !== pk.cover_slide.preview_url && !img.dataset.retried) {
+                                img.dataset.retried = "1";
+                                img.src = pk.cover_slide.preview_url;
+                              }
+                            }}
+                            style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
                           />
                         ) : (
                           <Loader2 size={16} className="spin" style={{ color: primary }} />
@@ -729,11 +757,18 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                       }}
                       title={`${String(pg.slide_no).padStart(2, "0")} · ${pg.title}`}
                     >
-                      <div style={{ width: "100%", aspectRatio: "16 / 9", overflow: "hidden", borderRadius: 3, background: "#F8FAFC" }}>
+                      <div style={{ width: "100%", aspectRatio: "16 / 9", overflow: "hidden", borderRadius: 3, background: "#EDEAE2" }}>
                         <img
-                          src={pg.preview_url}
+                          src={pg.thumb_url || pg.preview_url}
                           alt={`P${pg.slide_no}`}
-                          loading="lazy"
+                          decoding="async"
+                          onError={(ev) => {
+                            const img = ev.currentTarget;
+                            if (pg.preview_url && img.src !== pg.preview_url && !img.dataset.retried) {
+                              img.dataset.retried = "1";
+                              img.src = pg.preview_url;
+                            }
+                          }}
                           style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
                         />
                       </div>

@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { FlaskConical, RefreshCw, Scissors, Upload } from "lucide-react";
 import { V6DataAndWasherTabs } from "./V6DataAndWasherTabs";
-import type { V6DataSyncPayload, V6WasherApplyPayload } from "./V6DataAndWasherTabs";
+import type { V6CollageApplyPayload, V6DataSyncPayload, V6WasherApplyPayload } from "./V6DataAndWasherTabs";
 import type { ParadigmId } from "../utils/draftStorage";
 import type {
   ArchetypeId,
@@ -32,6 +32,7 @@ interface FigureWorkbenchProps {
   onOpenPaperFigure?: () => void;
   onApplyV6ChartToSlide?: (payload: V6DataSyncPayload) => Promise<void>;
   onApplyV6WashedToSlide?: (payload: V6WasherApplyPayload) => Promise<void>;
+  onApplyV6CollageToSlide?: (payload: V6CollageApplyPayload) => Promise<void>;
   onRefineOrSwitch: (params: {
     asset_id?: string;
     selected_candidate_idx?: number;
@@ -176,6 +177,7 @@ export const FigureWorkbench: React.FC<FigureWorkbenchProps> = ({
   onOpenPaperFigure,
   onApplyV6ChartToSlide,
   onApplyV6WashedToSlide,
+  onApplyV6CollageToSlide,
   onRefineOrSwitch,
   onUploadReplacement,
 }) => {
@@ -408,6 +410,7 @@ export const FigureWorkbench: React.FC<FigureWorkbenchProps> = ({
               layout="compact"
               onApplyChartToSlide={onApplyV6ChartToSlide}
               onApplyWashedToSlide={onApplyV6WashedToSlide}
+              onApplyCollageToSlide={onApplyV6CollageToSlide}
             />
           );
         })() : (

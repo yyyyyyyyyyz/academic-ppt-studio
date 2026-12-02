@@ -127,7 +127,7 @@ async def _app_lifespan(_app: FastAPI):
             pass
 
 
-app = FastAPI(title="Academic PPT Design Studio API", version="6.1.0", lifespan=_app_lifespan)
+app = FastAPI(title="Academic PPT Design Studio API", version="6.2.0", lifespan=_app_lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -219,7 +219,7 @@ def cleanup_old_temp_artifacts(
     if ttl_hours <= 0:
         return removed
     cutoff = time.time() - ttl_hours * 3600.0
-    for sub in ("v6_charts", "v6_washer", "tmp"):
+    for sub in ("v6_charts", "v6_washer", "v6_collages", "tmp"):
         sub_dir = artifacts_root / sub
         if not sub_dir.is_dir():
             continue
@@ -403,7 +403,7 @@ def health() -> JSONResponse:
     return JSONResponse(
         content={
             "status": "ok",
-            "version": "6.1.0",
+            "version": "6.2.0",
             "build_sha": os.environ.get("APP_BUILD_SHA", "local"),
             "artifacts_root": str(settings.artifacts_root),
             "server_llm_backend": server_backend,
@@ -1328,11 +1328,36 @@ def _load_or_build_gallery_deck(req: TemplatePreviewRequest):
     return pack, pal_id, cache_dir, deck
 
 
+GALLERY_THUMB_VERSION = "v62_tpl"
+
+
+def _ensure_gallery_thumbnail(preview_p: Path) -> Path:
+    """Create a crisp lightweight 480x270 JPEG thumbnail beside a Full-HD slide PNG (atomic write)."""
+    from PIL import Image
+
+    thumb_p = preview_p.with_name(preview_p.stem.replace("slide_", "thumb_") + ".jpg")
+    if thumb_p.is_file() and thumb_p.stat().st_size > 1500 and thumb_p.stat().st_mtime >= preview_p.stat().st_mtime:
+        return thumb_p
+    tmp_thumb = thumb_p.with_name(f".{thumb_p.name}.{uuid.uuid4().hex[:6]}.tmp")
+    with Image.open(preview_p) as im:
+        rgb = im.convert("RGB")
+        rgb.thumbnail((480, 270), Image.Resampling.LANCZOS)
+        rgb.save(str(tmp_thumb), format="JPEG", quality=84, optimize=True)
+    os.replace(tmp_thumb, thumb_p)
+    return thumb_p
+
+
 def _render_gallery_page_entry(sl, deck: DeckSpec, cache_dir: Path) -> Dict[str, object]:
-    preview_p = cache_dir / "previews" / f"slide_{sl.slide_no:02d}.png"
-    if not preview_p.is_file():
-        render_slide_preview_png(sl, deck, preview_p)
-    u = _to_artifact_url(str(preview_p)) or ""
+    previews_dir = cache_dir / "previews"
+    previews_dir.mkdir(parents=True, exist_ok=True)
+    preview_p = previews_dir / f"slide_{sl.slide_no:02d}.png"
+    if not preview_p.is_file() or preview_p.stat().st_size < 4000:
+        tmp_png = previews_dir / f".slide_{sl.slide_no:02d}.{uuid.uuid4().hex[:6]}.png"
+        render_slide_preview_png(sl, deck, tmp_png)
+        os.replace(tmp_png, preview_p)
+    thumb_p = _ensure_gallery_thumbnail(preview_p)
+    u = _with_cache_bust(_to_artifact_url(str(preview_p)) or "", GALLERY_THUMB_VERSION)
+    tu = _with_cache_bust(_to_artifact_url(str(thumb_p)) or "", GALLERY_THUMB_VERSION)
     return {
         "slide_no": sl.slide_no,
         "slide_type": sl.slide_type.value,
@@ -1340,6 +1365,7 @@ def _render_gallery_page_entry(sl, deck: DeckSpec, cache_dir: Path) -> Dict[str,
         "title": sl.title,
         "section_name": sl.section_name,
         "preview_url": u,
+        "thumb_url": tu,
     }
 
 
@@ -1360,7 +1386,11 @@ def api_templates_showcase_grid(
         mini_nums = [n for n in (2, 3, 4) if n in by_no]
         mini_entries = [_render_gallery_page_entry(by_no[n], deck, cache_dir) for n in mini_nums]
         # Include all 20 preview URLs immediately if already cached on disk (0ms 20-page carousel!)
-        all_cached = all((cache_dir / "previews" / f"slide_{sl.slide_no:02d}.png").is_file() for sl in deck.slides)
+        all_cached = all(
+            (cache_dir / "previews" / f"slide_{sl.slide_no:02d}.png").is_file()
+            and (cache_dir / "previews" / f"slide_{sl.slide_no:02d}.png").stat().st_size >= 4000
+            for sl in deck.slides
+        )
         all_pages = [_render_gallery_page_entry(sl, deck, cache_dir) for sl in deck.slides] if all_cached else []
         items.append(
             {

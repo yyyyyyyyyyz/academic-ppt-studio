@@ -573,7 +573,7 @@ def compile_deck_v6_to_pptx(
             _add_bullets(slide, 7.083, 2.500, 5.650, 4.150, vr.get("bullets") or [], accent_hex=colors.primary, size_pt=18.0, line_spacing=1.5, name="L3_vs_rb")
 
         # Footer & Page Number (Spec Section 6.2 verbatim)
-        _add_textbox(slide, 0.600, 6.950, 10.800, 0.350, (spec.footer_note or f"Academic Studio v6.0 · {deck.paradigm}")[:76], size_pt=14.0, color_hex=colors.text_muted, name="L3_footer")
+        _add_textbox(slide, 0.600, 6.950, 10.800, 0.350, (spec.footer_note or f"Academic Studio v6.2 · {deck.paradigm}")[:76], size_pt=14.0, color_hex=colors.text_muted, name="L3_footer")
         _add_textbox(slide, 11.533, 6.950, 1.200, 0.350, f"{idx} / {total}", size_pt=14.0, color_hex=colors.text_muted, align=PP_ALIGN.RIGHT, name="L3_page_num")
 
         # Speaker Notes including Paradigm Reviewer High-Risk Q&A
@@ -802,7 +802,7 @@ def render_slide_v6_preview(
         _draw_bullet_list(7.083, 2.500, 5.650, vr.get("bullets") or [], colors.primary)
 
     if show_l3:
-        _draw_wrapped(draw, 0.600, 6.950, 10.800, (spec.footer_note or f"Academic Studio v6.0 · {deck.paradigm}")[:76], 14.0, False, colors.text_muted)
+        _draw_wrapped(draw, 0.600, 6.950, 10.800, (spec.footer_note or f"Academic Studio v6.2 · {deck.paradigm}")[:76], 14.0, False, colors.text_muted)
         _draw_wrapped(draw, 11.533, 6.950, 1.200, f"{slide_no} / {total}", 14.0, False, colors.text_muted, align="right")
 
     out_p = Path(output_png)
