@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from .palettes import ScientificPalette, blend_with_white, get_palette
+from ..mpl_lock import MPL_LOCK
 
 
 def _configure_origin_rcparams(latin_font: str = "Arial", ea_font: str = "微软雅黑") -> None:
@@ -1534,20 +1535,21 @@ def render_origin_plot(
     output_svg: Optional[Path | str] = None,
 ) -> Path:
     """Render a 1:1 physical-size 600 DPI OriginPro-grade scientific chart (+ optional vector SVG)."""
-    _configure_origin_rcparams(latin_font=latin_font, ea_font=ea_font)
-    palette = get_palette(palette_id)
-    fn = PRESET_DISPATCH.get(preset or "kinetics_spline", _plot_kinetics_spline)
-
-    fig = plt.figure(figsize=(max(box_width_in, 3.2), max(box_height_in, 2.4)), dpi=dpi)
-    fig.patch.set_alpha(0.0)
-    fn(fig, palette, plot_data or {})
-
     out_p = Path(output_png)
     out_p.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(str(out_p), dpi=dpi, transparent=True)
-    if output_svg:
-        svg_p = Path(output_svg)
-        svg_p.parent.mkdir(parents=True, exist_ok=True)
-        fig.savefig(str(svg_p), format="svg", transparent=True)
-    plt.close(fig)
+    with MPL_LOCK:
+        _configure_origin_rcparams(latin_font=latin_font, ea_font=ea_font)
+        palette = get_palette(palette_id)
+        fn = PRESET_DISPATCH.get(preset or "kinetics_spline", _plot_kinetics_spline)
+
+        fig = plt.figure(figsize=(max(box_width_in, 3.2), max(box_height_in, 2.4)), dpi=dpi)
+        fig.patch.set_alpha(0.0)
+        fn(fig, palette, plot_data or {})
+
+        fig.savefig(str(out_p), dpi=dpi, transparent=True)
+        if output_svg:
+            svg_p = Path(output_svg)
+            svg_p.parent.mkdir(parents=True, exist_ok=True)
+            fig.savefig(str(svg_p), format="svg", transparent=True)
+        plt.close(fig)
     return out_p

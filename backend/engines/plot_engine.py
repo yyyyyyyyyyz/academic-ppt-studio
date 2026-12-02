@@ -26,6 +26,7 @@ from matplotlib.colors import LinearSegmentedColormap
 import numpy as np
 
 from app.figure_factory.palettes import ScientificPalette, blend_with_white, get_palette
+from app.mpl_lock import MPL_LOCK
 from engines.stats_engine import analyze_table_stats, fit_4pl_dose_response, fit_ols_with_ci
 
 
@@ -577,27 +578,28 @@ def render_chart_v6(
             "DejaVu Sans",
         ]
 
-    with plt.rc_context(rc_use):
-        fig = plt.figure(figsize=(max(width_in, 3.6), max(height_in, 2.5)), dpi=dpi)
-        if transparent:
-            fig.patch.set_alpha(0.0)
-        else:
-            fig.patch.set_facecolor("#FFFFFF")
-        stats = _draw_chart(fig, chart_type, pal, headers, rows, title=title)
-        fig.savefig(str(out_p), dpi=dpi, transparent=transparent, bbox_inches="tight", pad_inches=0.08)
+    with MPL_LOCK:
+        with plt.rc_context(rc_use):
+            fig = plt.figure(figsize=(max(width_in, 3.6), max(height_in, 2.5)), dpi=dpi)
+            if transparent:
+                fig.patch.set_alpha(0.0)
+            else:
+                fig.patch.set_facecolor("#FFFFFF")
+            stats = _draw_chart(fig, chart_type, pal, headers, rows, title=title)
+            fig.savefig(str(out_p), dpi=dpi, transparent=transparent, bbox_inches="tight", pad_inches=0.08)
 
-        artifacts: Dict[str, str] = {"png": str(out_p)}
-        if output_svg:
-            svg_p = Path(output_svg)
-            svg_p.parent.mkdir(parents=True, exist_ok=True)
-            fig.savefig(str(svg_p), format="svg", transparent=True, bbox_inches="tight", pad_inches=0.08)
-            artifacts["svg"] = str(svg_p)
-        if output_pdf:
-            pdf_p = Path(output_pdf)
-            pdf_p.parent.mkdir(parents=True, exist_ok=True)
-            fig.savefig(str(pdf_p), format="pdf", transparent=False, bbox_inches="tight", pad_inches=0.08)
-            artifacts["pdf"] = str(pdf_p)
-        plt.close(fig)
+            artifacts: Dict[str, str] = {"png": str(out_p)}
+            if output_svg:
+                svg_p = Path(output_svg)
+                svg_p.parent.mkdir(parents=True, exist_ok=True)
+                fig.savefig(str(svg_p), format="svg", transparent=True, bbox_inches="tight", pad_inches=0.08)
+                artifacts["svg"] = str(svg_p)
+            if output_pdf:
+                pdf_p = Path(output_pdf)
+                pdf_p.parent.mkdir(parents=True, exist_ok=True)
+                fig.savefig(str(pdf_p), format="pdf", transparent=False, bbox_inches="tight", pad_inches=0.08)
+                artifacts["pdf"] = str(pdf_p)
+            plt.close(fig)
 
     if output_csv:
         csv_p = Path(output_csv)

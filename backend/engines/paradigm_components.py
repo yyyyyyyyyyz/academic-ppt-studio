@@ -23,6 +23,7 @@ import numpy as np
 
 from app.figure_factory.chemdraw_engine import render_molecule
 from app.figure_factory.palettes import ScientificPalette, blend_with_white, get_palette, hex_to_rgb
+from app.mpl_lock import MPL_LOCK
 from app.qa.font_resolver import resolve_pil_font
 
 
@@ -43,13 +44,14 @@ def render_paradigm_component_png(
     out_p = Path(output_png)
     out_p.parent.mkdir(parents=True, exist_ok=True)
 
-    if paradigm == "chem_mat":
-        return _render_chemdraw_reaction_png(out_p, pal, smiles_list=smiles_list)
-    if paradigm == "cs_eng":
-        return _render_elk_architecture_png(out_p, pal, labels=labels)
-    if paradigm == "econ_soc":
-        return _render_econ_mediation_path_png(out_p, pal, labels=labels)
-    return _render_life_fluorescence_plate_png(out_p, pal)
+    with MPL_LOCK:
+        if paradigm == "chem_mat":
+            return _render_chemdraw_reaction_png(out_p, pal, smiles_list=smiles_list)
+        if paradigm == "cs_eng":
+            return _render_elk_architecture_png(out_p, pal, labels=labels)
+        if paradigm == "econ_soc":
+            return _render_econ_mediation_path_png(out_p, pal, labels=labels)
+        return _render_life_fluorescence_plate_png(out_p, pal)
 
 
 def _render_chemdraw_reaction_png(

@@ -216,7 +216,11 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
     <div className="studio-modal-backdrop" onClick={onClose} style={{ padding: 14 }}>
       <div
         className="studio-modal-shell editorial-fade-in"
-        style={{ maxWidth: 1380, height: "min(88vh, 780px)" }}
+        style={{
+          maxWidth: 1380,
+          height: carouselPack ? "min(88vh, 760px)" : "auto",
+          maxHeight: "90vh",
+        }}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Modal Header */}
