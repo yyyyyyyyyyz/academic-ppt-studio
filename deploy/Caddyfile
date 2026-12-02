@@ -1,0 +1,23 @@
+www.yzckhub.cn {
+	redir https://yzckhub.cn{uri} permanent
+}
+
+yzckhub.cn {
+	encode zstd gzip
+
+	header {
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Strict-Transport-Security "max-age=86400"
+	}
+
+	reverse_proxy academic-ppt-studio:8080 {
+		flush_interval -1
+	}
+}
+
+:80 {
+	reverse_proxy academic-ppt-studio:8080 {
+		flush_interval -1
+	}
+}

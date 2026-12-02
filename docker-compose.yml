@@ -5,13 +5,16 @@ services:
       dockerfile: Dockerfile
     container_name: academic-ppt-studio
     restart: unless-stopped
+    expose:
+      - "8080"
     ports:
-      - "80:8080"
+      - "127.0.0.1:8080:8080"
     volumes:
       - billing_data:/app/data
     environment:
       - PORT=8080
       - BILLING_DB_PATH=/app/data/billing.db
+      - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-https://yzckhub.cn,https://www.yzckhub.cn,http://yzckhub.cn,http://www.yzckhub.cn,http://47.238.170.254}
       - ADMIN_SECRET=${ADMIN_SECRET:-}
       - REQUIRE_CODE_FOR_HOSTED=${REQUIRE_CODE_FOR_HOSTED:-true}
       - OFFICIAL_MODEL_LABEL=${OFFICIAL_MODEL_LABEL:-官方 Pro 学术精读模型}
@@ -26,5 +29,22 @@ services:
       - DECK_TTL_HOURS=${DECK_TTL_HOURS:-24}
       - MAX_UPLOAD_MB=${MAX_UPLOAD_MB:-20}
 
+  caddy:
+    image: caddy:2-alpine
+    container_name: academic-ppt-caddy
+    restart: unless-stopped
+    depends_on:
+      - academic-ppt-studio
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
 volumes:
   billing_data:
+  caddy_data:
+  caddy_config:
