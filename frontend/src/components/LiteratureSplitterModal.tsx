@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { extractLiterature, loadLiteratureSample, resplitLiteratureFigure } from "../api/client";
 import { downloadSingleFigureExport } from "../api/v6Client";
-import { resolvePaletteAccent } from "../types/deckSpec";
 import { addToCollageTray } from "../utils/collageTray";
 import { StudioSelect } from "./StudioSelect";
 
@@ -110,8 +109,9 @@ export const LiteratureSplitterModal: React.FC<LiteratureSplitterModalProps> = (
   const currentDiscId: DisciplineId =
     session?.detected_discipline || (selectedDisc === "auto" ? "chem_pharma" : selectedDisc);
   const discInfo = disciplines.find((d) => d.id === currentDiscId);
-  const paletteForDisc = activePaletteId || discInfo?.default_palette_id || "lancet";
-  const accent = resolvePaletteAccent(paletteForDisc, palettes);
+  void palettes;
+  const paletteForDisc = activePaletteId || discInfo?.default_palette_id || "npg_classic";
+  const accent = "#0F0F0F";
   const baseCategoryOptions =
     discInfo?.figure_panel_categories && discInfo.figure_panel_categories.length > 0
       ? discInfo.figure_panel_categories
@@ -272,9 +272,9 @@ export const LiteratureSplitterModal: React.FC<LiteratureSplitterModalProps> = (
           display: "flex",
           flexDirection: "column",
           background: "#FFFFFF",
-          borderRadius: 12,
-          border: "1px solid #E5E7EB",
-          boxShadow: "0 24px 64px rgba(15, 23, 42, 0.22)",
+          borderRadius: 3,
+          border: "1px solid #0F0F0F",
+          boxShadow: "6px 6px 0 rgba(15, 15, 15, 0.08)",
           overflow: "hidden",
           isolation: "isolate",
         }}
@@ -411,26 +411,26 @@ export const LiteratureSplitterModal: React.FC<LiteratureSplitterModalProps> = (
                 cursor: "pointer",
               }}
             >
-              <div className="kicker" style={{ color: accent, marginBottom: 10 }}>
-                LITERATURE FIGURE SPLITTER
+              <div className="kicker" style={{ color: "#C4161C", marginBottom: 10 }}>
+                FIGURE SPLITTER
               </div>
-              <div className="font-serif" style={{ fontSize: 21, fontWeight: 700, color: "var(--ink-primary)", marginBottom: 8 }}>
-                点击上传顶刊 PDF 文献、Word 或多面板组合图
+              <div style={{ fontSize: 19, fontWeight: 700, color: "#0F0F0F", marginBottom: 8, letterSpacing: "-0.015em" }}>
+                上传 PDF 文献、Word 或多面板组合图
               </div>
-              <div style={{ fontSize: 13, color: "var(--ink-secondary)", lineHeight: 1.7, marginBottom: 16 }}>
-                自动切分 (a)(b)(c) 独立高清子图，拆完可一键直达「深度洗图重标」或「提取数据重绘图」。
+              <div style={{ fontSize: 12.5, color: "#4A4A46", lineHeight: 1.7, marginBottom: 16 }}>
+                自动切分 (a)(b)(c) 独立高清子图，拆完可直接去杂边洗图或导出 PNG / 入页。
               </div>
               <button
                 type="button"
                 className="studio-btn-dark"
                 disabled={extracting}
-                style={{ background: accent, fontSize: 12.5, padding: "0 16px" }}
+                style={{ background: "#0F0F0F", fontSize: 12.5, padding: "0 16px", borderRadius: 2 }}
                 onClick={(ev) => {
                   ev.stopPropagation();
                   void handleLoadBuiltInSample();
                 }}
               >
-                {extracting ? "正在自动切分示例图..." : "一键载入内置顶刊 2×2 组合图试拆"}
+                {extracting ? "正在自动切分示例图..." : "载入 2×2 组合图示例"}
               </button>
             </div>
           </div>
@@ -658,7 +658,7 @@ export const LiteratureSplitterModal: React.FC<LiteratureSplitterModalProps> = (
                             top: `${y0 * 100}%`,
                             width: `${(x1 - x0) * 100}%`,
                             height: `${(y1 - y0) * 100}%`,
-                            border: "1.5px solid #18181B",
+                            border: "1.5px solid #0F0F0F",
                             background: "rgba(24, 24, 27, 0.03)",
                             pointerEvents: manualMode ? "auto" : "none",
                           }}
@@ -760,7 +760,7 @@ export const LiteratureSplitterModal: React.FC<LiteratureSplitterModalProps> = (
                     key={pan.panel_id}
                     style={{
                       padding: 9,
-                      border: checked ? "1px solid #18181B" : "1px solid #E5E7EB",
+                      border: checked ? "1px solid #0F0F0F" : "1px solid #E5E7EB",
                       borderRadius: 8,
                       background: checked ? "#F9FAFB" : "#FFFFFF",
                       display: "flex",

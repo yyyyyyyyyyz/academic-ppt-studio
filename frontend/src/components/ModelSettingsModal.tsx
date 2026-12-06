@@ -223,9 +223,9 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
           overflow: "hidden",
           background: "#FFFFFF",
           isolation: "isolate",
-          borderRadius: 12,
-          border: "1px solid #E5E7EB",
-          boxShadow: "0 24px 60px rgba(15, 23, 42, 0.20)",
+          borderRadius: 3,
+          border: "1px solid #0F0F0F",
+          boxShadow: "6px 6px 0 rgba(15, 15, 15, 0.08)",
         }}
       >
         <div
@@ -355,7 +355,7 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
                         borderRadius: 8,
                         cursor: "pointer",
                         background: selected ? "#F9FAFB" : "#FFFFFF",
-                        border: selected ? "1.5px solid #18181B" : "1px solid #E5E7EB",
+                        border: selected ? "1.5px solid #0F0F0F" : "1px solid #E5E7EB",
                         display: "flex",
                         flexDirection: "column",
                         justifyContent: "flex-start",

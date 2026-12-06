@@ -103,7 +103,7 @@ export const FALLBACK_DISCIPLINES: DisciplineInfo[] = [
     recommended_mech_modes: ["cs_system_architecture", "roadmap_4stage"],
     sample_title: "面向长尾场景的多模态稀疏注意力感知架构",
     sample_outline: "",
-    en_kicker: "COMPUTER SCIENCE · AI SYSTEMS",
+    en_kicker: "PRESENTATION · TECHNICAL REPORT",
     hero_title: "计算机与人工智能架构评测台",
     hero_subtitle: "网络架构图、消融对比、ROC 混淆矩阵及顶会拆图。",
   },

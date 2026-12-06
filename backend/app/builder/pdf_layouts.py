@@ -54,36 +54,12 @@ INK_MUTED = "#5A6577"
 
 def _pad_insights(spec: SlideSpec, n: int) -> List[InsightItem]:
     defaults = [
-        InsightItem(
-            index="01",
-            heading="科学问题与背景约束",
-            body="现有体系在关键靶点选择性与复杂微环境稳定性方面仍存在显著瓶颈，亟需从分子构象与界面作用机制层面提出系统性解决方案。",
-        ),
-        InsightItem(
-            index="02",
-            heading="核心策略与方法创新",
-            body="结合多尺度计算模拟与高通量实验表征，构建结构导向的精准设计流程，实现关键活性参数与理化性质的协同优化。",
-        ),
-        InsightItem(
-            index="03",
-            heading="定量验证与机理阐释",
-            body="结合核心要点与阶段实测结果展开对比说明。",
-        ),
-        InsightItem(
-            index="04",
-            heading="应用拓展与转化前景",
-            body="所建立的方法学框架具备良好的普适性与可扩展性，为同类复杂体系的理性设计与后续工程转化奠定坚实理论基础。",
-        ),
-        InsightItem(
-            index="05",
-            heading="多维表征与数据闭环",
-            body="整合光谱解析、晶体结构及统计建模手段，建立可追溯的定量评估标准，确保不同批次实验结果高度可重复。",
-        ),
-        InsightItem(
-            index="06",
-            heading="阶段成果与预期目标",
-            body="按计划完成关键分子库构建、候选体系优化及系统性机制验证，预期产出高水平学术论文与核心发明专利。",
-        ),
+        InsightItem(index="01", heading="核心要点一", body="结合原文背景与目标边界展开说明。"),
+        InsightItem(index="02", heading="核心要点二", body="梳理关键执行路径与主要举措。"),
+        InsightItem(index="03", heading="核心要点三", body="汇总阶段实测结果与对比数据。"),
+        InsightItem(index="04", heading="核心要点四", body="总结主要发现与后续推进安排。"),
+        InsightItem(index="05", heading="核心要点五", body="明确边界条件、风险项与复核标准。"),
+        InsightItem(index="06", heading="核心要点六", body="列出下阶段重点交付与时间节点。"),
     ]
     out = list(spec.insights[:n])
     while len(out) < n:
@@ -93,10 +69,10 @@ def _pad_insights(spec: SlideSpec, n: int) -> List[InsightItem]:
 
 def _pad_kpis(spec: SlideSpec, n: int) -> List[KpiItem]:
     defaults = [
-        KpiItem(label="核心效能提升", value="3.8x", color_token="s1"),
-        KpiItem(label="靶向选择性", value="94.2%", color_token="s2"),
-        KpiItem(label="统计显著性", value="p < 0.001", color_token="s3"),
-        KpiItem(label="批次重现性", value="RSD < 2.5%", color_token="s1"),
+        KpiItem(label="关键指标一", value="—", color_token="s1"),
+        KpiItem(label="关键指标二", value="—", color_token="s2"),
+        KpiItem(label="关键指标三", value="—", color_token="s3"),
+        KpiItem(label="关键指标四", value="—", color_token="s1"),
     ]
     out = list(spec.kpis[:n])
     while len(out) < n:
@@ -761,9 +737,9 @@ def _build_pdf_banner_dualfig_bottom(slide, spec: SlideSpec, deck: DeckSpec, pal
             name=f"L3_p10_cb_{ci}", ea_font=ea_f, latin_font=lat_f,
         )
 
-    add_polygon(
-        slide, _chevron_right_pts(reg.x(6.665), reg.y(6.17), 0.30, 0.42),
-        fill_hex=P, border_hex=None, name="L2_p10_chev",
+    add_line(
+        slide, reg.x(6.665), reg.y(5.68), reg.x(6.665), reg.y(6.66),
+        color_hex=BORDER_SUBTLE, width_pt=0.75, dashed=False,
     )
 
 
@@ -974,10 +950,10 @@ def _build_pdf_tri_column_fig_cards(slide, spec: SlideSpec, deck: DeckSpec, pal:
         )
         add_line(slide, lx + 0.20, reg.y(3.94), lx + ww - 0.20, reg.y(3.94), color_hex=BORDER_SUBTLE, width_pt=0.75, dashed=False)
 
-        # Inter-column tiny solid right chevron
+        # Inter-column crisp 0.75pt hairline connector
         if ci < 2:
             gap_cx = reg.x(bx + col_w + 0.17)
-            add_polygon(slide, _chevron_right_pts(gap_cx, reg.y(4.15), 0.18, 0.26), fill_hex=P, name=f"L2_p19_chev_{ci}")
+            add_line(slide, gap_cx - 0.09, reg.y(4.15), gap_cx + 0.09, reg.y(4.15), color_hex=P, width_pt=0.9, dashed=False)
 
     # Col 1 Lower Visual: Embedded FigureSpec
     if spec.figure_spec:
@@ -1018,10 +994,10 @@ def _build_pdf_tri_column_fig_cards(slide, spec: SlideSpec, deck: DeckSpec, pal:
 
     # Col 3 Lower Visual: 3-Step Translational Cascade Mini-Diagram
     c3x, c3y, c3w, c3h = reg.x(9.10), reg.y(4.10), reg.w(3.63), reg.h(2.78)
-    step_labels = (
-        ("01", "方法标准化与流程固化"),
-        ("02", "多中心样品交叉验证"),
-        ("03", "成果专利与示范应用"),
+    _fallback_steps = ("需求与目标确认", "方案实施与验证", "复盘与持续优化")
+    step_labels = tuple(
+        (f"{si + 1:02d}", (spec.insights[si].heading[:12] if si < len(spec.insights) and spec.insights[si].heading else _fallback_steps[si]))
+        for si in range(3)
     )
     box_h = 0.68
     gap_v = (c3h - 3 * box_h) / 2.0
@@ -1040,9 +1016,9 @@ def _build_pdf_tri_column_fig_cards(slide, spec: SlideSpec, deck: DeckSpec, pal:
             name=f"L3_p19_stxt_{si}", ea_font=ea_f, latin_font=lat_f,
         )
         if si < 2:
-            add_polygon(
-                slide, _chevron_down_pts(c3x + c3w * 0.5, sy + box_h + gap_v * 0.5, 0.22, 0.14),
-                fill_hex=P, name=f"L2_p19_dchev_{si}",
+            add_line(
+                slide, c3x + c3w * 0.5, sy + box_h + 0.04, c3x + c3w * 0.5, sy + box_h + gap_v - 0.04,
+                color_hex=P, width_pt=0.9, dashed=False,
             )
 
 
@@ -1331,8 +1307,9 @@ def _build_pdf_left_hero_fig_right_3stack(slide, spec: SlideSpec, deck: DeckSpec
             name=f"L3_p27_cb_{ci}", ea_font=ea_f, latin_font=lat_f,
         )
         if ci < 2:
-            gap_cy = reg.y(by + ch_b + 0.17)
-            add_polygon(slide, _chevron_down_pts(lx + ww * 0.5, gap_cy, 0.30, 0.18), fill_hex=P, name=f"L2_p27_chev_{ci}")
+            gap_top = reg.y(by + ch_b + 0.06)
+            gap_bot = reg.y(by + ch_b + 0.28)
+            add_line(slide, lx + ww * 0.5, gap_top, lx + ww * 0.5, gap_bot, color_hex=P, width_pt=0.9, dashed=False)
 
 
 PDF_LAYOUT_DISPATCH: Dict[LayoutId, Callable] = {

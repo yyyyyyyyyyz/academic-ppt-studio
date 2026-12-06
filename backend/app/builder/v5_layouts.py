@@ -44,14 +44,69 @@ from .xml_utils import (
 )
 
 
-_DEFAULT_EN_SUBS = [
-    "Background & Evolution",
-    "Conformation & Mechanism",
-    "Quantitative & PK Data",
-    "Research Outlook",
-    "Methodology & Design",
-    "Experimental Outcomes",
-]
+_DEFAULT_EN_SUBS = ["", "", "", "", "", ""]
+
+
+def _normalize_toc_key(raw: str) -> str:
+    txt = (raw or "").split("|", 1)[0].strip()
+    txt = re.sub(r"^\d{1,2}\s*[.、．:：)）-]?\s*", "", txt).strip()
+    txt = re.sub(r"\s+", "", txt).lower()
+    return txt
+
+
+def _resolve_toc_page_numbers(deck: DeckSpec, items: Sequence[str]) -> list[int]:
+    """Map each TOC item to its actual 1-based content/divider slide number (never P.02 TOC itself)."""
+    slides = list(getattr(deck, "slides", None) or [])
+    toc_pg = 2
+    content_slides: list[Tuple[int, str, str, bool]] = []
+    for pos, sp in enumerate(slides, start=1):
+        pg = int(getattr(sp, "slide_no", 0) or pos)
+        role_val = getattr(getattr(sp, "slide_type", None), "value", str(getattr(sp, "slide_type", "")))
+        lid_val = getattr(getattr(sp, "layout_id", None), "value", str(getattr(sp, "layout_id", "")))
+        if role_val == "toc" or lid_val in ("toc", "toc_roadmap"):
+            toc_pg = pg
+            continue
+        if role_val in ("cover", "closing") or lid_val in ("cover", "hero_cover", "closing", "closing_ack"):
+            continue
+        is_div = role_val in ("part_divider", "section_divider") or lid_val in ("part_divider", "section_divider")
+        sec_key = _normalize_toc_key(getattr(sp, "section_name", "") or "")
+        ttl_key = _normalize_toc_key(getattr(sp, "title", "") or "")
+        content_slides.append((pg, sec_key, ttl_key, is_div))
+
+    min_pg = max(3, toc_pg + 1)
+    first_pg = content_slides[0][0] if content_slides else min_pg
+    last_pg = content_slides[-1][0] if content_slides else max(min_pg, min_pg + len(items) - 1)
+    result: list[int] = []
+    prev_pg = min_pg - 1
+
+    for idx, raw in enumerate(items):
+        key = _normalize_toc_key(raw)
+        matched_pg: Optional[int] = None
+        if key and content_slides:
+            # Prefer matching section divider first, then first content slide in that section/title
+            for prefer_div in (True, False):
+                for pg, sec_key, ttl_key, is_div in content_slides:
+                    if prefer_div and not is_div:
+                        continue
+                    if pg <= prev_pg:
+                        continue
+                    if (sec_key and (key == sec_key or key in sec_key or sec_key in key)) or (
+                        ttl_key and (key == ttl_key or (len(key) >= 3 and (key in ttl_key or ttl_key in key)))
+                    ):
+                        matched_pg = pg
+                        break
+                if matched_pg is not None:
+                    break
+        if matched_pg is None:
+            if content_slides and idx < len(content_slides):
+                cand = content_slides[idx][0]
+                matched_pg = cand if cand > prev_pg else min(last_pg, prev_pg + 1)
+            else:
+                matched_pg = max(first_pg, prev_pg + 1, idx + min_pg)
+        matched_pg = max(min_pg, matched_pg)
+        result.append(matched_pg)
+        prev_pg = matched_pg
+    return result
 
 
 def _rgb(hex_str: str) -> RGBColor:
@@ -202,11 +257,25 @@ def get_v5_figure_box(layout_id: LayoutId, header_variant: str = "nav_tabs") -> 
     return mapping.get(layout_id, FigureBoxIn(left=0.46, top=1.68, width=7.75, height=4.42))
 
 
+def _extract_metric_unit(val_str: str, num_end: int) -> str:
+    tail = (val_str[num_end:] or "").strip().lower()
+    tail = re.sub(r"^[\s/·]+", "", tail)
+    if tail.startswith("%") or "百分点" in tail:
+        return "%"
+    for tok in ("ms", "s", "min", "h", "元/次", "万元", "亿元", "元", "倍", "x", "nm", "μm", "um", "mm", "pm", "gb", "mb", "tb", "fps", "ev", "kcal", "ppm", "mol%"):
+        if tail.startswith(tok):
+            return tok
+    m = re.match(r"([a-z\u4e00-\u9fff%]+)", tail)
+    return m.group(1)[:6] if m else ""
+
+
 def extract_visual_metric_bars(spec: SlideSpec, max_bars: int = 4) -> list[Tuple[str, str, float]]:
-    """Extract numeric bar rows (label, display_val, fraction_0_to_1) from table_data or kpis for infographic bars."""
+    """Extract numeric bar rows (label, display_val, fraction_0_to_1) with unit-aware scaling."""
+    import math
+
     items: list[Tuple[str, str, float]] = []
     num_pat = re.compile(r"(-?\d+(?:\.\d+)?)")
-    raw_pairs: list[Tuple[str, str, float]] = []
+    raw_pairs: list[Tuple[str, str, float, str]] = []
     if spec.table_data and spec.table_data.rows:
         for row in spec.table_data.rows[:max_bars]:
             if len(row) >= 2:
@@ -214,7 +283,7 @@ def extract_visual_metric_bars(spec: SlideSpec, max_bars: int = 4) -> list[Tuple
                 val_str = str(row[1]).strip()[:12]
                 m = num_pat.search(val_str)
                 if m:
-                    raw_pairs.append((lbl, val_str, abs(float(m.group(1)))))
+                    raw_pairs.append((lbl, val_str, abs(float(m.group(1))), _extract_metric_unit(val_str, m.end())))
     if len(raw_pairs) < 2 and spec.kpis:
         raw_pairs = []
         for kp in spec.kpis[:max_bars]:
@@ -222,12 +291,33 @@ def extract_visual_metric_bars(spec: SlideSpec, max_bars: int = 4) -> list[Tuple
             val_str = (kp.value if hasattr(kp, "value") else kp["value"])[:12]
             m = num_pat.search(val_str)
             if m:
-                raw_pairs.append((lbl, val_str, abs(float(m.group(1)))))
+                raw_pairs.append((lbl, val_str, abs(float(m.group(1))), _extract_metric_unit(val_str, m.end())))
     if len(raw_pairs) < 2:
         return []
-    mx = max((v for _, _, v in raw_pairs), default=1.0) or 1.0
-    for lbl, val_str, num_v in raw_pairs[:max_bars]:
-        items.append((lbl, val_str, max(0.16, min(1.0, num_v / mx))))
+
+    units = {u for _, _, _, u in raw_pairs}
+    # Homogeneous percentages: plot truthful proportion against 100%
+    if units == {"%"}:
+        mx = max((v for _, _, v, _ in raw_pairs), default=100.0)
+        denom = 100.0 if mx <= 100.0 else mx
+        for lbl, val_str, num_v, _ in raw_pairs[:max_bars]:
+            items.append((lbl, val_str, max(0.14, min(0.96, num_v / denom))))
+        return items
+
+    # Homogeneous same-unit measurements: direct proportional ratio
+    if len(units) == 1:
+        mx = max((v for _, _, v, _ in raw_pairs), default=1.0) or 1.0
+        for lbl, val_str, num_v, _ in raw_pairs[:max_bars]:
+            items.append((lbl, val_str, max(0.16, min(0.96, num_v / mx))))
+        return items
+
+    # Heterogeneous mixed units (e.g. 42%, 800ms, 0.08元): never let a large raw unit crush smaller ones to 100%
+    for lbl, val_str, num_v, unit_key in raw_pairs[:max_bars]:
+        if unit_key == "%" and num_v <= 100.0:
+            frac = max(0.18, min(0.92, num_v / 100.0))
+        else:
+            frac = max(0.32, min(0.72, 0.45 + 0.06 * math.log10(max(num_v, 1e-3))))
+        items.append((lbl, val_str, round(frac, 3)))
     return items
 
 
@@ -634,7 +724,8 @@ def build_v5_toc_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificPa
     sub_tint = blend_with_white(pal.s4, 0.56)
     rule_tint = blend_with_white(pal.s3, 0.42)
     add_rect(slide, 0.0, 0.0, 3.45, 7.50, fill_hex=roles["c1"], name="L2_toc_left_bg")
-    toc_kicker = "ACADEMIC RESEARCH · THESIS DEFENSE" if getattr(deck.meta, "monogram", None) == "AC" else (disc_toc.en_kicker or "ACADEMIC REPORT")
+    _is_defense_toc = any(k in (deck.meta.deck_title or "") for k in ("答辩", "开题", "学位", "博士", "硕士"))
+    toc_kicker = "ACADEMIC RESEARCH · THESIS DEFENSE" if _is_defense_toc else (disc_toc.en_kicker or "PRESENTATION · OVERVIEW")
     add_box_text(slide, 0.34, 0.36, 2.82, 0.30, toc_kicker, size_pt=10.5, bold=True, color_hex=sub_tint, align=PP_ALIGN.LEFT, name="L3_toc_tag", ea_font=ea_f, latin_font=lat_f)
     add_box_text(slide, 0.56, 1.88, 1.10, 2.95, "目\n录", size_pt=72.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, line_spacing=1.02, name="L3_toc_hero", ea_font=ea_f, latin_font=lat_f)
     tb_en = add_box_text(slide, 1.76, 3.12, 1.60, 0.44, "CONTENTS", size_pt=16.5, bold=True, color_hex=sub_tint, align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, line_spacing=1.0, name="L3_toc_en_hero", ea_font=ea_f, latin_font=lat_f)
@@ -651,6 +742,7 @@ def build_v5_toc_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificPa
     total_h = (n - 1) * step_y + tile_s
     start_y = max(0.96, 3.86 - total_h * 0.5)
 
+    toc_pages = _resolve_toc_page_numbers(deck, items)
     for idx, raw in enumerate(items):
         ry = start_y + idx * step_y
         cn, en = _split_bilingual(raw, idx)
@@ -658,10 +750,11 @@ def build_v5_toc_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificPa
         tile_c = roles["c1"]
         add_rounded_box(slide, 4.66, ry, tile_s, tile_s, fill_hex=tile_c, border_hex=None, radius=0.14, name=f"L2_toc_num_{idx}")
         add_box_text(slide, 4.66, ry, tile_s, tile_s, f"{idx+1:02d}", size_pt=24.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, name=f"L3_toc_num_{idx}", ea_font=ea_f, latin_font=lat_f)
-        add_box_text(slide, 5.74, ry + 0.04, 5.80, 0.42, cn_clean, size_pt=22.0, bold=True, color_hex=pal.ink, anchor=MSO_ANCHOR.MIDDLE, name=f"L3_toc_cn_{idx}", ea_font=ea_f, latin_font=lat_f)
+        add_box_text(slide, 5.74, ry + (0.04 if en else 0.16), 5.80, 0.42, cn_clean, size_pt=22.0, bold=True, color_hex=pal.ink, anchor=MSO_ANCHOR.MIDDLE, name=f"L3_toc_cn_{idx}", ea_font=ea_f, latin_font=lat_f)
         if en:
             add_box_text(slide, 5.74, ry + 0.46, 5.60, 0.24, en, size_pt=11.5, bold=False, color_hex="#64748B", name=f"L3_toc_sub_{idx}", ea_font=ea_f, latin_font=lat_f)
-        add_box_text(slide, 11.62, ry + 0.12, 0.82, 0.32, f"P.{idx+2:02d}", size_pt=11.5, bold=True, color_hex=roles["c2"], align=PP_ALIGN.RIGHT, name=f"L3_toc_page_{idx}", ea_font=ea_f, latin_font=lat_f)
+        pg_no = toc_pages[idx] if idx < len(toc_pages) else (idx + 3)
+        add_box_text(slide, 11.62, ry + 0.16, 0.82, 0.32, f"P.{pg_no:02d}", size_pt=11.5, bold=True, color_hex=roles["c2"], align=PP_ALIGN.RIGHT, name=f"L3_toc_page_{idx}", ea_font=ea_f, latin_font=lat_f)
         add_line(slide, 5.74, ry + tile_s - 0.02, 12.44, ry + tile_s - 0.02, color_hex=rule_tint, width_pt=1.25, dashed=True)
 
 
@@ -942,7 +1035,7 @@ def add_v5_header(
             ul_x = tx + (tab_w - ul_w) * 0.5
             add_rect(slide, ul_x, 0.545, ul_w, 0.035, fill_hex=pal.s1, name=f"L2_nav_active_line_{t_i}")
         else:
-            add_box_text(slide, tx + 0.04, 0.11, tab_w - 0.08, 0.38, cn_lbl, size_pt=13.0, bold=False, color_hex="#64748B", align=PP_ALIGN.CENTER, name=f"L3_nav_tab_{t_i}", ea_font=ea_f, latin_font=lat_f)
+            add_box_text(slide, tx + 0.04, 0.11, tab_w - 0.08, 0.38, cn_lbl, size_pt=13.5, bold=False, color_hex="#64748B", align=PP_ALIGN.CENTER, name=f"L3_nav_tab_{t_i}", ea_font=ea_f, latin_font=lat_f)
     add_box_text(slide, 12.28, 0.14, 0.58, 0.32, disc_mono, size_pt=10.5, bold=True, color_hex="#94A3B8", align=PP_ALIGN.RIGHT, name="L3_nav_crest", ea_font=ea_f, latin_font=lat_f)
     add_line(slide, 0.46, 0.58, 12.87, 0.58, color_hex="#CBD5E1", width_pt=0.5)
 
@@ -2177,11 +2270,11 @@ def _build_fishbone_cause_matrix(slide, spec: SlideSpec, deck: DeckSpec, pal: Sc
         add_rounded_box(slide, fx, fy, 2.94, 1.72, fill_hex=ft, border_hex=fb, border_pt=0.9, radius=0.07, shadow=True)
         add_rect(slide, fx + 0.04, fy + 0.02, 2.86, 0.07, fill_hex=fc)
         add_rounded_box(slide, fx + 0.12, fy + 0.16, 0.48, 0.30, fill_hex=fc, border_hex=None, radius=0.24)
-        add_box_text(slide, fx + 0.12, fy + 0.16, 0.48, 0.30, f"F{idx + 1}", size_pt=13.5, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, ea_font=ea_f, latin_font=lat_f)
+        add_box_text(slide, fx + 0.12, fy + 0.16, 0.48, 0.30, f"F{idx + 1}", size_pt=14.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, ea_font=ea_f, latin_font=lat_f)
         hd_txt = (ins.heading or f"因素 {idx + 1}").strip()[:10]
-        hd_pt = 14.0 if len(hd_txt) <= 6 else 12.2
+        hd_pt = 14.0
         add_box_text(slide, fx + 0.66, fy + 0.14, 2.18, 0.36, hd_txt, size_pt=hd_pt, bold=True, color_hex=fc, line_spacing=1.0, anchor=MSO_ANCHOR.MIDDLE, ea_font=ea_f, latin_font=lat_f)
-        add_box_text(slide, fx + 0.12, fy + 0.62, 2.70, 0.98, (ins.body or "")[:44], size_pt=13.2, color_hex=pal.ink, anchor=MSO_ANCHOR.TOP, line_spacing=1.18, ea_font=ea_f, latin_font=lat_f)
+        add_box_text(slide, fx + 0.12, fy + 0.62, 2.70, 0.98, (ins.body or "")[:40], size_pt=14.0, color_hex=pal.ink, anchor=MSO_ANCHOR.TOP, line_spacing=1.15, ea_font=ea_f, latin_font=lat_f)
 
     # Right Verification Figure + Optional Real KPIs (expand figure when no KPIs so it is never squashed!)
     has_real_kpis = bool(spec.kpis and len(spec.kpis) >= 1)
@@ -2204,7 +2297,7 @@ def _build_fishbone_cause_matrix(slide, spec: SlideSpec, deck: DeckSpec, pal: Sc
             add_rounded_box(slide, ax, 4.86, aw, 1.10, fill_hex=at, border_hex=ac, border_pt=0.85, radius=0.06)
             add_rect(slide, ax + 0.04, 4.88, aw - 0.08, 0.06, fill_hex=ac)
             add_box_text(slide, ax + 0.08, 5.00, aw - 0.16, 0.42, str(av)[:14], size_pt=16.0, bold=True, color_hex=ac, align=PP_ALIGN.CENTER, ea_font=ea_f, latin_font=lat_f)
-            add_box_text(slide, ax + 0.08, 5.46, aw - 0.16, 0.40, str(al)[:14], size_pt=13.5, color_hex=pal.ink, align=PP_ALIGN.CENTER, ea_font=ea_f, latin_font=lat_f)
+            add_box_text(slide, ax + 0.08, 5.46, aw - 0.16, 0.40, str(al)[:14], size_pt=14.0, color_hex=pal.ink, align=PP_ALIGN.CENTER, ea_font=ea_f, latin_font=lat_f)
 
 
 def _build_concentric_target_layers(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificPalette, figure_renderer: Callable) -> None:

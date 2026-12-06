@@ -105,9 +105,9 @@ export const ExportPanel: React.FC<ExportPanelProps> = ({
           maxWidth: 680,
           background: "#FFFFFF",
           isolation: "isolate",
-          borderRadius: 12,
-          border: "1px solid #E5E7EB",
-          boxShadow: "0 24px 60px rgba(15, 23, 42, 0.20)",
+          borderRadius: 3,
+          border: "1px solid #0F0F0F",
+          boxShadow: "6px 6px 0 rgba(15, 15, 15, 0.08)",
           overflow: "hidden",
         }}
       >

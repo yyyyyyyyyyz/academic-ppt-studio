@@ -336,7 +336,7 @@ def render_pdf_layout_preview(
                 _draw_text_box(draw, cx + 0.22, cy + 0.08, cw - 0.36, 0.34, f"0{ci + 1} · {ins[ci].heading[:14]}", size_pt=14.5, bold=True, color_hex=P, ea_font=ea_font, latin_font=latin_font)
                 _draw_structured_card_body(draw, cx + 0.22, cy + 0.44, cw - 0.40, ch - 0.52, ins[ci].body, size_pt=14.0, color_hex=INK_DARK, accent_hex=P, valign="middle", line_spacing=1.28, para_space_pt=4.0, max_points=2, max_chars=58, ea_font=ea_font, latin_font=latin_font)
         if show_l2:
-            _draw_polygon(draw, _chevron_right_pts(reg.x(6.665), reg.y(6.17), 0.30, 0.42), P)
+            draw.line([_px(reg.x(6.665)), _px(reg.y(5.68)), _px(reg.x(6.665)), _px(reg.y(6.66))], fill=hex_to_rgb(BORDER_SUBTLE), width=2)
 
     # 6. pdf_center_fig_dual_wings (PDF P13)
     elif lid == LayoutId.pdf_center_fig_dual_wings:
@@ -434,7 +434,8 @@ def render_pdf_layout_preview(
                 draw.rectangle([_px(lx), _px(ty), _px(lx + ww), _px(ty + bar_h)], fill=hex_to_rgb(P))
                 draw.line([_px(lx + 0.20), _px(reg.y(3.94)), _px(lx + ww - 0.20), _px(reg.y(3.94))], fill=hex_to_rgb(BORDER_SUBTLE), width=2)
                 if ci < 2:
-                    _draw_polygon(draw, _chevron_right_pts(reg.x(bx + col_w + 0.17), reg.y(4.15), 0.18, 0.26), P)
+                    gap_cx = reg.x(bx + col_w + 0.17)
+                    draw.line([_px(gap_cx - 0.09), _px(reg.y(4.15)), _px(gap_cx + 0.09), _px(reg.y(4.15))], fill=hex_to_rgb(P), width=2)
             if show_l3:
                 _draw_text_box(draw, lx + 0.12, ty, ww - 0.24, bar_h, ins[ci].heading[:10] or default_cols[ci], size_pt=15.0, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_font, latin_font=latin_font)
                 _draw_structured_card_body(draw, lx + 0.14, ty + bar_h + 0.12, ww - 0.28, reg.h(1.90), ins[ci].body, size_pt=14.0, color_hex=INK_DARK, accent_hex=P, valign="middle", line_spacing=1.34, para_space_pt=5.0, max_points=2, max_chars=58, ea_font=ea_font, latin_font=latin_font)
@@ -461,17 +462,21 @@ def render_pdf_layout_preview(
                 _draw_text_box(draw, c2x, by_row, c2w * 0.62, 0.34, blbl, size_pt=14.0, color_hex=INK_DARK, ea_font=ea_font, latin_font=latin_font)
                 _draw_text_box(draw, c2x + c2w * 0.62, by_row, c2w * 0.38, 0.34, bval, size_pt=14.0, bold=True, color_hex=P, align="right", ea_font=ea_font, latin_font=latin_font)
 
-        # Col 3 Lower Visual: 3-Step Cascade
+        # Col 3 Lower Visual: 3-Step Summary (derived from slide insights, zero fake chemistry text or thick arrows)
         c3x, c3y, c3w, c3h = reg.x(9.10), reg.y(4.10), reg.w(3.63), reg.h(2.78)
-        step_labels = (("01", "方法标准化与流程固化"), ("02", "多中心样品交叉验证"), ("03", "成果专利与示范应用"))
+        _fallback_steps = ("需求与目标确认", "方案实施与验证", "复盘与持续优化")
+        step_labels = tuple(
+            (f"{si + 1:02d}", (spec.insights[si].heading[:12] if si < len(spec.insights) and spec.insights[si].heading else _fallback_steps[si]))
+            for si in range(3)
+        )
         box_h = 0.68
         gap_v = (c3h - 3 * box_h) / 2.0
         for si, (snum, stxt) in enumerate(step_labels):
             sy = c3y + si * (box_h + gap_v)
             if show_l2:
-                _draw_rounded_box(draw, c3x, sy, c3w, box_h, fill_hex=GRAY_BG if si < 2 else P_PALE, border_hex=BORDER_SUBTLE if si < 2 else blend_with_white(P, 0.55), border_px=1, radius=0.08)
+                _draw_rounded_box(draw, c3x, sy, c3w, box_h, fill_hex="#FFFFFF" if si < 2 else P_PALE, border_hex=BORDER_SUBTLE if si < 2 else blend_with_white(P, 0.55), border_px=1, radius=0.04)
                 if si < 2:
-                    _draw_polygon(draw, _chevron_down_pts(c3x + c3w * 0.5, sy + box_h + gap_v * 0.5, 0.22, 0.14), P)
+                    draw.line([_px(c3x + c3w * 0.5), _px(sy + box_h + 0.04), _px(c3x + c3w * 0.5), _px(sy + box_h + gap_v - 0.04)], fill=hex_to_rgb(P), width=2)
             if show_l3:
                 _draw_text_box(draw, c3x + 0.12, sy, c3w - 0.24, box_h, f"{snum} · {stxt}", size_pt=14.0, bold=(si == 2), color_hex=P if si == 2 else INK_DARK, ea_font=ea_font, latin_font=latin_font)
 
@@ -607,7 +612,7 @@ def render_pdf_layout_preview(
                 draw.rectangle([_px(lx + 0.02), _px(ty + 0.12), _px(lx + 0.08), _px(ty + hh - 0.12)], fill=hex_to_rgb(P))
                 _draw_rounded_box(draw, lx + 0.18, ty + 0.14, 0.48, 0.34, fill_hex=P_PALE, border_hex=None, radius=0.20)
                 if ci < 2:
-                    _draw_polygon(draw, _chevron_down_pts(lx + ww * 0.5, reg.y(by + ch_b + 0.17), 0.30, 0.18), P)
+                    draw.line([_px(lx + ww * 0.5), _px(reg.y(by + ch_b + 0.06)), _px(lx + ww * 0.5), _px(reg.y(by + ch_b + 0.28))], fill=hex_to_rgb(P), width=2)
             if show_l3:
                 _draw_text_box(draw, lx + 0.18, ty + 0.14, 0.48, 0.34, f"0{ci + 1}", size_pt=14.0, bold=True, color_hex=P, align="center", ea_font=ea_font, latin_font=latin_font)
                 _draw_text_box(draw, lx + 0.76, ty + 0.12, ww - 0.92, 0.38, ins[ci].heading[:16], size_pt=15.0, bold=True, color_hex=P, ea_font=ea_font, latin_font=latin_font)

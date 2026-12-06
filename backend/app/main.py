@@ -143,7 +143,7 @@ app.add_middleware(
 ARCHETYPE_CATALOG = [
     {"id": ArchetypeId.A05.value, "name": "ChemDraw 2D · 高清分子结构式（6 种画风 + .cdxml）", "engines": ["chemdraw_rdkit"]},
     {"id": ArchetypeId.A04.value, "name": "PyMOL / CYLview 3D · 球棍构象（+ .sdf）", "engines": ["cylview_3d"]},
-    {"id": ArchetypeId.A06.value, "name": "OriginPro / Nature · 600 DPI 统计与谱学图（+ .csv）", "engines": ["origin_plot"]},
+    {"id": ArchetypeId.A06.value, "name": "600 DPI 统计与谱学图（+ .csv）", "engines": ["origin_plot"]},
     {"id": ArchetypeId.A10.value, "name": "专业机理与路线 · 3D球棍机理 / 催化循环 / 技术路线", "engines": ["vector_mech"]},
     {"id": ArchetypeId.A09.value, "name": "综述分类图 · 同心圆环 Sunburst", "engines": ["vector_mech"]},
     {"id": ArchetypeId.A01.value, "name": "AI 3D 概念图 · 反应装置剖切与微界面（接生图模型更佳）", "engines": ["sci3d_art", "vector_mech"]},
@@ -1376,6 +1376,7 @@ class TemplatePreviewRequest(BaseModel):
     template_pack_id: TemplatePackId = TemplatePackId.editorial_precision
     palette_id: Optional[str] = None
     discipline: str = "general"
+    template_variant: Optional[str] = None
 
 
 class TemplateApplyRequest(BaseModel):
@@ -1383,6 +1384,8 @@ class TemplateApplyRequest(BaseModel):
     template_pack_id: TemplatePackId = TemplatePackId.editorial_precision
     palette_id: Optional[str] = None
     rerender_figures: bool = False
+    design_style: Optional[DesignStyle] = None
+    cover_template: Optional[CoverTemplateId] = None
 
 
 @app.get("/api/templates")
@@ -1421,16 +1424,31 @@ def api_list_templates() -> Dict[str, object]:
 
 
 def _load_or_build_gallery_deck(req: TemplatePreviewRequest, *, only_mosaic: bool = False):
+    from .templates import INCREMENTAL_TEMPLATE_VARIANTS, build_incremental_template_deck
+
     pack = get_template_pack(req.template_pack_id)
-    pal_id = (req.palette_id or "").strip() or pack.recommended_palette_id
+    variant_key = (req.template_variant or "").strip()
+    is_variant = variant_key in INCREMENTAL_TEMPLATE_VARIANTS
+    pal_id = (req.palette_id or "").strip() or (
+        str(INCREMENTAL_TEMPLATE_VARIANTS[variant_key]["palette_id"]) if is_variant else pack.recommended_palette_id
+    )
     safe_pal = re.sub(r"[^A-Za-z0-9_-]", "_", pal_id)[:40]
-    cache_dir = _deck_dir("template_gallery") / f"v641_{pack.id.value}__{safe_pal}__{req.discipline}"
+    cache_tag = f"var_{variant_key}" if is_variant else pack.id.value
+    cache_dir = _deck_dir("template_gallery") / f"v660_{cache_tag}__{safe_pal}__{req.discipline}"
     cache_dir.mkdir(parents=True, exist_ok=True)
     deck_json = cache_dir / "deck_spec.json"
     mosaic_json = cache_dir / "mosaic_spec.json"
 
     if deck_json.is_file():
         deck = DeckSpec.model_validate_json(deck_json.read_text(encoding="utf-8"))
+    elif is_variant:
+        deck = build_incremental_template_deck(
+            variant_key,
+            palette_id=pal_id,
+            deck_id="template_gallery",
+            figures_dir=cache_dir / "figures",
+        )
+        deck_json.write_text(deck.model_dump_json(by_alias=True, indent=2), encoding="utf-8")
     elif only_mosaic and mosaic_json.is_file():
         deck = DeckSpec.model_validate_json(mosaic_json.read_text(encoding="utf-8"))
     elif only_mosaic:
@@ -1439,7 +1457,7 @@ def _load_or_build_gallery_deck(req: TemplatePreviewRequest, *, only_mosaic: boo
             palette_id=pal_id,
             discipline=req.discipline,
             deck_id="template_gallery",
-            render_placeholders_dir=_deck_dir("template_gallery") / "slot_cache_v641",
+            render_placeholders_dir=_deck_dir("template_gallery") / "slot_cache_v660",
             render_slide_nos={1, 2, 3, 4},
         )
         mosaic_json.write_text(deck.model_dump_json(by_alias=True), encoding="utf-8")
@@ -1449,13 +1467,13 @@ def _load_or_build_gallery_deck(req: TemplatePreviewRequest, *, only_mosaic: boo
             palette_id=pal_id,
             discipline=req.discipline,
             deck_id="template_gallery",
-            render_placeholders_dir=_deck_dir("template_gallery") / "slot_cache_v641",
+            render_placeholders_dir=_deck_dir("template_gallery") / "slot_cache_v660",
         )
         deck_json.write_text(deck.model_dump_json(by_alias=True, indent=2), encoding="utf-8")
     return pack, pal_id, cache_dir, deck
 
 
-GALLERY_THUMB_VERSION = "v641_tpl"
+GALLERY_THUMB_VERSION = "v660_tpl"
 
 
 def _ensure_gallery_thumbnail(preview_p: Path) -> Path:
@@ -1577,21 +1595,36 @@ def api_templates_preview_pack(req: TemplatePreviewRequest) -> Dict[str, object]
 
 @app.post("/api/templates/skeleton")
 def api_templates_skeleton(req: TemplatePreviewRequest) -> Dict[str, object]:
+    from .templates import INCREMENTAL_TEMPLATE_VARIANTS, build_incremental_template_deck
+
     pack = get_template_pack(req.template_pack_id)
-    pal_id = (req.palette_id or "").strip() or pack.recommended_palette_id
+    variant_key = (req.template_variant or "").strip()
+    is_variant = variant_key in INCREMENTAL_TEMPLATE_VARIANTS
+    pal_id = (req.palette_id or "").strip() or (
+        str(INCREMENTAL_TEMPLATE_VARIANTS[variant_key]["palette_id"]) if is_variant else pack.recommended_palette_id
+    )
     deck_id = f"deck_tpl_{uuid.uuid4().hex[:8]}"
     d_dir = _deck_dir(deck_id)
     safe_pal = re.sub(r"[^A-Za-z0-9_-]", "_", pal_id)[:40]
-    gallery_cache = _deck_dir("template_gallery") / f"v641_{pack.id.value}__{safe_pal}__{req.discipline}"
-    shared_slots = _deck_dir("template_gallery") / "slot_cache_v641"
+    cache_tag = f"var_{variant_key}" if is_variant else pack.id.value
+    gallery_cache = _deck_dir("template_gallery") / f"v660_{cache_tag}__{safe_pal}__{req.discipline}"
+    shared_slots = _deck_dir("template_gallery") / "slot_cache_v660"
 
-    deck = build_template_skeleton_deck(
-        pack.id,
-        palette_id=pal_id,
-        discipline=req.discipline,
-        deck_id=deck_id,
-        render_placeholders_dir=shared_slots,
-    )
+    if is_variant:
+        deck = build_incremental_template_deck(
+            variant_key,
+            palette_id=pal_id,
+            deck_id=deck_id,
+            figures_dir=d_dir / "figures",
+        )
+    else:
+        deck = build_template_skeleton_deck(
+            pack.id,
+            palette_id=pal_id,
+            discipline=req.discipline,
+            deck_id=deck_id,
+            render_placeholders_dir=shared_slots,
+        )
     bust = uuid.uuid4().hex[:6]
     previews_dir = d_dir / "previews"
     previews_dir.mkdir(parents=True, exist_ok=True)
@@ -1627,7 +1660,12 @@ def api_templates_skeleton(req: TemplatePreviewRequest) -> Dict[str, object]:
 @app.post("/api/templates/apply")
 def api_templates_apply(req: TemplateApplyRequest) -> Dict[str, object]:
     deck = req.deck_spec
-    apply_template_pack_to_deck(deck, req.template_pack_id)
+    apply_template_pack_to_deck(
+        deck,
+        req.template_pack_id,
+        design_style_override=req.design_style,
+        cover_template_override=req.cover_template,
+    )
     pal_changed = bool(req.palette_id and req.palette_id.strip() and req.palette_id.strip() != deck.meta.palette_id)
     if req.palette_id and req.palette_id.strip():
         deck.meta.palette_id = req.palette_id.strip()

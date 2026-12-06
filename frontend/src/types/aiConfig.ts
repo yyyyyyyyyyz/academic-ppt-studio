@@ -33,7 +33,7 @@ export const AI_PRESETS: AiPreset[] = [
     id: "local",
     name: "免费本地引擎",
     badge: "离线可用",
-    description: "Word/PDF 结构解析 + OriginPro 600 DPI + Blender 3D PBR",
+    description: "Word / PDF 结构解析、600 DPI 统计绘图与原生 .pptx 编译",
     category: "local",
     provider: "local",
     baseUrl: "",

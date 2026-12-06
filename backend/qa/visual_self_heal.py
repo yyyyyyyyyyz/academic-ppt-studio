@@ -154,7 +154,7 @@ def run_visual_self_heal(
 
     for rnd in range(1, max(1, min(3, max_rounds)) + 1):
         if progress_cb:
-            progress_cb("self_heal", f"视觉自愈闭环第 {rnd}/{max_rounds} 轮：原生编译与硬指标审计...", 82 + rnd * 5)
+            progress_cb("self_heal", f"排版与防重叠检查第 {rnd}/{max_rounds} 轮：正在编译并核验版面指标...", 82 + rnd * 5)
         compile_deck_v6_to_pptx(deck, pptx_path, assets_dir=out_dir / "_v6_assets")
         audit = audit_v6_pptx(pptx_path, deck)
 

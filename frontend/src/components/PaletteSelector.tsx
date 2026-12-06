@@ -172,8 +172,8 @@ export const PaletteSelector: React.FC<PaletteSelectorProps> = ({
                       display: "flex",
                       flexDirection: "column",
                       gap: 8,
-                      borderColor: isSelected ? "#18181B" : undefined,
-                      boxShadow: isSelected ? "0 0 0 1px #18181B, var(--shadow-sm)" : undefined,
+                      borderColor: isSelected ? "#0F0F0F" : undefined,
+                      boxShadow: isSelected ? "0 0 0 1px #0F0F0F, var(--shadow-sm)" : undefined,
                     }}
                   >
                     <div
@@ -204,7 +204,7 @@ export const PaletteSelector: React.FC<PaletteSelectorProps> = ({
                               width: 16,
                               height: 16,
                               borderRadius: 99,
-                              background: "#18181B",
+                              background: "#0F0F0F",
                               color: "#FFFFFF",
                               display: "inline-flex",
                               alignItems: "center",

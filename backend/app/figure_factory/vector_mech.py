@@ -309,7 +309,7 @@ def _render_gap_quadrant_preview(
     ax.set_xticks([])
     ax.set_yticks([])
     ax.set_xlabel(data.get("xlabel", "Process Greenness & Atom Economy →"), fontsize=14.5, fontweight="bold", color=pal.ink, labelpad=8)
-    ax.set_ylabel(data.get("ylabel", "Catalytic Activity & Stability →"), fontsize=14.5, fontweight="bold", color=pal.ink, labelpad=8)
+    ax.set_ylabel(data.get("ylabel", "综合指标表现 →"), fontsize=14.5, fontweight="bold", color=pal.ink, labelpad=8)
 
     output_png.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(str(output_png), dpi=dpi, transparent=True)

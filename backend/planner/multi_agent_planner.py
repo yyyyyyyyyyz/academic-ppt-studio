@@ -243,7 +243,7 @@ def _try_llm_adversarial_plan(
         for t in (doc.tables + atom_res.virtual_tables)[:5]
     ]
     sys_prompt = (
-        "你是 Academic Studio v6.0 三角色对抗策划系统（Narrator + 范式审稿人 Reviewer + Art Director）。\n"
+        "你是 Academic Studio 结构化汇报策划助手（负责叙事提炼、逻辑审校与版式匹配）。\n"
         f"当前自动识别范式：{paradigm.name}（{paradigm.id}）；汇报场景：{scene}。\n"
         "硬约束：\n"
         "1. 严禁编造或篡改输入文本/表格外的任何数字！无数据时仅做逻辑结构规划。\n"

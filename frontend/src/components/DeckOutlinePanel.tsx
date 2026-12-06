@@ -16,7 +16,7 @@ interface DeckOutlinePanelProps {
 export const DeckOutlinePanel: React.FC<DeckOutlinePanelProps> = ({
   slides,
   selectedSlideNo,
-  accentColor = "#18181B",
+  accentColor = "#0F0F0F",
   auditReport = null,
   onSelectSlide,
   onAddContentSlide,

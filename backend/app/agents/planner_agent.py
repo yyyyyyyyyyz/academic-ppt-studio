@@ -441,7 +441,8 @@ class PlannerAgent:
             from ..templates import get_template_pack
             _pack = get_template_pack(template_pack_id)
             resolved_pack_id = _pack.id
-            design_style = _pack.design_style
+            if design_style != DesignStyle.zero_fill_frameless:
+                design_style = _pack.design_style
             if cover_template is None:
                 cover_template = _pack.cover_template
         doc = parsed_doc or parse_scientific_text(source_text, default_title=deck_title or "工作汇报")

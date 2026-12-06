@@ -669,6 +669,7 @@ export async function previewTemplatePack(
   template_pack_id: TemplatePackId,
   palette_id?: string,
   discipline = "chem_pharma",
+  template_variant?: string,
 ): Promise<{
   template_pack_id: TemplatePackId;
   palette_id: string;
@@ -679,7 +680,12 @@ export async function previewTemplatePack(
 }> {
   return jsonReq("/api/templates/preview-pack", {
     method: "POST",
-    body: JSON.stringify({ template_pack_id, palette_id, discipline }),
+    body: JSON.stringify({
+      template_pack_id,
+      palette_id,
+      discipline,
+      ...(template_variant ? { template_variant } : {}),
+    }),
   });
 }
 
@@ -687,7 +693,8 @@ export async function loadTemplateSkeleton(
   template_pack_id: TemplatePackId,
   palette_id?: string,
   discipline = "chem_pharma",
-  timeoutMs = 25000,
+  timeoutMs = 45000,
+  template_variant?: string,
 ): Promise<{
   deck_spec: DeckSpec;
   artifact_urls: Record<string, string>;
@@ -698,7 +705,12 @@ export async function loadTemplateSkeleton(
   try {
     return await jsonReq("/api/templates/skeleton", {
       method: "POST",
-      body: JSON.stringify({ template_pack_id, palette_id, discipline }),
+      body: JSON.stringify({
+        template_pack_id,
+        palette_id,
+        discipline,
+        ...(template_variant ? { template_variant } : {}),
+      }),
       signal: controller.signal,
     });
   } finally {
@@ -711,6 +723,8 @@ export async function applyTemplatePack(
   template_pack_id: TemplatePackId,
   palette_id?: string,
   rerender_figures = false,
+  design_style?: DesignStyle,
+  cover_template?: CoverTemplateId,
 ): Promise<{
   deck_spec: DeckSpec;
   artifact_urls: Record<string, string>;
@@ -718,7 +732,14 @@ export async function applyTemplatePack(
 }> {
   return jsonReq("/api/templates/apply", {
     method: "POST",
-    body: JSON.stringify({ deck_spec, template_pack_id, palette_id, rerender_figures }),
+    body: JSON.stringify({
+      deck_spec,
+      template_pack_id,
+      palette_id,
+      rerender_figures,
+      ...(design_style ? { design_style } : {}),
+      ...(cover_template ? { cover_template } : {}),
+    }),
   });
 }
 

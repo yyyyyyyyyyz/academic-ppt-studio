@@ -54,8 +54,17 @@ _PK_SUB_RE = re.compile(r"(?<![A-Za-z0-9_{^])(EC|IC|CC|LD|GI)(50|90)(?![A-Za-z0-
 _THALF_RE = re.compile(r"(?<![A-Za-z0-9_{^])t(1/2)(?![A-Za-z0-9_{^])")
 _CHEM_FORMULA_RE = re.compile(
     r"(?<![A-Za-z0-9_{^])("
-    r"H2O|CO2|CO|N2|H2|O2|NH3|NH2|CH4|CH3|CH2OH|CF3|C2H4|NO2|SO2|H2O2|SiO2|Al2O3|TiO2|Fe3O4|Cu2O"
+    r"H2O2|H2O|CO2|NH3|NH2|CH4|CH3|CH2OH|CF3|C2H4|NO2|SO2|SiO2|Al2O3|TiO2|Fe3O4|Cu2O|N2|O2"
     r")(?![A-Za-z0-9_^{+-])"
+)
+# Bare H2 matches hydrogen gas ONLY when NOT a fiscal half-year (e.g. "2026 H2", "FY26 H2", "H2 规划") or hypothesis ("H2 (+)")
+_H2_CHEM_RE = re.compile(
+    r"(?<!20\d\d\s)(?<!20\d\d-)(?<!FY\d\d\s)(?<!\d\s)(?<![A-Za-z0-9_{^])H2(?![A-Za-z0-9_^{+-])"
+    r"(?!\s*(?:季度|半年|规划|目标|计划|版本|汇报|财报|复盘|上线|推进|营收|增长|\(\+\)|\(-\)|Mod))"
+)
+# Auto-repair mistyped chemical superscripts (e.g. CO² -> CO_{2}, H²O -> H_{2}O) while leaving charged ions untouched
+_MISTYPED_CHEM_SUP_RE = re.compile(
+    r"(?<![A-Za-z0-9])(CO|SO|NO|SiO|TiO|H|O|N)\^\{([234])\}(?![+-])"
 )
 _ORG_FORMULA_RE = re.compile(r"\b((?:[CHNOFSP]|Cl|Br)\d+(?:(?:[CHNOFSP]|Cl|Br)\d+)+)\b")
 _MPRO_RE = re.compile(r"(?<![A-Za-z0-9_{^])M(pro)(?![A-Za-z0-9_{^])")
@@ -211,6 +220,7 @@ def _normalize_plain_chunk(chunk: str) -> str:
     s = _FAFG_RE.sub(lambda m: f"F_{{{m.group(1)}}}{m.group(2)}F_{{{m.group(3)}}}", s)
     s = _ORG_FORMULA_RE.sub(lambda m: re.sub(r"(\d+)", r"_{\1}", m.group(1)), s)
     s = _CHEM_FORMULA_RE.sub(lambda m: re.sub(r"(\d+)", r"_{\1}", m.group(1)), s)
+    s = _H2_CHEM_RE.sub("H_{2}", s)
     return s
 
 
@@ -219,6 +229,7 @@ def normalize_scientific_markup(text: str) -> str:
     s = sanitize_unicode_sub_sup_to_markup(text)
     if not s:
         return s
+    s = _MISTYPED_CHEM_SUP_RE.sub(r"\1_{\2}", s)
     s = _expand_inline_latex_spans(s)
     parts: List[str] = []
     pos = 0

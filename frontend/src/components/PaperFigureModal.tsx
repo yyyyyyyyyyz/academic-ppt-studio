@@ -5,7 +5,7 @@ import { V6DataAndWasherTabs } from "./V6DataAndWasherTabs";
 import { StudioSelect } from "./StudioSelect";
 import type { V6CollageApplyPayload, V6DataSyncPayload, V6WasherApplyPayload } from "./V6DataAndWasherTabs";
 import type { ParadigmId } from "../utils/draftStorage";
-import { MORANDI_EDITORIAL_PRESETS, resolvePaletteAccent } from "../types/deckSpec";
+import { MORANDI_EDITORIAL_PRESETS } from "../types/deckSpec";
 import type {
   DisciplineInfo,
   DisciplineOptionId,
@@ -36,12 +36,12 @@ interface PaperFigureModalProps {
 }
 
 const FALLBACK_PRESETS: PaperFigurePresetInfo[] = [
-  { id: "mechanism_cycle", name: "协同机理 / 信号通路图", tag: "Nature / 矢量流程", desc: "依据论文机理流程绘制双环催化/系统架构节点图" },
-  { id: "dual_metric_chart", name: "OriginPro 600 DPI 统计对照", tag: "OriginPro + SVG", desc: "解析 Word 多列均值±SD 生成蜂群散点+显著性星号图" },
-  { id: "energy_kinetics", name: "OriginPro 双轴 / 剂量响应", tag: "OriginPro + SVG", desc: "自动提取多组定量序列绘制双 Y 轴或 4PL 拟合曲线" },
-  { id: "gap_positioning", name: "研究空白四象限 + 小提琴图", tag: "OriginPro 分布", desc: "前人对照四象限定位 + 半小提琴箱线分布双联图" },
-  { id: "tech_roadmap", name: "四阶段实验路线 + 3D 响应面", tag: "开题 / Origin 3D", desc: "工艺路线闭环与参数优化 3D 响应面等高线投影" },
-  { id: "graphical_abstract_ai", name: "Blender 级 3D PBR 图形摘要", tag: "Blender Cycles .py", desc: "内置物理 PBR 3D 渲染 + 导出可运行 Blender 4.x 脚本" },
+  { id: "mechanism_cycle", name: "协同机理 / 信号通路图", tag: "矢量流程", desc: "依据论文机理流程绘制双环催化或系统架构节点图" },
+  { id: "dual_metric_chart", name: "600 DPI 统计对照图", tag: "PNG + SVG", desc: "解析 Word 多列均值±SD 生成蜂群散点与显著性星号图" },
+  { id: "energy_kinetics", name: "双轴 / 剂量响应曲线", tag: "PNG + SVG", desc: "自动提取多组定量序列绘制双 Y 轴或 4PL 拟合曲线" },
+  { id: "gap_positioning", name: "四象限对照 + 小提琴图", tag: "分布统计", desc: "前人对照四象限定位与半小提琴箱线分布双联图" },
+  { id: "tech_roadmap", name: "四阶段实验路线 + 3D 响应面", tag: "路线 / 3D 曲面", desc: "工艺路线闭环与参数优化 3D 响应面等高线投影" },
+  { id: "graphical_abstract_ai", name: "3D 物理渲染图形摘要", tag: "3D 渲染 + .py", desc: "内置 3D 立体渲染并支持导出可运行 Python 场景脚本" },
 ];
 
 export const PaperFigureModal: React.FC<PaperFigureModalProps> = ({
@@ -101,7 +101,7 @@ export const PaperFigureModal: React.FC<PaperFigureModalProps> = ({
 
   if (!open) return null;
 
-  const accent = resolvePaletteAccent(paletteId, palettes);
+  const accent = "#0F0F0F";
   const journalPalettes = palettes.filter((p) => !p.id.startsWith("sci_"));
 
   const handleGenerate = async (e: React.FormEvent) => {
@@ -154,8 +154,8 @@ export const PaperFigureModal: React.FC<PaperFigureModalProps> = ({
               style={{
                 width: 28,
                 height: 28,
-                borderRadius: 7,
-                background: "#18181B",
+                borderRadius: 2,
+                background: "#0F0F0F",
                 color: "#FFFFFF",
                 display: "flex",
                 alignItems: "center",
@@ -434,13 +434,13 @@ export const PaperFigureModal: React.FC<PaperFigureModalProps> = ({
           <div style={{ flex: 1, overflowY: "auto", padding: 20, background: "#FFFFFF", display: "flex", flexDirection: "column", gap: 16 }}>
             {!result ? (
               <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center", color: "#64748B", padding: 32 }}>
-                <div style={{ fontSize: 15, fontWeight: 700, color: "var(--ink-primary)", marginBottom: 8 }}>
-                  依据论文 Word/PDF 数据直出 OriginPro &amp; Blender 级科研插图
+                <div style={{ fontSize: 15, fontWeight: 700, color: "#0F0F0F", marginBottom: 8 }}>
+                  依据论文 Word / PDF 数据生成高分辨率统计与示意图
                 </div>
-                <div style={{ fontSize: 12.5, maxWidth: 490, lineHeight: 1.75 }}>
-                  上传论文 Word / PDF 或粘贴实验数值后点击生成，工作台将自动产出：
-                  <br />① 600 DPI 顶刊统计对照 / 蜂群散点+显著性 / 双 Y 轴 / 半小提琴 / 3D 响应面
-                  <br />② 物理 3D 图形摘要并支持导出科研源码包（含 .svg / .csv / .py）
+                <div style={{ fontSize: 12.5, maxWidth: 490, lineHeight: 1.75, color: "#4A4A46" }}>
+                  上传论文 Word / PDF 或粘贴实验数值后点击生成，可导出：
+                  <br />① 600 DPI 统计对照 / 蜂群散点 / 双 Y 轴 / 半小提琴 / 3D 响应面
+                  <br />② 3D 图形摘要与矢量源码包（含 .svg / .csv / .py）
                 </div>
               </div>
             ) : (

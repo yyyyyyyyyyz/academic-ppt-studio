@@ -905,7 +905,8 @@ def render_v5_toc_preview(
         draw.rectangle([0, 0, _px(3.45), 1080], fill=hex_to_rgb(roles["c1"]))
         draw.ellipse([_px(9.40 - 0.22), _px(0.54 - 0.22), _px(9.40 + 0.22), _px(0.54 + 0.22)], outline=hex_to_rgb(roles["c1"]), width=2)
     if show_l3:
-        toc_kicker = "ACADEMIC RESEARCH · THESIS DEFENSE" if getattr(deck.meta, "monogram", None) == "AC" else (disc_toc.en_kicker or "ACADEMIC REPORT")
+        _is_defense_toc = any(k in (deck.meta.deck_title or "") for k in ("答辩", "开题", "学位", "博士", "硕士"))
+        toc_kicker = "ACADEMIC RESEARCH · THESIS DEFENSE" if _is_defense_toc else (disc_toc.en_kicker or "PRESENTATION · OVERVIEW")
         _draw_text_box(draw, 0.34, 0.36, 2.82, 0.30, toc_kicker, size_pt=10.5, bold=True, color_hex=sub_tint, ea_font=ea_f, latin_font=lat_f)
         _draw_text_box(draw, 0.56, 1.88, 1.10, 2.95, "目\n录", size_pt=72.0, bold=True, color_hex="#FFFFFF", align="center", line_spacing=1.02, ea_font=ea_f, latin_font=lat_f)
 
@@ -931,6 +932,8 @@ def render_v5_toc_preview(
     total_h = (n - 1) * step_y + tile_s
     start_y = max(0.96, 3.86 - total_h * 0.5)
 
+    from ..builder.v5_layouts import _resolve_toc_page_numbers
+    toc_pages = _resolve_toc_page_numbers(deck, items)
     for idx, raw in enumerate(items):
         ry = start_y + idx * step_y
         cn, en = _split_bilingual(raw, idx)
@@ -941,10 +944,11 @@ def render_v5_toc_preview(
             _draw_dashed_line(draw, _px(5.74), _px(ry + tile_s - 0.02), _px(12.44), _px(ry + tile_s - 0.02), hex_to_rgb(rule_tint), width=2, dash=4, gap=4)
         if show_l3:
             _draw_text_box(draw, 4.66, ry, tile_s, tile_s, f"{idx+1:02d}", size_pt=24.0, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
-            _draw_text_box(draw, 5.74, ry + 0.04, 5.80, 0.42, cn_clean, size_pt=22.0, bold=True, color_hex=pal.ink, ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 5.74, ry + (0.04 if en else 0.16), 5.80, 0.44, cn_clean, size_pt=21.5, bold=True, color_hex=pal.ink, ea_font=ea_f, latin_font=lat_f)
             if en:
                 _draw_text_box(draw, 5.74, ry + 0.46, 5.60, 0.24, en, size_pt=11.5, color_hex="#64748B", ea_font=ea_f, latin_font=lat_f)
-            _draw_text_box(draw, 11.62, ry + 0.12, 0.82, 0.32, f"P.{idx+2:02d}", size_pt=11.5, bold=True, color_hex=roles["c2"], align="right", ea_font=ea_f, latin_font=lat_f)
+            pg_no = toc_pages[idx] if idx < len(toc_pages) else (idx + 3)
+            _draw_text_box(draw, 11.62, ry + 0.16, 0.82, 0.34, f"P.{pg_no:02d}", size_pt=11.5, bold=True, color_hex=roles["c2"], align="right", ea_font=ea_f, latin_font=lat_f)
 
     out_p = Path(output_png)
     out_p.parent.mkdir(parents=True, exist_ok=True)

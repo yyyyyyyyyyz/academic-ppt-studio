@@ -81,7 +81,6 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
   const [applyingId, setApplyingId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  // Optional 20-page HD carousel view
   const [carouselTpl, setCarouselTpl] = useState<NatureTemplateItem | null>(null);
   const [carouselPages, setCarouselPages] = useState<TemplatePreviewPage[]>([]);
   const [carouselIdx, setCarouselIdx] = useState(0);
@@ -111,6 +110,15 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
         ? NATURE_TEMPLATES_10
         : NATURE_TEMPLATES_10.filter((t) => t.category === category),
     [category],
+  );
+
+  const classicTemplates = useMemo(
+    () => filteredTemplates.filter((t) => t.isClassicPack),
+    [filteredTemplates],
+  );
+  const newTemplates = useMemo(
+    () => filteredTemplates.filter((t) => !t.isClassicPack),
+    [filteredTemplates],
   );
 
   useEffect(() => {
@@ -160,18 +168,23 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
     try {
       onTemplateSelected?.(tpl.backendPackId, palId);
       if (activeDeck) {
-        const deckWithStyle: DeckSpec = {
-          ...activeDeck,
-          meta: {
-            ...activeDeck.meta,
-            cover_template: tpl.coverTemplate,
-            design_style: tpl.designStyle,
-          },
-        };
-        const res = await applyTemplatePack(deckWithStyle, tpl.backendPackId, palId, false);
+        const res = await applyTemplatePack(
+          activeDeck,
+          tpl.backendPackId,
+          palId,
+          false,
+          tpl.designStyle,
+          tpl.coverTemplate,
+        );
         onPackApplied(res);
       } else {
-        const res = await loadTemplateSkeleton(tpl.backendPackId, palId, discipline || "general");
+        const res = await loadTemplateSkeleton(
+          tpl.backendPackId,
+          palId,
+          discipline || "general",
+          45000,
+          tpl.templateVariant,
+        );
         onSkeletonLoaded(res);
       }
       setCarouselTpl(null);
@@ -188,7 +201,7 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
     const discKey = discipline || "general";
     setCarouselTpl(tpl);
     setErrorMsg(null);
-    const cacheKey = `${tpl.backendPackId}::${palId}::${discKey}`;
+    const cacheKey = `${tpl.templateVariant || tpl.backendPackId}::${palId}::${discKey}`;
     const cached = PAGES_CACHE.get(cacheKey);
     if (cached && cached.length > 0) {
       setCarouselPages(cached);
@@ -200,7 +213,12 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
     setCarouselPages([]);
     setCarouselIdx(0);
     try {
-      const res = await previewTemplatePack(tpl.backendPackId, palId, discKey);
+      const res = await previewTemplatePack(
+        tpl.backendPackId,
+        palId,
+        discKey,
+        tpl.templateVariant,
+      );
       const pages = res.pages || [];
       PAGES_CACHE.set(cacheKey, pages);
       setCarouselPages(pages);
@@ -214,69 +232,155 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
 
   const currentCarouselPage = carouselPages[carouselIdx];
 
-  return (
-    <div
-      onClick={onClose}
-      style={{
-        position: "fixed",
-        inset: 0,
-        zIndex: 90,
-        background: "rgba(15, 23, 42, 0.28)",
-        backdropFilter: "blur(4px)",
-        WebkitBackdropFilter: "blur(4px)",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        padding: 20,
-        animation: "modalBackdropIn 160ms ease-out",
-      }}
-    >
+  const renderCard = (tpl: NatureTemplateItem) => {
+    const isActive =
+      activeDeck?.meta.template_pack_id === tpl.backendPackId &&
+      activeDeck?.meta.design_style === tpl.designStyle &&
+      activeDeck?.meta.cover_template === tpl.coverTemplate;
+    const isBusy = applyingId === tpl.id;
+    const disabled = applyingId !== null;
+    return (
       <div
-        onClick={(e) => e.stopPropagation()}
+        key={tpl.id}
         style={{
-          width: "min(960px, 96vw)",
-          maxHeight: "min(740px, 90vh)",
-          background: "#FFFFFF",
-          border: "1px solid #E5E7EB",
-          borderRadius: 12,
-          boxShadow: "0 24px 64px -16px rgba(15, 23, 42, 0.22)",
           display: "flex",
           flexDirection: "column",
+          border: isActive ? "1.5px solid #0F0F0F" : "1px solid rgba(15, 15, 15, 0.16)",
+          borderRadius: 2,
+          background: "#FFFFFF",
           overflow: "hidden",
-          animation: "modalShellIn 160ms ease-out",
+          transition: "border-color 140ms ease, box-shadow 140ms ease",
+          boxShadow: isActive ? "2px 2px 0 rgba(15, 15, 15, 0.12)" : "none",
         }}
       >
-        {/* Header (strictly white + 1px hairline, zero colored top bar) */}
-        <div
+        {/* Pure-white 16:9 instant static SVG preview (zero crop, zero network stall) */}
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={() => void handleApplyOrLoad(tpl)}
+          title={`点击${activeDeck ? "应用" : "使用"} ${tpl.name}`}
           style={{
-            padding: "16px 20px",
-            borderBottom: "1px solid #E5E7EB",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: 12,
-            flexShrink: 0,
+            border: "none",
+            borderBottom: "1px solid rgba(15, 15, 15, 0.10)",
+            padding: 0,
+            background: "#FFFFFF",
+            aspectRatio: "16 / 9",
+            width: "100%",
+            cursor: isBusy ? "wait" : "pointer",
+            position: "relative",
+            overflow: "hidden",
+            display: "block",
           }}
         >
+          <TemplateVectorThumbnail
+            tpl={tpl}
+            overridePrimary={followCurrentPalette ? activePair.primary : undefined}
+            overrideSecondary={followCurrentPalette ? activePair.secondary : undefined}
+          />
+        </button>
+
+        <div style={{ padding: "8px 9px 8px", display: "flex", flexDirection: "column", gap: 4, flex: 1 }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 4 }}>
+            <span
+              style={{
+                fontSize: 11.5,
+                fontWeight: 600,
+                color: "#0F0F0F",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap",
+              }}
+              title={tpl.name}
+            >
+              <span className="font-mono" style={{ color: "#C4161C", fontWeight: 700, marginRight: 4, fontSize: 10 }}>
+                {tpl.code}
+              </span>
+              {tpl.name}
+            </span>
+            {isActive && <Check size={12} style={{ color: "#0F0F0F", flexShrink: 0 }} />}
+          </div>
+
+          <div
+            style={{
+              fontSize: 10.5,
+              color: "#4A4A46",
+              lineHeight: 1.38,
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+            }}
+            title={tpl.desc}
+          >
+            {tpl.desc}
+          </div>
+
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 2 }}>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 3 }}>
+              <span style={{ width: 7, height: 7, background: followCurrentPalette ? activePair.primary : tpl.primary }} />
+              <span style={{ width: 7, height: 7, background: followCurrentPalette ? activePair.secondary : tpl.secondary }} />
+              <span style={{ width: 7, height: 7, background: followCurrentPalette ? "#D1D5DB" : tpl.tertiary }} />
+            </span>
+            <span className="font-mono" style={{ fontSize: 9.5, color: "#85857F" }}>
+              {tpl.pageCount}P
+            </span>
+          </div>
+
+          <div style={{ display: "flex", alignItems: "center", gap: 5, marginTop: "auto", paddingTop: 6 }}>
+            <button
+              type="button"
+              disabled={disabled}
+              className={isActive ? "studio-btn-dark" : "studio-btn-ghost"}
+              style={{ flex: 1, height: 25, fontSize: 11, padding: "0 6px", justifyContent: "center" }}
+              onClick={() => void handleApplyOrLoad(tpl)}
+            >
+              {isBusy ? <Loader2 size={11} className="spin" /> : activeDeck ? "应用" : "使用"}
+            </button>
+            <button
+              type="button"
+              disabled={disabled}
+              className="nav-ghost-btn"
+              style={{ height: 25, padding: "0 5px", fontSize: 10.5, color: "#4A4A46", gap: 3 }}
+              onClick={() => void openCarousel(tpl)}
+              title={`预览全部 ${tpl.pageCount} 页高清版式`}
+            >
+              <Eye size={11} /> 预览
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <div className="studio-modal-backdrop" style={{ zIndex: 90 }} onClick={onClose}>
+      <div
+        className="studio-modal-shell"
+        style={{ maxWidth: 960, maxHeight: "min(760px, 90vh)" }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Clean Header — ZERO colored top bar */}
+        <div className="studio-modal-header">
           <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
             {carouselTpl && (
               <button
                 type="button"
                 className="studio-btn-ghost"
-                style={{ height: 30, padding: "0 10px", fontSize: 12, gap: 5 }}
+                style={{ height: 28, padding: "0 9px", fontSize: 11.5, gap: 4 }}
                 onClick={() => setCarouselTpl(null)}
               >
-                <ArrowLeft size={13} /> 返回全部
+                <ArrowLeft size={12.5} /> 返回全部
               </button>
             )}
             <div style={{ minWidth: 0 }}>
-              <div style={{ fontSize: 15, fontWeight: 600, color: "#111827", letterSpacing: "-0.015em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                {carouselTpl ? `${carouselTpl.code} ${carouselTpl.name} · 20 页预览` : "模板库"}
-              </div>
-              <div style={{ fontSize: 12, color: "#6B7280", marginTop: 1 }}>
+              <div style={{ fontSize: 15, fontWeight: 700, color: "#0F0F0F", letterSpacing: "-0.015em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                 {carouselTpl
-                  ? "支持键盘 ← / → 翻页浏览全部版式"
-                  : "10 套纯白无框 Nature 风格 · 16:9 原生可编辑"}
+                  ? `${carouselTpl.code} ${carouselTpl.name} · ${carouselTpl.pageCount} 页预览`
+                  : "模板库（10 套）"}
+              </div>
+              <div style={{ fontSize: 11.5, color: "#85857F", marginTop: 1 }}>
+                {carouselTpl
+                  ? "支持键盘 ← / → 翻页浏览 · 全部纯白画布原生可编辑"
+                  : "原版 5 套 20 页经典模板（无损保留）+ 新增 5 套纯白无框专题模板"}
               </div>
             </div>
           </div>
@@ -287,10 +391,10 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                 type="button"
                 className="studio-btn-dark"
                 disabled={applyingId !== null}
-                style={{ height: 32, padding: "0 14px", fontSize: 12, gap: 6 }}
+                style={{ height: 30, padding: "0 14px", fontSize: 12, gap: 6 }}
                 onClick={() => void handleApplyOrLoad(carouselTpl)}
               >
-                {applyingId === carouselTpl.id && <Loader2 size={13} className="spin" />}
+                {applyingId === carouselTpl.id && <Loader2 size={12} className="spin" />}
                 {activeDeck ? "应用此模板" : "使用此模板"}
               </button>
             ) : (
@@ -298,13 +402,13 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                 style={{
                   display: "inline-flex",
                   alignItems: "center",
-                  gap: 8,
+                  gap: 7,
                   cursor: "pointer",
                   fontSize: 12,
-                  color: "#4B5563",
+                  color: "#4A4A46",
                   userSelect: "none",
                 }}
-                title="开启后所有模板缩略图与导出均沿用当前全局配色"
+                title="开启后缩略图与导出沿用当前工作区配色"
               >
                 <button
                   type="button"
@@ -312,14 +416,14 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                   aria-checked={followCurrentPalette}
                   onClick={() => setFollowCurrentPalette((v) => !v)}
                   style={{
-                    width: 32,
-                    height: 18,
-                    borderRadius: 999,
-                    border: "none",
-                    background: followCurrentPalette ? "#18181B" : "#D1D5DB",
+                    width: 30,
+                    height: 16,
+                    borderRadius: 2,
+                    border: "1px solid #0F0F0F",
+                    background: followCurrentPalette ? "#0F0F0F" : "#ECECE8",
                     position: "relative",
                     cursor: "pointer",
-                    transition: "background-color 150ms ease",
+                    transition: "background-color 140ms ease",
                     padding: 0,
                     flexShrink: 0,
                   }}
@@ -327,18 +431,17 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                   <span
                     style={{
                       position: "absolute",
-                      top: 2,
-                      left: followCurrentPalette ? 16 : 2,
-                      width: 14,
-                      height: 14,
-                      borderRadius: 999,
+                      top: 1.5,
+                      left: followCurrentPalette ? 14 : 1.5,
+                      width: 11,
+                      height: 11,
+                      borderRadius: 1,
                       background: "#FFFFFF",
-                      boxShadow: "0 1px 2px rgba(0,0,0,0.16)",
-                      transition: "left 150ms ease",
+                      transition: "left 140ms ease",
                     }}
                   />
                 </button>
-                <span style={{ whiteSpace: "nowrap" }}>跟随当前配色</span>
+                <span style={{ whiteSpace: "nowrap" }}>同步当前配色</span>
               </label>
             )}
 
@@ -349,18 +452,18 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
               title="关闭"
               aria-label="关闭模板库"
             >
-              <X size={16} />
+              <X size={15} />
             </button>
           </div>
         </div>
 
-        {/* Category Filter Strip (Overview Mode Only) */}
+        {/* Category Filter Bar */}
         {!carouselTpl && (
           <div
             style={{
-              padding: "10px 20px",
-              borderBottom: "1px solid #F3F4F6",
-              background: "#FAFAFA",
+              padding: "9px 20px",
+              borderBottom: "1px solid rgba(15, 15, 15, 0.10)",
+              background: "#F6F6F3",
               display: "flex",
               alignItems: "center",
               justifyContent: "space-between",
@@ -368,7 +471,7 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
               flexShrink: 0,
             }}
           >
-            <div style={{ display: "inline-flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+            <div style={{ display: "inline-flex", alignItems: "center", gap: 5, flexWrap: "wrap" }}>
               {GALLERY_CATEGORY_TABS.map((tab) => {
                 const active = category === tab.id;
                 return (
@@ -377,17 +480,16 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                     type="button"
                     onClick={() => setCategory(tab.id)}
                     style={{
-                      height: 28,
-                      padding: "0 11px",
-                      borderRadius: 999,
-                      border: active ? "1px solid #18181B" : "1px solid #E5E7EB",
-                      background: active ? "#18181B" : "#FFFFFF",
-                      color: active ? "#FFFFFF" : "#4B5563",
-                      fontSize: 12,
+                      height: 26,
+                      padding: "0 10px",
+                      borderRadius: 2,
+                      border: active ? "1px solid #0F0F0F" : "1px solid rgba(15, 15, 15, 0.16)",
+                      background: active ? "#0F0F0F" : "#FFFFFF",
+                      color: active ? "#FFFFFF" : "#4A4A46",
+                      fontSize: 11.5,
                       fontWeight: 500,
                       cursor: "pointer",
                       fontVariantNumeric: "tabular-nums",
-                      transition: "all 140ms ease",
                     }}
                   >
                     {tab.label} ({categoryCounts[tab.id]})
@@ -396,10 +498,10 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
               })}
             </div>
             {followCurrentPalette && (
-              <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 11.5, color: "#6B7280", whiteSpace: "nowrap" }}>
-                <span style={{ width: 8, height: 8, borderRadius: 99, background: activePair.primary }} />
-                <span style={{ width: 8, height: 8, borderRadius: 99, background: activePair.secondary }} />
-                已同步当前配色
+              <span className="font-mono" style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 10.5, color: "#4A4A46", whiteSpace: "nowrap" }}>
+                <span style={{ width: 8, height: 8, background: activePair.primary }} />
+                <span style={{ width: 8, height: 8, background: activePair.secondary }} />
+                已同步 {activePair.primary}
               </span>
             )}
           </div>
@@ -420,11 +522,7 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
             }}
           >
             <span>{errorMsg}</span>
-            <button
-              type="button"
-              onClick={() => setErrorMsg(null)}
-              style={{ border: "none", background: "transparent", color: "#B91C1C", cursor: "pointer", fontSize: 14 }}
-            >
+            <button type="button" onClick={() => setErrorMsg(null)} style={{ border: "none", background: "transparent", color: "#B91C1C", cursor: "pointer", fontSize: 14 }}>
               ×
             </button>
           </div>
@@ -432,151 +530,62 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
 
         {/* Body */}
         {!carouselTpl ? (
-          <div style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: 20, background: "#FFFFFF" }}>
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns:
-                  filteredTemplates.length >= 5
-                    ? "repeat(5, minmax(0, 1fr))"
-                    : "repeat(auto-fill, minmax(195px, 1fr))",
-                columnGap: 14,
-                rowGap: 18,
-              }}
-            >
-              {filteredTemplates.map((tpl) => {
-                const isActive =
-                  activeDeck?.meta.template_pack_id === tpl.backendPackId &&
-                  activeDeck?.meta.cover_template === tpl.coverTemplate;
-                const isBusy = applyingId === tpl.id;
-                const disabled = applyingId !== null;
-                return (
-                  <div
-                    key={tpl.id}
-                    style={{
-                      display: "flex",
-                      flexDirection: "column",
-                      border: isActive ? "1.5px solid #18181B" : "1px solid #E5E7EB",
-                      borderRadius: 10,
-                      background: "#FFFFFF",
-                      overflow: "hidden",
-                      transition: "border-color 150ms ease, box-shadow 150ms ease",
-                    }}
-                  >
-                    {/* Pure-white 16:9 instant static SVG preview */}
-                    <button
-                      type="button"
-                      disabled={disabled}
-                      onClick={() => void handleApplyOrLoad(tpl)}
-                      title={`点击${activeDeck ? "应用" : "使用"} ${tpl.name}`}
-                      style={{
-                        border: "none",
-                        borderBottom: "1px solid #F3F4F6",
-                        padding: 0,
-                        background: "#FFFFFF",
-                        aspectRatio: "16 / 9",
-                        width: "100%",
-                        cursor: isBusy ? "wait" : "pointer",
-                        position: "relative",
-                        overflow: "hidden",
-                        display: "block",
-                      }}
-                    >
-                      <TemplateVectorThumbnail
-                        tpl={tpl}
-                        overridePrimary={followCurrentPalette ? activePair.primary : undefined}
-                        overrideSecondary={followCurrentPalette ? activePair.secondary : undefined}
-                      />
-                    </button>
+          <div style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "16px 20px 20px", background: "#FFFFFF", display: "flex", flexDirection: "column", gap: 18 }}>
+            {classicTemplates.length > 0 && (
+              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", borderBottom: "1px solid rgba(15, 15, 15, 0.12)", paddingBottom: 5 }}>
+                  <span style={{ fontSize: 12, fontWeight: 700, color: "#0F0F0F", display: "inline-flex", alignItems: "center", gap: 6 }}>
+                    <span className="font-mono" style={{ fontSize: 10, color: "#C4161C" }}>01–05</span>
+                    原版经典模板 · 完整 20 页结构（纯白画布）
+                  </span>
+                  <span className="font-mono" style={{ fontSize: 10, color: "#85857F" }}>CLASSIC SUITES</span>
+                </div>
+                <div className="template-gallery-5col">
+                  {classicTemplates.map(renderCard)}
+                </div>
+              </div>
+            )}
 
-                    <div style={{ padding: "10px 10px 9px", display: "flex", flexDirection: "column", gap: 4, flex: 1 }}>
-                      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 4 }}>
-                        <span
-                          style={{
-                            fontSize: 12,
-                            fontWeight: 600,
-                            color: "#111827",
-                            overflow: "hidden",
-                            textOverflow: "ellipsis",
-                            whiteSpace: "nowrap",
-                          }}
-                          title={tpl.name}
-                        >
-                          <span style={{ color: "#9CA3AF", fontWeight: 500, marginRight: 4, fontVariantNumeric: "tabular-nums" }}>
-                            {tpl.code}
-                          </span>
-                          {tpl.name}
-                        </span>
-                        {isActive && <Check size={12} style={{ color: "#18181B", flexShrink: 0 }} />}
-                      </div>
-
-                      <div
-                        style={{
-                          fontSize: 10.5,
-                          color: "#6B7280",
-                          lineHeight: 1.4,
-                          overflow: "hidden",
-                          textOverflow: "ellipsis",
-                          whiteSpace: "nowrap",
-                        }}
-                        title={tpl.desc}
-                      >
-                        {tpl.desc}
-                      </div>
-
-                      {/* Tiny palette swatch dots + category */}
-                      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 2 }}>
-                        <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-                          <span style={{ width: 7, height: 7, borderRadius: 99, background: followCurrentPalette ? activePair.primary : tpl.primary }} />
-                          <span style={{ width: 7, height: 7, borderRadius: 99, background: followCurrentPalette ? activePair.secondary : tpl.secondary }} />
-                          <span style={{ width: 7, height: 7, borderRadius: 99, background: followCurrentPalette ? "#D1D5DB" : tpl.tertiary }} />
-                        </span>
-                        <span style={{ fontSize: 10, color: "#9CA3AF" }}>{tpl.categoryLabel}</span>
-                      </div>
-
-                      {/* Action bar */}
-                      <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: "auto", paddingTop: 6 }}>
-                        <button
-                          type="button"
-                          disabled={disabled}
-                          className={isActive ? "studio-btn-dark" : "studio-btn-ghost"}
-                          style={{ flex: 1, height: 26, fontSize: 11, padding: "0 8px", justifyContent: "center" }}
-                          onClick={() => void handleApplyOrLoad(tpl)}
-                        >
-                          {isBusy ? <Loader2 size={11} className="spin" /> : activeDeck ? "应用" : "使用"}
-                        </button>
-                        <button
-                          type="button"
-                          disabled={disabled}
-                          className="nav-ghost-btn"
-                          style={{ height: 26, padding: "0 6px", fontSize: 10.5, color: "#6B7280", gap: 3 }}
-                          onClick={() => void openCarousel(tpl)}
-                          title="预览 20 页高清版式"
-                        >
-                          <Eye size={11} /> 预览
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+            {newTemplates.length > 0 && (
+              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", borderBottom: "1px solid rgba(15, 15, 15, 0.12)", paddingBottom: 5 }}>
+                  <span style={{ fontSize: 12, fontWeight: 700, color: "#0F0F0F", display: "inline-flex", alignItems: "center", gap: 6 }}>
+                    <span className="font-mono" style={{ fontSize: 10, color: "#C4161C" }}>06–10</span>
+                    新增纯白无框模板 · 独立非学术 / 数据结构
+                  </span>
+                  <span className="font-mono" style={{ fontSize: 10, color: "#85857F" }}>FRAMELESS SUITES</span>
+                </div>
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns:
+                      newTemplates.length >= 5
+                        ? "repeat(5, minmax(0, 1fr))"
+                        : "repeat(auto-fill, minmax(175px, 1fr))",
+                    gap: 12,
+                    alignItems: "start",
+                  }}
+                >
+                  {newTemplates.map(renderCard)}
+                </div>
+              </div>
+            )}
           </div>
         ) : (
-          /* 20-Page HD Carousel */
-          <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", background: "#F7F8FA" }}>
-            <div style={{ flex: 1, minHeight: 0, display: "flex", alignItems: "center", justifyContent: "center", padding: "16px 24px", position: "relative" }}>
+          /* Full Multi-Page HD Carousel */
+          <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", background: "#ECECE8" }}>
+            <div style={{ flex: 1, minHeight: 0, display: "flex", alignItems: "center", justifyContent: "center", padding: "14px 24px", position: "relative" }}>
               {loadingCarousel ? (
-                <div style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: 13, color: "#6B7280" }}>
-                  <Loader2 size={16} className="spin" />
-                  <span>正在生成 20 页高清预览…</span>
+                <div style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: 12.5, color: "#4A4A46" }}>
+                  <Loader2 size={15} className="spin" />
+                  <span>正在生成 {carouselTpl.pageCount} 页实景预览…</span>
                 </div>
               ) : currentCarouselPage ? (
                 <>
                   <button
                     type="button"
                     className="studio-btn-ghost"
-                    style={{ position: "absolute", left: 16, width: 34, height: 34, padding: 0, borderRadius: 999, justifyContent: "center" }}
+                    style={{ position: "absolute", left: 14, width: 32, height: 32, padding: 0, justifyContent: "center" }}
                     onClick={() => setCarouselIdx((i) => (i > 0 ? i - 1 : carouselPages.length - 1))}
                     aria-label="上一页"
                   >
@@ -584,13 +593,13 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                   </button>
                   <div
                     style={{
-                      width: "min(760px, 84%)",
+                      width: "min(760px, 86%)",
                       aspectRatio: "16 / 9",
                       background: "#FFFFFF",
-                      border: "1px solid #E5E7EB",
-                      borderRadius: 8,
+                      border: "1px solid rgba(15, 15, 15, 0.2)",
+                      borderRadius: 2,
                       overflow: "hidden",
-                      boxShadow: "0 8px 28px rgba(15, 23, 42, 0.08)",
+                      boxShadow: "0 12px 32px -12px rgba(15, 15, 15, 0.24)",
                     }}
                   >
                     <SmoothSlideImage
@@ -601,7 +610,7 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                   <button
                     type="button"
                     className="studio-btn-ghost"
-                    style={{ position: "absolute", right: 16, width: 34, height: 34, padding: 0, borderRadius: 999, justifyContent: "center" }}
+                    style={{ position: "absolute", right: 14, width: 32, height: 32, padding: 0, justifyContent: "center" }}
                     onClick={() => setCarouselIdx((i) => (i < carouselPages.length - 1 ? i + 1 : 0))}
                     aria-label="下一页"
                   >
@@ -609,14 +618,14 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                   </button>
                 </>
               ) : (
-                <div style={{ fontSize: 13, color: "#6B7280" }}>暂无可预览页面</div>
+                <div style={{ fontSize: 13, color: "#4A4A46" }}>暂无可预览页面</div>
               )}
             </div>
 
             {carouselPages.length > 0 && (
               <div
                 style={{
-                  borderTop: "1px solid #E5E7EB",
+                  borderTop: "1px solid rgba(15, 15, 15, 0.14)",
                   background: "#FFFFFF",
                   padding: "10px 16px",
                   display: "flex",
@@ -625,11 +634,14 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                   flexShrink: 0,
                 }}
               >
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: 12, color: "#4B5563" }}>
-                  <span style={{ fontWeight: 500, color: "#111827" }}>
-                    #{String(currentCarouselPage?.slide_no || 1).padStart(2, "0")} {currentCarouselPage?.title || ""}
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: 12, color: "#4A4A46" }}>
+                  <span style={{ fontWeight: 600, color: "#0F0F0F" }}>
+                    <span className="font-mono" style={{ color: "#C4161C", marginRight: 6 }}>
+                      #{String(currentCarouselPage?.slide_no || 1).padStart(2, "0")}
+                    </span>
+                    {currentCarouselPage?.title || ""}
                   </span>
-                  <span style={{ color: "#6B7280", fontVariantNumeric: "tabular-nums" }}>
+                  <span className="font-mono" style={{ fontSize: 11, color: "#85857F" }}>
                     {SLIDE_KIND_ZH[currentCarouselPage?.slide_type || "content"] || "正文页"} · {carouselIdx + 1} / {carouselPages.length}
                   </span>
                 </div>
@@ -646,8 +658,8 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                           aspectRatio: "16 / 9",
                           flexShrink: 0,
                           padding: 0,
-                          borderRadius: 5,
-                          border: active ? "2px solid #18181B" : "1px solid #E5E7EB",
+                          borderRadius: 2,
+                          border: active ? "2px solid #C4161C" : "1px solid rgba(15, 15, 15, 0.16)",
                           overflow: "hidden",
                           background: "#FFFFFF",
                           cursor: "pointer",
@@ -658,7 +670,7 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                           src={pg.thumb_url || pg.preview_url}
                           alt={`P${pg.slide_no}`}
                           loading="lazy"
-                          style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+                          style={{ width: "100%", height: "100%", objectFit: "contain", display: "block", background: "#FFFFFF" }}
                         />
                       </button>
                     );

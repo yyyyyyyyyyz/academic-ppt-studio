@@ -727,7 +727,7 @@ export const V6DataAndWasherTabs: React.FC<V6DataAndWasherTabsProps> = ({
                           fontWeight: 500,
                         }}
                       >
-                        <Loader2 size={13} className="spin" color="#18181B" />
+                        <Loader2 size={13} className="spin" color="#0F0F0F" />
                         <span>更新中…</span>
                       </span>
                     </div>
@@ -735,7 +735,7 @@ export const V6DataAndWasherTabs: React.FC<V6DataAndWasherTabsProps> = ({
                 </>
               ) : (
                 <div style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: 12.5, color: "#6B7280" }}>
-                  <Loader2 size={15} className="spin" color="#18181B" />
+                  <Loader2 size={15} className="spin" color="#0F0F0F" />
                   <span>正在绘图…</span>
                 </div>
               )}

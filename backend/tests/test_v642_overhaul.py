@@ -312,3 +312,124 @@ def test_v65_three_line_table_no_blank_third_column_and_clean_covers():
         with Image.open(cov_png) as im:
             px = im.convert("RGB").getpixel((20, 1060))
             assert px == (255, 255, 255), f"Expected pure white cover background, got {px}"
+
+
+def test_v66_scientific_markup_guards_h2_and_repairs_co2():
+    """2026 H2 must NOT become H_{2}; chemical CO2/H2 still subscript; mistyped CO² repairs to CO_{2}."""
+    from app.builder.xml_utils import normalize_scientific_markup
+
+    assert "H_{2}" not in normalize_scientific_markup("2026 H2 推进计划与里程碑")
+    assert "H_{2}" not in normalize_scientific_markup("FY26 H2 预算与交付节奏")
+    assert "H_{2}" not in normalize_scientific_markup("H2 规划重点")
+
+    chem = normalize_scientific_markup("电催化 CO2 还原与 H2 析出副反应")
+    assert "CO_{2}" in chem and "H_{2}" in chem
+
+    repaired = normalize_scientific_markup("CO² 捕集率 92% 且 Fe^{2+} 价态稳定")
+    assert "CO_{2}" in repaired
+    assert "Fe^{2+}" in repaired
+
+
+def test_v66_toc_page_numbers_never_point_to_p02():
+    """TOC page numbers must map to actual content/divider slides (>= 3), never P.02 TOC itself."""
+    from app.builder.v5_layouts import _resolve_toc_page_numbers
+    from app.schemas.deck_spec import DeckMeta, DeckSpec, LayoutId, SlideSpec, SlideType
+
+    deck = DeckSpec(
+        meta=DeckMeta(deck_id="t_v66_toc", deck_title="阶段复盘简报"),
+        slides=[
+            SlideSpec(slide_no=1, title="封面", slide_type=SlideType.cover, layout_id=LayoutId.cover, takeaway=""),
+            SlideSpec(slide_no=2, title="目录", slide_type=SlideType.toc, layout_id=LayoutId.toc, takeaway="", toc_items=["背景目标", "关键数据", "下阶段计划"]),
+            SlideSpec(slide_no=3, title="背景与目标", section_name="背景目标", slide_type=SlideType.content, layout_id=LayoutId.split_50_50, takeaway=""),
+            SlideSpec(slide_no=4, title="核心指标对比", section_name="关键数据", slide_type=SlideType.content, layout_id=LayoutId.three_line_table, takeaway=""),
+            SlideSpec(slide_no=5, title="2026 H2 路线图", section_name="下阶段计划", slide_type=SlideType.content, layout_id=LayoutId.full_roadmap, takeaway=""),
+            SlideSpec(slide_no=6, title="致谢", slide_type=SlideType.closing, layout_id=LayoutId.closing, takeaway=""),
+        ],
+    )
+    pages = _resolve_toc_page_numbers(deck, ["背景目标", "关键数据", "下阶段计划"])
+    assert pages == [3, 4, 5], f"Expected [3, 4, 5], got {pages}"
+    assert all(p >= 3 for p in pages)
+
+
+def test_v66_mixed_unit_metric_bars_not_crushed_by_800ms():
+    """Mixed-unit KPIs (42%, 800ms, 0.08元) must not normalize 800ms to 1.0 and crush smaller metrics."""
+    from app.builder.v5_layouts import extract_visual_metric_bars
+    from app.schemas.deck_spec import KpiItem, LayoutId, SlideSpec, SlideType
+
+    spec = SlideSpec(
+        slide_no=3,
+        slide_type=SlideType.content,
+        layout_id=LayoutId.split_50_50,
+        title="性能与成本对比",
+        takeaway="",
+        kpis=[
+            KpiItem(label="效率提升", value="42%"),
+            KpiItem(label="P95 延迟", value="800ms"),
+            KpiItem(label="单次成本", value="0.08元"),
+        ],
+    )
+    bars = extract_visual_metric_bars(spec)
+    assert len(bars) == 3
+    by_lbl = {lbl: frac for lbl, _, frac in bars}
+    assert abs(by_lbl["效率提升"] - 0.42) < 0.02
+    assert by_lbl["P95 延迟"] < 0.85, f"800ms should not hit 1.0 bar width: {bars}"
+    assert by_lbl["单次成本"] >= 0.30, f"0.08元 should not be crushed to floor: {bars}"
+
+
+def test_v66_incremental_non_academic_template_and_restored_5_classic_packs():
+    """Verify original 5 20-page classic packs are intact (clean footer) + incremental project_brief loads its own blueprint."""
+    from app.schemas.deck_spec import DesignStyle, TemplatePackId
+    from app.templates import build_incremental_template_deck, build_template_skeleton_deck, list_template_packs
+
+    packs = list_template_packs()
+    assert len(packs) == 5
+    by_id = {p.id: p for p in packs}
+    assert "倒梯形顶栏" in by_id[TemplatePackId.executive_minimal].name
+    for pid in (
+        TemplatePackId.editorial_precision,
+        TemplatePackId.modular_defense,
+        TemplatePackId.executive_minimal,
+        TemplatePackId.journal_2026_tabs,
+        TemplatePackId.sidebar_arch_curve,
+    ):
+        d = build_template_skeleton_deck(pid, render_slide_nos=set())
+        assert len(d.slides) == 20, f"{pid} expected 20 slides, got {len(d.slides)}"
+        for sp in d.slides:
+            fl = (sp.footer_left or "")
+            assert "倒梯形顶栏" not in fl, f"Pack name leaked into footer_left: {fl}"
+            assert "前沿学术成果专题报告" not in (sp.title or "")
+
+    pb = build_incremental_template_deck("project_brief")
+    assert len(pb.slides) >= 10
+    assert pb.meta.deck_title == "Q4 重点项目交付与阶段复盘简报"
+    assert pb.meta.design_style == DesignStyle.zero_fill_frameless
+    assert "前沿学术成果专题报告" not in pb.meta.deck_title
+
+
+def test_v66_swiss_pure_white_cover_has_no_black_banner_occlusion():
+    """Near-black primary palette (custom_0F0F0F_E64B35) must render pure white cover band (no black slab)."""
+    from PIL import Image
+    from app.qa.v5_cover_renderer import render_v5_cover_preview
+    from app.schemas.deck_spec import DeckMeta, DeckSpec, DesignStyle, LayoutId, SlideSpec, SlideType
+
+    deck = DeckSpec(
+        meta=DeckMeta(
+            deck_id="t_v66_cov",
+            deck_title="Q4 重点项目复盘与推进计划",
+            deck_subtitle="",
+            author="",
+            affiliation="",
+            palette_id="custom_0F0F0F_E64B35",
+            design_style=DesignStyle.zero_fill_frameless,
+        ),
+        slides=[
+            SlideSpec(slide_no=1, title="Q4 重点项目复盘与推进计划", slide_type=SlideType.cover, layout_id=LayoutId.cover, takeaway=""),
+        ],
+    )
+    with tempfile.TemporaryDirectory() as td:
+        cov_png = render_v5_cover_preview(deck.slides[0], deck, Path(td) / "swiss_cov.png")
+        assert cov_png is not None
+        with Image.open(cov_png) as im:
+            rgb = im.convert("RGB")
+            assert rgb.getpixel((20, 220)) == (255, 255, 255), f"Black banner leaked at (20,220): {rgb.getpixel((20,220))}"
+            assert rgb.getpixel((20, 1060)) == (255, 255, 255), f"Expected white bottom at (20,1060): {rgb.getpixel((20,1060))}"

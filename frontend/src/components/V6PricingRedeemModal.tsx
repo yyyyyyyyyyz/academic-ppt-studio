@@ -153,12 +153,12 @@ export const V6PricingRedeemModal: React.FC<V6PricingRedeemModalProps> = ({
     <div className="studio-modal-backdrop" style={{ zIndex: 90 }} onClick={onClose}>
       <div
         className="studio-modal-shell"
-        style={{ maxWidth: 860, maxHeight: "90vh", height: "auto", background: "#FFFFFF", isolation: "isolate", border: "1px solid #E5E7EB" }}
+        style={{ maxWidth: 860, maxHeight: "90vh", height: "auto", background: "#FFFFFF", isolation: "isolate", border: "1px solid #0F0F0F" }}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="studio-modal-header">
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <div style={{ width: 28, height: 28, borderRadius: 7, background: "#18181B", color: "#FFF", display: "flex", alignItems: "center", justifyContent: "center" }}>
+            <div style={{ width: 28, height: 28, borderRadius: 2, background: "#0F0F0F", color: "#FFF", display: "flex", alignItems: "center", justifyContent: "center" }}>
               <Sparkles size={14} />
             </div>
             <div style={{ fontSize: 15.5, fontWeight: 600, color: "#111827", letterSpacing: "-0.015em" }}>
@@ -178,10 +178,10 @@ export const V6PricingRedeemModal: React.FC<V6PricingRedeemModalProps> = ({
                 key={plan.id}
                 style={{
                   height: "100%",
-                  border: plan.recommended ? "1.5px solid #18181B" : "1px solid #E5E7EB",
-                  borderRadius: 12,
+                  border: plan.recommended ? "1.5px solid #0F0F0F" : "1px solid rgba(15,15,15,0.16)",
+                  borderRadius: 3,
                   padding: 16,
-                  background: plan.recommended ? "#F9FAFB" : "#FFFFFF",
+                  background: plan.recommended ? "#F6F6F3" : "#FFFFFF",
                   display: "flex",
                   flexDirection: "column",
                   gap: 10,
@@ -194,9 +194,9 @@ export const V6PricingRedeemModal: React.FC<V6PricingRedeemModalProps> = ({
                       fontSize: 10,
                       fontWeight: 600,
                       padding: "2px 7px",
-                      borderRadius: 6,
-                      background: plan.recommended ? "#18181B" : "#F3F4F6",
-                      color: plan.recommended ? "#FFFFFF" : "#6B7280",
+                      borderRadius: 2,
+                      background: plan.recommended ? "#0F0F0F" : "#ECECE8",
+                      color: plan.recommended ? "#FFFFFF" : "#4A4A46",
                       whiteSpace: "nowrap",
                     }}
                   >
@@ -209,7 +209,7 @@ export const V6PricingRedeemModal: React.FC<V6PricingRedeemModalProps> = ({
                 <div style={{ display: "flex", flexDirection: "column", gap: 8, flex: 1 }}>
                   {plan.features.map((f, i) => (
                     <div key={i} style={{ display: "flex", alignItems: "flex-start", gap: 6, fontSize: 12, color: "#4B5563", lineHeight: 1.5 }}>
-                      <Check size={13} color="#18181B" style={{ flexShrink: 0, marginTop: 3 }} />
+                      <Check size={13} color="#0F0F0F" style={{ flexShrink: 0, marginTop: 3 }} />
                       <span>{renderFeatureWithInlineCode(f.replace(/\.astudio\.json/g, "本地工程"))}</span>
                     </div>
                   ))}
@@ -337,16 +337,16 @@ export const V6PricingRedeemModal: React.FC<V6PricingRedeemModalProps> = ({
                       }}
                     >
                       <svg viewBox="0 0 44 44" width="44" height="44" aria-hidden="true">
-                        <rect x="2" y="2" width="14" height="14" rx="2" fill="none" stroke="#18181B" strokeWidth="2.5" />
-                        <rect x="6" y="6" width="6" height="6" fill="#18181B" />
-                        <rect x="28" y="2" width="14" height="14" rx="2" fill="none" stroke="#18181B" strokeWidth="2.5" />
-                        <rect x="32" y="6" width="6" height="6" fill="#18181B" />
-                        <rect x="2" y="28" width="14" height="14" rx="2" fill="none" stroke="#18181B" strokeWidth="2.5" />
-                        <rect x="6" y="32" width="6" height="6" fill="#18181B" />
-                        <rect x="20" y="20" width="5" height="5" fill="#18181B" />
-                        <rect x="29" y="22" width="5" height="5" fill="#18181B" />
-                        <rect x="22" y="30" width="5" height="5" fill="#18181B" />
-                        <rect x="34" y="31" width="6" height="6" fill="#18181B" />
+                        <rect x="2" y="2" width="14" height="14" rx="2" fill="none" stroke="#0F0F0F" strokeWidth="2.5" />
+                        <rect x="6" y="6" width="6" height="6" fill="#0F0F0F" />
+                        <rect x="28" y="2" width="14" height="14" rx="2" fill="none" stroke="#0F0F0F" strokeWidth="2.5" />
+                        <rect x="32" y="6" width="6" height="6" fill="#0F0F0F" />
+                        <rect x="2" y="28" width="14" height="14" rx="2" fill="none" stroke="#0F0F0F" strokeWidth="2.5" />
+                        <rect x="6" y="32" width="6" height="6" fill="#0F0F0F" />
+                        <rect x="20" y="20" width="5" height="5" fill="#0F0F0F" />
+                        <rect x="29" y="22" width="5" height="5" fill="#0F0F0F" />
+                        <rect x="22" y="30" width="5" height="5" fill="#0F0F0F" />
+                        <rect x="34" y="31" width="6" height="6" fill="#0F0F0F" />
                       </svg>
                       <span style={{ fontSize: 10, color: "#6B7280", lineHeight: 1.2 }}>扫码或点左侧链接</span>
                     </div>

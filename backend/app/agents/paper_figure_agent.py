@@ -32,26 +32,26 @@ _SKILL_PATH = Path(__file__).resolve().parents[1] / "skills" / "paper_to_figure_
 PAPER_FIGURE_PRESETS: List[Dict[str, str]] = [
     {
         "id": "dual_metric_chart",
-        "name": "OriginPro 600 DPI 统计对照 / 散点组合图",
-        "tag": "OriginPro 发表级",
+        "name": "600 DPI 统计对照 / 散点组合图",
+        "tag": "统计图表",
         "desc": "自动抽取 Word 多列表格均值与 ±SD，生成柱图+散点+显著性括号或 a/b 双联图（附 .svg / .csv）。",
     },
     {
         "id": "graphical_abstract_ai",
-        "name": "Blender 级 3D PBR 科学渲染 / 图形摘要",
-        "tag": "Blender Cycles + PBR",
-        "desc": "全学科物理光追 3D 剖切/晶格/张量塔渲染（附可直接在 Blender 运行的 .py 源码脚本及云端生图 Prompt）。",
+        "name": "3D 物理渲染 / 图形摘要",
+        "tag": "3D 渲染 + .py",
+        "desc": "全学科 3D 剖切/晶格/张量塔立体示意图（附可运行 Python 场景脚本）。",
     },
     {
         "id": "energy_kinetics",
-        "name": "OriginPro 双 Y 轴 / 3D 曲面 / 能垒演化图",
-        "tag": "OriginPro 曲线与曲面",
+        "name": "双 Y 轴 / 3D 曲面 / 能垒演化图",
+        "tag": "曲线与曲面",
         "desc": "绘制双 Y 轴置信带、3D 响应曲面等高投影、4PL 剂量曲线或 DFT 活化能垒对比（附 .svg / .csv）。",
     },
     {
         "id": "mechanism_cycle",
-        "name": "Nature / BioRender 级矢量机理与通路图",
-        "tag": "Nature 矢量架构",
+        "name": "矢量机理与通路示意图",
+        "tag": "矢量架构",
         "desc": "依据 Word 论文流程自动构建信号通路、催化双环、系统架构或 CONSORT/SEM 框架图。",
     },
     {
@@ -387,7 +387,7 @@ class PaperFigureAgent:
                 title=f"Fig. 1  {(llm_plan or {}).get('figure_title') or inferred_title[:28]}",
                 caption=summary_snippet[:90],
                 png_p=fig1_png,
-                engine_lbl=f"OriginPro 600 DPI ({preset_name})",
+                engine_lbl=f"600 DPI 矢量统计 ({preset_name})",
                 sources=src_map,
             )
         elif req_type == "graphical_abstract_ai":
@@ -503,10 +503,10 @@ class PaperFigureAgent:
             _register_fig(
                 fig_id="fig_02",
                 preset_id="dual_metric_chart",
-                title="Fig. 2  OriginPro 发表级定量实证与对标图",
-                caption="基于原文实验数据自动绘制的 600 DPI 出版级统计图（附 .svg 矢量与 .csv 数据）。",
+                title="Fig. 2  定量实证与对标统计图",
+                caption="基于原文实验数据自动绘制的 600 DPI 统计图（附 .svg 矢量与 .csv 数据）。",
                 png_p=fig2_png,
-                engine_lbl=f"OriginPro 600 DPI ({comp_preset})",
+                engine_lbl=f"600 DPI 矢量统计 ({comp_preset})",
                 sources=src2,
             )
         else:
@@ -523,10 +523,10 @@ class PaperFigureAgent:
             _register_fig(
                 fig_id="fig_02",
                 preset_id="graphical_abstract_ai",
-                title="Fig. 2  Blender PBR 3D 科学立体示意图",
-                caption="基于原文体系自动构建的物理光追 3D 立体示意图（附可编辑 Blender Cycles .py 脚本）。",
+                title="Fig. 2  3D 立体示意图",
+                caption="基于原文体系自动构建的 3D 立体示意图（附可编辑 .py 场景脚本）。",
                 png_p=fig2_png,
-                engine_lbl=f"Blender PBR 3D ({scene2})",
+                engine_lbl=f"3D 立体渲染 ({scene2})",
                 sources={"blender_py": str(bpy2_out)} if bpy2_out else {},
             )
 

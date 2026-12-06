@@ -81,11 +81,7 @@ def render_v5_cover_preview(
     layers: Sequence[str] = ("L1", "L2", "L3"),
 ) -> Optional[Path]:
     """Render any of the 5 theme-adaptive cover templates at 1920x1080 matching v5_covers.py 1-to-1."""
-    tpl = deck.meta.cover_template
-    if tpl is None:
-        if deck.meta.design_style == DesignStyle.zero_fill_frameless:
-            return None
-        tpl = CoverTemplateId.hero_band_bottom_bar
+    from ..builder.v5_covers import _hex_luma, _resolve_scenario_label, _should_use_swiss_pure_white_cover
 
     pal: ScientificPalette = get_palette(deck.meta.palette_id)
     disc = get_discipline(getattr(deck.meta, "discipline", None))
@@ -97,13 +93,46 @@ def render_v5_cover_preview(
 
     title, subtitle, author, affiliation, advisor, date_str = _cover_meta_fields(spec, deck)
     univ_en = (getattr(deck.meta, "university_en", "") or "").strip()[:72]
-    scen_txt = _SCENARIO_LABELS.get(deck.meta.scenario.value, "学术答辩")
+    scen_txt = _resolve_scenario_label(deck, title)
     major_lbl = _deck_major(deck, disc)
     meta_items = _build_meta_items(author, advisor, major_lbl, date_str)
     meta_labels = [lbl for _, lbl in meta_items]
 
     canvas = Image.new("RGBA", (1920, 1080), (255, 255, 255, 255))
     draw = ImageDraw.Draw(canvas)
+
+    if _should_use_swiss_pure_white_cover(deck, pal):
+        accent = pal.alert if _hex_luma(pal.s1) < 42.0 and pal.alert else pal.s1
+        sec_col = pal.s2 if pal.s2 and pal.s2.upper() != "#FFFFFF" else "#3C5488"
+        if show_l2:
+            draw.rectangle([_px(0.78), _px(0.62), _px(1.70), _px(0.675)], fill=hex_to_rgb(accent))
+            draw.line([_px(1.70), _px(0.65), _px(12.55), _px(0.65)], fill=hex_to_rgb("#E5E7EB"), width=2)
+            draw.line([_px(0.78), _px(4.08), _px(3.40), _px(4.08)], fill=hex_to_rgb(accent), width=3)
+            bar_cols = ["#E5E7EB", "#CBD5E1", sec_col, accent]
+            bar_hs = [0.62, 1.04, 1.52, 2.08]
+            for bi, (bc, bh) in enumerate(zip(bar_cols, bar_hs)):
+                bx = 10.92 + bi * 0.40
+                draw.rectangle([_px(bx), _px(5.18 - bh), _px(bx + 0.24), _px(5.18)], fill=hex_to_rgb(bc))
+            draw.line([_px(10.82), _px(5.18), _px(12.55), _px(5.18)], fill=(15, 15, 15), width=2)
+            draw.line([_px(0.78), _px(5.88), _px(12.55), _px(5.88)], fill=(15, 15, 15), width=3)
+            draw.line([_px(0.78), _px(5.95), _px(12.55), _px(5.95)], fill=hex_to_rgb("#D1D5DB"), width=1)
+        if show_l3:
+            _draw_text_box(draw, 0.78, 0.92, 5.20, 0.34, scen_txt, size_pt=12.5, bold=True, color_hex=accent, align="left", ea_font=ea_f, latin_font=lat_f)
+            if affiliation:
+                _draw_text_box(draw, 6.40, 0.92, 6.15, 0.34, affiliation, size_pt=12.5, color_hex="#4A4A46", align="right", ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 0.78, 1.96, 9.60, 1.92, title, size_pt=_adaptive_cover_title_pt(title, 38.0), bold=True, color_hex="#0F0F0F", align="left", line_spacing=1.22, ea_font=ea_f, latin_font=lat_f)
+            if subtitle:
+                _draw_text_box(draw, 0.78, 4.30, 9.20, 0.86, subtitle, size_pt=15.0, color_hex="#4A4A46", align="left", valign="top", line_spacing=1.35, ea_font=ea_f, latin_font=lat_f)
+            if meta_labels:
+                cw = min(3.20, 11.77 / len(meta_labels))
+                for idx, lbl in enumerate(meta_labels):
+                    _draw_text_box(draw, 0.78 + idx * cw, 6.18, cw - 0.16, 0.44, lbl, size_pt=13.5, color_hex="#4A4A46", align="left", ea_font=ea_f, latin_font=lat_f)
+        out_p = Path(output_png)
+        out_p.parent.mkdir(parents=True, exist_ok=True)
+        canvas.convert("RGB").save(str(out_p), format="PNG")
+        return out_p
+
+    tpl = deck.meta.cover_template or CoverTemplateId.hero_band_bottom_bar
 
     if tpl == CoverTemplateId.hero_band_bottom_bar:
         if show_l2:
@@ -157,13 +186,12 @@ def render_v5_cover_preview(
                 _draw_text_box(draw, 1.20, 3.24, 10.93, 0.42, subtitle, size_pt=14.0, color_hex="#5A6577", align="center", ea_font=ea_f, latin_font=lat_f)
 
         coords_s2 = [(2.78, 5.74), (7.12, 5.74), (2.78, 6.44), (7.12, 6.44)]
-        for idx, (ico, lbl) in enumerate(meta_items):
+        for idx, (_ico, lbl) in enumerate(meta_items):
             mx, my = coords_s2[idx]
             if show_l2:
-                _draw_rounded_box(draw, mx, my, 0.36, 0.36, fill_hex=None, border_hex=blend_with_white(pal.s1, 0.70), border_px=2, radius=0.14)
+                draw.rectangle([_px(mx + 0.06), _px(my + 0.04), _px(mx + 0.105), _px(my + 0.32)], fill=hex_to_rgb(blend_with_white(pal.s1, 0.72)))
             if show_l3:
-                _draw_text_box(draw, mx, my, 0.36, 0.36, ico, size_pt=14.0, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
-                _draw_text_box(draw, mx + 0.48, my - 0.02, 3.68, 0.40, lbl, size_pt=14.5, color_hex="#FFFFFF", align="left", ea_font=ea_f, latin_font=lat_f)
+                _draw_text_box(draw, mx + 0.22, my - 0.02, 3.92, 0.40, lbl, size_pt=14.5, color_hex="#FFFFFF", align="left", ea_font=ea_f, latin_font=lat_f)
 
     elif tpl == CoverTemplateId.top_bottom_bands_framed:
         if show_l2:

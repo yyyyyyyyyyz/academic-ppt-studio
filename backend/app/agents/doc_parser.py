@@ -270,7 +270,7 @@ def parse_docx_structured(
     raw_lines: List[str] = []
     img_counter = 0
 
-    def _ensure_section(default_heading: str = "研究背景与科学问题") -> ParsedSection:
+    def _ensure_section(default_heading: str = "核心内容") -> ParsedSection:
         nonlocal cur_sec
         if cur_sec is None:
             cur_sec = ParsedSection(heading=default_heading, content="")

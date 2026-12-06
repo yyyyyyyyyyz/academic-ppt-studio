@@ -423,7 +423,7 @@ export const UniversityBrandingModal: React.FC<UniversityBrandingModalProps> = (
                 width: 28,
                 height: 28,
                 borderRadius: 7,
-                background: "#18181B",
+                background: "#0F0F0F",
                 color: "#FFFFFF",
                 display: "flex",
                 alignItems: "center",
@@ -644,7 +644,7 @@ export const UniversityBrandingModal: React.FC<UniversityBrandingModalProps> = (
 
                   <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: 11, color: "var(--ink-muted)" }}>
                     <span className="font-mono">
-                      {processing ? "重绘中..." : `${draft.logoWidth} × ${draft.logoHeight} px`}
+                      {processing ? "处理中..." : `${draft.logoWidth} × ${draft.logoHeight} px`}
                     </span>
                     <button
                       type="button"

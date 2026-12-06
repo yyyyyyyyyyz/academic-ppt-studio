@@ -105,28 +105,28 @@ export const MobileLandingView: React.FC<MobileLandingViewProps> = ({ plates }) 
         }}
       >
         <div style={{ display: "flex", alignItems: "baseline", gap: 5 }}>
-          <span className="font-serif" style={{ fontSize: 18, fontWeight: 700, color: "var(--ink-primary)" }}>
-            Academic
+          <span className="font-masthead" style={{ fontSize: 19, fontWeight: 700, color: "#0F0F0F" }}>
+            academic
           </span>
-          <span className="font-serif" style={{ fontSize: 18, fontWeight: 600, fontStyle: "italic", color: "var(--morandi-slate)" }}>
-            Studio
+          <span className="font-mono" style={{ fontSize: 10, fontWeight: 600, letterSpacing: "0.14em", color: "#4A4A46" }}>
+            STUDIO
           </span>
         </div>
-        <span className="studio-chip" style={{ fontSize: 10.5 }}>
-          v6.3 · 电脑端工作台
+        <span className="studio-chip" style={{ fontSize: 10.5, borderRadius: 2 }}>
+          电脑端工作台
         </span>
       </header>
 
       {/* Hero Intro */}
       <div style={{ padding: "18px 16px 12px" }}>
-        <div className="kicker" style={{ color: "var(--morandi-slate)", marginBottom: 6 }}>
-          ACADEMIC STUDIO
+        <div className="kicker" style={{ color: "#C4161C", marginBottom: 6 }}>
+          EXTENSIBLE LAYOUT ENGINE
         </div>
-        <h1 className="font-serif" style={{ margin: "0 0 8px", fontSize: 24, lineHeight: 1.28, color: "var(--ink-primary)" }}>
-          学术汇报与发表级图谱工作台
+        <h1 style={{ margin: "0 0 8px", fontSize: 22, fontWeight: 700, lineHeight: 1.28, letterSpacing: "-0.02em", color: "#0F0F0F" }}>
+          把零散文稿，整理成纯白极简 PPT
         </h1>
-        <p style={{ margin: 0, fontSize: 13, lineHeight: 1.6, color: "var(--ink-secondary)" }}>
-          原生可编辑科研演示与统计绘图。
+        <p style={{ margin: 0, fontSize: 13, lineHeight: 1.6, color: "#4A4A46" }}>
+          粘贴笔记、论文或项目汇报，直接生成可编辑的原生 .pptx。
         </p>
       </div>
 
@@ -177,13 +177,13 @@ export const MobileLandingView: React.FC<MobileLandingViewProps> = ({ plates }) 
               <div
                 style={{
                   background: "#FFFFFF",
-                  border: "1px solid #E5E7EB",
-                  borderRadius: 12,
+                  border: "1px solid rgba(15,15,15,0.18)",
+                  borderRadius: 3,
                   padding: 10,
                   boxShadow: "var(--shadow-sm)",
                 }}
               >
-                <div style={{ width: "100%", aspectRatio: "16 / 9", borderRadius: 6, overflow: "hidden", background: "#FFFFFF", border: "1px solid #E5E7EB" }}>
+                <div style={{ width: "100%", aspectRatio: "16 / 9", borderRadius: 2, overflow: "hidden", background: "#FFFFFF", border: "1px solid rgba(15,15,15,0.12)" }}>
                   <img src={p.preview_url} alt={p.name} style={{ width: "100%", height: "100%", objectFit: "contain", display: "block" }} />
                 </div>
                 <div style={{ marginTop: 9, fontSize: 12.5, fontWeight: 700, color: "var(--ink-primary)" }}>

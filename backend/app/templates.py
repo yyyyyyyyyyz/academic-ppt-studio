@@ -180,7 +180,7 @@ _UNIVERSAL_LAYOUT_COPY: Dict[LayoutId, Tuple[Tuple[Tuple[str, str, str], ...], T
             ("多维机理互证", "实证消融与理论闭环\n完成顶刊投稿与修回", "机理闭环"),
             ("示范应用结题", "跨场景泛化与专利交付\n高质量完成学位答辩", "成果交付"),
         ),
-        (("阶段一", "2026 Q2", "s1"), ("阶段二", "2027 Q1", "s2"), ("阶段三", "2028 Q2", "s3"), ("阶段四", "2029 Q4", "s1")),
+        (("阶段一", "第一期", "s1"), ("阶段二", "第二期", "s2"), ("阶段三", "第三期", "s3"), ("阶段四", "第四期", "s1")),
     ),
     LayoutId.pdf_left_hero_fig_right_3stack: (
         (
@@ -544,16 +544,16 @@ TEMPLATE_PACKS: Dict[TemplatePackId, TemplatePackProfile] = {
     ),
     TemplatePackId.executive_minimal: TemplatePackProfile(
         id=TemplatePackId.executive_minimal,
-        name="暖灰极简商务",
-        short_title="暖灰商务",
-        subtitle="石板炭灰 · 纯白无框 · 清晰三线表与综述 · 项目复盘/评审风",
-        description="石板炭灰配暖鲑橘点缀，纯白极简留白骨架与清晰层次目录，庄重克制且便于跨场景汇报。",
+        name="课题汇报 · 倒梯形顶栏",
+        short_title="倒梯形顶栏",
+        subtitle="檀棕低饱和绛灰 · 悬垂倒梯形导航 · 典雅双框封面 · 课题结题/评审风",
+        description="低饱和玫瑰檀棕配顶部通栏悬垂倒梯形标签、极简对齐目录与典雅双框封面，纯白画布、庄重有秩序感。",
         cover_template=CoverTemplateId.top_bottom_bands_framed,
         header_variant="trapezoid_hang",
         design_style=DesignStyle.consulting_editorial,
-        recommended_palette_id="custom_374151_F39B7F",
+        recommended_palette_id="custom_7A4A48_B08A7E",
         canvas_bg_hex="#FFFFFF",
-        theme_tags=["石板炭灰", "极简无框", "评审汇报首选"],
+        theme_tags=["低饱和檀棕灰", "倒梯形顶栏", "课题结题首选"],
         content_layouts=_EXECUTIVE_LAYOUTS,
         blueprint=_content_blueprint(
             "科研课题进展与结题汇报",
@@ -575,8 +575,8 @@ TEMPLATE_PACKS: Dict[TemplatePackId, TemplatePackProfile] = {
         theme_tags=["低饱和苍松绿", "2026顶栏页签", "论文插图直嵌"],
         content_layouts=_JOURNAL_2026_LAYOUTS,
         blueprint=_content_blueprint(
-            "前沿学术成果专题报告",
-            "FRONTIER RESEARCH SYMPOSIUM · DATA & METHODOLOGY",
+            "学术研究与定量分析专题汇报",
+            "RESEARCH SYMPOSIUM · DATA & METHODOLOGY",
             _JOURNAL_2026_LAYOUTS,
         ),
     ),
@@ -1082,10 +1082,10 @@ def build_template_skeleton_deck(
             deck_id=final_deck_id,
             deck_title=pack.blueprint[0].title,
             deck_subtitle=pack.blueprint[0].takeaway,
-            author="林知行（研究生）",
+            author="示例汇报人",
             affiliation=str(dmeta["affiliation"]),
-            advisor="陈明远 教授",
-            date_str="2026 年 11 月",
+            advisor="示例导师",
+            date_str="2026 年 12 月",
             scenario=ScenarioType.defense,
             target_slide_count=len(slides),
             palette_id=pal_id,
@@ -1101,22 +1101,30 @@ def build_template_skeleton_deck(
     )
 
 
-def apply_template_pack_to_deck(deck: DeckSpec, template_pack_id: TemplatePackId | str) -> DeckSpec:
+def apply_template_pack_to_deck(
+    deck: DeckSpec,
+    template_pack_id: TemplatePackId | str,
+    *,
+    design_style_override: Optional[DesignStyle] = None,
+    cover_template_override: Optional[CoverTemplateId] = None,
+) -> DeckSpec:
     """Atomically apply a full-deck template pack onto an existing DeckSpec without losing user data."""
     pack = get_template_pack(template_pack_id)
     director = ArtDirectorAgent()
 
     deck.meta.template_pack_id = pack.id
-    deck.meta.cover_template = pack.cover_template
-    deck.meta.design_style = pack.design_style
+    deck.meta.cover_template = cover_template_override or pack.cover_template
+    deck.meta.design_style = design_style_override or pack.design_style
 
     content_idx = 0
     for sl in deck.slides:
         if sl.slide_type != SlideType.content:
             continue
         sl.header_variant = pack.header_variant
-        if sl.table_data is not None and len(sl.table_data.rows) >= 2 and sl.layout_id != LayoutId.pdf_gantt_5yr_matrix:
-            target_layout = LayoutId.data_dashboard_table
+        if sl.layout_id == LayoutId.three_line_table:
+            target_layout = LayoutId.three_line_table
+        elif sl.table_data is not None and len(sl.table_data.rows) >= 2 and sl.layout_id != LayoutId.pdf_gantt_5yr_matrix:
+            target_layout = LayoutId.three_line_table
         else:
             target_layout = pack.content_layouts[content_idx % len(pack.content_layouts)]
         sl.layout_id = target_layout
@@ -1125,4 +1133,334 @@ def apply_template_pack_to_deck(deck: DeckSpec, template_pack_id: TemplatePackId
         director._populate_v5_defaults(sl, is_proposal=deck.meta.is_proposal)
         content_idx += 1
 
+    return deck
+
+
+# ---------------------------------------------------------------------------
+# 5 Incremental Pure-White Frameless Template Variants (06–10)
+# Appended after the 5 restored classic 20-page packs — each loads its OWN
+# distinct non-academic / data blueprint (never falls back to generic report).
+# ---------------------------------------------------------------------------
+
+INCREMENTAL_TEMPLATE_VARIANTS: Dict[str, Dict[str, Any]] = {
+    "nature_mono": {
+        "name": "Nature 极简黑白",
+        "pack_id": TemplatePackId.editorial_precision,
+        "cover_template": CoverTemplateId.hero_band_bottom_bar,
+        "palette_id": "custom_0F0F0F_E64B35",
+        "discipline": "cs_engineering",
+        "scenario": ScenarioType.group_meeting,
+        "deck_title": "年度工作总结与关键指标简报",
+        "author": "示例汇报组",
+        "affiliation": "示例机构 · 综合业务部",
+        "markdown": """# 年度工作总结与关键指标简报
+
+## 1. 年度核心目标完成概览
+- 全年 4 项核心里程碑按期交付，重点项目准时率提升至 96%。
+- 内部协作文档返工率下降 38%，关键流程平均审批周期缩短 45%。
+
+## 2. 重点工作推进脉络
+- 上半年完成基础数据口径统一与核心流程梳理。
+- 下半年完成自动化报表上线与跨部门协同评审机制落地。
+
+## 3. 季度关键指标对照（定量图表）
+| 季度 | 任务交付率 | 平均周期(天) | 返工率 | 满意度 |
+| --- | --- | --- | --- | --- |
+| Q1 | 84% | 6.8 | 18.2% | 81% |
+| Q2 | 89% | 5.4 | 14.5% | 85% |
+| Q3 | 93% | 4.3 | 12.1% | 89% |
+| Q4 | 96% | 3.7 | 11.2% | 92% |
+
+## 4. 资源投入与产出效率
+- 核心团队人均交付项同比增长 28%，外部采购费用压降 19%。
+- 标准化模板复用覆盖 74% 日常汇报与评审场景。
+
+## 5. 跨部门协同难点梳理
+- 需求变更冻结窗口偏晚，导致上线前两周联调压力集中。
+- 数据权限审批跨 3 个系统，新成员接入耗时偏长。
+
+## 6. 已落地改进举措
+- 建立双周需求冻结与影响评估清单，紧急插单比例降至 8%。
+- 合并权限申请入口，新成员环境开通时间由 3 天缩短至 4 小时。
+
+## 7. 标杆项目成果展示
+- 项目 A：上线 90 天节省人工工时 1,240 小时，错误率下降 71%。
+- 项目 B：完成全量历史档案结构化归档，检索耗时降至 1.2 秒。
+
+## 8. 风险清单与应对策略
+- 人员技能单点风险：推行核心模块双人互备与月度内部分享。
+- 旺季容量波动：提前 30 天执行压测并预留弹性配额。
+
+## 9. 2026 H2 重点推进计划
+- 阶段一：扩展自动化校验至全部对外交付文档。
+- 阶段二：建立季度复盘知识库与可复用指标看板。
+""",
+    },
+    "npg_data": {
+        "name": "NPG 经典数据",
+        "pack_id": TemplatePackId.modular_defense,
+        "cover_template": CoverTemplateId.floating_rounded_hero_card,
+        "palette_id": "custom_3C5488_E64B35",
+        "discipline": "social_econ",
+        "scenario": ScenarioType.group_meeting,
+        "deck_title": "多维业务与实验数据定量分析报告",
+        "author": "数据分析组",
+        "affiliation": "定量分析中心",
+        "markdown": """# 多维业务与实验数据定量分析报告
+
+## 1. 分析背景与数据口径
+- 汇总 2026 年度 4 个季度、共 48,600 条有效观测记录。
+- 剔除缺失关键主键样本 1.4%，统一采用 95% 置信区间汇报均值差异。
+
+## 2. 总体分布与核心结论
+- 方案 C 在转化效率与成本控制上均显著优于对照组（p < 0.001）。
+- 高频用户贡献 62% 总增量，尾部低活跃群组留存待改善。
+
+## 3. 多方案核心指标对比（定量图表）
+| 方案分组 | 样本量 | 核心转化率 | 单次成本 | 净增益 |
+| --- | --- | --- | --- | --- |
+| 对照组 | 12,100 | 4.8% | 18.4元 | 基准 |
+| 方案 A | 12,200 | 5.9% | 15.2元 | +22.9% |
+| 方案 B | 12,150 | 6.7% | 13.6元 | +39.6% |
+| 方案 C | 12,150 | 7.8% | 11.4元 | +62.5% |
+
+## 4. 分层亚组稳健性检验（定量图表）
+| 细分群体 | 对照均值 | 方案 C 均值 | 相对提升 | 显著性 |
+| --- | --- | --- | --- | --- |
+| 新注册用户 | 3.2% | 5.4% | +68.8% | p<0.001 |
+| 活跃回访 | 6.4% | 9.8% | +53.1% | p<0.001 |
+| 团队账号 | 8.1% | 11.6% | +43.2% | p=0.004 |
+
+## 5. 时间序列趋势与季节效应
+- 工作日峰值集中在 10:00–11:30 与 14:30–17:00，周末回落约 28%。
+- 3 月、6 月与 11 月呈现明显周期性冲高特征。
+
+## 6. 相关性与关键驱动因子
+- 首次操作完成时长与 30 日留存呈显著负相关（r = -0.64）。
+- 导出成功率每提升 1 个百分点，次周复访率提升 0.42 个百分点。
+
+## 7. 异常点排查与数据清洗
+- 识别 3 处活动当日瞬时流量尖峰，已做 winsorize 缩尾核验。
+- 排除爬虫与重复刷新样本后，主结论方向与幅度保持一致。
+
+## 8. 敏感性与反事实校验
+- 更换匹配带宽与协变量集合后，核心效应估计值波动小于 2.1%。
+
+## 9. 结论汇总与决策建议
+- 建议全面切换至方案 C，并同步针对新用户优化前 3 分钟引导路径。
+""",
+    },
+    "project_brief": {
+        "name": "项目复盘简报",
+        "pack_id": TemplatePackId.journal_2026_tabs,
+        "cover_template": CoverTemplateId.left_aligned_rounded_panel,
+        "palette_id": "custom_00A087_3C5488",
+        "discipline": "cs_engineering",
+        "scenario": ScenarioType.group_meeting,
+        "deck_title": "Q4 重点项目交付与阶段复盘简报",
+        "author": "项目管理组",
+        "affiliation": "产品与交付中心",
+        "markdown": """# Q4 重点项目交付与阶段复盘简报
+
+## 1. 项目复盘摘要与核心 KPI
+- 自动解决率由 48% 提升至 90%（+42%），首次响应延迟降至 240ms。
+- 实际总投入 29.5 万元，较原预算 48 万元节省 38.5%。
+
+## 2. 立项目标与实际达成对比（定量图表）
+| 考核指标 | 立项基线 | 设定目标 | 实际达成 | 状态 |
+| --- | --- | --- | --- | --- |
+| 自动解决率 | 48% | 80% | 90% | 超额达成 |
+| 平均延迟 | 800ms | 350ms | 240ms | 超额达成 |
+| 单次成本 | 0.21元 | 0.12元 | 0.08元 | 超额达成 |
+| 客户满意度 | 72% | 86% | 90% | 达标 |
+
+## 3. 三阶段里程碑进度回顾
+- 10 月：完成需求冻结、分层路由原型与离线基准集构建。
+- 11 月：完成增量索引上线与 3 轮灰度放量，延迟下降 54%。
+- 12 月：通过 3 倍峰值压测，完成全渠道切换与回滚演练。
+
+## 4. 关键版本迭代对比（定量图表）
+| 版本 | 上线日期 | 解决率 | 延迟 | 异常率 |
+| --- | --- | --- | --- | --- |
+| v1.0 规则版 | 10-08 | 48% | 800ms | 4.2% |
+| v1.5 检索版 | 11-02 | 69% | 460ms | 2.1% |
+| v2.0 路由版 | 12-05 | 90% | 240ms | 0.4% |
+
+## 5. 做得好的 3 项关键经验
+- 先建 500 条真实工单回归集再迭代，避免「改好一处、坏掉三处」。
+- 全程保留 30 秒一键切流开关，灰度期间零客诉升级。
+- 研发与一线客服每周联合抽检 50 条会话，快速收敛长尾问题。
+
+## 6. 暴露的问题与根因剖析
+- 第 6 周知识库字段变更未通知下游，导致 2 小时内命中率短暂下滑。
+- 初期缺少低置信度兜底提示，少量复杂退款场景转人工偏慢。
+
+## 7. 团队协作与工时复盘
+- 总计投入 6 人·月，后端与解析占 45%、前端交互 30%、评测运维 25%。
+
+## 8. 固化后的防错机制
+- 接口 Schema 变更强制触发 CI 契约测试与下游负责人审批。
+- 建立异常波动自动告警与低置信度会话每日汇总报表。
+
+## 9. 下季度行动清单与负责人
+- M1：补齐逆向物流实时接口与移动端富文本卡片展示。
+- M2：上线语音流式转写试点，控制首字延迟在 350ms 内。
+""",
+    },
+    "tech_paper": {
+        "name": "技术白皮书",
+        "pack_id": TemplatePackId.sidebar_arch_curve,
+        "cover_template": CoverTemplateId.chevron_v_cut_banner,
+        "palette_id": "custom_1E293B_4DBBD5",
+        "discipline": "cs_engineering",
+        "scenario": ScenarioType.midterm,
+        "deck_title": "分布式文档解析与渲染引擎技术白皮书",
+        "author": "平台架构组",
+        "affiliation": "基础研发部",
+        "markdown": """# 分布式文档解析与渲染引擎技术白皮书
+
+## 1. 设计背景与核心挑战
+- 面向高并发文档转演示文稿场景，解决同步渲染阻塞与内存抖动问题。
+- 保障用户私有文档与品牌素材零服务端落盘。
+
+## 2. 系统总体分层架构
+- 网关层：统一鉴权、令牌桶限流与流式大文件校验。
+- 解析层：确定性 AST 解析器，抽取标题树、段落、公式与表格。
+- 编译层：无锁渲染进程池 + 原生 XML 打包器，输出标准 .pptx。
+
+## 3. 核心协议与数据契约
+- 采用强类型 JSON Schema 约束页面、图层、图框坐标与字体绑定。
+- L1（配图）/ L2（版式线框）/ L3（文字与表格）三层解耦渲染。
+
+## 4. 并发调度与缓存策略
+- 模板缓存引入版本前缀隔离，发版即自动失效避免脏图残留。
+- 图表渲染按内容哈希做 LRU 复用，高频切换配色耗时降低 68%。
+
+## 5. 压测基准性能对比（定量图表）
+| 架构方案 | 单页 P95 | 15页导出 P95 | 峰值 QPS | 内存峰值 |
+| --- | --- | --- | --- | --- |
+| 单进程同步 | 1,420ms | 18.4s | 6.2 | 1.8GB |
+| 线程池版 | 890ms | 11.2s | 11.5 | 1.6GB |
+| 进程池流水线 | 310ms | 3.8s | 38.4 | 1.3GB |
+
+## 6. 安全边界与隐私合规
+- 校徽 PNG 仅存浏览器本地 IndexedDB，导出时随内存流单次传入。
+- 请求结束 `finally` 块立即释放临时缓冲区，磁盘零留存。
+
+## 7. 可观测性与熔断降级
+- 采集分阶段耗时（解析 / 图表 / 合成 / 质检）与错误率指标。
+- 进程池异常率超过 1% 自动降级至安全串行通道。
+
+## 8. 版本演进与部署规划
+- 支持 Docker 单镜像一键部署与 GitHub Actions 自动化发布。
+- 2026 H2 计划引入增量页面 Diff 渲染与 WebAssembly 客户端预览。
+""",
+    },
+    "three_line_focus": {
+        "name": "极简三线表专题",
+        "pack_id": TemplatePackId.executive_minimal,
+        "cover_template": CoverTemplateId.top_bottom_bands_framed,
+        "palette_id": "custom_374151_E64B35",
+        "discipline": "social_econ",
+        "scenario": ScenarioType.group_meeting,
+        "deck_title": "极简三线表与实证对照数据汇编",
+        "author": "实证分析组",
+        "affiliation": "研究与评测部",
+        "markdown": """# 极简三线表与实证对照数据汇编
+
+## 1. 三线表排版规范说明
+- 全表取消竖线与花哨底色，仅保留顶线、栏目线与底线三道水平规则线。
+- 数值统一等宽右对齐，最优结果采用加粗或单点缀色高亮。
+
+## 2. 样本描述性统计表
+| 变量名称 | 样本量 | 均值 | 标准差 | 中位数 |
+| --- | --- | --- | --- | --- |
+| 响应时长(ms) | 4,820 | 242.6 | 38.4 | 236.0 |
+| 自动解决率(%) | 4,820 | 89.4 | 4.2 | 90.1 |
+| 单次成本(元) | 4,820 | 0.084 | 0.015 | 0.080 |
+| 满意度评分 | 4,820 | 4.58 | 0.34 | 4.60 |
+
+## 3. 主模型基准对比表
+| 模型方法 | 准确率 | F1 分数 | 延迟(ms) | 显存(GB) |
+| --- | --- | --- | --- | --- |
+| 规则基线 | 71.2% | 0.684 | 18 | 0.4 |
+| 轻量分类 | 82.6% | 0.809 | 64 | 1.1 |
+| 检索增强 v1 | 88.4% | 0.871 | 460 | 2.8 |
+| 分层路由 v2 | 94.6% | 0.938 | 240 | 1.6 |
+
+## 4. 模块消融对照表
+| 消融配置 | 准确率 | 相对变化 | 延迟(ms) | 成本降幅 |
+| --- | --- | --- | --- | --- |
+| 完整方案 | 94.6% | 基准 | 240 | -62% |
+| 去语义缓存 | 94.4% | -0.2pp | 395 | -38% |
+| 去分层路由 | 91.8% | -2.8pp | 440 | -21% |
+| 去增量索引 | 89.1% | -5.5pp | 235 | -60% |
+
+## 5. 渠道 ROI 与转化表
+| 渠道 | 预算(万) | 新增客户 | 转化率 | ROI |
+| --- | --- | --- | --- | --- |
+| 内容搜索 | 180 | 1,420 | 7.8% | 4.6x |
+| 社群转介 | 65 | 860 | 9.4% | 5.8x |
+| 行业联名 | 90 | 510 | 6.2% | 3.5x |
+| 信息流 | 240 | 980 | 4.1% | 2.4x |
+
+## 6. 季度留存队列追踪表
+| 注册队列 | 7日留存 | 30日留存 | 90日留存 | 续费率 |
+| --- | --- | --- | --- | --- |
+| Q1 | 68.4% | 61.2% | 48.6% | 71.2% |
+| Q2 | 72.1% | 66.8% | 53.4% | 75.8% |
+| Q3 | 75.6% | 70.9% | 57.9% | 79.4% |
+| Q4 | 79.2% | 74.5% | 61.8% | 82.1% |
+
+## 7. 关键发现与后续补充
+- 所有表格均为 PowerPoint 原生可编辑表格对象，双击单元格即可修改数字。
+- 支持直接粘贴 Markdown / Excel / CSV 数据自动转为出版级三线表。
+""",
+    },
+}
+
+
+def build_incremental_template_deck(
+    variant_id: str,
+    *,
+    palette_id: Optional[str] = None,
+    deck_id: Optional[str] = None,
+    figures_dir: Optional[Path] = None,
+) -> DeckSpec:
+    """Build a tailored multi-page pure-white DeckSpec for incremental template variants 06–10."""
+    from .agents.planner_agent import PlannerAgent
+    from .config import Settings
+    from .figure_factory.factory import ScientificFigureFactory
+
+    cfg = INCREMENTAL_TEMPLATE_VARIANTS.get(variant_id) or INCREMENTAL_TEMPLATE_VARIANTS["project_brief"]
+    eff_pal = (palette_id or "").strip() or str(cfg["palette_id"])
+    planner = PlannerAgent(provider=None)
+    deck = planner.plan_deck(
+        source_text=str(cfg["markdown"]),
+        deck_title=str(cfg["deck_title"]),
+        author=str(cfg["author"]),
+        affiliation=str(cfg["affiliation"]),
+        date_str="2026.12",
+        scenario=cfg["scenario"],
+        target_slide_count=0,
+        palette_id=eff_pal,
+        discipline=str(cfg["discipline"]),
+        is_proposal=False,
+        design_style=DesignStyle.zero_fill_frameless,
+        cover_template=cfg["cover_template"],
+        template_pack_id=cfg["pack_id"],
+        include_dividers=False,
+        deck_id=deck_id or f"tpl_var_{variant_id}",
+    )
+    deck.meta.design_style = DesignStyle.zero_fill_frameless
+    if figures_dir is not None:
+        factory = ScientificFigureFactory(settings=Settings())
+        for sl in deck.slides:
+            if sl.slide_type == SlideType.content and sl.figure_spec:
+                factory.render_figure_spec(
+                    sl.figure_spec,
+                    output_dir=figures_dir / f"slide_{sl.slide_no:02d}",
+                    palette_id=eff_pal,
+                    is_proposal=False,
+                )
     return deck

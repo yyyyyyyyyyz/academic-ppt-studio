@@ -29,11 +29,38 @@ from .v5_layouts import (
 )
 
 _SCENARIO_LABELS = {
-    "defense": "硕士 / 博士研究生开题与学位答辩",
-    "midterm": "研究生课题中期进展考核汇报",
-    "group_meeting": "课题组前沿文献与实验进展汇报",
-    "literature_review": "顶刊文献精读与专题研讨汇报",
+    "defense": "专题汇报",
+    "midterm": "中期进展汇报",
+    "group_meeting": "阶段进展汇报",
+    "literature_review": "文献精读与研讨",
 }
+
+
+def _resolve_scenario_label(deck: DeckSpec, title: str) -> str:
+    sc = deck.meta.scenario.value
+    if sc == "defense":
+        t = f"{title} {deck.meta.deck_subtitle or ''}"
+        if any(k in t for k in ("开题", "proposal", "PROPOSAL")):
+            return "开题报告"
+        if any(k in t for k in ("答辩", "学位论文", "硕士", "博士", "毕业")):
+            return "学位论文答辩"
+        return "专题汇报"
+    return _SCENARIO_LABELS.get(sc, "专题汇报")
+
+
+def _hex_luma(hx: str) -> float:
+    h = (hx or "").strip().lstrip("#")
+    if len(h) != 6:
+        return 128.0
+    try:
+        r, g, b = int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
+        return 0.299 * r + 0.587 * g + 0.114 * b
+    except ValueError:
+        return 128.0
+
+
+def _should_use_swiss_pure_white_cover(deck: DeckSpec, pal: ScientificPalette) -> bool:
+    return deck.meta.design_style == DesignStyle.zero_fill_frameless or _hex_luma(pal.s1) < 42.0
 
 _PART_WORDS = {
     1: "PART ONE",
@@ -359,7 +386,7 @@ def _build_cover_hero_band_bottom_bar(slide, spec: SlideSpec, deck: DeckSpec, pa
     mono = _deck_monogram(deck, disc)
     major_lbl = _deck_major(deck, disc)
     title, subtitle, author, affiliation, advisor, date_str = _cover_meta_fields(spec, deck)
-    scen_txt = _SCENARIO_LABELS.get(deck.meta.scenario.value, "学术答辩")
+    scen_txt = _resolve_scenario_label(deck, title)
 
     add_rect(slide, 0.0, 0.0, 13.333, 5.96, fill_hex="#FFFFFF", name="L2_cov_white_stage")
     add_rounded_box(slide, 0.36, 0.24, 12.61, 5.44, fill_hex="#FFFFFF", border_hex="#DCE2EA", border_pt=0.75, radius=0.02, name="L2_cov_arch_frame")
@@ -428,7 +455,7 @@ def _build_cover_floating_rounded_hero_card(slide, spec: SlideSpec, deck: DeckSp
     mono = _deck_monogram(deck, disc)
     major_lbl = _deck_major(deck, disc)
     title, subtitle, author, affiliation, advisor, date_str = _cover_meta_fields(spec, deck)
-    scen_txt = _SCENARIO_LABELS.get(deck.meta.scenario.value, "硕士研究生开题答辩")
+    scen_txt = _resolve_scenario_label(deck, title)
 
     add_rect(slide, 0.0, 5.10, 13.333, 2.40, fill_hex=pal.s1, name="L2_cov_bot_band")
     add_rect(slide, 0.0, 5.10, 13.333, 0.05, fill_hex=pal.s2, name="L2_cov_bot_trim")
@@ -473,11 +500,10 @@ def _build_cover_floating_rounded_hero_card(slide, spec: SlideSpec, deck: DeckSp
 
     items_s2 = _build_meta_items(author, advisor, major_lbl, date_str)
     coords_s2 = [(2.78, 5.74), (7.12, 5.74), (2.78, 6.44), (7.12, 6.44)]
-    for idx, (ico, lbl) in enumerate(items_s2):
+    for idx, (_ico, lbl) in enumerate(items_s2):
         mx, my = coords_s2[idx]
-        add_rounded_box(slide, mx, my, 0.36, 0.36, fill_hex=None, border_hex=blend_with_white(pal.s1, 0.70), border_pt=0.9, radius=0.14, name=f"L2_cov_ico_{idx}")
-        add_box_text(slide, mx, my, 0.36, 0.36, ico, size_pt=14.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, name=f"L3_cov_ico_t_{idx}", ea_font=ea_f, latin_font=lat_f)
-        add_box_text(slide, mx + 0.48, my - 0.02, 3.68, 0.40, lbl, size_pt=14.5, bold=False, color_hex="#FFFFFF", align=PP_ALIGN.LEFT, name=f"L3_cov_meta_{idx}", ea_font=ea_f, latin_font=lat_f)
+        add_rect(slide, mx + 0.06, my + 0.04, 0.045, 0.28, fill_hex=blend_with_white(pal.s1, 0.72), name=f"L2_cov_bar_{idx}")
+        add_box_text(slide, mx + 0.22, my - 0.02, 3.92, 0.40, lbl, size_pt=14.5, bold=False, color_hex="#FFFFFF", align=PP_ALIGN.LEFT, name=f"L3_cov_meta_{idx}", ea_font=ea_f, latin_font=lat_f)
 
 
 def _build_cover_top_bottom_bands_framed(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificPalette) -> None:
@@ -487,7 +513,7 @@ def _build_cover_top_bottom_bands_framed(slide, spec: SlideSpec, deck: DeckSpec,
     mono = _deck_monogram(deck, disc)
     major_lbl = _deck_major(deck, disc)
     title, subtitle, author, affiliation, advisor, date_str = _cover_meta_fields(spec, deck)
-    scen_txt = _SCENARIO_LABELS.get(deck.meta.scenario.value, "硕士博士研究生论文答辩")
+    scen_txt = _resolve_scenario_label(deck, title)
 
     add_rect(slide, 0.0, 0.0, 13.333, 5.20, fill_hex=pal.s1, name="L2_cov_top_hero")
     # Signature inset pale-ivory monograph hairline frame
@@ -608,7 +634,7 @@ def _build_cover_chevron_v_cut_banner(slide, spec: SlideSpec, deck: DeckSpec, pa
     mono = _deck_monogram(deck, disc)
     major_lbl = _deck_major(deck, disc)
     title, subtitle, author, affiliation, advisor, date_str = _cover_meta_fields(spec, deck)
-    scen_txt = _SCENARIO_LABELS.get(deck.meta.scenario.value, "硕士博士研究生论文答辩")
+    scen_txt = _resolve_scenario_label(deck, title)
 
     add_rect(slide, 0.0, 0.0, 13.333, 7.50, fill_hex="#FFFFFF", name="L2_cov_canvas_bg")
     _add_freeform_polygon(slide, _arch_dome_rim_pts(3.62, 4.92, thickness=0.10), fill_hex=pal.s2, border_hex=None, name="L2_cov_arch_rim")
@@ -665,14 +691,78 @@ _COVER_DISPATCH = {
 }
 
 
-def build_v5_cover_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificPalette) -> bool:
-    """Render any of the 5 theme-adaptive cover templates if selected."""
-    tpl = deck.meta.cover_template
-    if tpl is None:
-        if deck.meta.design_style == DesignStyle.zero_fill_frameless:
-            return False
-        tpl = CoverTemplateId.hero_band_bottom_bar
+def _build_cover_swiss_pure_white(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificPalette) -> None:
+    """Swiss/Nature pure-white frameless cover — zero solid black banner occlusion, crisp double rules."""
+    ea_f, lat_f = _fonts(deck)
+    disc = get_discipline(getattr(deck.meta, "discipline", None))
+    major_lbl = _deck_major(deck, disc)
+    title, subtitle, author, affiliation, advisor, date_str = _cover_meta_fields(spec, deck)
+    scen_txt = _resolve_scenario_label(deck, title)
+    accent = pal.alert if _hex_luma(pal.s1) < 42.0 and pal.alert else pal.s1
+    sec_col = pal.s2 if pal.s2 and pal.s2.upper() != "#FFFFFF" else "#3C5488"
 
+    add_rect(slide, 0.0, 0.0, 13.333, 7.50, fill_hex="#FFFFFF", name="L2_cov_white_stage")
+    add_rect(slide, 0.78, 0.62, 0.92, 0.055, fill_hex=accent, name="L2_cov_top_accent")
+    add_line(slide, 1.70, 0.65, 12.55, 0.65, color_hex="#E5E7EB", width_pt=0.75)
+
+    add_box_text(
+        slide, 0.78, 0.92, 5.20, 0.34,
+        scen_txt, size_pt=12.5, bold=True, color_hex=accent,
+        align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE, name="L3_cov_scen_lbl", ea_font=ea_f, latin_font=lat_f,
+    )
+    if affiliation:
+        add_box_text(
+            slide, 6.40, 0.92, 6.15, 0.34,
+            affiliation, size_pt=12.5, bold=False, color_hex="#4A4A46",
+            align=PP_ALIGN.RIGHT, anchor=MSO_ANCHOR.MIDDLE, name="L3_cov_affil", ea_font=ea_f, latin_font=lat_f,
+        )
+
+    add_box_text(
+        slide, 0.78, 1.96, 9.60, 1.92,
+        title, size_pt=_adaptive_cover_title_pt(title, 38.0), bold=True, color_hex="#0F0F0F",
+        align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE, line_spacing=1.22,
+        name="L3_cov_title", ea_font=ea_f, latin_font=lat_f,
+    )
+    add_line(slide, 0.78, 4.08, 3.40, 4.08, color_hex=accent, width_pt=1.5)
+    if subtitle:
+        add_box_text(
+            slide, 0.78, 4.30, 9.20, 0.86,
+            subtitle, size_pt=15.0, bold=False, color_hex="#4A4A46",
+            align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.TOP, line_spacing=1.35,
+            name="L3_cov_sub", ea_font=ea_f, latin_font=lat_f,
+        )
+
+    # Minimal right-side stepped NPG bar motif (zero interference with title safe zone)
+    bar_cols = ["#E5E7EB", "#CBD5E1", sec_col, accent]
+    bar_hs = [0.62, 1.04, 1.52, 2.08]
+    for bi, (bc, bh) in enumerate(zip(bar_cols, bar_hs)):
+        bx = 10.92 + bi * 0.40
+        add_rect(slide, bx, 5.18 - bh, 0.24, bh, fill_hex=bc, name=f"L2_cov_motif_{bi}")
+    add_line(slide, 10.82, 5.18, 12.55, 5.18, color_hex="#0F0F0F", width_pt=0.75)
+
+    # Classic double-rule footer divider
+    add_line(slide, 0.78, 5.88, 12.55, 5.88, color_hex="#0F0F0F", width_pt=1.5)
+    add_line(slide, 0.78, 5.95, 12.55, 5.95, color_hex="#D1D5DB", width_pt=0.75)
+
+    cols = [lbl for _, lbl in _build_meta_items(author, advisor, major_lbl, date_str)]
+    if cols:
+        cw = min(3.20, 11.77 / len(cols))
+        for idx, lbl in enumerate(cols):
+            px = 0.78 + idx * cw
+            add_box_text(
+                slide, px, 6.18, cw - 0.16, 0.44,
+                lbl, size_pt=13.5, bold=False, color_hex="#4A4A46",
+                align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE,
+                name=f"L3_cov_meta_{idx}", ea_font=ea_f, latin_font=lat_f,
+            )
+
+
+def build_v5_cover_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificPalette) -> bool:
+    """Render any of the 5 theme-adaptive cover templates, or Swiss pure-white cover for frameless/near-black themes."""
+    if _should_use_swiss_pure_white_cover(deck, pal):
+        _build_cover_swiss_pure_white(slide, spec, deck, pal)
+        return True
+    tpl = deck.meta.cover_template or CoverTemplateId.hero_band_bottom_bar
     builder = _COVER_DISPATCH.get(tpl, _build_cover_hero_band_bottom_bar)
     builder(slide, spec, deck, pal)
     return True

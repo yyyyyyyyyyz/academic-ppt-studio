@@ -93,12 +93,12 @@ DISCIPLINES: Dict[str, DisciplineProfile] = {
             "tri_fallback_1": ("理性设计与构筑", "面向关键靶点口袋精确构建先导骨架。"),
             "major_label": "药物化学",
             "en_subs": [
-                "Background & Evolution",
-                "Conformation & Mechanism",
-                "Quantitative & PK Data",
-                "Research Outlook",
-                "Methodology & Design",
-                "Experimental Outcomes",
+                "",
+                "",
+                "",
+                "",
+                "",
+                "",
             ],
             "canonical_topics": [
                 ("研究背景与立题痛点", "BACKGROUND & RATIONALE", "梳理领域关键科学瓶颈与临床/工艺痛点，明确立题依据。"),
@@ -444,7 +444,7 @@ SMILES: Cc1nc(Nc2ncc(s2)C(=O)Nc3c(C)cccc3Cl)cc(n1)N4CCN(CCO)CC4
             "auc", "auroc", "roc", "混淆矩阵", "准确率", "召回率", "吞吐量", "延迟", "fps",
             "flops", "显卡", "算力", "联邦学习", "边缘计算", "机器人", "控制系统", "计算机",
         ),
-        en_kicker="COMPUTER SCIENCE · AI SYSTEMS",
+        en_kicker="PRESENTATION · TECHNICAL REPORT",
         hero_title="计算机与人工智能架构评测台",
         hero_subtitle="网络架构图、消融对比、ROC 混淆矩阵及顶会拆图。",
         capability_pillars=(

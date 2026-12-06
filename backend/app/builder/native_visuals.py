@@ -384,8 +384,10 @@ def add_native_origin_chart(
             top_bar_v = max(ctrl_vals[idx], work_vals[idx])
             y_bar = plot_bot - (top_bar_v / max_sc) * plot_h
             badge_y = max(plot_top + 0.04, y_bar - 0.62)
-            cx = plot_l + (idx + 0.5) * (plot_w / n_cat)
-            pill = slide.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(cx - 0.46), Inches(badge_y), Inches(0.92), Inches(0.30))
+            slot_w = plot_w / max(1, n_cat)
+            badge_w = min(0.92, max(0.42, slot_w - 0.08))
+            cx = plot_l + (idx + 0.5) * slot_w
+            pill = slide.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(cx - badge_w * 0.5), Inches(badge_y), Inches(badge_w), Inches(0.30))
             pill.name = f"L2_{asset.asset_id}_delta_bg_{idx}"
             try:
                 pill.adjustments[0] = 0.45
@@ -395,7 +397,7 @@ def add_native_origin_chart(
             pill.fill.fore_color.rgb = _rgb("#FFFFFF")
             pill.line.color.rgb = _rgb(pal.s1)
             pill.line.width = Pt(0.85)
-            tb = slide.shapes.add_textbox(Inches(cx - 0.46), Inches(badge_y), Inches(0.92), Inches(0.30))
+            tb = slide.shapes.add_textbox(Inches(cx - badge_w * 0.5), Inches(badge_y), Inches(badge_w), Inches(0.30))
             tb.name = f"L3_{asset.asset_id}_delta_{idx}"
             configure_zero_fill_textbox(tb, word_wrap=False, anchor=MSO_ANCHOR.MIDDLE)
             populate_paragraph(

@@ -7,13 +7,18 @@ const FONT = '"Inter", "PingFang SC", "Microsoft YaHei", sans-serif';
  * Crisp, pure-white (#FFFFFF) 16:9 Nature / NPG-grade inline SVG static vector thumbnails.
  * Zero network lag, zero loading flash, zero dark-bg jarring contrast, 100% matched to content.
  */
-export const ExampleVectorThumbnail: React.FC<{ item: CuratedExampleItem }> = ({ item }) => {
-  const c1 = item.primaryColor;
-  const c2 = item.secondaryColor;
+export const ExampleVectorThumbnail: React.FC<{
+  item: CuratedExampleItem;
+  overridePrimary?: string;
+  overrideSecondary?: string;
+}> = ({ item, overridePrimary, overrideSecondary }) => {
+  const c1 = overridePrimary || item.primaryColor;
+  const c2 = overrideSecondary || item.secondaryColor;
   const ctrl = "#D1D5DB";
   const ink = "#111111";
-  const sub = "#6B7280";
+  const sub = "#4A4A46";
   const line = "#E5E7EB";
+  const totalStr = String(item.pageCount || 12).padStart(2, "0");
 
   return (
     <svg
@@ -27,8 +32,8 @@ export const ExampleVectorThumbnail: React.FC<{ item: CuratedExampleItem }> = ({
       {/* Ultra-thin top Nature accent bar (2px segment + hairline) */}
       <rect x="20" y="14" width="24" height="2" fill={c1} />
       <line x1="44" y1="15" x2="300" y2="15" stroke={line} strokeWidth="0.75" />
-      <text x="300" y="12" textAnchor="end" fontSize="5" fill="#9CA3AF" fontFamily={FONT}>
-        03 / 07
+      <text x="300" y="12" textAnchor="end" fontSize="5" fill="#85857F" fontFamily={FONT}>
+        03 / {totalStr}
       </text>
 
       {item.id === "quarterly_report" && (
@@ -472,59 +477,122 @@ export const TemplateVectorThumbnail: React.FC<{
         </>
       )}
 
-      {v === "deep_navy" && (
+      {/* 01 Classic: 典藏蓝 · 双带纯白夹心 */}
+      {v === "classic_editorial" && (
         <>
-          <line x1="16" y1="15" x2="224" y2="15" stroke={line} strokeWidth="0.7" />
-          {[16, 62, 108, 154].map((x, i) => (
-            <rect key={i} x={x} y="14" width="32" height="2" fill={i === 1 ? c1 : "transparent"} />
-          ))}
-          <rect x="16" y="25" width="82" height="5" rx="1" fill={c1} />
-          <line x1="16" y1="36" x2="224" y2="36" stroke={line} strokeWidth="0.6" />
-          <polyline points="22,98 52,88 82,82 112,64 142,50" fill="none" stroke={c1} strokeWidth="1.6" />
-          <polyline points="22,102 52,98 82,95 112,89 142,84" fill="none" stroke={c2} strokeWidth="1.2" strokeDasharray="3 2" />
-          <line x1="20" y1="108" x2="146" y2="108" stroke={ink} strokeWidth="0.6" />
-          <rect x="162" y="50" width="2" height="16" fill={c1} />
-          <rect x="169" y="51" width="46" height="3.2" fill={ink} />
-          <rect x="169" y="58" width="38" height="2.4" fill={muted} />
-          <rect x="162" y="78" width="2" height="16" fill={c2} />
-          <rect x="169" y="79" width="44" height="3.2" fill={ink} />
-          <rect x="169" y="86" width="36" height="2.4" fill={muted} />
-        </>
-      )}
-
-      {v === "emerald_teal" && (
-        <>
-          <circle cx="20" cy="14" r="2.2" fill={c1} />
-          <line x1="28" y1="14" x2="224" y2="14" stroke={line} strokeWidth="0.7" />
-          <rect x="16" y="24" width="90" height="4.8" rx="1" fill={ink} />
-          <line x1="16" y1="35" x2="224" y2="35" stroke={line} strokeWidth="0.6" />
-          {[0, 1, 2].map((i) => (
+          <rect x="0" y="0" width="240" height="106" fill="#FFFFFF" />
+          <rect x="8" y="6" width="224" height="94" rx="2" fill="#FFFFFF" stroke="#D6DCE3" strokeWidth="0.8" />
+          <rect x="16" y="13" width="12" height="1.2" fill={c1} />
+          <rect x="16" y="16" width="12" height="1.2" fill={c1} />
+          <circle cx="176" cy="15" r="4.2" fill="none" stroke={c1} strokeWidth="0.8" />
+          <rect x="184" y="13" width="36" height="2.6" fill={c1} />
+          <rect x="86" y="29" width="68" height="2.6" fill={c2} />
+          <rect x="48" y="39" width="144" height="7" fill={c1} />
+          <line x1="82" y1="54" x2="158" y2="54" stroke={c2} strokeWidth="0.9" />
+          <rect x="70" y="61" width="100" height="2.8" fill={muted} />
+          <rect x="0" y="106" width="240" height="2.5" fill={c2} />
+          <rect x="0" y="108.5" width="240" height="26.5" fill={c1} />
+          {[32, 92, 152].map((x, i) => (
             <g key={i}>
-              <line x1={16 + i * 71} y1="48" x2={34 + i * 71} y2="48" stroke={i === 0 ? c1 : i === 1 ? c2 : c3} strokeWidth="1.8" />
-              <ellipse cx={48 + i * 71} cy="78" rx="11" ry={14 + i * 3} fill={i === 0 ? c1 : i === 1 ? c2 : c3} opacity="0.24" />
-              <line x1={38 + i * 71} y1="78" x2={58 + i * 71} y2="78" stroke={i === 0 ? c1 : i === 1 ? c2 : c3} strokeWidth="1.4" />
-              <rect x={24 + i * 71} y="104" width="46" height="2.8" fill={muted} />
+              <rect x={x} y="120" width="44" height="3" fill="rgba(255,255,255,0.88)" />
+              {i > 0 && <line x1={x - 10} y1="116" x2={x - 10} y2="127" stroke="rgba(255,255,255,0.35)" strokeWidth="0.6" />}
             </g>
           ))}
         </>
       )}
 
-      {v === "warm_slate" && (
+      {/* 02 Classic: 菱徽极简白 · 节点导轨 */}
+      {v === "classic_modular" && (
         <>
-          <rect x="16" y="16" width="3" height="18" fill={c2} />
-          <rect x="25" y="18" width="76" height="5" rx="1" fill={c1} />
-          <rect x="25" y="27" width="54" height="2.6" rx="1" fill={muted} />
-          <line x1="16" y1="42" x2="224" y2="42" stroke={line} strokeWidth="0.7" />
-          <rect x="16" y="54" width="96" height="56" rx="3" fill="#FFFFFF" stroke={line} strokeWidth="0.75" />
-          <rect x="128" y="54" width="96" height="56" rx="3" fill="#FFFFFF" stroke={line} strokeWidth="0.75" />
-          <line x1="26" y1="68" x2="48" y2="68" stroke={c1} strokeWidth="1.5" />
-          <rect x="26" y="76" width="68" height="3" fill={muted} />
-          <rect x="26" y="84" width="56" height="2.5" fill={line} />
-          <rect x="26" y="91" width="62" height="2.5" fill={line} />
-          <line x1="138" y1="68" x2="160" y2="68" stroke={c2} strokeWidth="1.5" />
-          <rect x="138" y="76" width="66" height="3" fill={muted} />
-          <rect x="138" y="84" width="58" height="2.5" fill={line} />
-          <rect x="138" y="91" width="50" height="2.5" fill={line} />
+          <rect x="0" y="92" width="240" height="43" fill={c1} />
+          <rect x="0" y="92" width="240" height="2" fill={c2} />
+          <rect x="0" y="-6" width="240" height="101" rx="8" fill="#FFFFFF" stroke={line} strokeWidth="0.7" />
+          {/* Diamond node rail preview */}
+          <line x1="22" y1="13" x2="218" y2="13" stroke="#CBD5E1" strokeWidth="0.7" />
+          <line x1="22" y1="13" x2="88" y2="13" stroke={c1} strokeWidth="0.9" />
+          {[22, 88, 154, 218].map((nx, i) =>
+            i === 1 ? (
+              <polygon key={i} points={`${nx},9.5 ${nx + 3.5},13 ${nx},16.5 ${nx - 3.5},13`} fill={c1} />
+            ) : (
+              <circle key={i} cx={nx} cy="13" r="2.2" fill="#FFFFFF" stroke={i === 0 ? c1 : "#9CA3AF"} strokeWidth="0.8" />
+            ),
+          )}
+          <rect x="88" y="33" width="64" height="2.6" fill={c2} />
+          <rect x="50" y="43" width="140" height="7" fill={c1} />
+          <rect x="74" y="57" width="92" height="2.8" fill={muted} />
+          <line x1="68" y1="68" x2="172" y2="68" stroke={c3} strokeWidth="0.8" />
+          {[46, 134].map((mx, i) => (
+            <g key={i}>
+              <rect x={mx} y="106" width="2" height="6" fill={c3} />
+              <rect x={mx + 6} y="107.5" width="52" height="3" fill="rgba(255,255,255,0.88)" />
+              <rect x={mx} y="119" width="2" height="6" fill={c3} />
+              <rect x={mx + 6} y="120.5" width="46" height="3" fill="rgba(255,255,255,0.72)" />
+            </g>
+          ))}
+        </>
+      )}
+
+      {/* 03 Classic: 倒梯形顶栏 · 双框封面 */}
+      {v === "classic_executive" && (
+        <>
+          <rect x="0" y="0" width="240" height="90" fill={c1} />
+          <rect x="10" y="7" width="220" height="76" rx="1.5" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="0.7" />
+          <circle cx="120" cy="22" r="7" fill="none" stroke="rgba(255,255,255,0.8)" strokeWidth="0.8" />
+          <rect x="88" y="35" width="64" height="2.6" fill="rgba(255,255,255,0.75)" />
+          <rect x="44" y="45" width="152" height="7" fill="#FFFFFF" />
+          <rect x="74" y="59" width="92" height="2.6" fill="rgba(255,255,255,0.68)" />
+          <rect x="0" y="90" width="240" height="2" fill="#FFFFFF" />
+          <rect x="0" y="92" width="240" height="2" fill={c2} />
+          <rect x="0" y="94" width="240" height="41" fill="#FFFFFF" />
+          {[32, 92, 152].map((cx, i) => (
+            <g key={i}>
+              <rect x={cx} y="110" width="1.8" height="7" fill={c1} />
+              <rect x={cx + 5} y="112" width="44" height="2.8" fill={ink} />
+            </g>
+          ))}
+        </>
+      )}
+
+      {/* 04 Classic: 胶囊页签 · 刊印标签 */}
+      {v === "classic_journal_2026" && (
+        <>
+          <rect x="0" y="0" width="240" height="22" fill="#FFFFFF" />
+          {[14, 52, 90, 128, 166].map((tx, i) => (
+            <rect key={i} x={tx} y="6" width="32" height="9" rx="4.5" fill={i === 0 ? c1 : "#F3F4F6"} />
+          ))}
+          <rect x="0" y="22" width="240" height="58" fill={c1} />
+          <rect x="18" y="37" width="118" height="6.5" fill="#FFFFFF" />
+          <rect x="18" y="49" width="88" height="5" fill="rgba(255,255,255,0.88)" />
+          <text x="220" y="69" textAnchor="end" fontSize="21" fontWeight="700" fill="rgba(255,255,255,0.28)" fontFamily={FONT}>2026</text>
+          <rect x="0" y="80" width="240" height="2" fill={c2} />
+          <rect x="0" y="82" width="240" height="53" fill="#FFFFFF" />
+          <rect x="18" y="93" width="2" height="12" fill={c1} />
+          <rect x="25" y="95" width="144" height="3" fill={muted} />
+          <rect x="25" y="101" width="112" height="2.4" fill={line} />
+          <line x1="18" y1="114" x2="222" y2="114" stroke={line} strokeWidth="0.6" />
+          {[18, 86, 154].map((x, i) => (
+            <rect key={i} x={x} y="121" width="48" height="2.8" fill={c1} />
+          ))}
+        </>
+      )}
+
+      {/* 05 Classic: 拱顶侧栏 · 穹顶弧线 */}
+      {v === "classic_sidebar_arch" && (
+        <>
+          <rect x="0" y="0" width="240" height="135" fill="#FFFFFF" />
+          <path d="M 0 0 L 240 0 L 240 68 Q 120 100 0 68 Z" fill={c2} />
+          <path d="M 0 0 L 240 0 L 240 65 Q 120 96 0 65 Z" fill={c1} />
+          <circle cx="120" cy="20" r="6.5" fill="none" stroke="rgba(255,255,255,0.82)" strokeWidth="0.8" />
+          <rect x="86" y="32" width="68" height="2.4" fill="rgba(255,255,255,0.75)" />
+          <rect x="48" y="42" width="144" height="7" fill="#FFFFFF" />
+          <rect x="78" y="55" width="84" height="2.6" fill="rgba(255,255,255,0.68)" />
+          {[36, 98, 160].map((x, i) => (
+            <g key={i}>
+              <rect x={x} y="106" width="42" height="2.8" fill={ink} />
+              {i > 0 && <line x1={x - 10} y1="102" x2={x - 10} y2="113" stroke={line} strokeWidth="0.7" />}
+            </g>
+          ))}
+          <rect x="0" y="122" width="240" height="1" fill={line} />
         </>
       )}
 
@@ -576,46 +644,6 @@ export const TemplateVectorThumbnail: React.FC<{
         </>
       )}
 
-      {v === "thesis_classic" && (
-        <>
-          <rect x="18" y="16" width="204" height="84" rx="2" fill="#FFFFFF" stroke={line} strokeWidth="0.75" />
-          <line x1="88" y1="42" x2="152" y2="42" stroke={c1} strokeWidth="1.8" />
-          <rect x="52" y="52" width="136" height="6.5" rx="1" fill={c1} />
-          <rect x="76" y="64" width="88" height="3.2" rx="1" fill={muted} />
-          <line x1="98" y1="76" x2="142" y2="76" stroke={c2} strokeWidth="1" />
-          {[32, 82, 132, 182].map((x, i) => (
-            <rect key={i} x={x} y="110" width="28" height="2.8" rx="1" fill={muted} />
-          ))}
-          <line x1="18" y1="104" x2="222" y2="104" stroke={c1} strokeWidth="1.2" />
-        </>
-      )}
-
-      {v === "lit_multipanel" && (
-        <>
-          <rect x="16" y="14" width="76" height="4.8" rx="1" fill={ink} />
-          <line x1="16" y1="24" x2="224" y2="24" stroke={line} strokeWidth="0.6" />
-          {[
-            { x: 16, y: 32, l: "a", col: c1 },
-            { x: 90, y: 32, l: "b", col: c2 },
-            { x: 16, y: 74, l: "c", col: c3 },
-            { x: 90, y: 74, l: "d", col: c1 },
-          ].map((p) => (
-            <g key={p.l}>
-              <rect x={p.x} y={p.y} width="68" height="36" rx="1.5" fill="#FFFFFF" stroke={line} strokeWidth="0.75" />
-              <text x={p.x + 4} y={p.y + 8} fontSize="5" fontWeight="700" fill={ink} fontFamily={FONT}>{p.l}</text>
-              <line x1={p.x + 12} y1={p.y + 28} x2={p.x + 56} y2={p.y + 14} stroke={p.col} strokeWidth="1.2" />
-            </g>
-          ))}
-          <line x1="168" y1="32" x2="168" y2="110" stroke={line} strokeWidth="0.7" />
-          {[42, 62, 82, 102].map((y, i) => (
-            <g key={i}>
-              <rect x="176" y={y} width="38" height="3" fill={i === 0 ? c1 : ink} />
-              <rect x="176" y={y + 6} width="44" height="2.2" fill={muted} />
-            </g>
-          ))}
-        </>
-      )}
-
       {v === "three_line_focus" && (
         <>
           <rect x="16" y="16" width="86" height="5" rx="1" fill={ink} />
@@ -639,9 +667,12 @@ export const TemplateVectorThumbnail: React.FC<{
         </>
       )}
 
-      {/* Subtle page footer hairline */}
-      <line x1="16" y1="124" x2="224" y2="124" stroke="#F3F4F6" strokeWidth="0.6" />
-      <text x="16" y="130" fontSize="3.8" fill="#D1D5DB" fontFamily={FONT}>PURE WHITE · 16:9</text>
+      {!tpl.isClassicPack && (
+        <>
+          <line x1="16" y1="124" x2="224" y2="124" stroke="#F3F4F6" strokeWidth="0.6" />
+          <text x="16" y="130" fontSize="3.8" fill="#85857F" fontFamily={FONT}>PURE WHITE · 16:9</text>
+        </>
+      )}
     </svg>
   );
 };

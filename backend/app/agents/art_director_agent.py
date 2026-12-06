@@ -137,14 +137,14 @@ def build_default_figure_spec(
                     asset_id=f"{fid}_mol",
                     engine=EngineType.chemdraw_rdkit,
                     smiles=mol_smiles,
-                    label="Target Molecule (ChemDraw 2D)",
+                    label="分子结构图",
                     chem_style="acs1996",
                     highlight_rings=True,
                     norm_box=[0.04, 0.06, 0.92, 0.88],
                 )
             ],
             native_overlays=[],
-            caption=f"Fig. {slide_no}  Publication-grade 2D chemical structure rendered in ChemDraw ACS 1996 style.",
+            caption=f"Fig. {slide_no}  2D 分子结构示意图",
         )
 
     if archetype == ArchetypeId.A06:
@@ -164,7 +164,7 @@ def build_default_figure_spec(
                     data_verified=True,
                 )
             ],
-            caption=f"Fig. {slide_no}  600 DPI 1:1 quantitative dataset rendered with OriginPro publication standards.",
+            caption=f"Fig. {slide_no}  600 DPI 定量数据统计图",
         )
 
     if archetype == ArchetypeId.A07:
