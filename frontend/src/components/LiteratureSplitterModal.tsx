@@ -19,6 +19,8 @@ interface LiteratureSplitterModalProps {
   palettes: PaletteInfo[];
   activeDiscipline: DisciplineOptionId;
   activePaletteId?: string;
+  initialFile?: File | null;
+  onConsumeInitialFile?: () => void;
   hasActiveSlide: boolean;
   busy?: boolean;
   onClose: () => void;
@@ -51,6 +53,8 @@ export const LiteratureSplitterModal: React.FC<LiteratureSplitterModalProps> = (
   palettes,
   activeDiscipline,
   activePaletteId,
+  initialFile,
+  onConsumeInitialFile,
   hasActiveSlide,
   busy = false,
   onClose,
@@ -85,8 +89,14 @@ export const LiteratureSplitterModal: React.FC<LiteratureSplitterModalProps> = (
     if (open) {
       setSelectedDisc(activeDiscipline);
       setErr(null);
+      if (initialFile) {
+        const fileToRun = initialFile;
+        onConsumeInitialFile?.();
+        void handleUploadFile(fileToRun);
+      }
     }
-  }, [open, activeDiscipline]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, activeDiscipline, initialFile]);
 
   if (!open) return null;
 
@@ -95,10 +105,18 @@ export const LiteratureSplitterModal: React.FC<LiteratureSplitterModalProps> = (
   const discInfo = disciplines.find((d) => d.id === currentDiscId);
   const paletteForDisc = activePaletteId || discInfo?.default_palette_id || "lancet";
   const accent = resolvePaletteAccent(paletteForDisc, palettes);
-  const categoryOptions =
+  const baseCategoryOptions =
     discInfo?.figure_panel_categories && discInfo.figure_panel_categories.length > 0
       ? discInfo.figure_panel_categories
       : ["定量图表", "机制/架构", "显微表征", "对比分析"];
+  const categoryOptions = Array.from(
+    new Set([
+      "数据统计图",
+      "示意图",
+      ...baseCategoryOptions,
+      ...(session?.figures.flatMap((f) => f.panels.map((p) => p.panel_tag).filter(Boolean)) || []),
+    ]),
+  );
 
   const activeFigure: LiteratureFigure | undefined =
     session?.figures.find((f) => f.figure_id === activeFigId) || session?.figures[0];
@@ -267,10 +285,24 @@ export const LiteratureSplitterModal: React.FC<LiteratureSplitterModalProps> = (
             flexShrink: 0,
           }}
         >
-          <div style={{ display: "flex", alignItems: "baseline", gap: 12 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <span className="font-serif" style={{ fontSize: 18, fontWeight: 700, color: "var(--ink-primary)" }}>
-              文献拆图
+              组图 / 文献拆图
             </span>
+            {!hasActiveSlide && (
+              <span
+                style={{
+                  fontSize: 10.5,
+                  fontWeight: 600,
+                  padding: "2px 8px",
+                  borderRadius: 99,
+                  background: `${accent}14`,
+                  color: accent,
+                }}
+              >
+                独立快用 · 切完直接导出高清图
+              </span>
+            )}
           </div>
 
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -747,7 +779,11 @@ export const LiteratureSplitterModal: React.FC<LiteratureSplitterModalProps> = (
                     <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
                       <select
                         className="editorial-select"
-                        value={tagMap[pan.panel_id] || pan.panel_tag}
+                        value={
+                          categoryOptions.includes(tagMap[pan.panel_id] || pan.panel_tag)
+                            ? tagMap[pan.panel_id] || pan.panel_tag
+                            : "数据统计图"
+                        }
                         onChange={(e) => setTagMap((prev) => ({ ...prev, [pan.panel_id]: e.target.value }))}
                         style={{ flex: 1, fontSize: 11, padding: "4px 6px" }}
                       >

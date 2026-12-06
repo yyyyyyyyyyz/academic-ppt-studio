@@ -45,8 +45,107 @@ _PART_WORDS = {
 }
 
 
+_GENERIC_DISC_MONOGRAMS = {"CS", "AI", "RX", "BIO", "MD", "MAT", "ECO", "SS", "AC", "SCI"}
+
+_KNOWN_UNIVERSITY_MONOGRAMS: Dict[str, str] = {
+    "清华大学": "THU",
+    "北京大学": "PKU",
+    "浙江大学": "ZJU",
+    "复旦大学": "FDU",
+    "上海交通大学": "SJTU",
+    "中国科学技术大学": "USTC",
+    "南京大学": "NJU",
+    "哈尔滨工业大学": "HIT",
+    "西安交通大学": "XJTU",
+    "武汉大学": "WHU",
+    "华中科技大学": "HUST",
+    "中山大学": "SYSU",
+    "北京师范大学": "BNU",
+    "中国人民大学": "RUC",
+    "北京航空航天大学": "BUAA",
+    "北京理工大学": "BIT",
+    "同济大学": "TJU",
+    "南开大学": "NKU",
+    "天津大学": "TJU",
+    "四川大学": "SCU",
+    "东南大学": "SEU",
+    "厦门大学": "XMU",
+    "山东大学": "SDU",
+    "吉林大学": "JLU",
+    "中南大学": "CSU",
+    "华南理工大学": "SCUT",
+    "大连理工大学": "DUT",
+    "西北工业大学": "NPU",
+    "电子科技大学": "UESTC",
+    "重庆大学": "CQU",
+    "兰州大学": "LZU",
+    "中国科学院": "CAS",
+    "中国科学院大学": "UCAS",
+    "西湖大学": "WLU",
+    "南方科技大学": "SUST",
+    "中国药科大学": "CPU",
+    "沈阳药科大学": "SPU",
+    "北京协和医学院": "PUMC",
+    "首都医科大学": "CCMU",
+    "香港大学": "HKU",
+    "香港中文大学": "CUHK",
+    "香港科技大学": "HKUST",
+}
+
+_EN_MONO_MAP: Dict[str, str] = {
+    "tsinghua": "THU",
+    "peking": "PKU",
+    "fudan": "FDU",
+    "zhejiang university": "ZJU",
+    "shanghai jiao tong": "SJTU",
+    "nanjing university": "NJU",
+    "wuhan university": "WHU",
+    "sun yat-sen": "SYSU",
+    "harbin institute of technology": "HIT",
+    "xi'an jiaotong": "XJTU",
+    "huazhong university": "HUST",
+    "beijing normal": "BNU",
+    "renmin university": "RUC",
+    "tongji university": "TJU",
+    "nankai university": "NKU",
+    "sichuan university": "SCU",
+    "chinese academy of sciences": "CAS",
+    "westlake university": "WLU",
+}
+
+_EN_STOP_WORDS = {"of", "the", "and", "for", "in", "at", "on", "to", "a", "an"}
+
+
+def _derive_university_monogram(deck: DeckSpec) -> str:
+    zh = (getattr(deck.meta, "university_zh", "") or "").strip()
+    aff = (getattr(deck.meta, "affiliation", "") or "").strip()
+    en = (getattr(deck.meta, "university_en", "") or "").strip()
+    hay_zh = f"{zh} {aff}".strip()
+    for name_zh, abbr in _KNOWN_UNIVERSITY_MONOGRAMS.items():
+        if name_zh and name_zh in hay_zh:
+            return abbr
+    hay_en = f"{en} {aff}".lower()
+    for key_en, abbr in _EN_MONO_MAP.items():
+        if key_en in hay_en:
+            return abbr
+    if en:
+        words = [w for w in re.findall(r"[A-Za-z]+", en) if w.lower() not in _EN_STOP_WORDS]
+        if len(words) >= 2:
+            code = "".join(w[0].upper() for w in words[:4])
+            if 2 <= len(code) <= 4:
+                return code
+        elif len(words) == 1 and len(words[0]) >= 2:
+            return words[0][:3].upper()
+    return ""
+
+
 def _deck_monogram(deck: DeckSpec, disc) -> str:
     m = (getattr(deck.meta, "monogram", None) or "").strip()
+    if m and m.upper() not in _GENERIC_DISC_MONOGRAMS:
+        return m[:4]
+    univ_mono = _derive_university_monogram(deck)
+    if univ_mono:
+        return univ_mono
     return m or disc.monogram
 
 
@@ -179,7 +278,7 @@ def _add_vector_crest(
     hx.line.width = Pt(1.0)
     hx.name = f"{name_prefix}_inner"
 
-    mono_scale = 17.0 if len(monogram) >= 3 else 20.0
+    mono_scale = 13.8 if len(monogram) >= 4 else (16.2 if len(monogram) == 3 else 20.0)
     add_box_text(
         slide,
         cx_in - r,

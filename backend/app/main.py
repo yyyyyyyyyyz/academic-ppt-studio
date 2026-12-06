@@ -1225,7 +1225,7 @@ def api_literature_sample(discipline: str = "general") -> Dict[str, object]:
     )
     return {
         "session_id": session_id,
-        "title": "顶刊 2×2 组合图内置示例（点击任意子图可直达深度洗图重标）",
+        "title": "2×2 组合图内置示例",
         "detected_discipline": bundle["detected_discipline"],
         "raw_text_preview": bundle["raw_text_preview"],
         "figures": [_serialize_lit_figure(f) for f in bundle.get("figures", [])],
@@ -1417,29 +1417,42 @@ def api_list_templates() -> Dict[str, object]:
     return {"templates": packs_out}
 
 
-def _load_or_build_gallery_deck(req: TemplatePreviewRequest):
+def _load_or_build_gallery_deck(req: TemplatePreviewRequest, *, only_mosaic: bool = False):
     pack = get_template_pack(req.template_pack_id)
     pal_id = (req.palette_id or "").strip() or pack.recommended_palette_id
     safe_pal = re.sub(r"[^A-Za-z0-9_-]", "_", pal_id)[:40]
-    cache_dir = _deck_dir("template_gallery") / f"v630_{pack.id.value}__{safe_pal}__{req.discipline}"
+    cache_dir = _deck_dir("template_gallery") / f"v641_{pack.id.value}__{safe_pal}__{req.discipline}"
     cache_dir.mkdir(parents=True, exist_ok=True)
     deck_json = cache_dir / "deck_spec.json"
+    mosaic_json = cache_dir / "mosaic_spec.json"
 
     if deck_json.is_file():
         deck = DeckSpec.model_validate_json(deck_json.read_text(encoding="utf-8"))
+    elif only_mosaic and mosaic_json.is_file():
+        deck = DeckSpec.model_validate_json(mosaic_json.read_text(encoding="utf-8"))
+    elif only_mosaic:
+        deck = build_template_skeleton_deck(
+            pack.id,
+            palette_id=pal_id,
+            discipline=req.discipline,
+            deck_id="template_gallery",
+            render_placeholders_dir=_deck_dir("template_gallery") / "slot_cache_v641",
+            render_slide_nos={1, 2, 3, 4},
+        )
+        mosaic_json.write_text(deck.model_dump_json(by_alias=True), encoding="utf-8")
     else:
         deck = build_template_skeleton_deck(
             pack.id,
             palette_id=pal_id,
             discipline=req.discipline,
             deck_id="template_gallery",
-            render_placeholders_dir=_deck_dir("template_gallery") / "slot_cache_v630",
+            render_placeholders_dir=_deck_dir("template_gallery") / "slot_cache_v641",
         )
         deck_json.write_text(deck.model_dump_json(by_alias=True, indent=2), encoding="utf-8")
     return pack, pal_id, cache_dir, deck
 
 
-GALLERY_THUMB_VERSION = "v630_tpl"
+GALLERY_THUMB_VERSION = "v641_tpl"
 
 
 def _ensure_gallery_thumbnail(preview_p: Path) -> Path:
@@ -1490,7 +1503,7 @@ def api_templates_showcase_grid(
     for pack in list_template_packs():
         eff_pal = (palette_id or "").strip() or pack.recommended_palette_id
         req = TemplatePreviewRequest(template_pack_id=pack.id, palette_id=eff_pal, discipline=discipline or "general")
-        _, pal_id, cache_dir, deck = _load_or_build_gallery_deck(req)
+        _, pal_id, cache_dir, deck = _load_or_build_gallery_deck(req, only_mosaic=True)
         by_no = {sl.slide_no: sl for sl in deck.slides}
         # 1+3 Mosaic: right large cover (slide 1) + left 3 mini inner pages (TOC 2, Divider 3, Content/Chart 4)
         cover_entry = _render_gallery_page_entry(by_no[1], deck, cache_dir) if 1 in by_no else None
@@ -1566,8 +1579,8 @@ def api_templates_skeleton(req: TemplatePreviewRequest) -> Dict[str, object]:
     deck_id = f"deck_tpl_{uuid.uuid4().hex[:8]}"
     d_dir = _deck_dir(deck_id)
     safe_pal = re.sub(r"[^A-Za-z0-9_-]", "_", pal_id)[:40]
-    gallery_cache = _deck_dir("template_gallery") / f"v630_{pack.id.value}__{safe_pal}__{req.discipline}"
-    shared_slots = _deck_dir("template_gallery") / "slot_cache_v630"
+    gallery_cache = _deck_dir("template_gallery") / f"v641_{pack.id.value}__{safe_pal}__{req.discipline}"
+    shared_slots = _deck_dir("template_gallery") / "slot_cache_v641"
 
     deck = build_template_skeleton_deck(
         pack.id,

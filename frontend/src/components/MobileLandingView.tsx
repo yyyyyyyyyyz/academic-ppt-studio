@@ -44,7 +44,7 @@ export const MobileLandingView: React.FC<MobileLandingViewProps> = ({ plates }) 
           short_name: "计算 / AI 范式",
           monogram: "AI",
           tagline: "ELK 原生架构图 · SOTA 帕累托对标",
-          palette_id: "custom_465169_8F97AD",
+          palette_id: "custom_5B4E6E_9E93B0",
           template_id: "journal_2026_tabs",
           exclusive_component_label: "ELK 原生矢量架构图",
           caption: "ELK 原生矢量架构图 + 精度/延迟帕累托前沿",

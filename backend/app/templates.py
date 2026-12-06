@@ -527,8 +527,8 @@ TEMPLATE_PACKS: Dict[TemplatePackId, TemplatePackProfile] = {
         id=TemplatePackId.modular_defense,
         name="硕博答辩 · 菱徽极简白",
         short_title="菱徽极简白",
-        subtitle="烟岚低饱和黛青 · 双菱角极简顶栏 · 柔灰胶囊目录 · 现代极简学术风",
-        description="低饱和烟岚黛青搭配双倾斜菱形几何页眉、柔灰圆角胶囊目录与分段式 PART ONE 过渡页，清透克制、呼吸感十足。",
+        subtitle="暮紫低饱和灰岚 · 双菱角极简顶栏 · 柔灰胶囊目录 · 现代极简学术风",
+        description="低饱和暮紫灰岚搭配双倾斜菱形几何页眉、柔灰圆角胶囊目录与分段式 PART ONE 过渡页，清透克制、呼吸感十足。",
         cover_template=CoverTemplateId.floating_rounded_hero_card,
         header_variant="diamond_minimal",
         design_style=DesignStyle.defense_modular,
@@ -763,6 +763,68 @@ def _render_template_visual_asset(
                 ("origin", "nature_step_drop_zoom"),
             ]
         kind, param = recipe[slot_idx % len(recipe)]
+        if kind == "origin":
+            _origin_defaults: Dict[str, Dict[str, Any]] = {
+                "cs_ablation_bar": {
+                    "categories": ["Accuracy", "F1-Score", "mAP@50"],
+                    "series": [
+                        {"name": "Baseline", "values": [81.2, 79.5, 76.4]},
+                        {"name": "+Sparse Attn", "values": [86.8, 85.1, 82.9]},
+                        {"name": "+Cross-Modal", "values": [90.4, 88.9, 87.2]},
+                        {"name": "Ours (Full)", "values": [94.6, 92.8, 91.5]},
+                    ],
+                    "ylabel": "Benchmark Score (%)",
+                },
+                "cs_roc_curve": {
+                    "labels": [
+                        "Ours (AUC = 0.962)",
+                        "Transformer (AUC = 0.914)",
+                        "GNN Baseline (AUC = 0.878)",
+                        "Linear (AUC = 0.821)",
+                    ],
+                },
+                "nature_grouped_bar": {
+                    "categories": ["Stage I", "Stage II", "Stage III", "Stage IV"],
+                    "series": [
+                        {"name": "Baseline", "values": [2.1, 2.8, 3.5, 4.1], "errors": [0.22, 0.26, 0.30, 0.34]},
+                        {"name": "Proposed", "values": [2.6, 4.7, 7.1, 9.2], "errors": [0.24, 0.38, 0.45, 0.52]},
+                    ],
+                    "ylabel": "Performance Index",
+                },
+                "kinetics_spline": {
+                    "x": [0, 10, 20, 30, 45, 60, 90, 120],
+                    "series": [
+                        {"name": "Proposed", "y": [0, 30, 58, 78, 90, 94, 96, 96], "marker": "o", "hollow": False},
+                        {"name": "Baseline", "y": [0, 15, 31, 43, 54, 61, 67, 69], "marker": "s", "hollow": True},
+                        {"name": "Control", "y": [0, 5, 9, 13, 17, 20, 22, 24], "marker": "^", "hollow": True},
+                    ],
+                    "xlabel": "Time (min)",
+                    "ylabel": "Response (%)",
+                },
+                "paired_gain_bar": {
+                    "categories": ["Group A", "Group B", "Group C", "Group D"],
+                    "control": [44.0, 61.5, 49.2, 52.8],
+                    "this_work": [88.4, 92.1, 86.5, 85.2],
+                    "control_label": "Baseline",
+                    "work_label": "Proposed",
+                    "ylabel": "Evaluation Metric (%)",
+                },
+                "nature_horizontal_ranked": {
+                    "labels": ["Baseline", "Method A", "Method B", "Method C", "Proposed"],
+                    "values": [18.0, 36.0, 54.0, 74.0, 94.0],
+                    "xlabel": "Normalized Efficiency (%)",
+                },
+                "social_radar_profile": {
+                    "dimensions": ["Accuracy", "Robustness", "Efficiency", "Scalability", "Interpretability", "Generalization"],
+                    "series": [
+                        {"name": "Proposed Framework", "values": [92, 90, 88, 91, 89, 93], "ls": "-"},
+                        {"name": "Benchmark SOTA", "values": [76, 74, 72, 75, 70, 73], "ls": "--"},
+                        {"name": "Classical Baseline", "values": [58, 60, 62, 56, 61, 57], "ls": ":"},
+                    ],
+                },
+            }
+            if param in _origin_defaults:
+                plot_data_override = dict(_origin_defaults[param])
 
     if out_path.is_file():
         eng_map = {
@@ -842,6 +904,7 @@ def build_template_skeleton_deck(
     discipline: str = "general",
     deck_id: Optional[str] = None,
     render_placeholders_dir: Optional[Path] = None,
+    render_slide_nos: Optional[set[int]] = None,
 ) -> DeckSpec:
     """Construct a complete 20-page academic DeckSpec for any template pack (universal cross-disciplinary by default)."""
     pack = get_template_pack(template_pack_id)
@@ -936,8 +999,8 @@ def build_template_skeleton_deck(
             takeaway_txt = (dmeta.get("lead_override") or {}).get(lid) or slot.takeaway
 
             fig_spec_obj = None
-            if lid not in _PURE_VECTOR_PDF_LAYOUTS:
-                pal_hash = hashlib.md5(f"{pal_id}_{disc_key}_v621".encode("utf-8")).hexdigest()[:8]
+            if lid not in _PURE_VECTOR_PDF_LAYOUTS and (render_slide_nos is None or s_no in render_slide_nos):
+                pal_hash = hashlib.md5(f"{pal_id}_{disc_key}_v641".encode("utf-8")).hexdigest()[:8]
                 box_tag = f"{int(round(fig_box.width * 10))}x{int(round(fig_box.height * 10))}"
                 vis_path = cache_root / pal_hash / f"vis_{content_slot_counter:02d}_{lid.value}_{box_tag}.png"
                 ph_path, eng_used, arch_used, param_used, plot_data_used = _render_template_visual_asset(

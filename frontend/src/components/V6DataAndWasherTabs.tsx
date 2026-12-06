@@ -174,6 +174,8 @@ export const V6DataAndWasherTabs: React.FC<V6DataAndWasherTabsProps> = ({
     setTab(initialTab);
   }, [initialTab]);
 
+  const initialDataSig = JSON.stringify([initialHeaders || null, initialRows || null]);
+
   // Sync slide-bound chart type, active purpose pill & table whenever user switches slides in workspace
   useEffect(() => {
     const nextH = initialHeaders?.length ? initialHeaders : DEFAULT_HEADERS;
@@ -193,7 +195,7 @@ export const V6DataAndWasherTabs: React.FC<V6DataAndWasherTabsProps> = ({
     }
     void runRenderChart(nextChart, nextH, nextR, paletteId, false, false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [slideKey, paletteId, initialChartType, initialYLabel]);
+  }, [slideKey, paletteId, initialChartType, initialYLabel, initialDataSig]);
 
   useEffect(() => {
     if (initialWasherRelPath) setWashRelPath(initialWasherRelPath);
@@ -668,15 +670,16 @@ export const V6DataAndWasherTabs: React.FC<V6DataAndWasherTabsProps> = ({
             </div>
           </div>
 
-          {/* Live Chart Preview Card — Crisp Wide 16:9.5 SVG Vector Container */}
-          <div style={{ background: "#FFFFFF", border: "1px solid var(--rule-hairline)", borderRadius: 10, padding: layout === "wide" ? "10px 14px" : 8 }}>
+          {/* Live Chart Preview Card — Crisp Wide Vector Container with extra bottom breathing room */}
+          <div style={{ background: "#FFFFFF", border: "1px solid var(--rule-hairline)", borderRadius: 10, padding: layout === "wide" ? "10px 14px 14px" : "8px 8px 12px" }}>
             <div
               style={{
                 width: "100%",
                 maxWidth: layout === "wide" ? 680 : 560,
-                maxHeight: layout === "wide" ? 390 : 320,
-                aspectRatio: "64 / 38",
+                maxHeight: layout === "wide" ? 410 : 340,
+                aspectRatio: "64 / 42",
                 margin: "0 auto",
+                padding: "2px 2px 6px",
                 background: "#FFFFFF",
                 display: "flex",
                 alignItems: "center",

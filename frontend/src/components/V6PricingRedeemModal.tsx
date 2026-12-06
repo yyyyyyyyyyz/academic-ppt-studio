@@ -16,6 +16,87 @@ interface V6PricingRedeemModalProps {
   onActivateCode: (code: string, creditsLeft: number) => void;
 }
 
+const DEFAULT_PRICING_CONFIG: V6IndiePricingConfig = {
+  currency: "¥",
+  shop_url: "",
+  shop_qr_url: "",
+  shop_note: "支持爱发电 / 面包多 / 小红书自动发码，付款即得 PRO / PACK / PASS 兑换码，填入此处秒解锁。",
+  coffee_tip_text: "小作坊独立维护，如果帮你省了时间，欢迎请作者喝杯咖啡",
+  coffee_tip_qr_url: "",
+  daily_limits: { full_deck: 3, deep_wash: 20 },
+  plans: [
+    {
+      id: "free",
+      name: "免费体验版",
+      price: "0",
+      price_label: "¥0",
+      badge: "零门槛使用",
+      recommended: false,
+      features: [
+        "5 套学术模板 & 15 套顶刊配色",
+        "基础规则排版 & 原生 PPTX 导出",
+        "24 种顶刊多形态图表在线预览与标清导出",
+        "单图基础裁切 & 自带 API Key（BYOK）免费调用 AI",
+      ],
+    },
+    {
+      id: "single_pack",
+      name: "单次省心包",
+      price: "4.9",
+      price_label: "¥4.9",
+      badge: "主推 · 极低门槛",
+      recommended: true,
+      features: [
+        "免配 API Key，直接解锁 1 份满血无水印 PPTX",
+        "无标题杂乱草稿智能梳理大纲 + 评委高频追问讲稿",
+        "3 轮视觉自愈零溢框质检闭环",
+        "含 5 次深度洗图重标 + 600 DPI 全格式图包（PNG/SVG/PDF/PPTX）",
+      ],
+    },
+    {
+      id: "pass_30d",
+      name: "30 天畅用码",
+      price: "19.9",
+      price_label: "¥19.9",
+      badge: "答辩季性价比",
+      recommended: false,
+      features: [
+        "30 天内满血 PPT 生成、深度洗图重标、600 DPI 矢量全开放",
+        "防刷配额保障：每日至高 3 次满血生成 + 20 次深度洗图",
+        "支持跨设备 .astudio.json 工程文件无限次精修",
+        "优先体验后续全学科新图表与新模板更新",
+      ],
+    },
+  ],
+};
+
+let CACHED_PRICING_CONFIG: V6IndiePricingConfig | null = null;
+
+function renderFeatureWithInlineCode(text: string): React.ReactNode {
+  const parts = String(text || "").split(/(`[^`]+`)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith("`") && part.endsWith("`") && part.length >= 2) {
+      return (
+        <code
+          key={idx}
+          className="font-mono"
+          style={{
+            fontSize: "0.92em",
+            padding: "0 4px",
+            borderRadius: 4,
+            background: "var(--paper-bg)",
+            border: "1px solid var(--rule-hairline)",
+            color: "var(--ink-primary)",
+          }}
+        >
+          {part.slice(1, -1)}
+        </code>
+      );
+    }
+    return <React.Fragment key={idx}>{part}</React.Fragment>;
+  });
+}
+
 export const V6PricingRedeemModal: React.FC<V6PricingRedeemModalProps> = ({
   open,
   accentColor,
@@ -23,7 +104,9 @@ export const V6PricingRedeemModal: React.FC<V6PricingRedeemModalProps> = ({
   onClose,
   onActivateCode,
 }) => {
-  const [config, setConfig] = useState<V6IndiePricingConfig | null>(null);
+  const [config, setConfig] = useState<V6IndiePricingConfig>(
+    () => CACHED_PRICING_CONFIG || DEFAULT_PRICING_CONFIG,
+  );
   const [code, setCode] = useState(initialAccessCode);
   const [checking, setChecking] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -34,7 +117,12 @@ export const V6PricingRedeemModal: React.FC<V6PricingRedeemModalProps> = ({
     setCode(initialAccessCode);
     setMsg(null);
     fetchV6BillingPlans()
-      .then(setConfig)
+      .then((res) => {
+        if (res?.plans?.length) {
+          CACHED_PRICING_CONFIG = res;
+          setConfig(res);
+        }
+      })
       .catch(() => {});
   }, [open, initialAccessCode]);
 
@@ -120,7 +208,7 @@ export const V6PricingRedeemModal: React.FC<V6PricingRedeemModalProps> = ({
                   {plan.features.map((f, i) => (
                     <div key={i} style={{ display: "flex", alignItems: "flex-start", gap: 6, fontSize: 11.5, color: "var(--ink-secondary)", lineHeight: 1.5 }}>
                       <Check size={13} color={accentColor} style={{ flexShrink: 0, marginTop: 2 }} />
-                      <span>{f}</span>
+                      <span>{renderFeatureWithInlineCode(f)}</span>
                     </div>
                   ))}
                 </div>
@@ -155,7 +243,7 @@ export const V6PricingRedeemModal: React.FC<V6PricingRedeemModalProps> = ({
             }}
           >
             <div style={{ fontSize: 12.5, fontWeight: 700, color: "var(--ink-primary)" }}>
-              已有兑换码？填回此处即刻激活
+              已有兑换码？填入此处即刻激活
             </div>
             <div style={{ display: "flex", gap: 8 }}>
               <input

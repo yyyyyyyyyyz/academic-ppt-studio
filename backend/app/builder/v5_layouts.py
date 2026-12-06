@@ -516,7 +516,9 @@ def build_v5_toc_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificPa
     borders = roles["borders"]
     pack = getattr(deck.meta, "template_pack_id", TemplatePackId.editorial_precision)
     disc_toc = get_discipline(getattr(deck.meta, "discipline", None))
-    mono_toc = (getattr(deck.meta, "monogram", None) or "").strip() or disc_toc.monogram
+    from .v5_covers import _deck_monogram
+
+    mono_toc = _deck_monogram(deck, disc_toc)
     aff_toc = (deck.meta.affiliation or "").strip()
     if not aff_toc or aff_toc in ("School of Pharmaceutical Sciences", "药学院计算与合成实验室"):
         aff_toc = disc_toc.default_affiliation
@@ -690,7 +692,9 @@ def add_v5_header(
     """Render Reference PDF flush-white top navigation header bar + clean hairline Row 2 title & open takeaway."""
     ea_f, lat_f = _fonts(deck)
     disc = get_discipline(getattr(deck.meta, "discipline", None))
-    disc_mono = (getattr(deck.meta, "monogram", None) or "").strip() or disc.monogram
+    from .v5_covers import _deck_monogram
+
+    disc_mono = _deck_monogram(deck, disc)
     variant = spec.header_variant or "nav_tabs"
 
     roles = pal.slide_roles()

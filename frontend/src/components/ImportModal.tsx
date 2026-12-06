@@ -33,6 +33,9 @@ interface ImportModalProps {
   initialDiscipline?: DisciplineOptionId;
   initialTemplatePack?: TemplatePackId;
   initialPaletteId?: string;
+  initialText?: string;
+  initialFile?: File | null;
+  onConsumeInitialDraft?: () => void;
   defaultProfile?: import("../utils/profileStorage").InstitutionProfile | null;
   loading: boolean;
   onClose: () => void;
@@ -198,6 +201,9 @@ export const ImportModal: React.FC<ImportModalProps> = ({
   initialDiscipline = "auto",
   initialTemplatePack = "editorial_precision",
   initialPaletteId,
+  initialText,
+  initialFile,
+  onConsumeInitialDraft,
   defaultProfile,
   loading,
   onClose,
@@ -297,7 +303,16 @@ export const ImportModal: React.FC<ImportModalProps> = ({
       if (defaultProfile.dateStr.trim()) setDateStr(defaultProfile.dateStr.trim());
       if (defaultProfile.scenario) setScenario(defaultProfile.scenario);
     }
-  }, [open, initialDiscipline, initialTemplatePack, initialPaletteId, defaultProfile, disciplines]);
+    if (initialText && initialText.trim()) {
+      setSourceText(initialText);
+    }
+    if (initialFile) {
+      setSelectedFile(initialFile);
+    }
+    if ((initialText && initialText.trim()) || initialFile) {
+      onConsumeInitialDraft?.();
+    }
+  }, [open, initialDiscipline, initialTemplatePack, initialPaletteId, initialText, initialFile, onConsumeInitialDraft, defaultProfile, disciplines]);
 
   useEffect(() => {
     const meta = parsePaletteIdMeta(paletteId);
@@ -625,7 +640,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
             >
               <FileText size={16} />
             </div>
-            <div style={{ fontSize: 15, fontWeight: 700, color: "#0F172A" }}>导入文稿</div>
+            <div style={{ fontSize: 15, fontWeight: 700, color: "#0F172A" }}>粘贴或上传内容</div>
           </div>
 
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -1016,7 +1031,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
                   placeholder={
                     aiActive
                       ? "粘贴论文摘要、实验要点或杂乱草稿（已上传文稿可留空）"
-                      : "免费模式可粘贴结构化大纲（如 ## 1. 背景），或点下方「先预览大纲」可视化编辑"
+                      : "免费模式可粘贴结构化大纲（如 ## 1. 背景），或点下方「生成大纲」可视化编辑"
                   }
                   value={sourceText}
                   onChange={(e) => setSourceText(e.target.value)}

@@ -309,7 +309,7 @@ def plan_deck_v6(
     theme = build_theme_v6(eff_palette, eff_template)
 
     # Stage 4: Three-Agent Adversarial Planning (External LLM if configured, else deterministic zero-hallucination engine)
-    _emit("adversarial_plan", f"三角色对抗策划中（Narrator 提炼结论 + {paradigm.short_name}审稿人生成高危追问）...", 58)
+    _emit("adversarial_plan", f"智能梳理大纲中（提炼核心结论 + {paradigm.short_name}答辩追问）...", 58)
     llm_plan = _try_llm_adversarial_plan(doc, atom_res, paradigm, norm_scene, provider)
     engine_used = f"llm_{provider.active_text_backend()}_v6" if (llm_plan and provider) else "local_v6_deterministic"
 

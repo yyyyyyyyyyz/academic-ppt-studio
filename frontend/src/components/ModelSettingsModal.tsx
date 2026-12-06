@@ -254,7 +254,7 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
         </div>
 
         <form onSubmit={handleSave} style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0 }}>
-          <div style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: 20, display: "flex", flexDirection: "column", gap: 15 }}>
+          <div style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "18px 20px 36px", display: "flex", flexDirection: "column", gap: 15 }}>
           <div
             style={{
               display: "grid",
@@ -340,25 +340,30 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
               <div style={{ fontSize: 11.5, fontWeight: 700, color: "var(--ink-secondary)" }}>
                 选择模型服务商（Key 仅存本地）
               </div>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 7 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 7 }}>
                 {byokPresets.map((preset) => {
                   const selected = activePreset.id === preset.id;
                   return (
                     <button
                       key={preset.id}
                       type="button"
+                      title={preset.description}
                       onClick={() => handleSelectByokPreset(preset.id)}
                       style={{
+                        minWidth: 0,
                         textAlign: "left",
                         padding: "8px 10px",
                         borderRadius: 7,
                         cursor: "pointer",
                         background: selected ? "#FCFBFA" : "#FFFFFF",
                         border: selected ? `1.5px solid ${accentColor}` : "1px solid var(--rule-hairline)",
+                        display: "flex",
+                        flexDirection: "column",
+                        justifyContent: "flex-start",
                       }}
                     >
-                      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 4 }}>
-                        <span style={{ fontSize: 12, fontWeight: 700, color: selected ? accentColor : "var(--ink-primary)" }}>
+                      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 4, minWidth: 0 }}>
+                        <span style={{ fontSize: 12, fontWeight: 700, color: selected ? accentColor : "var(--ink-primary)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                           {preset.name}
                         </span>
                         <span
@@ -375,7 +380,20 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
                           {preset.badge}
                         </span>
                       </div>
-                      <div style={{ fontSize: 10.5, color: "var(--ink-muted)", marginTop: 3, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                      <div
+                        style={{
+                          fontSize: 10.5,
+                          color: "var(--ink-muted)",
+                          marginTop: 3,
+                          lineHeight: 1.38,
+                          whiteSpace: "normal",
+                          wordBreak: "break-word",
+                          display: "-webkit-box",
+                          WebkitLineClamp: 2,
+                          WebkitBoxOrient: "vertical",
+                          overflow: "hidden",
+                        }}
+                      >
                         {preset.description}
                       </div>
                     </button>
@@ -631,7 +649,7 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
                       setDraft({ ...draft, accessCode: e.target.value.toUpperCase() });
                       setRedeemResult(null);
                     }}
-                    placeholder="PRO-XXXX-XXXX"
+                    placeholder="PRO-XXXX-XXXX / PACK-XXXX-XXXX / PASS-XXXX-XXXX"
                     autoComplete="off"
                     style={{ flex: 1, fontFamily: "var(--font-mono)" }}
                   />
@@ -658,7 +676,7 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
 
                 {shopTipOpen && (
                   <div style={{ padding: 10, borderRadius: 6, background: "#FFFFFF", border: "1px solid var(--rule-hairline)", fontSize: 11.5, color: "var(--ink-secondary)", lineHeight: 1.6 }}>
-                    单次省心包（¥4.9，解锁 1 份满血无水印 PPTX + 5 次深度洗图重标）或 30 天畅用码（¥19.9）：支持爱发电 / 面包多 / 小红书自动发卡，付款拿到 PRO-XXXX 填回上方即秒激活。
+                    单次省心包（¥4.9，解锁 1 份满血无水印 PPTX + 5 次深度洗图重标）或 30 天畅用码（¥19.9）：支持爱发电 / 面包多 / 小红书自动发卡，付款拿到 PRO / PACK / PASS 兑换码填入上方即秒激活。
                   </div>
                 )}
 
@@ -706,7 +724,7 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
           )}
 
           {activeMode !== "local" && (
-            <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", paddingBottom: 8 }}>
               <button type="button" className="btn-editorial-ghost" disabled={testDisabled} onClick={handleTest} style={{ fontSize: 12 }}>
                 {testing ? "正在测试连通性..." : "测试模型连接"}
               </button>

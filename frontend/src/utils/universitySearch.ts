@@ -140,3 +140,41 @@ export function buildUniversityPaletteId(
     .toUpperCase();
   return `custom_${p}_${a}`;
 }
+
+const EN_STOP_WORDS = new Set(["of", "the", "and", "for", "in", "at", "on", "to", "a", "an"]);
+
+/**
+ * Derive a compact 2-4 char ASCII monogram (e.g. "清华大学" -> "THU") for circular cover crests
+ * when no custom logo image is uploaded.
+ */
+export function deriveUniversityMonogram(universityZh?: string, universityEn?: string): string | null {
+  const zh = (universityZh || "").trim();
+  const en = (universityEn || "").trim();
+  if (!zh && !en) return null;
+
+  const matched = UNIVERSITY_PRESETS.find(
+    (u) =>
+      (zh && (u.nameZh === zh || zh.includes(u.nameZh))) ||
+      (en && u.nameEn.toLowerCase() === en.toLowerCase()),
+  );
+  if (matched) {
+    const asciiAbbr = (matched.abbr || []).find((a) => /^[A-Z0-9]{2,5}$/.test(a.trim()));
+    if (asciiAbbr) return asciiAbbr.trim().slice(0, 4);
+    const anyAscii = (matched.abbr || []).find((a) => /^[A-Za-z]{2,4}$/.test(a.trim()));
+    if (anyAscii) return anyAscii.trim().toUpperCase().slice(0, 4);
+  }
+
+  if (en) {
+    const words = (en.match(/[A-Za-z]+/g) || []).filter((w) => !EN_STOP_WORDS.has(w.toLowerCase()));
+    if (words.length >= 2) {
+      return words
+        .slice(0, 4)
+        .map((w) => w[0].toUpperCase())
+        .join("");
+    }
+    if (words.length === 1 && words[0].length >= 2) {
+      return words[0].slice(0, 3).toUpperCase();
+    }
+  }
+  return null;
+}

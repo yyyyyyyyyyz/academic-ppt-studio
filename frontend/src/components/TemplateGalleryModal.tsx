@@ -63,6 +63,187 @@ const SLIDE_KIND_ZH: Record<string, string> = {
   content: "正文与图表页",
 };
 
+const STATIC_FALLBACK_PACKS: TemplateShowcaseGridItem[] = [
+  {
+    id: "editorial_precision",
+    name: "开题答辩 · 典藏蓝",
+    short_title: "典藏蓝",
+    subtitle: "雾岚深蓝 · 顶部章节导航",
+    recommended_palette_id: "custom_2E475D_7D96A8",
+    active_palette_id: "custom_2E475D_7D96A8",
+    signature_colors: ["#2E475D", "#7D96A8", "#B5C5D1"],
+    page_count: 20,
+    cover_slide: null,
+    mini_slides: [],
+    all_pages: [],
+  },
+  {
+    id: "modular_defense",
+    name: "硕博答辩 · 菱徽极简白",
+    short_title: "菱徽极简白",
+    subtitle: "暮紫灰岚 · 菱形节点导轨",
+    recommended_palette_id: "custom_5B4E6E_9E93B0",
+    active_palette_id: "custom_5B4E6E_9E93B0",
+    signature_colors: ["#5B4E6E", "#9E93B0", "#CBC5D6"],
+    page_count: 20,
+    cover_slide: null,
+    mini_slides: [],
+    all_pages: [],
+  },
+  {
+    id: "executive_minimal",
+    name: "课题汇报 · 倒梯形顶栏",
+    short_title: "倒梯形顶栏",
+    subtitle: "檀棕绛灰 · 悬垂倒梯形",
+    recommended_palette_id: "custom_7A4A48_B08A7E",
+    active_palette_id: "custom_7A4A48_B08A7E",
+    signature_colors: ["#7A4A48", "#B08A7E", "#D6BEB6"],
+    page_count: 20,
+    cover_slide: null,
+    mini_slides: [],
+    all_pages: [],
+  },
+  {
+    id: "journal_2026_tabs",
+    name: "顶刊 2026 · 胶囊页签",
+    short_title: "胶囊页签",
+    subtitle: "苍松雾绿 · 悬浮圆角页签",
+    recommended_palette_id: "custom_3A5B56_7E9E97",
+    active_palette_id: "custom_3A5B56_7E9E97",
+    signature_colors: ["#3A5B56", "#7E9E97", "#B8CCC7"],
+    page_count: 20,
+    cover_slide: null,
+    mini_slides: [],
+    all_pages: [],
+  },
+  {
+    id: "sidebar_arch_curve",
+    name: "学位终辩 · 拱顶侧栏",
+    short_title: "拱顶侧栏",
+    subtitle: "暖岩砂金 · 左侧拱顶导航",
+    recommended_palette_id: "custom_6E5B43_B49D7E",
+    active_palette_id: "custom_6E5B43_B49D7E",
+    signature_colors: ["#6E5B43", "#B49D7E", "#D7C8B5"],
+    page_count: 20,
+    cover_slide: null,
+    mini_slides: [],
+    all_pages: [],
+  },
+];
+
+const TemplateMiniCoverWireframe: React.FC<{ packId: TemplatePackId; primary: string; secondary: string; name: string }> = ({
+  packId,
+  primary,
+  secondary,
+  name,
+}) => {
+  if (packId === "sidebar_arch_curve") {
+    return (
+      <div style={{ width: "100%", height: "100%", background: "#FFFFFF", display: "grid", gridTemplateColumns: "22% 78%", position: "relative" }}>
+        <div style={{ background: primary, display: "flex", flexDirection: "column", justifyContent: "center", alignItems: "center", gap: 3, padding: 3 }}>
+          <div style={{ width: 8, height: 8, borderRadius: 99, border: "1.5px solid #FFFFFF" }} />
+          <div style={{ width: "60%", height: 2, background: "rgba(255,255,255,0.65)", borderRadius: 1 }} />
+          <div style={{ width: "48%", height: 2, background: "rgba(255,255,255,0.38)", borderRadius: 1 }} />
+        </div>
+        <div style={{ padding: "12% 10%", display: "flex", flexDirection: "column", justifyContent: "center", gap: 4 }}>
+          <div style={{ width: "36%", height: 2.5, background: secondary, borderRadius: 1 }} />
+          <div style={{ fontSize: 8.5, fontWeight: 700, color: primary, lineHeight: 1.2 }}>{name}</div>
+          <div style={{ width: "78%", height: 2, background: "#E2E0D8", borderRadius: 1 }} />
+          <div style={{ width: "54%", height: 2, background: "#ECEAE3", borderRadius: 1 }} />
+        </div>
+      </div>
+    );
+  }
+  if (packId === "executive_minimal") {
+    return (
+      <div style={{ width: "100%", height: "100%", background: "#FFFFFF", display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
+        <div style={{ height: "18%", background: primary, display: "flex", alignItems: "center", justifyContent: "center" }}>
+          <div style={{ width: "34%", height: 3, background: "rgba(255,255,255,0.8)", borderRadius: 1 }} />
+        </div>
+        <div style={{ padding: "0 10%", textAlign: "center", display: "flex", flexDirection: "column", alignItems: "center", gap: 3 }}>
+          <div style={{ fontSize: 8.5, fontWeight: 700, color: primary }}>{name}</div>
+          <div style={{ width: "44%", height: 1.5, background: secondary }} />
+          <div style={{ width: "72%", height: 2, background: "#E5E2DA", borderRadius: 1 }} />
+        </div>
+        <div style={{ height: "15%", background: primary, opacity: 0.92 }} />
+      </div>
+    );
+  }
+  if (packId === "modular_defense") {
+    return (
+      <div style={{ width: "100%", height: "100%", background: "#F7F6F3", display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
+        <div style={{ flex: 1, margin: "6% 6% 0", background: "#FFFFFF", borderRadius: 4, border: "1px solid #E5E2DA", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 3 }}>
+          <div style={{ width: 6, height: 6, background: secondary, transform: "rotate(45deg)" }} />
+          <div style={{ fontSize: 8.5, fontWeight: 700, color: primary }}>{name}</div>
+          <div style={{ width: "62%", height: 2, background: "#E5E2DA", borderRadius: 1 }} />
+        </div>
+        <div style={{ height: "24%", background: primary }} />
+      </div>
+    );
+  }
+  if (packId === "journal_2026_tabs") {
+    return (
+      <div style={{ width: "100%", height: "100%", background: "#FAFAF8", padding: "7%", display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
+        <div style={{ display: "flex", gap: 2 }}>
+          {[0, 1, 2, 3].map((t) => (
+            <div key={t} style={{ flex: 1, height: 4, borderRadius: 99, background: t === 0 ? primary : "#E4E1D8" }} />
+          ))}
+        </div>
+        <div style={{ flex: 1, marginTop: 4, background: primary, borderRadius: 4, padding: "8% 9%", display: "flex", flexDirection: "column", justifyContent: "center", gap: 3 }}>
+          <div style={{ width: "32%", height: 2, background: secondary, borderRadius: 1 }} />
+          <div style={{ fontSize: 8.5, fontWeight: 700, color: "#FFFFFF" }}>{name}</div>
+          <div style={{ width: "68%", height: 2, background: "rgba(255,255,255,0.45)", borderRadius: 1 }} />
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div style={{ width: "100%", height: "100%", background: "#FAFAF8", display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
+      <div style={{ flex: 1, margin: "5% 5% 0", background: "#FFFFFF", border: "1px solid #DCE2EA", borderRadius: 2, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 3 }}>
+        <div style={{ fontSize: 8.5, fontWeight: 700, color: primary }}>{name}</div>
+        <div style={{ width: "34%", height: 1.5, background: secondary }} />
+        <div style={{ width: "64%", height: 2, background: "#E5E2DA", borderRadius: 1 }} />
+      </div>
+      <div style={{ height: "2%", background: secondary }} />
+      <div style={{ height: "20%", background: primary }} />
+    </div>
+  );
+};
+
+const TemplateMiniInnerWireframe: React.FC<{ idx: number; primary: string; secondary: string }> = ({ idx, primary, secondary }) => (
+  <div style={{ width: "100%", height: "100%", background: "#FFFFFF", display: "flex", flexDirection: "column", padding: 2.5, gap: 2 }}>
+    <div style={{ height: "18%", background: idx === 1 ? primary : `${primary}1A`, borderRadius: 1, display: "flex", alignItems: "center", padding: "0 2px", gap: 1.5 }}>
+      <div style={{ width: "30%", height: 1.5, background: idx === 1 ? "#FFFFFF" : primary, borderRadius: 1 }} />
+      <div style={{ width: "18%", height: 1.5, background: secondary, borderRadius: 1, opacity: 0.7 }} />
+    </div>
+    {idx === 0 ? (
+      <div style={{ flex: 1, display: "grid", gridTemplateColumns: "1fr 1fr", gap: 2 }}>
+        {[0, 1, 2, 3].map((k) => (
+          <div key={k} style={{ background: "#F4F2EC", borderLeft: `1.5px solid ${k === 0 ? primary : secondary}`, borderRadius: 0.5 }} />
+        ))}
+      </div>
+    ) : idx === 1 ? (
+      <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", flexDirection: "column", gap: 1.5 }}>
+        <div style={{ width: "42%", height: 2, background: primary, borderRadius: 1 }} />
+        <div style={{ width: "26%", height: 1.5, background: secondary, borderRadius: 1 }} />
+      </div>
+    ) : (
+      <div style={{ flex: 1, display: "grid", gridTemplateColumns: "44% 56%", gap: 2 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 1.5, justifyContent: "center" }}>
+          <div style={{ height: 2, background: primary, width: "85%" }} />
+          <div style={{ height: 1.5, background: "#D8D3C8", width: "92%" }} />
+          <div style={{ height: 1.5, background: "#E5E2DA", width: "74%" }} />
+        </div>
+        <div style={{ background: "#F4F2EC", borderRadius: 1, display: "flex", alignItems: "flex-end", justifyContent: "space-around", padding: "2px 2px 1.5px" }}>
+          <div style={{ width: "18%", height: "42%", background: secondary }} />
+          <div style={{ width: "18%", height: "64%", background: `${primary}99` }} />
+          <div style={{ width: "18%", height: "86%", background: primary }} />
+        </div>
+      </div>
+    )}
+  </div>
+);
+
 // Module-level static cache so reopening the template modal is 0ms instant
 const GRID_CACHE = new Map<string, TemplateShowcaseGridItem[]>();
 const PAGES_CACHE = new Map<string, TemplatePreviewPage[]>();
@@ -78,13 +259,14 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
   onSkeletonLoaded,
   onPackApplied,
 }) => {
-  const [packs, setPacks] = useState<TemplateShowcaseGridItem[]>([]);
+  const [packs, setPacks] = useState<TemplateShowcaseGridItem[]>(() => GRID_CACHE.get("general::__rec__") || STATIC_FALLBACK_PACKS);
   const [paletteMode, setPaletteMode] = useState<"recommended" | "override">("recommended");
   const [overridePaletteId, setOverridePaletteId] = useState<string>(
     currentPaletteId || "custom_2E475D_7D96A8",
   );
   const [selectedDisc, setSelectedDisc] = useState<string>("general");
   const [loadingGrid, setLoadingGrid] = useState(false);
+  const [retryTick, setRetryTick] = useState(0);
 
   // 20-page HD Carousel Lightbox state
   const [carouselPack, setCarouselPack] = useState<TemplateShowcaseGridItem | null>(null);
@@ -99,8 +281,8 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
     if (!open) return;
     setCarouselPack(null);
     setOverridePaletteId(activeDeck?.meta.palette_id || currentPaletteId || "custom_2E475D_7D96A8");
-    const initDisc = !discipline || discipline === "auto" ? "general" : discipline;
-    setSelectedDisc(initDisc);
+    // Always open on pre-warmed universal showcase first so 5 template cards never stall waiting on cold rendering
+    setSelectedDisc("general");
   }, [open, activeDeck?.meta.palette_id, currentPaletteId, discipline]);
 
   useEffect(() => {
@@ -112,34 +294,69 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
     if (cached) {
       setPacks(cached);
       setLoadingGrid(false);
+      setErrorMsg(null);
       return;
     }
 
+    // Show cached general grid or crisp static architectural wireframes immediately (0ms, never empty spinning!)
+    const warmFallback = GRID_CACHE.get("general::__rec__");
+    setPacks(
+      paletteMode === "recommended" && warmFallback
+        ? warmFallback
+        : STATIC_FALLBACK_PACKS.map((p) => {
+            if (paletteMode !== "override") return p;
+            const found = MORANDI_EDITORIAL_PRESETS.find((mp) => mp.id.toLowerCase() === overridePaletteId.toLowerCase());
+            return {
+              ...p,
+              active_palette_id: overridePaletteId,
+              signature_colors: found ? [found.primary, found.accent, found.swatches[3]] : p.signature_colors,
+            };
+          }),
+    );
+
     setLoadingGrid(true);
     setErrorMsg(null);
+    const timeoutId = window.setTimeout(() => {
+      if (!cancelled) {
+        setLoadingGrid(false);
+        setErrorMsg("高清缩略图加载较慢，已显示版式示意；可直接应用模板或点击重试。");
+      }
+    }, 18000);
+
     fetchTemplateShowcaseGrid(selectedDisc, paletteMode === "override" ? overridePaletteId : undefined)
       .then((res) => {
         if (cancelled) return;
+        window.clearTimeout(timeoutId);
         const list = res.packs || [];
-        GRID_CACHE.set(cacheKey, list);
-        for (const item of list) {
-          if (item.all_pages && item.all_pages.length > 0) {
-            PAGES_CACHE.set(`${item.id}::${item.active_palette_id}::${selectedDisc}`, item.all_pages);
+        if (list.length > 0) {
+          GRID_CACHE.set(cacheKey, list);
+          for (const item of list) {
+            if (item.all_pages && item.all_pages.length > 0) {
+              PAGES_CACHE.set(`${item.id}::${item.active_palette_id}::${selectedDisc}`, item.all_pages);
+            }
           }
+          setPacks(list);
+          setErrorMsg(null);
         }
-        setPacks(list);
       })
-      .catch((err) => {
-        if (!cancelled) setErrorMsg(err instanceof Error ? err.message : String(err));
+      .catch(() => {
+        if (!cancelled) {
+          window.clearTimeout(timeoutId);
+          setErrorMsg("高清缩略图暂不可用，已切换为本地版式示意，仍可直接应用任意模板。");
+        }
       })
       .finally(() => {
-        if (!cancelled) setLoadingGrid(false);
+        if (!cancelled) {
+          window.clearTimeout(timeoutId);
+          setLoadingGrid(false);
+        }
       });
 
     return () => {
       cancelled = true;
+      window.clearTimeout(timeoutId);
     };
-  }, [open, paletteMode, overridePaletteId, selectedDisc]);
+  }, [open, paletteMode, overridePaletteId, selectedDisc, retryTick]);
 
   // Eagerly warm all 20 filmstrip thumbnails (01-20) + adjacent Full-HD slides for 0ms smooth flipping
   useEffect(() => {
@@ -414,7 +631,7 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
             </div>
             {loadingGrid && (
               <span style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 11, color: "var(--morandi-slate)", fontWeight: 600, whiteSpace: "nowrap" }}>
-                <Loader2 size={12} className="spin" /> 加载模板预览...
+                <Loader2 size={12} className="spin" /> 同步高清图...
               </span>
             )}
           </div>
@@ -423,14 +640,26 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
         {errorMsg && (
           <div
             style={{
-              padding: "8px 18px",
-              background: "#FAF1F0",
-              borderBottom: "1px solid #DFC2BF",
-              color: "#7A3B39",
-              fontSize: 12,
+              padding: "7px 18px",
+              background: "#F8F6F1",
+              borderBottom: "1px solid var(--rule-hairline)",
+              color: "var(--ink-secondary)",
+              fontSize: 11.5,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 10,
             }}
           >
-            {errorMsg}
+            <span>{errorMsg}</span>
+            <button
+              type="button"
+              className="studio-btn-ghost"
+              style={{ height: 24, fontSize: 11, padding: "0 8px", flexShrink: 0 }}
+              onClick={() => setRetryTick((t) => t + 1)}
+            >
+              重新加载
+            </button>
           </div>
         )}
 
@@ -517,12 +746,18 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                                     if (mini?.preview_url && img.src !== mini.preview_url && !img.dataset.retried) {
                                       img.dataset.retried = "1";
                                       img.src = mini.preview_url;
+                                    } else {
+                                      img.style.display = "none";
                                     }
                                   }}
                                   style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
                                 />
                               ) : (
-                                <span style={{ fontSize: 9, color: "#94A3B8" }}>P{mi + 2}</span>
+                                <TemplateMiniInnerWireframe
+                                  idx={mi}
+                                  primary={primary}
+                                  secondary={pk.signature_colors?.[1] || "#94A3B8"}
+                                />
                               )}
                             </div>
                           );
@@ -554,12 +789,19 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                               if (pk.cover_slide?.preview_url && img.src !== pk.cover_slide.preview_url && !img.dataset.retried) {
                                 img.dataset.retried = "1";
                                 img.src = pk.cover_slide.preview_url;
+                              } else {
+                                img.style.display = "none";
                               }
                             }}
                             style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
                           />
                         ) : (
-                          <Loader2 size={16} className="spin" style={{ color: primary }} />
+                          <TemplateMiniCoverWireframe
+                            packId={pk.id}
+                            primary={primary}
+                            secondary={pk.signature_colors?.[1] || "#94A3B8"}
+                            name={meta.name}
+                          />
                         )}
                       </div>
                     </div>

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { FlaskConical, RefreshCw, Scissors, Upload } from "lucide-react";
+import { FlaskConical, RefreshCw, Scissors, Upload, X } from "lucide-react";
 import { ThreeLineTableEditor } from "./ThreeLineTableEditor";
 import { V6DataAndWasherTabs } from "./V6DataAndWasherTabs";
 import type { V6CollageApplyPayload, V6DataSyncPayload, V6WasherApplyPayload } from "./V6DataAndWasherTabs";
@@ -54,6 +54,8 @@ interface FigureWorkbenchProps {
   }) => Promise<void>;
   onUploadReplacement: (file: File, assetId: string) => Promise<void>;
   onUpdateSlide?: (updated: SlideSpec) => void;
+  requestedTab?: { tab: "v6studio" | "style" | "params" | "replace"; seq: number } | null;
+  onCloseDrawer?: () => void;
 }
 
 interface StyleCardOption {
@@ -103,7 +105,7 @@ const ORIGIN_TO_V6_CHART_MAP: Record<string, string> = {
   clinical_km_survival: "line_error_band",
   clinical_forest_plot: "coef_forest",
   social_coef_plot: "coef_forest",
-  cs_ablation_bar: "bar_swarm_sig",
+  cs_ablation_bar: "grouped_bar",
   cs_confusion_matrix: "confusion_matrix",
   ml_parity_kde: "regression_ci",
   electrochem_suite: "line_error_band",
@@ -259,7 +261,143 @@ function deriveSlideChartContext(
     }
   }
 
-  // 3. Preset-specific realistic fallback when preset is known on slide
+  // 3. Preset-specific exact 1:1 fallback matching origin_engine.py defaults
+  if (rawPreset === "cs_ablation_bar") {
+    return {
+      chartType: "grouped_bar",
+      headers: ["Metric", "Baseline", "+Sparse Attn", "+Cross-Modal", "Ours (Full)"],
+      rows: [
+        ["Accuracy", "81.2", "86.8", "90.4", "94.6"],
+        ["F1-Score", "79.5", "85.1", "88.9", "92.8"],
+        ["mAP@50", "76.4", "82.9", "87.2", "91.5"],
+      ],
+      ylabel: "Benchmark Score (%)",
+    };
+  }
+  if (rawPreset === "nature_grouped_bar") {
+    return {
+      chartType: "grouped_bar",
+      headers: ["Stage", "Baseline", "Proposed"],
+      rows: [
+        ["Stage I", "2.1 ± 0.22", "2.6 ± 0.24"],
+        ["Stage II", "2.8 ± 0.26", "4.7 ± 0.38"],
+        ["Stage III", "3.5 ± 0.30", "7.1 ± 0.45"],
+        ["Stage IV", "4.1 ± 0.34", "9.2 ± 0.52"],
+      ],
+      ylabel: "Performance Index",
+    };
+  }
+  if (rawPreset === "paired_gain_bar") {
+    return {
+      chartType: "dumbbell_plot",
+      headers: ["Group", "Baseline", "Proposed"],
+      rows: [
+        ["Group A", "44.0", "88.4"],
+        ["Group B", "61.5", "92.1"],
+        ["Group C", "49.2", "86.5"],
+        ["Group D", "52.8", "85.2"],
+      ],
+      ylabel: "Evaluation Metric (%)",
+    };
+  }
+  if (rawPreset === "nature_horizontal_ranked") {
+    return {
+      chartType: "lollipop_plot",
+      headers: ["Method", "Normalized Efficiency (%)"],
+      rows: [
+        ["Baseline", "18.0"],
+        ["Method A", "36.0"],
+        ["Method B", "54.0"],
+        ["Method C", "74.0"],
+        ["Proposed", "94.0"],
+      ],
+      ylabel: "Normalized Efficiency (%)",
+    };
+  }
+  if (rawPreset === "cs_confusion_matrix") {
+    return {
+      chartType: "confusion_matrix",
+      headers: ["Class", "Class A", "Class B", "Class C", "Class D"],
+      rows: [
+        ["Class A", "0.94", "0.03", "0.02", "0.01"],
+        ["Class B", "0.02", "0.92", "0.04", "0.02"],
+        ["Class C", "0.01", "0.03", "0.93", "0.03"],
+        ["Class D", "0.01", "0.02", "0.02", "0.95"],
+      ],
+      ylabel: "Normalized Rate",
+    };
+  }
+  if (rawPreset === "ml_parity_kde") {
+    return {
+      chartType: "regression_ci",
+      headers: ["Observed", "Predicted"],
+      rows: [
+        ["1.2", "1.26"],
+        ["2.4", "2.34"],
+        ["3.6", "3.68"],
+        ["4.8", "4.75"],
+        ["6.0", "6.04"],
+        ["7.2", "7.18"],
+      ],
+      ylabel: "Predicted Value",
+    };
+  }
+  if (rawPreset === "clinical_km_survival") {
+    return {
+      chartType: "line_error_band",
+      headers: ["Month", "Control (%)", "Experimental (%)"],
+      rows: [
+        ["0", "100", "100"],
+        ["6", "88", "94"],
+        ["12", "74", "88"],
+        ["18", "62", "82"],
+        ["24", "55", "78"],
+        ["36", "51.3", "74.8"],
+      ],
+      ylabel: "PFS Rate (%)",
+    };
+  }
+  if (rawPreset === "clinical_forest_plot" || rawPreset === "social_coef_plot") {
+    return {
+      chartType: "coef_forest",
+      headers: ["Subgroup / Period", "Estimate ± SE"],
+      rows: [
+        ["t-2", "0.01 ± 0.02"],
+        ["t-1", "-0.01 ± 0.02"],
+        ["t+1", "0.05 ± 0.02"],
+        ["t+2", "0.07 ± 0.02"],
+        ["t+3", "0.09 ± 0.02"],
+      ],
+      ylabel: "Effect Size",
+    };
+  }
+  if (rawPreset === "bio_volcano_plot") {
+    return {
+      chartType: "bar_swarm_sig",
+      headers: ["Gene", "log2 Fold Change"],
+      rows: [
+        ["Control", "0.2 ± 0.1"],
+        ["PDCD1", "1.8 ± 0.3"],
+        ["GZMB", "2.9 ± 0.4"],
+        ["CXCL9", "3.6 ± 0.3"],
+      ],
+      ylabel: "log2(FC)",
+    };
+  }
+  if (rawPreset === "dft_energy_profile" || rawPreset === "electrochem_suite" || rawPreset === "xps_deconv") {
+    return {
+      chartType: "line_error_band",
+      headers: ["Step", "Baseline (eV)", "Catalyst (eV)"],
+      rows: [
+        ["IS", "0.00", "0.00"],
+        ["*IM1", "0.58", "0.24"],
+        ["TS1", "1.42", "0.68"],
+        ["*IM2", "0.45", "0.12"],
+        ["FS", "-0.32", "-0.56"],
+      ],
+      ylabel: "Free Energy (eV)",
+    };
+  }
   if (rawPreset === "kinetics_spline") {
     return {
       chartType: "line_error_band",
@@ -398,6 +536,8 @@ export const FigureWorkbench: React.FC<FigureWorkbenchProps> = ({
   onRefineOrSwitch,
   onUploadReplacement,
   onUpdateSlide,
+  requestedTab,
+  onCloseDrawer,
 }) => {
   const fig: FigureSpec | null | undefined = slide.figure_spec;
   const [activeTab, setActiveTab] = useState<InspectorTab>("v6studio");
@@ -405,6 +545,12 @@ export const FigureWorkbench: React.FC<FigureWorkbenchProps> = ({
   const [bondLen, setBondLen] = useState<number>(28);
   const [paramDraft, setParamDraft] = useState<Record<string, string>>({});
   const uploadRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (requestedTab?.tab) {
+      setActiveTab(requestedTab.tab);
+    }
+  }, [requestedTab?.seq, requestedTab?.tab]);
 
   useEffect(() => {
     setSmilesInput("");
@@ -580,20 +726,45 @@ export const FigureWorkbench: React.FC<FigureWorkbenchProps> = ({
           <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
             <span style={{ width: 8, height: 8, borderRadius: 99, backgroundColor: accentColor }} />
             <span style={{ fontSize: 12.5, fontWeight: 700, color: "#0F172A" }}>
-              {fig ? "科研配图检查器" : "矢量正文检查器"}
+              {fig ? "图表微调" : "页面微调"}
             </span>
           </div>
-          {fig && (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={onRegenerate}
-              className="studio-btn-dark"
-              style={{ height: 26, padding: "0 9px", fontSize: 11, backgroundColor: accentColor }}
-            >
-              <RefreshCw size={11} /> 重绘
-            </button>
-          )}
+          <div style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+            {fig && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={onRegenerate}
+                className="studio-btn-dark"
+                style={{ height: 26, padding: "0 9px", fontSize: 11, backgroundColor: accentColor }}
+              >
+                <RefreshCw size={11} /> 重绘
+              </button>
+            )}
+            {onCloseDrawer && (
+              <button
+                type="button"
+                onClick={onCloseDrawer}
+                title="收起右侧微调抽屉"
+                aria-label="收起抽屉"
+                style={{
+                  width: 26,
+                  height: 26,
+                  borderRadius: 6,
+                  border: "1px solid var(--rule-hairline)",
+                  background: "#FFFFFF",
+                  color: "var(--ink-secondary)",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  cursor: "pointer",
+                  padding: 0,
+                }}
+              >
+                <X size={13} />
+              </button>
+            )}
+          </div>
         </div>
 
         <div className="studio-tab-bar" style={{ gridTemplateColumns: "repeat(4, minmax(0, 1fr))" }}>

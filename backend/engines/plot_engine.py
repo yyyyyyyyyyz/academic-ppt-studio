@@ -66,7 +66,7 @@ ACADEMIC_RC: Dict[str, Any] = {
     "legend.columnspacing": 1.0,
     "savefig.dpi": 600,
     "savefig.bbox": "tight",
-    "savefig.pad_inches": 0.08,
+    "savefig.pad_inches": 0.20,
     "axes.unicode_minus": False,
 }
 
@@ -1003,13 +1003,16 @@ def render_chart_v6(
                 sig_mode=sig_mode,
                 ylabel_override=ylabel,
             )
-            fig.savefig(str(out_p), dpi=dpi, transparent=transparent, bbox_inches="tight", pad_inches=0.08)
+            for ax_pad in fig.axes:
+                ax_pad.tick_params(axis="x", pad=5)
+            fig.subplots_adjust(bottom=max(fig.subplotpars.bottom, 0.18))
+            fig.savefig(str(out_p), dpi=dpi, transparent=transparent, bbox_inches="tight", pad_inches=0.20)
 
             artifacts: Dict[str, str] = {"png": str(out_p)}
             if output_pdf:
                 pdf_p = Path(output_pdf)
                 pdf_p.parent.mkdir(parents=True, exist_ok=True)
-                fig.savefig(str(pdf_p), format="pdf", transparent=False, bbox_inches="tight", pad_inches=0.08)
+                fig.savefig(str(pdf_p), format="pdf", transparent=False, bbox_inches="tight", pad_inches=0.20)
                 artifacts["pdf"] = str(pdf_p)
             if output_png_transparent or output_svg:
                 fig.patch.set_alpha(0.0)
@@ -1018,12 +1021,12 @@ def render_chart_v6(
                 if output_png_transparent:
                     trans_p = Path(output_png_transparent)
                     trans_p.parent.mkdir(parents=True, exist_ok=True)
-                    fig.savefig(str(trans_p), dpi=dpi, transparent=True, bbox_inches="tight", pad_inches=0.08)
+                    fig.savefig(str(trans_p), dpi=dpi, transparent=True, bbox_inches="tight", pad_inches=0.20)
                     artifacts["png_transparent"] = str(trans_p)
                 if output_svg:
                     svg_p = Path(output_svg)
                     svg_p.parent.mkdir(parents=True, exist_ok=True)
-                    fig.savefig(str(svg_p), format="svg", transparent=True, bbox_inches="tight", pad_inches=0.08)
+                    fig.savefig(str(svg_p), format="svg", transparent=True, bbox_inches="tight", pad_inches=0.20)
                     artifacts["svg"] = str(svg_p)
             plt.close(fig)
 

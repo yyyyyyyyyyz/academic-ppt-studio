@@ -68,7 +68,7 @@ from renderer.pptx_compiler import compile_deck_v6_to_pptx, render_slide_v6_prev
 
 v6_router = APIRouter(prefix="/api/v6", tags=["v6"])
 
-PARADIGM_SHOWCASE_VERSION = "v6_3_0_paradigms_r1"
+PARADIGM_SHOWCASE_VERSION = "v6_4_1_paradigms_r1"
 
 MAX_DOC_UPLOAD_BYTES = 20 * 1024 * 1024   # Word / PDF <= 20 MB
 MAX_IMAGE_UPLOAD_BYTES = 10 * 1024 * 1024  # Image <= 10 MB
@@ -236,7 +236,7 @@ def ensure_paradigm_showcase_plates(artifacts_root: Optional[Path] = None, force
                 action_title=cfg["title"][:42],
                 kpi_anchor=KpiAnchorV6(value=cfg["kpi"][0], label=cfg["kpi"][1]),
                 bullets=cfg["bullets"][:3],
-                footer_note=f"Academic Studio v6.2.1 · {prof.name} · {prof.exclusive_component_label}",
+                footer_note=f"Academic Studio v6.4 · {prof.name} · {prof.exclusive_component_label}",
                 figure_assets=[
                     FigureAssetV6(asset_id=f"c_{pid}", image_path=str(comp_png), img_w_px=w1, img_h_px=h1, caption=prof.exclusive_component_label[:26]),
                     FigureAssetV6(asset_id=f"d_{pid}", image_path=str(chart_png), img_w_px=w2, img_h_px=h2, caption=f"确定性统计绘图 · {cfg['kpi'][0]}"),
@@ -370,7 +370,7 @@ def deck_v6_to_studio_deck(deck_v6: DeckSpecV6) -> DeckSpec:
         meta=DeckMeta(
             deck_id=deck_v6.deck_id,
             deck_title=deck_v6.title,
-            author="Academic Studio v6.2.1",
+            author="Academic Studio v6.4",
             affiliation=f"{prof.name} · {deck_v6.scene}",
             scenario=scene_map.get(deck_v6.scene, ScenarioType.defense),
             target_slide_count=len(slides_out),

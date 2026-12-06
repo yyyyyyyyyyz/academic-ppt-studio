@@ -16,6 +16,7 @@ from ..builder.v5_covers import (
     _cover_meta_fields,
     _cusp_footer_polygon_pts,
     _cusp_footer_rim_pts,
+    _deck_monogram,
     _parse_part_number,
 )
 from ..disciplines import get_discipline
@@ -47,7 +48,7 @@ def _draw_crest(
         ir = size_in * 0.36
         draw.ellipse([_px(cx_in - ir), _px(cy_in - ir), _px(cx_in + ir), _px(cy_in + ir)], outline=col, width=2)
     if show_l3:
-        mono_scale = 17.0 if len(monogram) >= 3 else 20.0
+        mono_scale = 13.8 if len(monogram) >= 4 else (16.2 if len(monogram) == 3 else 20.0)
         _draw_text_box(
             draw,
             cx_in - r,
@@ -83,7 +84,7 @@ def render_v5_cover_preview(
 
     pal: ScientificPalette = get_palette(deck.meta.palette_id)
     disc = get_discipline(getattr(deck.meta, "discipline", None))
-    mono = (getattr(deck.meta, "monogram", None) or "").strip() or disc.monogram
+    mono = _deck_monogram(deck, disc)
     fonts = deck.locked_standards.fonts or {}
     ea_f = fonts.get("ea", "微软雅黑")
     lat_f = fonts.get("latin", "Arial")
@@ -265,7 +266,7 @@ def render_v5_part_divider_preview(
             draw.rectangle([0, 0, _px(3.45), _px(2.24)], fill=hex_to_rgb(pal.s1))
             draw.rectangle([0, _px(2.24), _px(3.45), _px(5.26)], fill=(255, 255, 255))
             draw.rectangle([0, _px(5.26), _px(3.45), 1080], fill=hex_to_rgb(pal.s1))
-        _draw_crest(draw, 9.40, 0.56, 0.50, pal.s1, ea_f, lat_f, monogram=((getattr(deck.meta, "monogram", None) or "").strip() or disc.monogram), show_l2=show_l2, show_l3=show_l3)
+        _draw_crest(draw, 9.40, 0.56, 0.50, pal.s1, ea_f, lat_f, monogram=_deck_monogram(deck, disc), show_l2=show_l2, show_l3=show_l3)
         if show_l3:
             _draw_text_box(draw, 0.25, 2.50, 2.95, 2.50, f"PART\n{part_pill_txt.split()[-1]}", size_pt=38.0, bold=True, color_hex=pal.s1, align="center", line_spacing=1.22, ea_font=ea_f, latin_font=lat_f)
             _draw_text_box(draw, 9.74, 0.34, 3.22, 0.44, aff_div, size_pt=15.0, bold=True, color_hex=pal.s1, align="left", ea_font=ea_f, latin_font=lat_f)
@@ -276,7 +277,7 @@ def render_v5_part_divider_preview(
                 _draw_text_box(draw, 5.56, 4.02 + idx * 0.56, 6.80, 0.46, f"•   {ch_txt}", size_pt=17.5, color_hex=pal.ink, align="left", ea_font=ea_f, latin_font=lat_f)
 
     elif pack == TemplatePackId.executive_minimal:
-        _draw_crest(draw, 9.40, 0.56, 0.50, pal.s1, ea_f, lat_f, monogram=((getattr(deck.meta, "monogram", None) or "").strip() or disc.monogram), show_l2=show_l2, show_l3=show_l3)
+        _draw_crest(draw, 9.40, 0.56, 0.50, pal.s1, ea_f, lat_f, monogram=_deck_monogram(deck, disc), show_l2=show_l2, show_l3=show_l3)
         if show_l2:
             draw.rectangle([0, _px(1.32), 1920, _px(1.40)], fill=hex_to_rgb(pal.s4))
             draw.rectangle([0, _px(1.44), 1920, _px(5.74)], fill=hex_to_rgb(pal.s1))
@@ -298,7 +299,7 @@ def render_v5_part_divider_preview(
             _draw_rounded_box(draw, 5.56, 2.36, 2.21, 0.40, fill_hex="#F2F4F7", border_hex=None, radius=0.45)
             draw.rectangle([0, _px(5.88), 1920, _px(6.02)], fill=hex_to_rgb(blend_with_white(pal.s3, 0.52)))
             draw.rectangle([0, _px(6.02), 1920, 1080], fill=hex_to_rgb(pal.s1))
-        _draw_crest(draw, 9.40, 0.56, 0.50, pal.s1, ea_f, lat_f, monogram=((getattr(deck.meta, "monogram", None) or "").strip() or disc.monogram), show_l2=show_l2, show_l3=show_l3)
+        _draw_crest(draw, 9.40, 0.56, 0.50, pal.s1, ea_f, lat_f, monogram=_deck_monogram(deck, disc), show_l2=show_l2, show_l3=show_l3)
         if show_l3:
             _draw_text_box(draw, 9.74, 0.34, 3.22, 0.44, aff_div, size_pt=15.0, bold=True, color_hex=pal.s1, align="left", ea_font=ea_f, latin_font=lat_f)
             _draw_text_box(draw, 5.56, 2.36, 2.21, 0.40, part_pill_txt, size_pt=15.0, bold=True, color_hex=pal.s1, align="center", ea_font=ea_f, latin_font=lat_f)
@@ -316,7 +317,7 @@ def render_v5_part_divider_preview(
             _draw_rounded_box(draw, 5.56, 2.36, 2.21, 0.40, fill_hex="#F2F4F7", border_hex=None, radius=0.45)
             draw.polygon(_px_pts(_cusp_footer_rim_pts(5.06, 5.92, lift=0.09)), fill=hex_to_rgb(blend_with_white(pal.s3, 0.52)))
             draw.polygon(_px_pts(_cusp_footer_polygon_pts(5.06, 5.92)), fill=hex_to_rgb(pal.s1))
-        _draw_crest(draw, 9.40, 0.56, 0.50, pal.s1, ea_f, lat_f, monogram=((getattr(deck.meta, "monogram", None) or "").strip() or disc.monogram), show_l2=show_l2, show_l3=show_l3)
+        _draw_crest(draw, 9.40, 0.56, 0.50, pal.s1, ea_f, lat_f, monogram=_deck_monogram(deck, disc), show_l2=show_l2, show_l3=show_l3)
         if show_l3:
             _draw_text_box(draw, 9.74, 0.34, 3.22, 0.44, aff_div, size_pt=15.0, bold=True, color_hex=pal.s1, align="left", ea_font=ea_f, latin_font=lat_f)
             _draw_text_box(draw, 5.56, 2.36, 2.21, 0.40, part_pill_txt, size_pt=15.0, bold=True, color_hex=pal.s1, align="center", ea_font=ea_f, latin_font=lat_f)
@@ -330,7 +331,7 @@ def render_v5_part_divider_preview(
         deep_emboss = darken_hex(roles["c1"], 0.34)
         chip_fill = darken_hex(roles["c1"], 0.24)
         chip_border = blend_with_white(roles["c3"], 0.35)
-        _draw_crest(draw, 9.40, 0.56, 0.50, pal.s1, ea_f, lat_f, monogram=((getattr(deck.meta, "monogram", None) or "").strip() or disc.monogram), show_l2=show_l2, show_l3=show_l3)
+        _draw_crest(draw, 9.40, 0.56, 0.50, pal.s1, ea_f, lat_f, monogram=_deck_monogram(deck, disc), show_l2=show_l2, show_l3=show_l3)
         if show_l3:
             _draw_text_box(draw, 9.74, 0.34, 3.22, 0.44, aff_div, size_pt=15.0, bold=True, color_hex=pal.s1, align="left", ea_font=ea_f, latin_font=lat_f)
         if show_l2:
@@ -393,7 +394,7 @@ def render_v5_closing_preview(
             draw.rectangle([0, _px(6.04), 1920, 1080], fill=hex_to_rgb(pal.s1))
             for mi in range(3):
                 draw.rectangle([_px(0.38), _px(0.40 + mi * 0.09), _px(0.66), _px(0.435 + mi * 0.09)], fill=hex_to_rgb(pal.s1))
-        _draw_crest(draw, 9.40, 0.56, 0.50, pal.s1, ea_f, lat_f, monogram=((getattr(deck.meta, "monogram", None) or "").strip() or disc.monogram), show_l2=show_l2, show_l3=show_l3)
+        _draw_crest(draw, 9.40, 0.56, 0.50, pal.s1, ea_f, lat_f, monogram=_deck_monogram(deck, disc), show_l2=show_l2, show_l3=show_l3)
         if show_l3:
             _draw_text_box(draw, 9.74, 0.34, 3.22, 0.44, affiliation, size_pt=16.0, bold=True, color_hex=pal.s1, align="left", ea_font=ea_f, latin_font=lat_f)
             _draw_text_box(draw, 2.40, 1.54, 8.53, 0.44, scen_kicker, size_pt=17.0, color_hex=pal.ink, align="center", ea_font=ea_f, latin_font=lat_f)
@@ -419,7 +420,7 @@ def render_v5_closing_preview(
             for mi in range(3):
                 draw.rectangle([_px(0.38), _px(0.40 + mi * 0.09), _px(0.66), _px(0.435 + mi * 0.09)], fill=hex_to_rgb(pal.s1))
             draw.line([_px(2.75), _px(4.10), _px(10.58), _px(4.10)], fill=hex_to_rgb(pal.s1), width=3)
-        _draw_crest(draw, 9.40, 0.56, 0.50, pal.s1, ea_f, lat_f, monogram=((getattr(deck.meta, "monogram", None) or "").strip() or disc.monogram), show_l2=show_l2, show_l3=show_l3)
+        _draw_crest(draw, 9.40, 0.56, 0.50, pal.s1, ea_f, lat_f, monogram=_deck_monogram(deck, disc), show_l2=show_l2, show_l3=show_l3)
         if show_l3:
             _draw_text_box(draw, 9.74, 0.34, 3.22, 0.44, affiliation, size_pt=16.0, bold=True, color_hex=pal.s1, align="left", ea_font=ea_f, latin_font=lat_f)
             _draw_text_box(draw, 2.00, 1.48, 9.33, 0.44, scen_kicker, size_pt=18.0, bold=True, color_hex=pal.ink, align="center", ea_font=ea_f, latin_font=lat_f)
@@ -438,7 +439,7 @@ def render_v5_closing_preview(
             draw.rectangle([0, _px(5.18), 1920, _px(5.26)], fill=(255, 255, 255))
             draw.rectangle([0, _px(5.26), 1920, _px(5.34)], fill=hex_to_rgb(pal.s2))
             draw.rectangle([0, _px(5.34), 1920, 1080], fill=(255, 255, 255))
-        _draw_crest(draw, 6.667, 0.96, 0.96, "#FFFFFF", ea_f, lat_f, monogram=((getattr(deck.meta, "monogram", None) or "").strip() or disc.monogram), show_l2=show_l2, show_l3=show_l3)
+        _draw_crest(draw, 6.667, 0.96, 0.96, "#FFFFFF", ea_f, lat_f, monogram=_deck_monogram(deck, disc), show_l2=show_l2, show_l3=show_l3)
         if show_l3:
             _draw_text_box(draw, 2.00, 1.68, 9.33, 0.44, scen_kicker, size_pt=18.5, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
             _draw_text_box(draw, 0.80, 2.26, 11.73, 1.24, c_title, size_pt=42.0, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
@@ -456,7 +457,7 @@ def render_v5_closing_preview(
             draw.rectangle([0, _px(0.96), 1920, _px(4.18)], fill=hex_to_rgb(pal.s1))
             draw.rectangle([0, _px(4.18), 1920, 1080], fill=(255, 255, 255))
             draw.rectangle([_px(1.02), _px(4.62), _px(1.08), _px(5.58)], fill=hex_to_rgb(pal.s1))
-        _draw_crest(draw, 9.40, 0.48, 0.50, pal.s1, ea_f, lat_f, monogram=((getattr(deck.meta, "monogram", None) or "").strip() or disc.monogram), show_l2=show_l2, show_l3=show_l3)
+        _draw_crest(draw, 9.40, 0.48, 0.50, pal.s1, ea_f, lat_f, monogram=_deck_monogram(deck, disc), show_l2=show_l2, show_l3=show_l3)
         if show_l3:
             _draw_text_box(draw, 9.74, 0.26, 3.22, 0.44, affiliation, size_pt=16.0, bold=True, color_hex=pal.s1, align="left", ea_font=ea_f, latin_font=lat_f)
             _draw_text_box(draw, 0.98, 1.38, 7.20, 2.30, c_title, size_pt=40.0, bold=True, color_hex="#FFFFFF", align="left", ea_font=ea_f, latin_font=lat_f)
@@ -476,7 +477,7 @@ def render_v5_closing_preview(
         if show_l2:
             draw.polygon(_px_pts(_arch_dome_rim_pts(3.62, 4.94, thickness=0.12)), fill=hex_to_rgb(blend_with_white(pal.s3, 0.56)))
             draw.polygon(_px_pts(_arch_dome_polygon_pts(3.62, 4.94)), fill=hex_to_rgb(pal.s1))
-        _draw_crest(draw, 6.667, 0.92, 0.92, "#FFFFFF", ea_f, lat_f, monogram=((getattr(deck.meta, "monogram", None) or "").strip() or disc.monogram), show_l2=show_l2, show_l3=show_l3)
+        _draw_crest(draw, 6.667, 0.92, 0.92, "#FFFFFF", ea_f, lat_f, monogram=_deck_monogram(deck, disc), show_l2=show_l2, show_l3=show_l3)
         if show_l3:
             _draw_text_box(draw, 2.00, 1.56, 9.33, 0.42, scen_kicker, size_pt=18.5, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
             _draw_text_box(draw, 0.90, 2.10, 11.53, 1.24, c_title, size_pt=42.0, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)

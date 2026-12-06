@@ -49,13 +49,13 @@ from app.schemas.deck_spec import (
 )
 
 
-SHOWCASE_SPECIMEN_VERSION = "v630_editorial_typog"
+SHOWCASE_SPECIMEN_VERSION = "v641_editorial_typog"
 
 
 # Curated museum-grade landing specimen definition for each of the 6 disciplines
 _DISCIPLINE_SPECIMENS: Dict[str, Dict[str, Any]] = {
     "cs_engineering": {
-        "palette_id": "custom_465169_8F97AD",
+        "palette_id": "custom_5B4E6E_9E93B0",
         "pack_id": TemplatePackId.journal_2026_tabs,
         "header_variant": "top_tab_cards",
         "layout_id": LayoutId.pdf_left_hero_fig_right_3stack,
@@ -113,7 +113,7 @@ _DISCIPLINE_SPECIMENS: Dict[str, Dict[str, Any]] = {
         "kpis": [("风险比 HR", "0.49", "s1"), ("3年 PFS", "74.8%", "s2"), ("Log-rank", "p < 0.001", "s3")],
     },
     "materials_energy": {
-        "palette_id": "custom_364654_8D7B68",
+        "palette_id": "custom_6E5B43_B49D7E",
         "pack_id": TemplatePackId.sidebar_arch_curve,
         "header_variant": "left_sidebar",
         "layout_id": LayoutId.pdf_dual_header_fig_cards,
@@ -338,13 +338,13 @@ def ensure_template_gallery_cache(artifacts_root: Optional[Path] = None) -> Dict
     root = Path(artifacts_root) if artifacts_root is not None else base_settings.artifacts_root
     gallery_root = root / "decks" / "template_gallery"
     gallery_root.mkdir(parents=True, exist_ok=True)
-    slot_cache = gallery_root / "slot_cache_v630"
+    slot_cache = gallery_root / "slot_cache_v641"
 
     built: Dict[str, Path] = {}
     for pack in list_template_packs():
         pal_id = pack.recommended_palette_id
         safe_pal = re.sub(r"[^A-Za-z0-9_-]", "_", pal_id)[:40]
-        cache_dir = gallery_root / f"v630_{pack.id.value}__{safe_pal}__general"
+        cache_dir = gallery_root / f"v641_{pack.id.value}__{safe_pal}__general"
         cache_dir.mkdir(parents=True, exist_ok=True)
         deck_json = cache_dir / "deck_spec.json"
         if deck_json.is_file():
@@ -386,10 +386,10 @@ def ensure_paradigm_demo_skeleton_cache(artifacts_root: Optional[Path] = None) -
     root = Path(artifacts_root) if artifacts_root is not None else base_settings.artifacts_root
     gallery_root = root / "decks" / "template_gallery"
     gallery_root.mkdir(parents=True, exist_ok=True)
-    slot_cache = gallery_root / "slot_cache_v630"
+    slot_cache = gallery_root / "slot_cache_v641"
 
     demo_combos = [
-        (TemplatePackId.journal_2026_tabs, "custom_465169_8F97AD", "cs_engineering"),
+        (TemplatePackId.journal_2026_tabs, "custom_5B4E6E_9E93B0", "cs_engineering"),
         (TemplatePackId.modular_defense, "custom_3A5B56_7E9E97", "bio_life"),
         (TemplatePackId.editorial_precision, "custom_2E475D_7D96A8", "chem_pharma"),
         (TemplatePackId.executive_minimal, "custom_7A4A48_B08A7E", "social_econ"),
@@ -397,7 +397,7 @@ def ensure_paradigm_demo_skeleton_cache(artifacts_root: Optional[Path] = None) -
     built: Dict[str, Path] = {}
     for pack_id, pal_id, disc in demo_combos:
         safe_pal = re.sub(r"[^A-Za-z0-9_-]", "_", pal_id)[:40]
-        cache_dir = gallery_root / f"v630_{pack_id.value}__{safe_pal}__{disc}"
+        cache_dir = gallery_root / f"v641_{pack_id.value}__{safe_pal}__{disc}"
         cache_dir.mkdir(parents=True, exist_ok=True)
         deck_json = cache_dir / "deck_spec.json"
         if deck_json.is_file():
@@ -476,7 +476,7 @@ def ensure_free_2page_sample_pptx(artifacts_root: Optional[Path] = None, force: 
             "最优指标自动加粗高亮，次优指标自动下划线对齐",
             "中英双字体 XML 规范：微软雅黑 + Arial，正文 ≥ 14pt",
         ],
-        footer_note="Academic Studio v6.2 免费 2 页原生可编辑示例 · 支持 PowerPoint / WPS / Mac 打开即改",
+        footer_note="Academic Studio v6.4 免费 2 页原生可编辑示例 · 支持 PowerPoint / WPS / Mac 打开即改",
         table_data=TablePayloadV6(
             headers=headers,
             rows=rows,
@@ -505,7 +505,7 @@ def ensure_free_2page_sample_pptx(artifacts_root: Optional[Path] = None, force: 
             "支持 24 种顶刊形态一键切换与 600 DPI SVG / PDF 导出",
             "演讲备注内自动附带答辩评委高危追问与防御话术",
         ],
-        footer_note="Academic Studio v6.2 免费 2 页原生可编辑示例 · 双击图表即可修改底层数据",
+        footer_note="Academic Studio v6.4 免费 2 页原生可编辑示例 · 双击图表即可修改底层数据",
         data_binding=DataBindingV6(
             source_id="SAMPLE_TBL",
             chart_type="bar_swarm_sig",
@@ -525,7 +525,7 @@ def ensure_free_2page_sample_pptx(artifacts_root: Optional[Path] = None, force: 
 
     deck_v6 = DeckSpecV6(
         deck_id="sample_2page_v61",
-        title="Academic Studio v6.2 原生可编辑示例（2 页）",
+        title="Academic Studio v6.4 原生可编辑示例（2 页）",
         scene="defense",
         paradigm="cs_eng",
         theme=theme,
@@ -590,7 +590,7 @@ def ensure_sample_literature_composite(artifacts_root: Optional[Path] = None, fo
     panels_cfg = [
         ("a", "bar_swarm_sig", "custom_2E475D_7D96A8", ["Group", "Yield (%)"], [["Ctrl", "38.2 ± 2.8"], ["L1", "68.5 ± 2.1"], ["L2", "94.5 ± 1.3"]]),
         ("b", "raincloud_plot", "custom_3A5B56_7E9E97", ["Cohort", "Response (%)"], [["Ctrl", "24.5 ± 3.1"], ["Mono", "51.4 ± 3.6"], ["Combo", "84.2 ± 2.9"]]),
-        ("c", "line_error_band", "custom_465169_8F97AD", ["Time", "Model A", "Ours"], [["0h", "42 ± 2", "45 ± 2"], ["6h", "58 ± 3", "74 ± 2"], ["12h", "67 ± 3", "89 ± 2"], ["24h", "71 ± 3", "95 ± 1"]]),
+        ("c", "line_error_band", "custom_5B4E6E_9E93B0", ["Time", "Model A", "Ours"], [["0h", "42 ± 2", "45 ± 2"], ["6h", "58 ± 3", "74 ± 2"], ["12h", "67 ± 3", "89 ± 2"], ["24h", "71 ± 3", "95 ± 1"]]),
         ("d", "heatmap_corr", "custom_7A4A48_B08A7E", ["Metric", "M1", "M2", "M3"], [["Acc", "78", "86", "95"], ["F1", "76", "85", "94"], ["Speed", "42", "68", "92"]]),
     ]
     cell_w, cell_h, gap, pad = 640, 440, 46, 36

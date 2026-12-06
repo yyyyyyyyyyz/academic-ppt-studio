@@ -444,7 +444,14 @@ def classify_panel_tag(
     if vivid_ratio < 0.015:
         return "示意图"
 
-    return "统计图"
+    # High density of saturated colored interior blocks indicates heatmap / matrix
+    if vivid_ratio > 0.24:
+        for preferred in ("ROC/混淆矩阵", "实验指标", "数据统计图"):
+            if preferred in cats:
+                return preferred
+        return "数据统计图"
+
+    return "数据统计图"
 
 
 def segment_composite_figure(
@@ -516,14 +523,34 @@ def segment_composite_figure(
         outer = _tight_fg_box(fg, (0, 0, full_w, full_h), pad=6)
         candidate_boxes = [outer]
 
-    # Always preserve a 5 px safety margin on all 4 edges (prevent clipping X-axis ticks on panel (a))
-    safe_pad = 5 if norm_mode != "manual" else 0
+    # Preserve generous safety margin around axis spines/ticks while never invading neighboring panels
+    pad_x = 12 if norm_mode != "manual" else 0
+    pad_y = 9 if norm_mode != "manual" else 0
+    raw_boxes = list(candidate_boxes[:12])
     panels: List[SplitPanel] = []
-    for idx, (x0, y0, x1, y1) in enumerate(candidate_boxes[:12]):
-        sx0 = max(0, x0 - safe_pad)
-        sy0 = max(0, y0 - safe_pad)
-        sx1 = min(full_w, x1 + safe_pad)
-        sy1 = min(full_h, y1 + safe_pad)
+    for idx, (x0, y0, x1, y1) in enumerate(raw_boxes):
+        sx0 = max(0, x0 - pad_x)
+        sy0 = max(0, y0 - pad_y)
+        sx1 = min(full_w, x1 + pad_x)
+        sy1 = min(full_h, y1 + pad_y)
+        if norm_mode != "manual":
+            for j, (ox0, oy0, ox1, oy1) in enumerate(raw_boxes):
+                if j == idx:
+                    continue
+                # Same horizontal band -> clamp left/right midpoint
+                v_overlap = min(y1, oy1) - max(y0, oy0)
+                if v_overlap > 0.25 * min(y1 - y0, oy1 - oy0):
+                    if ox0 >= x1:
+                        sx1 = min(sx1, (x1 + ox0) // 2)
+                    elif ox1 <= x0:
+                        sx0 = max(sx0, (ox1 + x0 + 1) // 2)
+                # Same vertical band -> clamp top/bottom midpoint
+                h_overlap = min(x1, ox1) - max(x0, ox0)
+                if h_overlap > 0.25 * min(x1 - x0, ox1 - ox0):
+                    if oy0 >= y1:
+                        sy1 = min(sy1, (y1 + oy0) // 2)
+                    elif oy1 <= y0:
+                        sy0 = max(sy0, (oy1 + y0 + 1) // 2)
         label = chr(ord("a") + idx)
         crop = im_rgba.crop((sx0, sy0, sx1, sy1))
         out_p = out_dir / f"{file_prefix}_{label}.png"

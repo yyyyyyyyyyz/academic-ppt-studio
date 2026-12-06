@@ -34,7 +34,7 @@ def get_indie_pricing_config() -> Dict[str, Any]:
         "currency": "¥",
         "shop_url": shop_url,
         "shop_qr_url": shop_qr,
-        "shop_note": os.environ.get("REDEEM_SHOP_NOTE", "支持爱发电 / 面包多 / 小红书自动发码，付款即得 PRO-XXXX 兑换码，填回此处秒解锁。"),
+        "shop_note": os.environ.get("REDEEM_SHOP_NOTE", "支持爱发电 / 面包多 / 小红书自动发码，付款即得 PRO / PACK / PASS 兑换码，填入此处秒解锁。"),
         "coffee_tip_text": "小作坊独立维护，如果帮你省了时间，欢迎请作者喝杯咖啡",
         "coffee_tip_qr_url": tip_qr,
         "daily_limits": {
@@ -68,7 +68,7 @@ def get_indie_pricing_config() -> Dict[str, Any]:
                 "valid_days": None,
                 "features": [
                     "免配 API Key，直接解锁 1 份满血无水印 PPTX",
-                    "无标题杂乱草稿三角色对抗策划 + 评委高危追问讲稿",
+                    "无标题杂乱草稿智能梳理大纲 + 评委高频追问讲稿",
                     "3 轮视觉自愈零溢框质检闭环",
                     "含 5 次深度洗图重标 + 600 DPI 全格式图包（PNG/SVG/PDF/PPTX）",
                 ],
@@ -86,7 +86,7 @@ def get_indie_pricing_config() -> Dict[str, Any]:
                 "features": [
                     "30 天内满血 PPT 生成、深度洗图重标、600 DPI 矢量全开放",
                     f"防刷配额保障：每日至高 {daily_deck_cap} 次满血生成 + {daily_wash_cap} 次深度洗图",
-                    "支持跨设备 `.astudio.json` 工程文件无限次精修",
+                    "支持跨设备 .astudio.json 工程文件无限次精修",
                     "优先体验后续全学科新图表与新模板更新",
                 ],
             },

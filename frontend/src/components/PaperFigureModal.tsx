@@ -165,6 +165,20 @@ export const PaperFigureModal: React.FC<PaperFigureModalProps> = ({
             </div>
             <div style={{ fontSize: 14.5, fontWeight: 700, color: "var(--ink-primary)", display: "flex", alignItems: "center", gap: 8, whiteSpace: "nowrap" }}>
               <span>科研绘图工坊</span>
+              {!hasActiveSlide && (
+                <span
+                  style={{
+                    fontSize: 10.5,
+                    fontWeight: 600,
+                    padding: "2px 8px",
+                    borderRadius: 99,
+                    background: `${accent}14`,
+                    color: accent,
+                  }}
+                >
+                  独立快用 · 改完直接导出高清图
+                </span>
+              )}
             </div>
           </div>
 

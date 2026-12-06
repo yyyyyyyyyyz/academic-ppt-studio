@@ -91,8 +91,8 @@ export const FALLBACK_DISCIPLINES: DisciplineInfo[] = [
   },
   {
     id: "cs_engineering",
-    name: "计算机、AI 与工科",
-    short_name: "计算机AI",
+    name: "计算、AI 与工程",
+    short_name: "计算 AI",
     monogram: "AI",
     description: "大模型多模态架构、计算机视觉检测、消融实验与系统基准评测",
     default_affiliation: "计算机科学与人工智能学院实验室",

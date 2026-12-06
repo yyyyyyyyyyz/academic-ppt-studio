@@ -182,7 +182,7 @@ export const AI_PRESETS: AiPreset[] = [
     provider: "hosted",
     baseUrl: "",
     model: "官方 Pro",
-    keyPlaceholder: "PRO-XXXX-XXXX",
+    keyPlaceholder: "PRO-XXXX-XXXX / PACK-XXXX-XXXX / PASS-XXXX-XXXX",
   },
 ];
 
