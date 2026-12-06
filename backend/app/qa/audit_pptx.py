@@ -13,8 +13,9 @@ Enforces all non-negotiable engineering rules before delivery:
 
 from __future__ import annotations
 
+import io
 from pathlib import Path
-from typing import List, Optional, Tuple
+from typing import List, Optional, Tuple, Union
 
 from lxml import etree
 from pptx import Presentation
@@ -67,10 +68,16 @@ def _child_idx(parent, localname: str) -> Optional[int]:
     return None
 
 
-def audit_pptx(pptx_path: Path | str, deck_spec: Optional[DeckSpec] = None) -> AuditReport:
-    """Run full programmatic quality, editability, OOXML schema, & font audit on a generated .pptx file."""
-    p = Path(pptx_path)
-    prs = Presentation(str(p))
+def audit_pptx(pptx_path: Union[Path, str, io.BytesIO], deck_spec: Optional[DeckSpec] = None) -> AuditReport:
+    """Run full programmatic quality, editability, OOXML schema, & font audit on a generated .pptx (file or BytesIO)."""
+    if isinstance(pptx_path, io.BytesIO):
+        pptx_path.seek(0)
+        prs = Presentation(pptx_path)
+        pptx_path_str: Optional[str] = None
+    else:
+        p = Path(pptx_path)
+        prs = Presentation(str(p))
+        pptx_path_str = str(p)
 
     canvas_w = prs.slide_width / EMU_PER_INCH
     canvas_h = prs.slide_height / EMU_PER_INCH
@@ -210,6 +217,8 @@ def audit_pptx(pptx_path: Path | str, deck_spec: Optional[DeckSpec] = None) -> A
 
         fig_count = 0
         text_boxes: List[Tuple[str, Tuple[float, float, float, float]]] = []
+        logo_boxes: List[Tuple[str, Tuple[float, float, float, float]]] = []
+        title_boxes: List[Tuple[str, Tuple[float, float, float, float]]] = []
 
         for shp in slide.shapes:
             left_in = shp.left / EMU_PER_INCH
@@ -223,11 +232,14 @@ def audit_pptx(pptx_path: Path | str, deck_spec: Optional[DeckSpec] = None) -> A
                 violations.append(AuditViolation(slide_no=s_idx, rule="bounds", message=f"Shape {name or shp.shape_type} exceeds canvas bounds."))
 
             if shp.shape_type == MSO_SHAPE_TYPE.PICTURE:
-                fig_count += 1
-                area_ratio = (w_in * h_in) / max(slide_area, 1.0)
-                if area_ratio > 0.85:
-                    full_slide_baked.append(s_idx)
-                    violations.append(AuditViolation(slide_no=s_idx, rule="no_baked_slide", message=f"Picture occupies {area_ratio:.1%} of slide (>85% limit)."))
+                if name.startswith("L2_inst_logo"):
+                    logo_boxes.append((name, (left_in, top_in, left_in + w_in, top_in + h_in)))
+                else:
+                    fig_count += 1
+                    area_ratio = (w_in * h_in) / max(slide_area, 1.0)
+                    if area_ratio > 0.85:
+                        full_slide_baked.append(s_idx)
+                        violations.append(AuditViolation(slide_no=s_idx, rule="no_baked_slide", message=f"Picture occupies {area_ratio:.1%} of slide (>85% limit)."))
 
             if getattr(shp, "has_chart", False):
                 fig_count += 1
@@ -241,6 +253,19 @@ def audit_pptx(pptx_path: Path | str, deck_spec: Optional[DeckSpec] = None) -> A
             if shp.has_text_frame:
                 if name.startswith("L3_") and not name.startswith("L3_asset_lbl_") and not name.startswith("L3_pk_bar_plot_delta_") and not name.startswith("L3_nav_tab_"):
                     text_boxes.append((name, (left_in, top_in, left_in + w_in, top_in + h_in)))
+                if name in (
+                    "L3_title",
+                    "L3_cov_title",
+                    "L3_cls_title",
+                    "L3_div_title",
+                    "L3_toc_hero",
+                    "L3_cov_affil",
+                    "L3_cls_affil",
+                    "L3_div_affil",
+                    "L3_cov_scen_lbl",
+                    "L3_cls_kicker",
+                ):
+                    title_boxes.append((name, (left_in, top_in, left_in + w_in, top_in + h_in)))
 
                 is_thin_bar = w_in < 0.12 or h_in < 0.12
                 has_text_content = bool(shp.text_frame.text.strip())
@@ -271,6 +296,18 @@ def audit_pptx(pptx_path: Path | str, deck_spec: Optional[DeckSpec] = None) -> A
                     overlap_count += 1
                     violations.append(AuditViolation(slide_no=s_idx, rule="overlap", message=f"Text boxes {n1} and {n2} overlap."))
 
+        for l_name, l_rect in logo_boxes:
+            for t_name, t_rect in title_boxes:
+                if _rects_overlap(l_rect, t_rect, tol=0.04):
+                    overlap_count += 1
+                    violations.append(
+                        AuditViolation(
+                            slide_no=s_idx,
+                            rule="logo_title_overlap",
+                            message=f"Institution logo {l_name} overlaps title box {t_name}.",
+                        )
+                    )
+
         if not is_structural and fig_count == 0:
             slides_missing_figure.append(s_idx)
             violations.append(AuditViolation(slide_no=s_idx, rule="every_content_slide_has_figure", message=f"Content slide {s_idx} has zero scientific figure assets."))
@@ -299,7 +336,7 @@ def audit_pptx(pptx_path: Path | str, deck_spec: Optional[DeckSpec] = None) -> A
 
     return AuditReport(
         passed=passed,
-        pptx_path=str(p),
+        pptx_path=pptx_path_str,
         total_slides=len(prs.slides),
         content_slides=content_slides,
         filled_body_boxes=filled_body_boxes,

@@ -478,8 +478,11 @@ export async function buildPptx(
   deck_spec: DeckSpec,
   run_qa_loop = false,
   timeoutMs = 45000,
+  institution_branding?: import("../utils/profileStorage").InstitutionBrandingPayload,
 ): Promise<{
   pptx_url: string;
+  pptx_filename?: string;
+  is_memory_blob?: boolean;
   deck_spec_url: string;
   preview_urls: string[];
   audit_report: AuditReport;
@@ -487,11 +490,49 @@ export async function buildPptx(
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), timeoutMs);
   try {
-    return await jsonReq("/api/build/pptx", {
+    const raw = await jsonReq<{
+      pptx_url?: string | null;
+      pptx_base64?: string | null;
+      pptx_filename?: string | null;
+      deck_spec_url: string;
+      preview_urls: string[];
+      audit_report: AuditReport;
+    }>("/api/build/pptx", {
       method: "POST",
-      body: JSON.stringify({ deck_spec, run_qa_loop }),
+      body: JSON.stringify({
+        deck_spec,
+        run_qa_loop,
+        ...(institution_branding ? { institution_branding } : {}),
+      }),
       signal: controller.signal,
     });
+    if (raw.pptx_base64) {
+      const bin = window.atob(raw.pptx_base64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) {
+        bytes[i] = bin.charCodeAt(i);
+      }
+      const blob = new Blob([bytes], {
+        type: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+      });
+      const blobUrl = URL.createObjectURL(blob);
+      return {
+        pptx_url: blobUrl,
+        pptx_filename: raw.pptx_filename || `${deck_spec.meta.deck_id}.pptx`,
+        is_memory_blob: true,
+        deck_spec_url: raw.deck_spec_url,
+        preview_urls: raw.preview_urls || [],
+        audit_report: raw.audit_report,
+      };
+    }
+    return {
+      pptx_url: raw.pptx_url || "",
+      pptx_filename: raw.pptx_filename || `${deck_spec.meta.deck_id}.pptx`,
+      is_memory_blob: false,
+      deck_spec_url: raw.deck_spec_url,
+      preview_urls: raw.preview_urls || [],
+      audit_report: raw.audit_report,
+    };
   } finally {
     window.clearTimeout(timer);
   }

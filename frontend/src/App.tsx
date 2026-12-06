@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { ArrowUpRight, Download, FileText, FolderOpen, LayoutGrid, RotateCcw, Scissors, Sparkles } from "lucide-react";
+import { ArrowUpRight, Download, FileText, FolderOpen, GraduationCap, LayoutGrid, RotateCcw, Scissors, Sparkles } from "lucide-react";
 import {
   applyLiteraturePanel,
   applyPaletteToDeck,
@@ -35,10 +35,22 @@ import {
   downloadProjectFile,
   formatSavedClock,
   loadLatestDraft,
+  markDraftExported,
   readProjectFile,
   saveDraftAuto,
 } from "./utils/draftStorage";
 import type { ParadigmId, StudioDraftPayload } from "./utils/draftStorage";
+import { recolorProcessedLogo } from "./utils/logoProcessor";
+import {
+  buildInstitutionBrandingPayload,
+  DEFAULT_INSTITUTION_PROFILE,
+  formatAffiliationDisplay,
+  hasCustomLogo,
+  loadInstitutionProfile,
+  saveInstitutionProfile,
+} from "./utils/profileStorage";
+import type { InstitutionProfile } from "./utils/profileStorage";
+import { UniversityBrandingModal } from "./components/UniversityBrandingModal";
 import { V6PricingRedeemModal } from "./components/V6PricingRedeemModal";
 import type { V6CollageApplyPayload, V6DataSyncPayload, V6WasherApplyPayload } from "./components/V6DataAndWasherTabs";
 import {
@@ -97,6 +109,9 @@ export function App() {
   const [activeParadigm, setActiveParadigm] = useState<ParadigmId>("cs_eng");
   const [deckV6, setDeckV6] = useState<Record<string, unknown> | null>(null);
   const [savedDraft, setSavedDraft] = useState<StudioDraftPayload | null>(null);
+  const [showRecoveryBanner, setShowRecoveryBanner] = useState(false);
+  const [institutionProfile, setInstitutionProfile] = useState<InstitutionProfile>(DEFAULT_INSTITUTION_PROFILE);
+  const [brandingOpen, setBrandingOpen] = useState(false);
   const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved">("idle");
   const [lastSavedAt, setLastSavedAt] = useState<number | null>(null);
   const [projectMenuOpen, setProjectMenuOpen] = useState(false);
@@ -200,10 +215,14 @@ export function App() {
 
   const [buildResult, setBuildResult] = useState<{
     pptx_url: string;
+    pptx_filename?: string;
+    is_memory_blob?: boolean;
     deck_spec_url: string;
     preview_urls: string[];
     audit_report: AuditReport;
   } | null>(null);
+  const lastBlobUrlRef = useRef<string | null>(null);
+  const skipNextAutoSaveRef = useRef(false);
   const [syncedUrl, setSyncedUrl] = useState<string | null>(null);
 
   useEffect(() => {
@@ -224,7 +243,8 @@ export function App() {
       fetchV6Paradigms(),
       fetchV6ParadigmShowcase(),
       loadLatestDraft(),
-    ]).then(([palsRes, archsRes, discRes, platesRes, healthRes, v6MetaRes, v6PlatesRes, draftRes]) => {
+      loadInstitutionProfile(),
+    ]).then(([palsRes, archsRes, discRes, platesRes, healthRes, v6MetaRes, v6PlatesRes, draftRes, profileRes]) => {
       if (palsRes.status === "fulfilled") setPalettes(palsRes.value);
       if (archsRes.status === "fulfilled") setArchetypes(archsRes.value);
       if (discRes.status === "fulfilled") {
@@ -249,17 +269,36 @@ export function App() {
       }
       if (draftRes.status === "fulfilled" && draftRes.value) {
         setSavedDraft(draftRes.value);
+        if (draftRes.value.unexported !== false) {
+          setShowRecoveryBanner(true);
+        }
+      }
+      if (profileRes.status === "fulfilled" && profileRes.value) {
+        setInstitutionProfile(profileRes.value);
       }
     });
   }, [isAdminRoute]);
 
-  // Anti-loss debounced IndexedDB/localStorage auto-save (1000ms) + beforeunload guard
+  // Revoke any previous client-side memory blob URL when unmounting
+  useEffect(() => {
+    return () => {
+      if (lastBlobUrlRef.current) {
+        URL.revokeObjectURL(lastBlobUrlRef.current);
+      }
+    };
+  }, []);
+
+  // Anti-loss debounced IndexedDB auto-save (`academic_studio_autosave`, 3s debounce) + beforeunload guard
   useEffect(() => {
     if (!deck) return;
+    if (skipNextAutoSaveRef.current) {
+      skipNextAutoSaveRef.current = false;
+      return;
+    }
     setSaveStatus("saving");
     const timer = window.setTimeout(() => {
       const payload: StudioDraftPayload = {
-        schema_version: "6.0",
+        schema_version: "6.4",
         savedAt: Date.now(),
         title: deck.meta.deck_title || "未命名学术汇报",
         slideCount: deck.slides.length,
@@ -270,15 +309,17 @@ export function App() {
         selectedSlideNo,
         previewUrls,
         assetUrls,
+        institutionProfile,
+        unexported: true,
       };
       saveDraftAuto(payload).then(() => {
         setSavedDraft(payload);
         setLastSavedAt(payload.savedAt);
         setSaveStatus("saved");
       });
-    }, 1000);
+    }, 3000);
     return () => window.clearTimeout(timer);
-  }, [deck, deckV6, selectedSlideNo, previewUrls, assetUrls, activeParadigm]);
+  }, [deck, deckV6, selectedSlideNo, previewUrls, assetUrls, activeParadigm, institutionProfile]);
 
   useEffect(() => {
     if (!deck) return;
@@ -665,6 +706,70 @@ export function App() {
     }
   };
 
+  const mergeProfileIntoDeckMeta = (baseDeck: DeckSpec, prof: InstitutionProfile, explicitSave = false): DeckSpec => {
+    const aff = formatAffiliationDisplay(prof);
+    const nextMeta = { ...baseDeck.meta };
+    if (explicitSave || prof.universityZh.trim()) nextMeta.university_zh = prof.universityZh.trim();
+    if (explicitSave || prof.universityEn.trim()) nextMeta.university_en = prof.universityEn.trim();
+    if (explicitSave || prof.department.trim()) nextMeta.department = prof.department.trim();
+    if (aff) nextMeta.affiliation = aff;
+    if (prof.author.trim()) nextMeta.author = prof.author.trim();
+    if (prof.advisor.trim()) nextMeta.advisor = prof.advisor.trim();
+    if (prof.dateStr.trim()) nextMeta.date_str = prof.dateStr.trim();
+    if (explicitSave && prof.scenario) nextMeta.scenario = prof.scenario;
+    return { ...baseDeck, meta: nextMeta };
+  };
+
+  const handleSaveInstitutionProfile = async (
+    nextProfile: InstitutionProfile,
+    paletteAction?: { type: "apply"; paletteId: string } | { type: "restore"; paletteId: string } | null,
+  ) => {
+    await saveInstitutionProfile(nextProfile);
+    setInstitutionProfile(nextProfile);
+    setBuildResult(null);
+
+    if (!deck) {
+      if (paletteAction) {
+        setLandingPaletteOverride(paletteAction.paletteId);
+        persistTemplateChoice(undefined, paletteAction.paletteId);
+      }
+      return;
+    }
+
+    const updatedDeck = mergeProfileIntoDeckMeta(deck, nextProfile, true);
+    setBusy(true);
+    setErrorMsg(null);
+    try {
+      if (paletteAction) {
+        const res = await applyPaletteToDeck(updatedDeck, paletteAction.paletteId, true);
+        const ts = Date.now();
+        const bustedPreviews: Record<string, string> = {};
+        for (const [k, u] of Object.entries(res.artifact_urls || {})) {
+          bustedPreviews[k] = appendCacheBust(u, ts);
+        }
+        setDeck(res.deck_spec);
+        setPreviewUrls(bustedPreviews);
+        setAssetUrls(bustAssetBundleMap(res.asset_urls || {}, ts));
+        persistTemplateChoice(res.deck_spec.meta.template_pack_id, res.deck_spec.meta.palette_id);
+      } else {
+        setDeck(updatedDeck);
+        const targetSlideNos = new Set<number>([selectedSlideNo]);
+        for (const sl of updatedDeck.slides) {
+          if (sl.slide_type === "cover" || sl.slide_type === "closing" || sl.slide_type === "toc" || sl.slide_type === "part_divider") {
+            targetSlideNos.add(sl.slide_no);
+          }
+        }
+        await Promise.allSettled(
+          Array.from(targetSlideNos).map((sno) => refreshSlidePreview(updatedDeck, sno, activeLayers)),
+        );
+      }
+    } catch (err) {
+      setErrorMsg(formatFriendlyError(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleSkeletonLoaded = (res: {
     deck_spec: DeckSpec;
     artifact_urls: Record<string, string>;
@@ -675,12 +780,23 @@ export function App() {
     for (const [k, u] of Object.entries(res.artifact_urls || {})) {
       bustedPreviews[k] = appendCacheBust(u, ts);
     }
-    setDeck(res.deck_spec);
+    const hydrated = mergeProfileIntoDeckMeta(res.deck_spec, institutionProfile, false);
+    const metaChanged =
+      hydrated.meta.affiliation !== res.deck_spec.meta.affiliation ||
+      hydrated.meta.author !== res.deck_spec.meta.author ||
+      hydrated.meta.advisor !== res.deck_spec.meta.advisor ||
+      hydrated.meta.university_en !== res.deck_spec.meta.university_en;
+    setDeck(hydrated);
     setPreviewUrls(bustedPreviews);
     setAssetUrls(bustAssetBundleMap(res.asset_urls || {}, ts));
-    persistTemplateChoice(res.deck_spec.meta.template_pack_id, res.deck_spec.meta.palette_id);
-    setSelectedSlideNo(res.deck_spec.slides[0]?.slide_no || 1);
+    persistTemplateChoice(hydrated.meta.template_pack_id, hydrated.meta.palette_id);
+    setSelectedSlideNo(hydrated.slides[0]?.slide_no || 1);
     setBuildResult(null);
+    if (metaChanged) {
+      void refreshSlidePreview(hydrated, hydrated.slides[0]?.slide_no || 1, activeLayers);
+      const closingSl = hydrated.slides.find((s) => s.slide_type === "closing");
+      if (closingSl) void refreshSlidePreview(hydrated, closingSl.slide_no, activeLayers);
+    }
   };
 
   const handlePackApplied = (res: {
@@ -705,7 +821,12 @@ export function App() {
     setBusy(true);
     setExportError(null);
     try {
-      const res = await buildPptx(deck, runQaLoop, 45000);
+      const brandingPayload = buildInstitutionBrandingPayload(institutionProfile);
+      const res = await buildPptx(deck, runQaLoop, 45000, brandingPayload);
+      if (lastBlobUrlRef.current && lastBlobUrlRef.current !== res.pptx_url) {
+        URL.revokeObjectURL(lastBlobUrlRef.current);
+      }
+      lastBlobUrlRef.current = res.is_memory_blob ? res.pptx_url : null;
       setBuildResult(res);
     } catch (err) {
       const msg = formatFriendlyError(err);
@@ -966,7 +1087,7 @@ export function App() {
   const handleSaveProjectFile = () => {
     if (!deck) return;
     downloadProjectFile({
-      schema_version: "6.0",
+      schema_version: "6.4",
       savedAt: Date.now(),
       title: deck.meta.deck_title || "未命名学术汇报",
       slideCount: deck.slides.length,
@@ -977,7 +1098,11 @@ export function App() {
       selectedSlideNo,
       previewUrls,
       assetUrls,
+      institutionProfile,
+      unexported: false,
     });
+    void markDraftExported();
+    setShowRecoveryBanner(false);
     setProjectMenuOpen(false);
   };
 
@@ -990,6 +1115,12 @@ export function App() {
       setSelectedSlideNo(loaded.selectedSlideNo || 1);
       setPreviewUrls(loaded.previewUrls || {});
       setAssetUrls(loaded.assetUrls || {});
+      if (loaded.institutionProfile) {
+        const mergedProf = { ...DEFAULT_INSTITUTION_PROFILE, ...loaded.institutionProfile };
+        setInstitutionProfile(mergedProf);
+        void saveInstitutionProfile(mergedProf);
+      }
+      setShowRecoveryBanner(false);
       setProjectMenuOpen(false);
       setErrorMsg(null);
     } catch (err) {
@@ -999,12 +1130,21 @@ export function App() {
 
   const handleResumeDraft = () => {
     if (!savedDraft) return;
+    skipNextAutoSaveRef.current = true;
     setDeck(savedDraft.deck);
     setDeckV6(savedDraft.deckV6 || null);
     setActiveParadigm(savedDraft.paradigm || "cs_eng");
     setSelectedSlideNo(savedDraft.selectedSlideNo || 1);
     setPreviewUrls(savedDraft.previewUrls || {});
     setAssetUrls(savedDraft.assetUrls || {});
+    if (savedDraft.institutionProfile) {
+      const mergedProf = { ...DEFAULT_INSTITUTION_PROFILE, ...savedDraft.institutionProfile };
+      setInstitutionProfile(mergedProf);
+      void saveInstitutionProfile(mergedProf);
+    }
+    setLastSavedAt(savedDraft.savedAt);
+    setSaveStatus("saved");
+    setShowRecoveryBanner(false);
   };
 
   const handleDismissOnboard = () => {
@@ -1084,6 +1224,28 @@ export function App() {
   const landingPaletteId = landingPaletteOverride || defaultDiscMorandi;
   const landingAccent = resolvePaletteAccent(landingPaletteId, palettes);
   const activeAccent = deck ? resolvePaletteAccent(deck.meta.palette_id, palettes) : landingAccent;
+
+  // Keep monochrome logo tint automatically synchronized with the active theme primary color
+  useEffect(() => {
+    const orig = institutionProfile.logoOriginalDataUrl;
+    const normHex = (activeAccent || "").toUpperCase();
+    if (!orig || !/^#[0-9A-F]{6}$/.test(normHex)) return;
+    if (institutionProfile.logoMonoColor?.toUpperCase() === normHex) return;
+    let cancelled = false;
+    recolorProcessedLogo(orig, normHex)
+      .then((monoUrl) => {
+        if (cancelled || !monoUrl) return;
+        setInstitutionProfile((prev) => {
+          const next = { ...prev, logoMonoDataUrl: monoUrl, logoMonoColor: normHex };
+          void saveInstitutionProfile(next);
+          return next;
+        });
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [activeAccent, institutionProfile.logoOriginalDataUrl, institutionProfile.logoMonoColor]);
 
   if (isAdminRoute) {
     return <AdminCodesPage />;
@@ -1328,6 +1490,26 @@ export function App() {
           </button>
           <button
             type="button"
+            onClick={() => setBrandingOpen(true)}
+            className={`studio-pill-btn ${brandingOpen ? "active" : ""}`}
+            title="高校校徽、校色与署名设置"
+          >
+            <GraduationCap size={13} />
+            <span>高校与署名</span>
+            {(hasCustomLogo(institutionProfile) || Boolean(institutionProfile.universityZh.trim())) && (
+              <span
+                style={{
+                  width: 6,
+                  height: 6,
+                  borderRadius: 99,
+                  background: activeAccent,
+                  display: "inline-block",
+                }}
+              />
+            )}
+          </button>
+          <button
+            type="button"
             onClick={() => setSplitterOpen(true)}
             className={`studio-pill-btn ${splitterOpen ? "active" : ""}`}
           >
@@ -1472,6 +1654,63 @@ export function App() {
         </div>
       </header>
 
+      {/* Dismissible Local Auto-Draft Recovery Banner (`academic_studio_autosave`) */}
+      {showRecoveryBanner && savedDraft && (
+        <div
+          style={{
+            padding: "7px 20px",
+            background: "#FFFFFF",
+            borderBottom: `1px solid ${activeAccent}44`,
+            color: "var(--ink-primary)",
+            fontSize: 12,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: 12,
+            flexShrink: 0,
+            zIndex: 35,
+          }}
+        >
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+            <span style={{ width: 6, height: 6, borderRadius: 99, background: activeAccent, display: "inline-block" }} />
+            <span>检测到上次未保存的工程草稿</span>
+            <span style={{ color: "var(--ink-muted)", fontSize: 11.5 }}>
+              · {savedDraft.title.slice(0, 26)}（{formatSavedClock(savedDraft.savedAt)}）
+            </span>
+          </span>
+          <div style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+            <button
+              type="button"
+              className="studio-btn-dark"
+              style={{ height: 25, fontSize: 11.5, padding: "0 10px", background: activeAccent }}
+              onClick={handleResumeDraft}
+            >
+              恢复草稿
+            </button>
+            <button
+              type="button"
+              className="studio-btn-ghost"
+              style={{ height: 25, fontSize: 11.5, padding: "0 10px" }}
+              onClick={() => {
+                void clearLatestDraft();
+                setSavedDraft(null);
+                setShowRecoveryBanner(false);
+              }}
+            >
+              忽略
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowRecoveryBanner(false)}
+              aria-label="关闭提示"
+              style={{ border: "none", background: "transparent", color: "var(--ink-muted)", cursor: "pointer", padding: "0 4px", fontSize: 15, lineHeight: 1 }}
+            >
+              ×
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Dismissible Editorial Error Banner */}
       {errorMsg && (
         <div
@@ -1515,6 +1754,7 @@ export function App() {
             totalSlides={deck.slides.length}
             previewUrl={previewUrls[previewKey]}
             accentColor={activeAccent}
+            institutionProfile={institutionProfile}
             layoutLabels={deckDiscInfo?.layout_labels}
             activeLayers={activeLayers}
             onToggleLayer={handleToggleLayer}
@@ -2108,6 +2348,7 @@ export function App() {
         initialDiscipline={landingDiscipline}
         initialTemplatePack={deck?.meta.template_pack_id || selectedTemplatePackId}
         initialPaletteId={deck ? deck.meta.palette_id : selectedPaletteId || landingPaletteId}
+        defaultProfile={institutionProfile}
         loading={busy}
         onClose={() => setImportOpen(false)}
         onTemplateChoiceChanged={(packId, palId) => persistTemplateChoice(packId, palId)}
@@ -2250,6 +2491,16 @@ export function App() {
         }}
       />
 
+      <UniversityBrandingModal
+        open={brandingOpen}
+        profile={institutionProfile}
+        currentPaletteId={deck ? deck.meta.palette_id : selectedPaletteId || landingPaletteId}
+        accentColor={activeAccent}
+        busy={busy}
+        onClose={() => setBrandingOpen(false)}
+        onSaveProfile={handleSaveInstitutionProfile}
+      />
+
       {deck && (
         <ExportPanel
           open={exportOpen}
@@ -2264,6 +2515,10 @@ export function App() {
           onBuildPptx={handleBuildPptx}
           onSyncWord={handleSyncWord}
           onSaveProjectFile={handleSaveProjectFile}
+          onExportDownloaded={() => {
+            void markDraftExported();
+            setShowRecoveryBanner(false);
+          }}
         />
       )}
       <input

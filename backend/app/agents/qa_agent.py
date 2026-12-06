@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Tuple
+from typing import Optional, Tuple
 
 from ..builder.ppt_core import compile_deck_to_pptx
 from ..figure_factory.factory import ScientificFigureFactory
 from ..qa.audit_pptx import audit_pptx
 from ..qa.slide_renderer import render_deck_previews
-from ..schemas.deck_spec import AuditReport, DeckSpec, SlideType
+from ..schemas.deck_spec import AuditReport, DeckSpec, InstitutionBranding, SlideType
 
 
 class SlideVisualQAAgent:
@@ -23,6 +23,7 @@ class SlideVisualQAAgent:
         deck: DeckSpec,
         output_dir: Path | str,
         max_rounds: int = 2,
+        institution_branding: Optional[InstitutionBranding] = None,
     ) -> Tuple[Path, AuditReport, list[Path]]:
         out_dir = Path(output_dir)
         out_dir.mkdir(parents=True, exist_ok=True)
@@ -48,7 +49,7 @@ class SlideVisualQAAgent:
 
         report: AuditReport | None = None
         for _ in range(max_rounds):
-            compile_deck_to_pptx(deck, pptx_path)
+            compile_deck_to_pptx(deck, pptx_path, institution_branding=institution_branding)
             report = audit_pptx(pptx_path, deck_spec=deck)
             if report.passed:
                 break

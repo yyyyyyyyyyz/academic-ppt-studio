@@ -31,6 +31,7 @@ interface ImportModalProps {
   initialDiscipline?: DisciplineOptionId;
   initialTemplatePack?: TemplatePackId;
   initialPaletteId?: string;
+  defaultProfile?: import("../utils/profileStorage").InstitutionProfile | null;
   loading: boolean;
   onClose: () => void;
   onTemplateChoiceChanged?: (packId: TemplatePackId, paletteId: string) => void;
@@ -191,6 +192,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
   initialDiscipline = "auto",
   initialTemplatePack = "editorial_precision",
   initialPaletteId,
+  defaultProfile,
   loading,
   onClose,
   onTemplateChoiceChanged,
@@ -255,11 +257,23 @@ export const ImportModal: React.FC<ImportModalProps> = ({
     if (initialDiscipline !== "auto") {
       const found = disciplines.find((d) => d.id === initialDiscipline);
       if (found) {
-        setAffiliation(found.default_affiliation);
+        if (!defaultProfile?.universityZh && !defaultProfile?.department) {
+          setAffiliation(found.default_affiliation);
+        }
         if (!initialPaletteId && !matchedPack && found.default_palette_id) setPaletteId(found.default_palette_id);
       }
     }
-  }, [open, initialDiscipline, initialTemplatePack, initialPaletteId, disciplines]);
+    if (defaultProfile) {
+      const affStr = [defaultProfile.universityZh.trim(), defaultProfile.department.trim()]
+        .filter(Boolean)
+        .join(" · ");
+      if (affStr) setAffiliation(affStr);
+      if (defaultProfile.author.trim()) setAuthor(defaultProfile.author.trim());
+      if (defaultProfile.advisor.trim()) setAdvisor(defaultProfile.advisor.trim());
+      if (defaultProfile.dateStr.trim()) setDateStr(defaultProfile.dateStr.trim());
+      if (defaultProfile.scenario) setScenario(defaultProfile.scenario);
+    }
+  }, [open, initialDiscipline, initialTemplatePack, initialPaletteId, defaultProfile, disciplines]);
 
   useEffect(() => {
     const meta = parsePaletteIdMeta(paletteId);

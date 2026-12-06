@@ -19,9 +19,11 @@ Implements all endpoints in Spec Section 6.4:
 from __future__ import annotations
 
 import asyncio
+import base64
 from contextlib import asynccontextmanager
 from dataclasses import replace
 import hmac
+import io
 import json
 import os
 import re
@@ -941,10 +943,11 @@ def api_preview_slide(payload: Dict[str, object]) -> Dict[str, object]:
 @app.post("/api/build/pptx")
 def api_build_pptx(req: BuildPptxRequest) -> Dict[str, object]:
     deck = req.deck_spec
+    branding = req.institution_branding
+    has_ephemeral_logo = bool(branding and branding.has_logo_data())
     d_dir = _deck_dir(deck.meta.deck_id)
-    if not req.run_qa_loop:
-        # Fast direct python-pptx compilation (2-4s): reuses already-rendered PNG assets and skips 20-page Pillow re-render
-        pptx_path = d_dir / f"{deck.meta.deck_id}.pptx"
+
+    def _ensure_missing_figures() -> None:
         factory = ScientificFigureFactory(settings=settings)
         figs_dir = d_dir / "figures"
         for sl in deck.slides:
@@ -958,10 +961,66 @@ def api_build_pptx(req: BuildPptxRequest) -> Dict[str, object]:
                     output_dir=figs_dir / f"slide_{sl.slide_no:02d}",
                     palette_id=deck.meta.palette_id,
                     is_proposal=deck.meta.is_proposal,
-                    best_of_n=1,
+                    best_of_n=1 if not req.run_qa_loop else 2,
                     fonts=deck.locked_standards.fonts,
                 )
-        compile_deck_to_pptx(deck, pptx_path)
+
+    safe_title = re.sub(r'[\\/:*?"<>|]+', "_", (deck.meta.deck_title or deck.meta.deck_id).strip())[:48] or deck.meta.deck_id
+    pptx_filename = f"{safe_title}.pptx"
+
+    if has_ephemeral_logo:
+        # Compliance red line: when a user logo is supplied, compile & audit strictly inside in-memory BytesIO
+        # and immediately discard all memory streams after encoding — ZERO logo bytes ever touch server disk.
+        _ensure_missing_figures()
+        max_rounds = 2 if req.run_qa_loop else 1
+        report = None
+        pptx_b64 = ""
+        buf: Optional[io.BytesIO] = None
+        try:
+            for _ in range(max_rounds):
+                if buf is not None:
+                    buf.close()
+                buf = io.BytesIO()
+                compile_deck_to_pptx(deck, buf, institution_branding=branding)
+                report = audit_pptx(buf, deck_spec=deck)
+                if report.passed or not req.run_qa_loop:
+                    break
+                for v in report.violations:
+                    if v.slide_no <= len(deck.slides) and v.rule == "overlap":
+                        sl = deck.slides[v.slide_no - 1]
+                        sl.takeaway = sl.takeaway[:36]
+                        sl.insights = sl.insights[:2]
+            assert buf is not None and report is not None
+            pptx_b64 = base64.b64encode(buf.getvalue()).decode("ascii")
+        finally:
+            if buf is not None:
+                buf.close()
+            if branding is not None:
+                branding.logo_base64 = None
+                branding.logo_white_base64 = None
+
+        previews_dir = d_dir / "previews"
+        previews = [
+            previews_dir / f"slide_{sl.slide_no:02d}.png"
+            for sl in deck.slides
+            if (previews_dir / f"slide_{sl.slide_no:02d}.png").is_file()
+        ]
+        spec_p = d_dir / "deck_spec.json"
+        spec_p.write_text(deck.model_dump_json(by_alias=True, indent=2), encoding="utf-8")
+        return {
+            "pptx_url": None,
+            "pptx_base64": pptx_b64,
+            "pptx_filename": pptx_filename,
+            "deck_spec_url": _to_artifact_url(str(spec_p)),
+            "preview_urls": [_to_artifact_url(str(p)) for p in previews],
+            "audit_report": report.model_dump(),
+        }
+
+    if not req.run_qa_loop:
+        # Fast direct python-pptx compilation (2-4s): reuses already-rendered PNG assets and skips 20-page Pillow re-render
+        pptx_path = d_dir / f"{deck.meta.deck_id}.pptx"
+        _ensure_missing_figures()
+        compile_deck_to_pptx(deck, pptx_path, institution_branding=branding)
         report = audit_pptx(pptx_path, deck_spec=deck)
         previews_dir = d_dir / "previews"
         previews = [
@@ -971,13 +1030,14 @@ def api_build_pptx(req: BuildPptxRequest) -> Dict[str, object]:
         ]
     else:
         qa_agent = SlideVisualQAAgent(factory=ScientificFigureFactory(settings=settings))
-        pptx_path, report, previews = qa_agent.build_and_verify(deck, d_dir, max_rounds=2)
+        pptx_path, report, previews = qa_agent.build_and_verify(deck, d_dir, max_rounds=2, institution_branding=branding)
 
     spec_p = d_dir / "deck_spec.json"
     spec_p.write_text(deck.model_dump_json(by_alias=True, indent=2), encoding="utf-8")
 
     return {
         "pptx_url": _to_artifact_url(str(pptx_path)),
+        "pptx_filename": pptx_filename,
         "deck_spec_url": _to_artifact_url(str(spec_p)),
         "preview_urls": [_to_artifact_url(str(p)) for p in previews],
         "audit_report": report.model_dump(),

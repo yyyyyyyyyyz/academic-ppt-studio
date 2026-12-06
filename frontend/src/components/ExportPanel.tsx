@@ -10,6 +10,8 @@ interface ExportPanelProps {
   accentColor?: string;
   buildResult: {
     pptx_url: string;
+    pptx_filename?: string;
+    is_memory_blob?: boolean;
     deck_spec_url: string;
     preview_urls: string[];
     audit_report: AuditReport;
@@ -22,6 +24,7 @@ interface ExportPanelProps {
   onBuildPptx: (runQaLoop?: boolean) => Promise<void>;
   onSyncWord: (file: File) => Promise<void>;
   onSaveProjectFile?: () => void;
+  onExportDownloaded?: () => void;
 }
 
 export const ExportPanel: React.FC<ExportPanelProps> = ({
@@ -37,6 +40,7 @@ export const ExportPanel: React.FC<ExportPanelProps> = ({
   onBuildPptx,
   onSyncWord,
   onSaveProjectFile,
+  onExportDownloaded,
 }) => {
   const docxRef = useRef<HTMLInputElement | null>(null);
   const [tipCfg, setTipCfg] = useState<V6IndiePricingConfig | null>(null);
@@ -290,25 +294,32 @@ export const ExportPanel: React.FC<ExportPanelProps> = ({
                 ))}
               </div>
 
-              <div style={{ marginTop: 14, display: "flex", flexWrap: "wrap", gap: 10 }}>
+              <div style={{ marginTop: 14, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10 }}>
                 <a
                   href={buildResult.pptx_url}
-                  download
+                  download={buildResult.pptx_filename || `${deck.meta.deck_id}.pptx`}
+                  onClick={() => onExportDownloaded?.()}
                   className="btn-editorial-navy"
                   style={{ textDecoration: "none" }}
                 >
-                  <Download size={14} /> 一键下载 .pptx 原生可编辑文件
+                  <Download size={14} /> 下载 PPTX
                 </a>
 
-                <button
-                  type="button"
-                  className="btn-editorial-ghost"
-                  disabled={busy}
-                  onClick={() => docxRef.current?.click()}
-                  style={{ borderColor: "var(--ink-primary)" }}
-                >
-                  <FileText size={14} /> Word (.docx) Run 级样式保留同步
-                </button>
+                {!buildResult.is_memory_blob ? (
+                  <button
+                    type="button"
+                    className="btn-editorial-ghost"
+                    disabled={busy}
+                    onClick={() => docxRef.current?.click()}
+                    style={{ borderColor: "var(--ink-primary)" }}
+                  >
+                    <FileText size={14} /> Word 同步
+                  </button>
+                ) : (
+                  <span style={{ fontSize: 11.5, color: "var(--audit-sage)", fontWeight: 600 }}>
+                    含校徽 · 纯内存编译未落盘
+                  </span>
+                )}
                 <input
                   ref={docxRef}
                   type="file"

@@ -90,6 +90,7 @@ def render_v5_cover_preview(
     show_l2, show_l3 = "L2" in layers, "L3" in layers
 
     title, subtitle, author, affiliation, advisor, date_str = _cover_meta_fields(spec, deck)
+    univ_en = (getattr(deck.meta, "university_en", "") or "").strip()[:72]
     scen_txt = _SCENARIO_LABELS.get(deck.meta.scenario.value, "学术答辩")
     major_lbl = (getattr(deck.meta, "major_label", None) or "").strip() or disc.panel_labels.get("major_label", "跨学科前沿研究")
 
@@ -107,7 +108,9 @@ def render_v5_cover_preview(
             draw.line([_px(4.40), _px(3.30), _px(8.93), _px(3.30)], fill=hex_to_rgb(pal.s2), width=2)
         _draw_crest(draw, 9.26, 0.60, 0.46, pal.s1, ea_f, lat_f, monogram=mono, show_l2=show_l2, show_l3=show_l3)
         if show_l3:
-            _draw_text_box(draw, 9.58, 0.38, 3.16, 0.44, affiliation, size_pt=15.0, bold=True, color_hex=pal.s1, align="left", ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 9.58, 0.34 if univ_en else 0.38, 3.16, 0.36 if univ_en else 0.44, affiliation, size_pt=14.5 if univ_en else 15.0, bold=True, color_hex=pal.s1, align="left", ea_font=ea_f, latin_font=lat_f)
+            if univ_en:
+                _draw_text_box(draw, 9.58, 0.70, 3.16, 0.24, univ_en, size_pt=9.5, color_hex="#64748B", align="left", valign="top", ea_font=ea_f, latin_font=lat_f)
             _draw_text_box(draw, 2.40, 1.24, 8.53, 0.38, scen_txt, size_pt=14.5, bold=True, color_hex=pal.s2, align="center", ea_font=ea_f, latin_font=lat_f)
             _draw_text_box(draw, 1.10, 1.82, 11.13, 1.32, title, size_pt=38.0, bold=True, color_hex=pal.s1, align="center", line_spacing=1.18, ea_font=ea_f, latin_font=lat_f)
             _draw_text_box(draw, 1.60, 3.48, 10.13, 0.68, subtitle, size_pt=14.0, color_hex="#5A6577", align="center", valign="top", line_spacing=1.24, ea_font=ea_f, latin_font=lat_f)
@@ -131,7 +134,9 @@ def render_v5_cover_preview(
             draw.line([_px(3.60), _px(3.92), _px(9.73), _px(3.92)], fill=hex_to_rgb(blend_with_white(pal.s1, 0.62)), width=2)
         _draw_crest(draw, 9.26, 0.56, 0.46, pal.s1, ea_f, lat_f, monogram=mono, show_l2=show_l2, show_l3=show_l3)
         if show_l3:
-            _draw_text_box(draw, 9.58, 0.34, 3.24, 0.44, affiliation, size_pt=15.0, bold=True, color_hex=pal.s1, align="left", ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 9.58, 0.30 if univ_en else 0.34, 3.24, 0.36 if univ_en else 0.44, affiliation, size_pt=14.5 if univ_en else 15.0, bold=True, color_hex=pal.s1, align="left", ea_font=ea_f, latin_font=lat_f)
+            if univ_en:
+                _draw_text_box(draw, 9.58, 0.66, 3.24, 0.24, univ_en, size_pt=9.5, color_hex="#64748B", align="left", valign="top", ea_font=ea_f, latin_font=lat_f)
             _draw_text_box(draw, 2.00, 1.32, 9.33, 0.42, scen_txt, size_pt=16.5, bold=True, color_hex=pal.s2, align="center", ea_font=ea_f, latin_font=lat_f)
             _draw_text_box(draw, 0.85, 1.88, 11.63, 1.24, title, size_pt=39.0, bold=True, color_hex=pal.s1, align="center", line_spacing=1.15, ea_font=ea_f, latin_font=lat_f)
             _draw_text_box(draw, 1.20, 3.24, 10.93, 0.42, subtitle, size_pt=14.0, color_hex="#5A6577", align="center", ea_font=ea_f, latin_font=lat_f)
@@ -161,6 +166,8 @@ def render_v5_cover_preview(
             _draw_text_box(draw, 2.00, 1.72, 9.33, 0.42, scen_txt, size_pt=17.0, color_hex=blend_with_white(pal.s1, 0.85), align="center", ea_font=ea_f, latin_font=lat_f)
             _draw_text_box(draw, 0.90, 2.26, 11.53, 1.24, title, size_pt=39.0, bold=True, color_hex="#FFFFFF", align="center", line_spacing=1.15, ea_font=ea_f, latin_font=lat_f)
             _draw_text_box(draw, 1.40, 3.68, 10.53, 0.42, subtitle.upper()[:64], size_pt=14.0, color_hex=blend_with_white(pal.s1, 0.78), align="center", ea_font=ea_f, latin_font=lat_f)
+            aff_line_s3 = f"{affiliation}  |  {univ_en}" if univ_en else affiliation
+            _draw_text_box(draw, 1.80, 4.24, 9.73, 0.32, aff_line_s3, size_pt=11.0, color_hex=blend_with_white(pal.s1, 0.86), align="center", ea_font=ea_f, latin_font=lat_f)
         for idx, txt in enumerate((f"答辩人：{author}", f"导师：{advisor}", f"方向：{major_lbl}", f"时间：{date_str}")):
             cx = 0.96 + idx * 2.92
             if show_l2:
@@ -178,7 +185,9 @@ def render_v5_cover_preview(
             draw.line([_px(1.02), _px(6.02), _px(12.31), _px(6.02)], fill=hex_to_rgb("#DCE2EA"), width=2)
         _draw_crest(draw, 9.26, 0.48, 0.46, pal.s1, ea_f, lat_f, monogram=mono, show_l2=show_l2, show_l3=show_l3)
         if show_l3:
-            _draw_text_box(draw, 9.58, 0.26, 3.24, 0.44, affiliation, size_pt=15.0, bold=True, color_hex=pal.s1, align="left", ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 9.58, 0.22 if univ_en else 0.26, 3.24, 0.36 if univ_en else 0.44, affiliation, size_pt=14.5 if univ_en else 15.0, bold=True, color_hex=pal.s1, align="left", ea_font=ea_f, latin_font=lat_f)
+            if univ_en:
+                _draw_text_box(draw, 9.58, 0.58, 3.24, 0.24, univ_en, size_pt=9.5, color_hex="#64748B", align="left", valign="top", ea_font=ea_f, latin_font=lat_f)
             _draw_text_box(draw, 0.98, 1.32, 7.60, 2.38, title, size_pt=38.0, bold=True, color_hex="#FFFFFF", align="left", line_spacing=1.18, ea_font=ea_f, latin_font=lat_f)
             _draw_text_box(draw, 8.50, 2.26, 4.40, 1.88, "2026", size_pt=84.0, bold=True, color_hex=blend_with_white(pal.s1, 0.28), align="right", valign="bottom", line_spacing=0.95, ea_font=ea_f, latin_font=lat_f)
             _draw_text_box(
@@ -211,7 +220,8 @@ def render_v5_cover_preview(
             if show_l3:
                 _draw_text_box(draw, px + 0.04, 5.58, cw - 0.14, 0.48, lbl, size_pt=14.5, bold=True, color_hex=pal.s1, align="center", ea_font=ea_f, latin_font=lat_f)
         if show_l3:
-            _draw_text_box(draw, 1.60, 6.32, 10.13, 0.58, f"{affiliation} · 聚焦科学假说验证、方法论深化与定量成果转化", size_pt=14.0, color_hex="#5A6577", align="center", line_spacing=1.22, ea_font=ea_f, latin_font=lat_f)
+            note_s5 = f"{affiliation} · {univ_en}" if univ_en else f"{affiliation} · 聚焦科学假说验证、方法论深化与定量成果转化"
+            _draw_text_box(draw, 1.60, 6.32, 10.13, 0.58, note_s5, size_pt=14.0, color_hex="#5A6577", align="center", line_spacing=1.22, ea_font=ea_f, latin_font=lat_f)
 
     out_p = Path(output_png)
     out_p.parent.mkdir(parents=True, exist_ok=True)

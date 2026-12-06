@@ -1,14 +1,15 @@
 /**
- * Local Anti-Loss Draft Persistence (IndexedDB primary + localStorage fallback)
- * and `.astudio.json` Portable Project File Import/Export (Academic Studio v6.0).
+ * Local Anti-Loss Draft Persistence (IndexedDB `academic_studio_autosave` + localStorage fallback)
+ * and `.astudio.json` Portable Project File Import/Export (including local institution logo & signature).
  */
 
 import type { AssetUrlBundle, DeckSpec } from "../types/deckSpec";
+import type { InstitutionProfile } from "./profileStorage";
 
 export type ParadigmId = "life_med" | "chem_mat" | "cs_eng" | "econ_soc";
 
 export interface StudioDraftPayload {
-  schema_version: "6.0";
+  schema_version: "6.0" | "6.4";
   savedAt: number;
   title: string;
   slideCount: number;
@@ -19,20 +20,23 @@ export interface StudioDraftPayload {
   selectedSlideNo: number;
   previewUrls: Record<string, string>;
   assetUrls: Record<string, AssetUrlBundle>;
+  institutionProfile?: InstitutionProfile | null;
+  unexported?: boolean;
 }
 
-const IDB_NAME = "academic_studio_v6_db";
+const IDB_NAME = "academic_studio_autosave";
+const LEGACY_IDB_NAME = "academic_studio_v6_db";
 const IDB_STORE = "drafts";
 const IDB_KEY = "latest_draft";
-const LS_FALLBACK_KEY = "academic_studio_v6_draft_fallback";
+const LS_FALLBACK_KEY = "academic_studio_autosave_fallback";
 
-function openDb(): Promise<IDBDatabase> {
+function openDb(name = IDB_NAME): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     if (typeof window === "undefined" || !("indexedDB" in window)) {
       reject(new Error("IndexedDB unavailable"));
       return;
     }
-    const req = window.indexedDB.open(IDB_NAME, 1);
+    const req = window.indexedDB.open(name, 1);
     req.onupgradeneeded = () => {
       const db = req.result;
       if (!db.objectStoreNames.contains(IDB_STORE)) {
@@ -44,9 +48,28 @@ function openDb(): Promise<IDBDatabase> {
   });
 }
 
+async function readFromIdb(name: string): Promise<StudioDraftPayload | null> {
+  const db = await openDb(name);
+  try {
+    const res = await new Promise<StudioDraftPayload | null>((resolve, reject) => {
+      if (!db.objectStoreNames.contains(IDB_STORE)) {
+        resolve(null);
+        return;
+      }
+      const tx = db.transaction(IDB_STORE, "readonly");
+      const req = tx.objectStore(IDB_STORE).get(IDB_KEY);
+      req.onsuccess = () => resolve((req.result as StudioDraftPayload) || null);
+      req.onerror = () => reject(req.error);
+    });
+    return res && res.deck ? res : null;
+  } finally {
+    db.close();
+  }
+}
+
 export async function saveDraftAuto(payload: StudioDraftPayload): Promise<void> {
   try {
-    const db = await openDb();
+    const db = await openDb(IDB_NAME);
     await new Promise<void>((resolve, reject) => {
       const tx = db.transaction(IDB_STORE, "readwrite");
       tx.objectStore(IDB_STORE).put(payload, IDB_KEY);
@@ -55,7 +78,6 @@ export async function saveDraftAuto(payload: StudioDraftPayload): Promise<void> 
     });
     db.close();
   } catch {
-    // Graceful localStorage fallback
     try {
       window.localStorage.setItem(LS_FALLBACK_KEY, JSON.stringify(payload));
     } catch {
@@ -66,20 +88,21 @@ export async function saveDraftAuto(payload: StudioDraftPayload): Promise<void> 
 
 export async function loadLatestDraft(): Promise<StudioDraftPayload | null> {
   try {
-    const db = await openDb();
-    const res = await new Promise<StudioDraftPayload | null>((resolve, reject) => {
-      const tx = db.transaction(IDB_STORE, "readonly");
-      const req = tx.objectStore(IDB_STORE).get(IDB_KEY);
-      req.onsuccess = () => resolve((req.result as StudioDraftPayload) || null);
-      req.onerror = () => reject(req.error);
-    });
-    db.close();
-    if (res && res.deck) return res;
+    const cur = await readFromIdb(IDB_NAME);
+    if (cur) return cur;
   } catch {
-    // Fallback to localStorage
+    // try legacy db below
   }
   try {
-    const raw = window.localStorage.getItem(LS_FALLBACK_KEY);
+    const legacy = await readFromIdb(LEGACY_IDB_NAME);
+    if (legacy) return legacy;
+  } catch {
+    // try localStorage fallback
+  }
+  try {
+    const raw =
+      window.localStorage.getItem(LS_FALLBACK_KEY) ||
+      window.localStorage.getItem("academic_studio_v6_draft_fallback");
     if (!raw) return null;
     const parsed = JSON.parse(raw) as StudioDraftPayload;
     return parsed && parsed.deck ? parsed : null;
@@ -88,21 +111,39 @@ export async function loadLatestDraft(): Promise<StudioDraftPayload | null> {
   }
 }
 
-export async function clearLatestDraft(): Promise<void> {
+export async function markDraftExported(): Promise<void> {
   try {
-    const db = await openDb();
-    await new Promise<void>((resolve) => {
-      const tx = db.transaction(IDB_STORE, "readwrite");
-      tx.objectStore(IDB_STORE).delete(IDB_KEY);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => resolve();
-    });
-    db.close();
+    const existing = await loadLatestDraft();
+    if (existing) {
+      await saveDraftAuto({ ...existing, unexported: false });
+    }
   } catch {
     // ignore
   }
+}
+
+export async function clearLatestDraft(): Promise<void> {
+  for (const name of [IDB_NAME, LEGACY_IDB_NAME]) {
+    try {
+      const db = await openDb(name);
+      await new Promise<void>((resolve) => {
+        if (!db.objectStoreNames.contains(IDB_STORE)) {
+          resolve();
+          return;
+        }
+        const tx = db.transaction(IDB_STORE, "readwrite");
+        tx.objectStore(IDB_STORE).delete(IDB_KEY);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => resolve();
+      });
+      db.close();
+    } catch {
+      // ignore
+    }
+  }
   try {
     window.localStorage.removeItem(LS_FALLBACK_KEY);
+    window.localStorage.removeItem("academic_studio_v6_draft_fallback");
   } catch {
     // ignore
   }
@@ -112,7 +153,9 @@ export function downloadProjectFile(payload: StudioDraftPayload): void {
   const safeName = (payload.title || "academic_project")
     .replace(/[\\/:*?"<>|]+/g, "_")
     .slice(0, 42);
-  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json;charset=utf-8" });
+  const blob = new Blob([JSON.stringify({ ...payload, schema_version: "6.4" }, null, 2)], {
+    type: "application/json;charset=utf-8",
+  });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
@@ -130,7 +173,7 @@ export async function readProjectFile(file: File): Promise<StudioDraftPayload> {
     throw new Error("无效的 .astudio.json 工程文件：缺少幻灯片文稿数据。");
   }
   return {
-    schema_version: "6.0",
+    schema_version: parsed.schema_version === "6.4" ? "6.4" : "6.0",
     savedAt: parsed.savedAt || Date.now(),
     title: parsed.title || parsed.deck.meta?.deck_title || file.name.replace(/\.astudio\.json$/i, ""),
     slideCount: parsed.deck.slides.length,
@@ -141,6 +184,8 @@ export async function readProjectFile(file: File): Promise<StudioDraftPayload> {
     selectedSlideNo: parsed.selectedSlideNo || 1,
     previewUrls: parsed.previewUrls || {},
     assetUrls: parsed.assetUrls || {},
+    institutionProfile: parsed.institutionProfile || null,
+    unexported: false,
   };
 }
 

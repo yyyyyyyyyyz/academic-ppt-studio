@@ -183,6 +183,9 @@ class DeckMeta(BaseModel):
     affiliation: str = "Department of Medicinal Chemistry"
     advisor: str = ""
     date_str: str = ""
+    university_zh: str = ""
+    university_en: str = ""
+    department: str = ""
     scenario: ScenarioType = ScenarioType.defense
     target_slide_count: int = Field(default=10, ge=3, le=45)
     palette_id: str = "lancet"
@@ -398,6 +401,9 @@ class PlanRequest(BaseModel):
     affiliation: str = "School of Pharmaceutical Sciences"
     advisor: str = ""
     date_str: str = ""
+    university_zh: str = ""
+    university_en: str = ""
+    department: str = ""
     scenario: ScenarioType = ScenarioType.defense
     target_slide_count: int = Field(default=10, ge=3, le=40)
     palette_id: str = "lancet"
@@ -448,9 +454,42 @@ class PaletteApplyRequest(BaseModel):
     rerender_figures: bool = True
 
 
+class InstitutionBranding(BaseModel):
+    """Ephemeral per-export institutional branding payload (never persisted to disk or logs)."""
+
+    logo_base64: Optional[str] = None
+    logo_white_base64: Optional[str] = None
+    show_on_cover: bool = True
+    show_on_content_slides: bool = True
+    show_on_closing: bool = True
+    cover_position: Literal["top_left", "top_right"] = "top_left"
+    content_position: Literal["header_right", "footer_left"] = "header_right"
+    university_zh: str = ""
+    university_en: str = ""
+    department: str = ""
+    author: str = ""
+    advisor: str = ""
+    date_str: str = ""
+
+    def has_logo_data(self) -> bool:
+        return bool((self.logo_base64 or "").strip() or (self.logo_white_base64 or "").strip())
+
+    def __repr__(self) -> str:
+        l_len = len(self.logo_base64 or "")
+        w_len = len(self.logo_white_base64 or "")
+        return (
+            f"InstitutionBranding(university_zh={self.university_zh!r}, "
+            f"logo=<redacted {l_len} chars>, logo_white=<redacted {w_len} chars>, "
+            f"show_on_content_slides={self.show_on_content_slides})"
+        )
+
+    __str__ = __repr__
+
+
 class BuildPptxRequest(BaseModel):
     deck_spec: DeckSpec
     run_qa_loop: bool = True
+    institution_branding: Optional[InstitutionBranding] = None
 
 
 class AuditViolation(BaseModel):

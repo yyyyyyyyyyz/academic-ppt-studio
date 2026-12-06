@@ -418,6 +418,9 @@ export interface DeckMeta {
   affiliation: string;
   advisor?: string;
   date_str?: string;
+  university_zh?: string;
+  university_en?: string;
+  department?: string;
   scenario: ScenarioType;
   target_slide_count: number;
   palette_id: string;

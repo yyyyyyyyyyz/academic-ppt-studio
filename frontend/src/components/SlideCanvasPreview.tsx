@@ -1,6 +1,9 @@
 import React, { useEffect, useState } from "react";
 import { COVER_TEMPLATE_OPTIONS } from "../types/deckSpec";
 import type { CoverTemplateId, DeckSpec, LayoutId, SlideSpec } from "../types/deckSpec";
+import { resolveSlideLogoSlot, SLIDE_H_IN, SLIDE_W_IN } from "../utils/logoPlacement";
+import { getDarkBgLogoUrl, getLightBgLogoUrl, hasCustomLogo } from "../utils/profileStorage";
+import type { InstitutionProfile } from "../utils/profileStorage";
 import { SmoothSlideImage } from "./SmoothSlideImage";
 
 const LAYOUT_OPTIONS: Array<{ id: LayoutId; label: string }> = [
@@ -51,6 +54,7 @@ interface SlideCanvasPreviewProps {
   totalSlides?: number;
   previewUrl?: string;
   accentColor?: string;
+  institutionProfile?: InstitutionProfile | null;
   layoutLabels?: Record<string, string>;
   activeLayers: string[];
   onToggleLayer: (layer: string) => void;
@@ -61,12 +65,98 @@ interface SlideCanvasPreviewProps {
   onNextSlide?: () => void;
 }
 
+const maskBgFor = (color: "white" | "alabaster" | "primary", accentColor: string): string => {
+  if (color === "primary") return accentColor;
+  if (color === "alabaster") return "#FAFAF8";
+  return "#FFFFFF";
+};
+
+const SlideLogoOverlay: React.FC<{
+  slide: SlideSpec;
+  deck: DeckSpec;
+  profile?: InstitutionProfile | null;
+  accentColor: string;
+  visible: boolean;
+}> = ({ slide, deck, profile, accentColor, visible }) => {
+  if (!visible || !profile || !hasCustomLogo(profile)) return null;
+  const slot = resolveSlideLogoSlot(slide, deck, {
+    showOnCover: profile.showOnCover,
+    showOnContentSlides: profile.showOnContentSlides,
+    showOnClosing: profile.showOnClosing,
+    coverPosition: profile.coverPosition,
+    contentPosition: profile.contentPosition,
+  });
+  if (!slot) return null;
+  const src = slot.isDarkBg ? getDarkBgLogoUrl(profile) : getLightBgLogoUrl(profile);
+  if (!src) return null;
+
+  const justify =
+    slot.align === "center" ? "center" : slot.align === "right" ? "flex-end" : "flex-start";
+
+  return (
+    <div style={{ position: "absolute", inset: 0, pointerEvents: "none", zIndex: 4 }}>
+      {slot.maskRectIn && (
+        <div
+          style={{
+            position: "absolute",
+            left: `${(slot.maskRectIn.leftIn / SLIDE_W_IN) * 100}%`,
+            top: `${(slot.maskRectIn.topIn / SLIDE_H_IN) * 100}%`,
+            width: `${(slot.maskRectIn.widthIn / SLIDE_W_IN) * 100}%`,
+            height: `${(slot.maskRectIn.heightIn / SLIDE_H_IN) * 100}%`,
+            background: maskBgFor(slot.maskRectIn.color, accentColor),
+            borderRadius: slot.maskRectIn.rounded ? "50%" : 2,
+          }}
+        />
+      )}
+      {slot.extraMaskIn && (
+        <div
+          style={{
+            position: "absolute",
+            left: `${(slot.extraMaskIn.leftIn / SLIDE_W_IN) * 100}%`,
+            top: `${(slot.extraMaskIn.topIn / SLIDE_H_IN) * 100}%`,
+            width: `${(slot.extraMaskIn.widthIn / SLIDE_W_IN) * 100}%`,
+            height: `${(slot.extraMaskIn.heightIn / SLIDE_H_IN) * 100}%`,
+            background: maskBgFor(slot.extraMaskIn.color, accentColor),
+            borderRadius: slot.extraMaskIn.rounded ? "50%" : 2,
+          }}
+        />
+      )}
+      <div
+        style={{
+          position: "absolute",
+          left: `${(slot.leftIn / SLIDE_W_IN) * 100}%`,
+          top: `${(slot.topIn / SLIDE_H_IN) * 100}%`,
+          width: `${(slot.maxWIn / SLIDE_W_IN) * 100}%`,
+          height: `${(slot.targetHIn / SLIDE_H_IN) * 100}%`,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: justify,
+        }}
+      >
+        <img
+          src={src}
+          alt={profile.universityZh || "校徽"}
+          style={{
+            maxWidth: "100%",
+            maxHeight: "100%",
+            height: "100%",
+            width: "auto",
+            objectFit: "contain",
+            display: "block",
+          }}
+        />
+      </div>
+    </div>
+  );
+};
+
 export const SlideCanvasPreview: React.FC<SlideCanvasPreviewProps> = ({
   deck,
   slide,
   totalSlides,
   previewUrl,
   accentColor = "var(--rule-strong)",
+  institutionProfile,
   layoutLabels,
   activeLayers,
   onToggleLayer,
@@ -267,6 +357,7 @@ export const SlideCanvasPreview: React.FC<SlideCanvasPreviewProps> = ({
           onClick={() => previewUrl && setZoomOpen(true)}
           title={previewUrl ? "点击高清全屏查看" : undefined}
           style={{
+            position: "relative",
             width: "100%",
             aspectRatio: "16 / 9",
             background: "#ffffff",
@@ -281,11 +372,20 @@ export const SlideCanvasPreview: React.FC<SlideCanvasPreviewProps> = ({
           }}
         >
           {previewUrl ? (
-            <SmoothSlideImage
-              src={previewUrl}
-              alt={`Slide ${slide.slide_no}`}
-              style={{ width: "100%", height: "100%", objectFit: "contain" }}
-            />
+            <>
+              <SmoothSlideImage
+                src={previewUrl}
+                alt={`Slide ${slide.slide_no}`}
+                style={{ width: "100%", height: "100%", objectFit: "contain" }}
+              />
+              <SlideLogoOverlay
+                slide={slide}
+                deck={deck}
+                profile={institutionProfile}
+                accentColor={accentColor}
+                visible={activeLayers.includes("L2")}
+              />
+            </>
           ) : (
             <div style={{ color: "var(--ink-muted)", fontSize: 13 }}>正在渲染预览...</div>
           )}
@@ -391,19 +491,35 @@ export const SlideCanvasPreview: React.FC<SlideCanvasPreviewProps> = ({
               关闭 (Esc)
             </button>
           </div>
-          <img
+          <div
             onClick={(ev) => ev.stopPropagation()}
-            src={previewUrl}
-            alt={`Slide ${slide.slide_no} HD`}
             style={{
-              maxWidth: actualSize ? "none" : "94vw",
-              maxHeight: actualSize ? "none" : "84vh",
-              width: actualSize ? 1280 : undefined,
-              objectFit: "contain",
+              position: "relative",
+              aspectRatio: "16 / 9",
+              width: actualSize ? 1280 : "min(94vw, calc(84vh * 16 / 9))",
               background: "#FFFFFF",
               boxShadow: "0 24px 64px rgba(0, 0, 0, 0.55)",
+              overflow: "hidden",
             }}
-          />
+          >
+            <img
+              src={previewUrl}
+              alt={`Slide ${slide.slide_no} HD`}
+              style={{
+                width: "100%",
+                height: "100%",
+                objectFit: "contain",
+                display: "block",
+              }}
+            />
+            <SlideLogoOverlay
+              slide={slide}
+              deck={deck}
+              profile={institutionProfile}
+              accentColor={accentColor}
+              visible={activeLayers.includes("L2")}
+            />
+          </div>
           <div className="font-mono" style={{ color: "#CBD5E1", fontSize: 11.5, marginTop: 10 }}>
             1920 × 1080 FULL HD · # {slide.slide_no}/{totalSlides || deck.slides.length}
           </div>

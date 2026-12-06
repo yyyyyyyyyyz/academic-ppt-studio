@@ -64,14 +64,25 @@ def _cover_meta_fields(spec: SlideSpec, deck: DeckSpec) -> Tuple[str, str, str, 
         or "THESIS DEFENSE AND PROPOSAL REPORT PRESENTATION"
     ).strip()
     author = (deck.meta.author or "张明").strip()
+    univ_zh = (getattr(deck.meta, "university_zh", "") or "").strip()
+    dept = (getattr(deck.meta, "department", "") or "").strip()
     raw_aff = (deck.meta.affiliation or "").strip()
-    if not raw_aff or raw_aff in ("School of Pharmaceutical Sciences", "药学院计算与合成实验室"):
+    if univ_zh or dept:
+        if univ_zh and dept:
+            affiliation = dept if dept.startswith(univ_zh) else f"{univ_zh} · {dept}"
+        else:
+            affiliation = univ_zh or dept
+    elif not raw_aff or raw_aff in ("School of Pharmaceutical Sciences", "药学院计算与合成实验室"):
         affiliation = disc.default_affiliation
     else:
         affiliation = raw_aff
     advisor = (deck.meta.advisor or "林教授").strip()
     date_str = (deck.meta.date_str or "2026.11").strip()
     return title, subtitle, author, affiliation, advisor, date_str
+
+
+def _univ_en_line(deck: DeckSpec) -> str:
+    return (getattr(deck.meta, "university_en", "") or "").strip()[:72]
 
 
 def _parse_part_number(spec: SlideSpec) -> int:
@@ -224,10 +235,18 @@ def _build_cover_hero_band_bottom_bar(slide, spec: SlideSpec, deck: DeckSpec, pa
         add_rect(slide, 0.62, 0.48 + mi * 0.08, 0.26, 0.028, fill_hex=pal.s1, name=f"L2_cov_menu_rule_{mi}")
     _add_vector_crest(slide, 9.26, 0.60, 0.46, pal.s1, ea_f=ea_f, lat_f=lat_f, monogram=mono, name_prefix="L2_cov_crest")
     add_box_text(
-        slide, 9.58, 0.38, 3.16, 0.44,
-        affiliation, size_pt=15.0, bold=True, color_hex=pal.s1,
+        slide, 9.58, 0.34, 3.16, 0.36,
+        affiliation, size_pt=14.5, bold=True, color_hex=pal.s1,
         align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE, name="L3_cov_affil", ea_font=ea_f, latin_font=lat_f,
     )
+    univ_en = _univ_en_line(deck)
+    if univ_en:
+        add_box_text(
+            slide, 9.58, 0.70, 3.16, 0.24,
+            univ_en, size_pt=9.5, bold=False, color_hex="#64748B",
+            align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.TOP, line_spacing=1.0,
+            name="L3_footer_univ_en", ea_font=ea_f, latin_font=lat_f,
+        )
 
     add_box_text(
         slide, 2.40, 1.24, 8.53, 0.38,
@@ -286,10 +305,18 @@ def _build_cover_floating_rounded_hero_card(slide, spec: SlideSpec, deck: DeckSp
         add_rect(slide, 0.42, 0.42 + mi * 0.08, 0.26, 0.028, fill_hex=pal.s1, name=f"L2_cov_menu_rule_{mi}")
     _add_vector_crest(slide, 9.26, 0.56, 0.46, pal.s1, ea_f=ea_f, lat_f=lat_f, monogram=mono, name_prefix="L2_cov_crest")
     add_box_text(
-        slide, 9.58, 0.34, 3.24, 0.44,
-        affiliation, size_pt=15.0, bold=True, color_hex=pal.s1,
+        slide, 9.58, 0.30, 3.24, 0.36,
+        affiliation, size_pt=14.5, bold=True, color_hex=pal.s1,
         align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE, name="L3_cov_affil", ea_font=ea_f, latin_font=lat_f,
     )
+    univ_en = _univ_en_line(deck)
+    if univ_en:
+        add_box_text(
+            slide, 9.58, 0.66, 3.24, 0.24,
+            univ_en, size_pt=9.5, bold=False, color_hex="#64748B",
+            align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.TOP, line_spacing=1.0,
+            name="L3_footer_univ_en", ea_font=ea_f, latin_font=lat_f,
+        )
 
     add_box_text(
         slide, 2.00, 1.32, 9.33, 0.42,
@@ -354,6 +381,13 @@ def _build_cover_top_bottom_bands_framed(slide, spec: SlideSpec, deck: DeckSpec,
         subtitle.upper()[:64], size_pt=14.0, bold=False, color_hex=blend_with_white(pal.s1, 0.78),
         align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, name="L3_cov_sub", ea_font=ea_f, latin_font=lat_f,
     )
+    univ_en = _univ_en_line(deck)
+    aff_line_s3 = f"{affiliation}  |  {univ_en}" if univ_en else affiliation
+    add_box_text(
+        slide, 1.80, 4.24, 9.73, 0.32,
+        aff_line_s3, size_pt=11.0, bold=False, color_hex=blend_with_white(pal.s1, 0.86),
+        align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, name="L3_footer_univ_en", ea_font=ea_f, latin_font=lat_f,
+    )
 
     cols = [
         f"答辩人：{author}",
@@ -388,10 +422,18 @@ def _build_cover_left_aligned_rounded_panel(slide, spec: SlideSpec, deck: DeckSp
 
     _add_vector_crest(slide, 9.26, 0.48, 0.46, pal.s1, ea_f=ea_f, lat_f=lat_f, monogram=mono, name_prefix="L2_cov_crest")
     add_box_text(
-        slide, 9.58, 0.26, 3.24, 0.44,
-        affiliation, size_pt=15.0, bold=True, color_hex=pal.s1,
+        slide, 9.58, 0.22, 3.24, 0.36,
+        affiliation, size_pt=14.5, bold=True, color_hex=pal.s1,
         align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE, name="L3_cov_affil", ea_font=ea_f, latin_font=lat_f,
     )
+    univ_en = _univ_en_line(deck)
+    if univ_en:
+        add_box_text(
+            slide, 9.58, 0.58, 3.24, 0.24,
+            univ_en, size_pt=9.5, bold=False, color_hex="#64748B",
+            align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.TOP, line_spacing=1.0,
+            name="L3_footer_univ_en", ea_font=ea_f, latin_font=lat_f,
+        )
 
     add_box_text(
         slide, 0.98, 1.32, 7.60, 2.38,
@@ -464,9 +506,11 @@ def _build_cover_chevron_v_cut_banner(slide, spec: SlideSpec, deck: DeckSpec, pa
             add_line(slide, px - 0.06, 5.64, px - 0.06, 6.02, color_hex="#CBD5E1", width_pt=0.75)
         add_box_text(slide, px + 0.04, 5.58, cw - 0.14, 0.48, lbl, size_pt=14.5, bold=True, color_hex=pal.s1, align=PP_ALIGN.CENTER, name=f"L3_cov_meta_{idx}", ea_font=ea_f, latin_font=lat_f)
 
+    univ_en = _univ_en_line(deck)
+    note_s5 = f"{affiliation} · {univ_en}" if univ_en else f"{affiliation} · 聚焦科学假说验证、方法论深化与定量成果转化"
     add_box_text(
         slide, 1.60, 6.32, 10.13, 0.58,
-        f"{affiliation} · 聚焦科学假说验证、方法论深化与定量成果转化",
+        note_s5,
         size_pt=14.0, bold=False, color_hex="#5A6577",
         align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, line_spacing=1.22,
         name="L3_cov_note", ea_font=ea_f, latin_font=lat_f,
@@ -632,8 +676,15 @@ def _closing_fields(spec: SlideSpec, deck: DeckSpec) -> Tuple[str, str, str, str
     c_title = (spec.title or "敬请各位老师批评指正！").strip()
     c_sub = "Please feel free to criticize and give your suggestions"
     author = (deck.meta.author or "张明").strip()
+    univ_zh = (getattr(deck.meta, "university_zh", "") or "").strip()
+    dept = (getattr(deck.meta, "department", "") or "").strip()
     raw_aff = (deck.meta.affiliation or "").strip()
-    if not raw_aff or raw_aff in ("School of Pharmaceutical Sciences", "药学院计算与合成实验室"):
+    if univ_zh or dept:
+        if univ_zh and dept:
+            affiliation = dept if dept.startswith(univ_zh) else f"{univ_zh} · {dept}"
+        else:
+            affiliation = univ_zh or dept
+    elif not raw_aff or raw_aff in ("School of Pharmaceutical Sciences", "药学院计算与合成实验室"):
         affiliation = disc.default_affiliation
     else:
         affiliation = raw_aff

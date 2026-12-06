@@ -699,7 +699,7 @@ def add_v5_header(
     if variant == "editorial":
         for si in range(5):
             add_rect(slide, 0.42 + si * 0.28, 0.16, 0.24, 0.06, fill_hex=accents[si], name=f"L2_editorial_rule_{si}")
-        add_box_text(slide, 0.42, 0.26, 10.90, 0.46, spec.title, size_pt=20.5, bold=True, color_hex=pal.ink, line_spacing=1.08, name="L3_title", ea_font=ea_f, latin_font=lat_f)
+        add_box_text(slide, 0.42, 0.26, 9.72, 0.46, spec.title, size_pt=20.5, bold=True, color_hex=pal.ink, line_spacing=1.08, name="L3_title", ea_font=ea_f, latin_font=lat_f)
         add_rounded_box(slide, 11.68, 0.30, 1.25, 0.34, fill_hex=roles["tints"][0], border_hex=roles["borders"][0], border_pt=0.75, radius=0.40, name="L2_page_badge")
         add_box_text(slide, 11.68, 0.30, 1.25, 0.34, f"{spec.slide_no:02d} / {total_slides:02d}", size_pt=11.5, bold=True, color_hex=roles["c1"], align=PP_ALIGN.CENTER, name="L3_page_num", ea_font=ea_f, latin_font=lat_f)
         add_rect(slide, 0.42, 0.84, 0.07, 0.30, fill_hex=roles["c1"], name="L2_editorial_tick")
@@ -781,7 +781,7 @@ def add_v5_header(
                 dot.name = f"L2_rail_dot_{t_i}"
                 add_box_text(slide, nx - lbl_w * 0.5, 0.32, lbl_w, 0.26, cn_lbl, size_pt=11.0, bold=False, color_hex="#94A3B8", align=PP_ALIGN.CENTER, name=f"L3_nav_tab_{t_i}", ea_font=ea_f, latin_font=lat_f)
         add_line(slide, 0.46, 0.61, 12.87, 0.61, color_hex="#E2E8F0", width_pt=0.5)
-        add_box_text(slide, 0.46, 0.70, 11.80, 0.40, sec_raw if is_pdf else sec_heading, size_pt=20.5, bold=True, color_hex=pal.s1, line_spacing=1.02, name="L3_title", ea_font=ea_f, latin_font=lat_f)
+        add_box_text(slide, 0.46, 0.70, 10.76, 0.40, sec_raw if is_pdf else sec_heading, size_pt=20.5, bold=True, color_hex=pal.s1, line_spacing=1.02, name="L3_title", ea_font=ea_f, latin_font=lat_f)
         if not is_pdf:
             add_box_text(
                 slide, 0.46, 1.08, 12.41, 0.34,
@@ -831,7 +831,7 @@ def add_v5_header(
                 name=f"L2_prog_bar_{t_i}",
             )
         add_line(slide, 0.0, 0.58, 13.333, 0.58, color_hex="#E2E8F0", width_pt=0.5)
-        add_box_text(slide, 0.46, 0.70, 11.80, 0.40, sec_raw if is_pdf else sec_heading, size_pt=20.5, bold=True, color_hex=pal.s1, line_spacing=1.02, name="L3_title", ea_font=ea_f, latin_font=lat_f)
+        add_box_text(slide, 0.46, 0.70, 10.76, 0.40, sec_raw if is_pdf else sec_heading, size_pt=20.5, bold=True, color_hex=pal.s1, line_spacing=1.02, name="L3_title", ea_font=ea_f, latin_font=lat_f)
         if not is_pdf:
             add_box_text(
                 slide, 0.46, 1.08, 12.41, 0.34,
@@ -863,7 +863,7 @@ def add_v5_header(
                 add_rounded_box(slide, tx, 0.15, pill_w, 0.33, fill_hex=None, border_hex="#CBD5E1", border_pt=0.75, radius=0.50, name=f"L2_tab_pill_{t_i}")
                 add_box_text(slide, tx + 0.04, 0.15, pill_w - 0.08, 0.33, cn_lbl[:6], size_pt=11.2, bold=False, color_hex="#64748B", align=PP_ALIGN.CENTER, name=f"L3_nav_tab_{t_i}", ea_font=ea_f, latin_font=lat_f)
         add_line(slide, 0.46, 0.60, 12.87, 0.60, color_hex="#E2E8F0", width_pt=0.5)
-        add_box_text(slide, 0.46, 0.70, 11.80, 0.40, sec_raw if is_pdf else sec_heading, size_pt=20.5, bold=True, color_hex=pal.s1, line_spacing=1.02, name="L3_title", ea_font=ea_f, latin_font=lat_f)
+        add_box_text(slide, 0.46, 0.70, 10.76, 0.40, sec_raw if is_pdf else sec_heading, size_pt=20.5, bold=True, color_hex=pal.s1, line_spacing=1.02, name="L3_title", ea_font=ea_f, latin_font=lat_f)
         if not is_pdf:
             add_box_text(
                 slide, 0.46, 1.08, 12.41, 0.34,
@@ -923,7 +923,7 @@ def add_v5_header(
     add_line(slide, 0.46, 0.58, 12.87, 0.58, color_hex="#CBD5E1", width_pt=0.5)
 
     if is_pdf:
-        add_box_text(slide, 0.46, 0.70, 11.80, 0.40, sec_raw, size_pt=20.5, bold=True, color_hex=pal.s1, line_spacing=1.02, name="L3_title", ea_font=ea_f, latin_font=lat_f)
+        add_box_text(slide, 0.46, 0.70, 10.76, 0.40, sec_raw, size_pt=20.5, bold=True, color_hex=pal.s1, line_spacing=1.02, name="L3_title", ea_font=ea_f, latin_font=lat_f)
         return 1.16
 
     # Legacy v5_* Row 2 & Row 3 takeaway

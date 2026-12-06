@@ -9,8 +9,9 @@ Compiles DeckSpec JSON + rendered Layer 1 publication figures into native editab
 
 from __future__ import annotations
 
+import io
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional, Tuple, Union
 
 from PIL import Image
 from pptx import Presentation
@@ -30,11 +31,13 @@ from ..schemas.deck_spec import (
     FigureAsset,
     FigureBoxIn,
     FigureSpec,
+    InstitutionBranding,
     LayoutId,
     NativeOverlay,
     SlideSpec,
     SlideType,
 )
+from .branding import apply_logo_to_slide, merge_branding_text_into_deck, prepare_branding
 from .native_visuals import (
     add_native_chemdraw_group,
     add_native_cylview3d_group,
@@ -682,38 +685,56 @@ def _build_content_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: Scientific
         _render_insights_column(slide, spec, pal, left_in=8.68, top_in=1.70, width_in=4.18, ea_font=ea_font, latin_font=latin_font)
 
 
-def compile_deck_to_pptx(deck: DeckSpec, output_pptx: Path | str) -> Path:
-    """Compile a validated DeckSpec v4.0 JSON into a 100% native editable .pptx file."""
-    prs = Presentation()
-    prs.slide_width = Inches(deck.locked_standards.canvas_in[0])
-    prs.slide_height = Inches(deck.locked_standards.canvas_in[1])
-    blank_layout = prs.slide_layouts[6]
+def compile_deck_to_pptx(
+    deck: DeckSpec,
+    output_pptx: Union[Path, str, io.BytesIO],
+    *,
+    institution_branding: Optional[InstitutionBranding] = None,
+) -> Union[Path, io.BytesIO]:
+    """Compile a validated DeckSpec JSON into a 100% native editable .pptx (file path or in-memory BytesIO)."""
+    effective_deck = merge_branding_text_into_deck(deck, institution_branding)
+    prepared = prepare_branding(institution_branding)
+    try:
+        prs = Presentation()
+        prs.slide_width = Inches(effective_deck.locked_standards.canvas_in[0])
+        prs.slide_height = Inches(effective_deck.locked_standards.canvas_in[1])
+        blank_layout = prs.slide_layouts[6]
 
-    pal = get_palette(deck.meta.palette_id)
-    total_slides = len(deck.slides)
+        pal = get_palette(effective_deck.meta.palette_id)
+        total_slides = len(effective_deck.slides)
 
-    for spec in deck.slides:
-        slide = prs.slides.add_slide(blank_layout)
-        _set_white_slide_background(slide)
+        for spec in effective_deck.slides:
+            slide = prs.slides.add_slide(blank_layout)
+            _set_white_slide_background(slide)
 
-        if spec.slide_type == SlideType.cover or spec.layout_id == LayoutId.cover:
-            _build_cover_slide(slide, spec, deck, pal)
-        elif spec.slide_type == SlideType.toc or spec.layout_id == LayoutId.toc:
-            _build_toc_slide(slide, spec, deck, pal, total_slides)
-        elif spec.slide_type == SlideType.part_divider or spec.layout_id == LayoutId.part_divider:
-            _build_part_divider_slide(slide, spec, deck, pal)
-        elif spec.slide_type == SlideType.closing or spec.layout_id == LayoutId.closing:
-            _build_closing_slide(slide, spec, deck, pal)
-        else:
-            _build_content_slide(slide, spec, deck, pal, total_slides)
+            if spec.slide_type == SlideType.cover or spec.layout_id == LayoutId.cover:
+                _build_cover_slide(slide, spec, effective_deck, pal)
+            elif spec.slide_type == SlideType.toc or spec.layout_id == LayoutId.toc:
+                _build_toc_slide(slide, spec, effective_deck, pal, total_slides)
+            elif spec.slide_type == SlideType.part_divider or spec.layout_id == LayoutId.part_divider:
+                _build_part_divider_slide(slide, spec, effective_deck, pal)
+            elif spec.slide_type == SlideType.closing or spec.layout_id == LayoutId.closing:
+                _build_closing_slide(slide, spec, effective_deck, pal)
+            else:
+                _build_content_slide(slide, spec, effective_deck, pal, total_slides)
 
-        # Offload full speaker notes & experimental details
-        if spec.speaker_notes:
-            notes_slide = slide.notes_slide
-            notes_tf = notes_slide.notes_text_frame
-            notes_tf.text = spec.speaker_notes
+            if prepared.has_logo:
+                apply_logo_to_slide(slide, spec, effective_deck, prepared)
 
-    out_p = Path(output_pptx)
-    out_p.parent.mkdir(parents=True, exist_ok=True)
-    prs.save(str(out_p))
-    return out_p
+            # Offload full speaker notes & experimental details
+            if spec.speaker_notes:
+                notes_slide = slide.notes_slide
+                notes_tf = notes_slide.notes_text_frame
+                notes_tf.text = spec.speaker_notes
+
+        if isinstance(output_pptx, io.BytesIO):
+            prs.save(output_pptx)
+            output_pptx.seek(0)
+            return output_pptx
+
+        out_p = Path(output_pptx)
+        out_p.parent.mkdir(parents=True, exist_ok=True)
+        prs.save(str(out_p))
+        return out_p
+    finally:
+        prepared.clear()
