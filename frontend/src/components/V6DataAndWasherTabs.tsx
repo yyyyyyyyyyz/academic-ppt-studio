@@ -676,11 +676,10 @@ export const V6DataAndWasherTabs: React.FC<V6DataAndWasherTabsProps> = ({
             <div
               style={{
                 width: "100%",
-                maxWidth: layout === "wide" ? 680 : 560,
-                maxHeight: layout === "wide" ? 410 : 340,
-                aspectRatio: "64 / 42",
+                maxWidth: layout === "wide" ? 560 : 480,
+                height: layout === "wide" ? 242 : 186,
                 margin: "0 auto",
-                padding: "2px 2px 6px",
+                padding: "4px 4px 6px",
                 background: "#FFFFFF",
                 display: "flex",
                 alignItems: "center",
@@ -689,24 +688,55 @@ export const V6DataAndWasherTabs: React.FC<V6DataAndWasherTabsProps> = ({
               }}
             >
               {chartRes?.urls?.svg || chartRes?.urls?.png ? (
-                <img
-                  src={chartRes.urls.svg || chartRes.urls.png}
-                  alt={chartType}
-                  onError={(ev) => {
-                    const img = ev.currentTarget;
-                    if (chartRes.urls.png && img.src !== chartRes.urls.png && !img.dataset.retried) {
-                      img.dataset.retried = "1";
-                      img.src = chartRes.urls.png;
-                    }
-                  }}
-                  style={{ width: "100%", height: "100%", objectFit: "contain", display: "block" }}
-                />
+                <>
+                  <img
+                    src={chartRes.urls.svg || chartRes.urls.png}
+                    alt={chartType}
+                    onError={(ev) => {
+                      const img = ev.currentTarget;
+                      if (chartRes.urls.png && img.src !== chartRes.urls.png && !img.dataset.retried) {
+                        img.dataset.retried = "1";
+                        img.src = chartRes.urls.png;
+                      }
+                    }}
+                    style={{ width: "100%", height: "100%", objectFit: "contain", display: "block" }}
+                  />
+                  {chartBusy && (
+                    <div
+                      style={{
+                        position: "absolute",
+                        inset: 0,
+                        background: "rgba(255,255,255,0.72)",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                      }}
+                    >
+                      <span
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: 6,
+                          padding: "5px 11px",
+                          borderRadius: 999,
+                          background: "#FFFFFF",
+                          border: "1px solid #E5E7EB",
+                          boxShadow: "0 2px 8px rgba(15,23,42,0.08)",
+                          fontSize: 12,
+                          color: "#111827",
+                          fontWeight: 500,
+                        }}
+                      >
+                        <Loader2 size={13} className="spin" color="#18181B" />
+                        <span>更新中…</span>
+                      </span>
+                    </div>
+                  )}
+                </>
               ) : (
-                <span style={{ fontSize: 11.5, color: "var(--ink-muted)" }}>正在绘图...</span>
-              )}
-              {chartBusy && (
-                <div style={{ position: "absolute", inset: 0, background: "rgba(255,255,255,0.72)", display: "flex", alignItems: "center", justifyContent: "center" }}>
-                  <Loader2 size={18} className="spin" color={accentColor} />
+                <div style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: 12.5, color: "#6B7280" }}>
+                  <Loader2 size={15} className="spin" color="#18181B" />
+                  <span>正在绘图…</span>
                 </div>
               )}
             </div>

@@ -72,7 +72,7 @@ const CHEM_STYLES_2D: StyleCardOption[] = [
   { id: "nature_burgundy", group: "期刊单色", label: "绛红手绘", swatchA: "#7C1D35", swatchB: "#B91C1C" },
   { id: "jacs_terracotta", group: "期刊单色", label: "砖红印刷", swatchA: "#9A3412", swatchB: "#C2410C" },
   { id: "shaded_scaffold", group: "重点标注", label: "环骨架填色", swatchA: "#1E293B", swatchB: "#93C5FD" },
-  { id: "reactive_spot", group: "重点标注", label: "反应位点高亮", swatchA: "#1E293B", swatchB: "#2563EB" },
+  { id: "reactive_spot", group: "重点标注", label: "反应位点高亮", swatchA: "#1E293B", swatchB: "#E64B35" },
 ];
 
 const STYLES_3D: StyleCardOption[] = [
@@ -712,8 +712,7 @@ export const FigureWorkbench: React.FC<FigureWorkbenchProps> = ({
       style={{
         width: 302,
         background: "#FFFFFF",
-        borderLeft: "1px solid #E2E8F0",
-        borderTop: `2px solid ${accentColor}`,
+        borderLeft: "1px solid #E5E7EB",
         display: "flex",
         flexDirection: "column",
         height: "100%",

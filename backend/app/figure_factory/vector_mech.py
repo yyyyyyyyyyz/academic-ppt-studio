@@ -795,31 +795,43 @@ def _render_social_sem_framework(
     ax.set_ylim(0.0, 6.0)
     ax.axis("off")
 
+    def _wrap_sem(raw_text: str, width: int = 20) -> str:
+        import textwrap as _tw
+        lines_out: List[str] = []
+        for part in str(raw_text or "").splitlines():
+            p = part.strip()
+            if not p:
+                continue
+            wrapped = _tw.wrap(p, width=width, break_long_words=False, break_on_hyphens=False)
+            lines_out.extend(wrapped or [p])
+        return "\n".join(lines_out[:3])
+
     boxes = [
-        (0.30, 1.40, 2.65, 1.32, c1, tints[0], str(data.get("x_var", "Independent (X)\nPolicy / Tech Input"))[:28]),
-        (3.68, 3.92, 2.65, 1.28, c2, tints[1], str(data.get("m_var", "Mediator (M)\nInfo Transparency"))[:28]),
-        (7.05, 1.40, 2.65, 1.32, c3, tints[2], str(data.get("y_var", "Outcome (Y)\nTFP & Resilience"))[:28]),
-        (6.95, 4.06, 2.75, 1.08, alert_c, roles["alert_tint"], str(data.get("w_var", "Moderator (W)\nInstitutional Env."))[:28]),
+        (0.18, 1.78, 2.86, 1.32, c1, "#FFFFFF", _wrap_sem(data.get("x_var", "Independent (X)\nPolicy / Tech Input"), 21)),
+        (3.56, 4.18, 2.88, 1.26, c2, "#FFFFFF", _wrap_sem(data.get("m_var", "Mediator (M)\nInfo Transparency"), 21)),
+        (6.96, 1.78, 2.86, 1.32, c3, "#FFFFFF", _wrap_sem(data.get("y_var", "Outcome (Y)\nTFP & Resilience"), 21)),
+        (6.92, 4.26, 2.90, 1.10, alert_c, "#FFFFFF", _wrap_sem(data.get("w_var", "Moderator (W)\nInstitutional Env."), 21)),
     ]
     for bx, by, bw, bh, ec, fc, txt in boxes:
-        ax.add_patch(patches.FancyBboxPatch((bx, by), bw, bh, boxstyle="round,pad=0.05,rounding_size=0.16", facecolor=fc, edgecolor=ec, lw=2.0, zorder=3))
-        ax.text(bx + bw * 0.5, by + bh * 0.5, txt, ha="center", va="center", fontsize=10.8, fontweight="bold", color=pal.ink, zorder=5)
+        ax.add_patch(patches.FancyBboxPatch((bx, by), bw, bh, boxstyle="round,pad=0.04,rounding_size=0.14", facecolor=fc, edgecolor=ec, lw=1.6, zorder=3))
+        ax.plot([bx + 0.14, bx + bw - 0.14], [by + bh - 0.04, by + bh - 0.04], color=ec, lw=2.2, solid_capstyle="round", zorder=4)
+        ax.text(bx + bw * 0.5, by + bh * 0.48, txt, ha="center", va="center", fontsize=9.6, fontweight="bold", color="#111111", linespacing=1.28, zorder=5)
 
     # Paths: X -> M (H1), M -> Y (H2), X -> Y (Direct H3), W -> (M->Y interaction)
-    ax.annotate("", xy=(3.64, 4.35), xytext=(2.20, 2.74), arrowprops=dict(arrowstyle="-|>,head_width=0.28,head_length=0.40", lw=2.4, color=c1), zorder=5)
-    ax.text(2.45, 3.74, "H1 (+)", ha="center", va="center", fontsize=11.0, fontweight="bold", color=c1)
+    ax.annotate("", xy=(3.52, 4.62), xytext=(2.18, 3.14), arrowprops=dict(arrowstyle="-|>,head_width=0.25,head_length=0.36", lw=1.8, color=c1), zorder=5)
+    ax.text(2.40, 4.02, "H1 (+)", ha="center", va="center", fontsize=10.0, fontweight="bold", color=c1, bbox=dict(boxstyle="round,pad=0.16", facecolor="#FFFFFF", edgecolor="none"), zorder=6)
 
-    ax.annotate("", xy=(7.45, 2.74), xytext=(5.98, 3.90), arrowprops=dict(arrowstyle="-|>,head_width=0.28,head_length=0.40", lw=2.4, color=c2), zorder=5)
-    ax.text(6.15, 3.16, "H2 (+)", ha="center", va="center", fontsize=11.0, fontweight="bold", color=c2)
+    ax.annotate("", xy=(7.42, 3.14), xytext=(6.06, 4.14), arrowprops=dict(arrowstyle="-|>,head_width=0.25,head_length=0.36", lw=1.8, color=c2), zorder=5)
+    ax.text(6.18, 3.52, "H2 (+)", ha="center", va="center", fontsize=10.0, fontweight="bold", color=c2, bbox=dict(boxstyle="round,pad=0.16", facecolor="#FFFFFF", edgecolor="none"), zorder=6)
 
-    ax.annotate("", xy=(7.02, 2.06), xytext=(2.98, 2.06), arrowprops=dict(arrowstyle="-|>,head_width=0.28,head_length=0.40", lw=2.4, linestyle="--", color=c3), zorder=5)
-    ax.text(5.00, 1.66, "Direct Effect H3 (beta = 0.142***)", ha="center", va="center", fontsize=10.8, fontweight="bold", color=c3)
+    ax.annotate("", xy=(6.92, 2.44), xytext=(3.08, 2.44), arrowprops=dict(arrowstyle="-|>,head_width=0.25,head_length=0.36", lw=1.8, linestyle="--", color=c3), zorder=5)
+    ax.text(5.00, 1.88, "Direct Effect H3 (β = 0.142***)", ha="center", va="center", fontsize=9.8, fontweight="bold", color=c3, bbox=dict(boxstyle="round,pad=0.20", facecolor="#FFFFFF", edgecolor="none"), zorder=6)
 
-    ax.annotate("", xy=(6.72, 3.28), xytext=(7.80, 4.02), arrowprops=dict(arrowstyle="-|>,head_width=0.26,head_length=0.38", lw=2.2, linestyle="--", color=alert_c), zorder=6)
-    ax.text(7.78, 3.48, "H4 Mod.", ha="center", va="center", fontsize=10.5, fontweight="bold", color=alert_c)
+    ax.annotate("", xy=(6.76, 3.58), xytext=(7.86, 4.22), arrowprops=dict(arrowstyle="-|>,head_width=0.24,head_length=0.34", lw=1.7, linestyle="--", color=alert_c), zorder=6)
+    ax.text(7.92, 3.74, "H4 Mod.", ha="center", va="center", fontsize=9.6, fontweight="bold", color=alert_c, bbox=dict(boxstyle="round,pad=0.14", facecolor="#FFFFFF", edgecolor="none"), zorder=7)
 
-    ax.add_patch(patches.FancyBboxPatch((1.40, 0.35), 7.20, 0.72, boxstyle="round,pad=0.03,rounding_size=0.14", facecolor="#FFFFFF", edgecolor="#D6E0EC", lw=1.2, zorder=2))
-    ax.text(5.00, 0.71, str(data.get("controls", "Controls: Fixed Effects + Robustness (PSM-DID & IV)"))[:56], ha="center", va="center", fontsize=10.5, fontweight="bold", color=pal.muted, zorder=4)
+    ax.add_patch(patches.FancyBboxPatch((1.15, 0.34), 7.70, 0.66, boxstyle="round,pad=0.03,rounding_size=0.12", facecolor="#FFFFFF", edgecolor="#E5E7EB", lw=1.0, zorder=2))
+    ax.text(5.00, 0.67, str(data.get("controls", "Controls: Fixed Effects + Robustness (PSM-DID & IV)"))[:68], ha="center", va="center", fontsize=9.6, fontweight="normal", color="#4B5563", zorder=4)
 
     output_png.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(str(output_png), dpi=dpi, transparent=True, bbox_inches="tight", pad_inches=0.06)

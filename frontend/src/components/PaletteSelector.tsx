@@ -4,9 +4,19 @@ import {
   buildCustomHexRamp,
   MORANDI_EDITORIAL_PRESETS,
   parsePaletteIdMeta,
-  resolvePaletteAccent,
 } from "../types/deckSpec";
 import type { PaletteInfo } from "../types/deckSpec";
+
+const FEATURED_NPG_AND_THEME_PRESETS = [
+  {
+    id: "custom_3C5488_E64B35",
+    shortName: "NPG 经典",
+    primary: "#3C5488",
+    swatches: ["#3C5488", "#E64B35", "#00A087", "#4DBBD5", "#F39B7F"],
+    desc: "Nature 出版集团经典通透数据色",
+  },
+  ...MORANDI_EDITORIAL_PRESETS.slice(0, 4),
+];
 
 interface PaletteSelectorProps {
   open: boolean;
@@ -31,10 +41,10 @@ export const PaletteSelector: React.FC<PaletteSelectorProps> = ({
   onClose,
   onApplyPalette,
 }) => {
-  const [customPrimary, setCustomPrimary] = useState<string>("#2563EB");
-  const [primaryInput, setPrimaryInput] = useState<string>("#2563EB");
-  const [customAlert, setCustomAlert] = useState<string>("#60A5FA");
-  const [alertInput, setAlertInput] = useState<string>("#60A5FA");
+  const [customPrimary, setCustomPrimary] = useState<string>("#3C5488");
+  const [primaryInput, setPrimaryInput] = useState<string>("#3C5488");
+  const [customAlert, setCustomAlert] = useState<string>("#E64B35");
+  const [alertInput, setAlertInput] = useState<string>("#E64B35");
   const [catFilter, setCatFilter] = useState<string>("classic");
 
   useEffect(() => {
@@ -51,8 +61,8 @@ export const PaletteSelector: React.FC<PaletteSelectorProps> = ({
     const found = palettes.find((p) => p.id === meta.baseId);
     if (found) {
       const series = found.series?.length ? found.series : [found.tokens.s1, found.tokens.s2];
-      const pHex = (series[meta.primaryIdx] || found.tokens.s1 || "#2563EB").toUpperCase();
-      const aHex = (found.tokens.alert || series[1] || found.tokens.s2 || "#60A5FA").toUpperCase();
+      const pHex = (series[meta.primaryIdx] || found.tokens.s1 || "#3C5488").toUpperCase();
+      const aHex = (found.tokens.alert || series[1] || found.tokens.s2 || "#E64B35").toUpperCase();
       setCustomPrimary(pHex);
       setPrimaryInput(pHex);
       setCustomAlert(aHex);
@@ -65,7 +75,6 @@ export const PaletteSelector: React.FC<PaletteSelectorProps> = ({
   const activeMeta = parsePaletteIdMeta(activePaletteId);
   const isCustomActive = Boolean(activeMeta.customPrimary);
   const customRamp = buildCustomHexRamp(customPrimary, customAlert);
-  const topBorderColor = resolvePaletteAccent(activePaletteId, palettes);
 
   const handleHexInputChange = (val: string, setterHex: (v: string) => void, setterIn: (v: string) => void) => {
     setterIn(val);
@@ -86,16 +95,16 @@ export const PaletteSelector: React.FC<PaletteSelectorProps> = ({
     <div className="studio-modal-backdrop" style={{ zIndex: 90 }} onClick={onClose}>
       <div
         className="studio-modal-shell"
-        style={{ maxWidth: 1060, maxHeight: "89vh", background: "#FFFFFF", isolation: "isolate", borderTop: `3px solid ${topBorderColor}` }}
+        style={{ maxWidth: 1020, maxHeight: "89vh", background: "#FFFFFF", isolation: "isolate", border: "1px solid #E5E7EB" }}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="studio-modal-header">
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <span style={{ fontSize: 15, fontWeight: 700, color: "var(--ink-primary)", letterSpacing: "-0.01em" }}>
+            <span style={{ fontSize: 15, fontWeight: 600, color: "#111827", letterSpacing: "-0.015em" }}>
               配色方案
             </span>
             {busy && (
-              <span style={{ fontSize: 11.5, color: "#2563EB", fontWeight: 500 }}>
+              <span style={{ fontSize: 11.5, color: "#4B5563", fontWeight: 500 }}>
                 正在同步幻灯片配色…
               </span>
             )}
@@ -137,7 +146,7 @@ export const PaletteSelector: React.FC<PaletteSelectorProps> = ({
                 gap: 10,
               }}
             >
-              {MORANDI_EDITORIAL_PRESETS.map((mp) => {
+              {FEATURED_NPG_AND_THEME_PRESETS.map((mp) => {
                 const isSelected = activePaletteId.toLowerCase() === mp.id.toLowerCase();
                 const isCardPending = busy && pendingPaletteId?.toLowerCase() === mp.id.toLowerCase();
                 return (
@@ -162,12 +171,11 @@ export const PaletteSelector: React.FC<PaletteSelectorProps> = ({
                       opacity: busy && !isCardPending ? 0.65 : 1,
                       display: "flex",
                       flexDirection: "column",
-                      gap: 9,
-                      borderColor: isSelected ? mp.primary : undefined,
-                      boxShadow: isSelected ? `0 0 0 1px ${mp.primary}, var(--shadow-sm)` : undefined,
+                      gap: 8,
+                      borderColor: isSelected ? "#18181B" : undefined,
+                      boxShadow: isSelected ? "0 0 0 1px #18181B, var(--shadow-sm)" : undefined,
                     }}
                   >
-                    {/* 5-band continuous Morandi color bar */}
                     <div
                       style={{
                         display: "flex",
@@ -182,33 +190,35 @@ export const PaletteSelector: React.FC<PaletteSelectorProps> = ({
                       ))}
                     </div>
 
-                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
-                      <span style={{ fontSize: 13, fontWeight: 700, color: "var(--ink-primary)" }}>
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, minWidth: 0 }}>
+                      <span style={{ fontSize: 13, fontWeight: 600, color: "#111827", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                         {mp.shortName}
                       </span>
-                      {isSelected ? (
-                        <span
-                          style={{
-                            width: 18,
-                            height: 18,
-                            borderRadius: 99,
-                            background: mp.primary,
-                            color: "#FFFFFF",
-                            display: "inline-flex",
-                            alignItems: "center",
-                            justifyContent: "center",
-                          }}
-                        >
-                          <Check size={11} />
-                        </span>
-                      ) : (
-                        <span className="font-mono" style={{ fontSize: 10, color: "var(--ink-muted)" }}>
+                      <span style={{ display: "inline-flex", alignItems: "center", gap: 5, flexShrink: 0 }}>
+                        <span className="font-mono" style={{ fontSize: 10, color: "#6B7280" }}>
                           {mp.primary}
                         </span>
-                      )}
+                        {isSelected && (
+                          <span
+                            style={{
+                              width: 16,
+                              height: 16,
+                              borderRadius: 99,
+                              background: "#18181B",
+                              color: "#FFFFFF",
+                              display: "inline-flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              flexShrink: 0,
+                            }}
+                          >
+                            <Check size={10} />
+                          </span>
+                        )}
+                      </span>
                     </div>
 
-                    <div style={{ fontSize: 11, color: "var(--ink-muted)", lineHeight: 1.4 }}>
+                    <div style={{ fontSize: 11, color: "#6B7280", lineHeight: 1.4 }}>
                       {mp.desc}
                     </div>
                   </button>
@@ -293,7 +303,7 @@ export const PaletteSelector: React.FC<PaletteSelectorProps> = ({
                 disabled={busy}
                 onClick={applyCustom}
                 className="studio-btn-dark"
-                style={{ backgroundColor: customRamp[0] }}
+                style={{ padding: "0 14px", gap: 6 }}
               >
                 <Sparkles size={13} />
                 {busy && pendingPaletteId?.toLowerCase() === `custom_${customPrimary.replace(/^#/, "")}_${customAlert.replace(/^#/, "")}`.toLowerCase()
@@ -418,8 +428,8 @@ export const PaletteSelector: React.FC<PaletteSelectorProps> = ({
                           );
                         })}
                       </div>
-                      <span className="font-mono" style={{ fontSize: 9.5, color: "var(--ink-muted)" }}>
-                        {isSelected && activeSwatchIdx > 0 ? `#${activeSwatchIdx + 1}` : cardPrimaryHex}
+                      <span className="font-mono" style={{ fontSize: 9.5, color: "#6B7280", flexShrink: 0 }}>
+                        {cardPrimaryHex}
                       </span>
                     </div>
                   </div>

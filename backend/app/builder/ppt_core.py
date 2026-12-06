@@ -649,15 +649,45 @@ def _build_content_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: Scientific
         td = spec.table_data
         if not (td and td.headers):
             from ..schemas.deck_spec import TableData as _TD
-            derived_rows = [[k.label, k.value, ""] for k in (spec.kpis or [])[:4]]
-            if not derived_rows and spec.insights:
-                derived_rows = [[ins.heading, ins.highlight or "—", ins.body[:36]] for ins in spec.insights[:4]]
-            td = _TD(
-                headers=["项目 / 维度", "核心指标", "说明"],
-                rows=derived_rows or [["示例项", "—", "可在右侧编辑或粘贴 Excel/CSV 数据"]],
-                caption="",
-                highlight_best=False,
-            )
+            kpi_list = (spec.kpis or [])[:4]
+            ins_list = spec.insights or []
+            if kpi_list:
+                notes = []
+                for idx_k in range(len(kpi_list)):
+                    if idx_k < len(ins_list):
+                        ins_k = ins_list[idx_k]
+                        note_txt = (f"{ins_k.heading}：{ins_k.body}" if ins_k.heading else ins_k.body).strip()
+                        notes.append(note_txt[:34])
+                    else:
+                        notes.append("")
+                if any(notes):
+                    td = _TD(
+                        headers=["项目 / 维度", "核心指标", "要点说明"],
+                        rows=[[k.label, k.value, notes[i] or "关键观测项"] for i, k in enumerate(kpi_list)],
+                        caption="",
+                        highlight_best=False,
+                    )
+                else:
+                    td = _TD(
+                        headers=["项目 / 维度", "核心指标"],
+                        rows=[[k.label, k.value] for k in kpi_list],
+                        caption="",
+                        highlight_best=False,
+                    )
+            elif ins_list:
+                td = _TD(
+                    headers=["项目 / 维度", "关键特征", "要点说明"],
+                    rows=[[ins.heading, ins.highlight or "核心项", ins.body[:36]] for ins in ins_list[:4]],
+                    caption="",
+                    highlight_best=False,
+                )
+            else:
+                td = _TD(
+                    headers=["项目 / 维度", "核心指标"],
+                    rows=[["示例项", "待补充"]],
+                    caption="",
+                    highlight_best=False,
+                )
 
         rows_count = len(td.rows) + 1
         cols_count = len(td.headers)
@@ -666,13 +696,13 @@ def _build_content_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: Scientific
         tbl_h = row_h * rows_count
 
         if spec.figure_spec and spec.figure_spec.assets and any(a.png_path for a in spec.figure_spec.assets):
-            lx, lw, rx, rw = resolve_column_split(c_left, c_w, spec.column_ratio, default_left_frac=0.58, gap_in=0.30)
+            lx, lw, rx, rw = resolve_column_split(c_left, c_w, spec.column_ratio, default_left_frac=0.54, gap_in=0.30)
             t_shape = slide.shapes.add_table(rows_count, cols_count, Inches(lx), Inches(c_top), Inches(lw), Inches(tbl_h))
             t_shape.name = "L1_three_line_table"
             populate_three_line_table_shape(t_shape.table, td, pal, ea_font=ea_font, latin_font=latin_font, body_pt=max(14.0, body_pt - 1.0), header_pt=max(14.5, body_pt - 0.5))
             if td.caption:
                 _add_native_textbox(slide, lx, c_top + tbl_h + 0.10, lw, 0.34, text=td.caption, size_pt=14.0, color_hex=pal.muted, name="L3_caption", ea_font=ea_font, latin_font=latin_font)
-            fig_slot = FigureBoxIn(left=rx, top=c_top, width=rw, height=min(4.50, 6.50 - c_top))
+            fig_slot = FigureBoxIn(left=rx, top=c_top, width=rw, height=min(4.65, 6.55 - c_top))
             _scaled_fig_renderer(slide, spec.figure_spec, pal, override_box=fig_slot, ea_font=ea_font, latin_font=latin_font)
         else:
             t_shape = slide.shapes.add_table(rows_count, cols_count, Inches(c_left), Inches(c_top), Inches(c_w), Inches(tbl_h))

@@ -202,3 +202,113 @@ def test_plot_engine_global_palette_deepest_on_hero_series():
 
         # Baseline (first) must be noticeably lighter than Ours (last)
         assert _luma(colors[0]) > _luma(colors[-1]) + 35, f"Inverted colors: {colors}"
+
+
+def test_v65_npg_palette_pure_white_canvas_and_clean_billing_copy():
+    """Verify v6.5 design-system gates: NPG colors, clean Pro plans, zero internal pack footer leaks, clean SEM."""
+    from engines.plot_engine import NATURE_EDITORIAL_COLORS
+    from engines.stats_engine import analyze_table_stats
+    from billing.redeem_codes import get_indie_pricing_config
+    from app.templates import build_template_skeleton_deck
+    from app.schemas.deck_spec import TemplatePackId
+    from app.figure_factory.vector_mech import render_vector_mechanism
+
+    assert {"#3C5488", "#E64B35", "#00A087", "#4DBBD5", "#F39B7F"}.issubset(set(NATURE_EDITORIAL_COLORS))
+
+    cfg = get_indie_pricing_config()
+    all_feat_text = "\n".join(f for p in cfg["plans"] for f in p["features"])
+    assert "视觉自愈" not in all_feat_text
+    assert ".astudio.json" not in all_feat_text
+    assert "10 套纯白无框模板" in all_feat_text
+    assert "24 种统计图表预览与标清下载" in all_feat_text
+
+    # Stats engine must never emit blank control comparison or "+0.0%" with p < 0.001
+    st = analyze_table_stats(["Group", ""], [["", "10.0"], ["A", "10.0"]])
+    summary = str(st.get("summary_text") or "")
+    assert "较  " not in summary
+    assert "+0.0%" not in summary
+
+    # Executive minimal pack must not leak internal shape name into slide footers or cross-discipline phrases
+    with tempfile.TemporaryDirectory() as td:
+        deck = build_template_skeleton_deck(
+            TemplatePackId.executive_minimal,
+            palette_id="custom_374151_F39B7F",
+            discipline="general",
+            render_placeholders_dir=Path(td),
+            render_slide_nos=set(),
+        )
+        for sl in deck.slides:
+            assert "倒梯形顶栏" not in (sl.footer_left or "")
+            joined_ins = " ".join(f"{i.heading} {i.body}" for i in (sl.insights or []))
+            assert "缺乏物理机理约束" not in joined_ins
+            assert "多维消融拆解" not in joined_ins
+
+        sem_png = render_vector_mechanism("social_sem", Path(td) / "sem.png", palette_id="custom_3C5488_E64B35")
+        assert sem_png.exists() and sem_png.stat().st_size > 8_000
+
+
+def test_v65_three_line_table_no_blank_third_column_and_clean_covers():
+    """Verify #12 fallback table omits blank 3rd column and covers render pure #FFFFFF canvas (no #FAFAF8)."""
+    from app.builder.ppt_core import compile_deck_to_pptx
+    from app.qa.v5_cover_renderer import render_v5_cover_preview
+    from app.schemas.deck_spec import (
+        CoverTemplateId,
+        DeckMeta,
+        DeckSpec,
+        KpiItem,
+        LayoutId,
+        SlideSpec,
+        SlideType,
+    )
+    from PIL import Image
+    from pptx import Presentation
+
+    deck = DeckSpec(
+        meta=DeckMeta(
+            deck_id="t_v65_tlt",
+            deck_title="纯白画布与三线表回归",
+            author="",
+            affiliation="",
+            palette_id="custom_3C5488_E64B35",
+            cover_template=CoverTemplateId.left_aligned_rounded_panel,
+        ),
+        slides=[
+            SlideSpec(
+                slide_no=1,
+                slide_type=SlideType.cover,
+                layout_id=LayoutId.cover,
+                title="纯白画布与三线表回归",
+                takeaway="零假署名与纯白底色校验",
+            ),
+            SlideSpec(
+                slide_no=2,
+                slide_type=SlideType.content,
+                layout_id=LayoutId.three_line_table,
+                section_name="核心指标",
+                title="核心指标汇总",
+                takeaway="仅有 KPI 时自动采用 2 列三线表，无空白说明列",
+                kpis=[
+                    KpiItem(label="自动解决率", value="90%"),
+                    KpiItem(label="响应延迟", value="240ms"),
+                ],
+                insights=[],
+                table_data=None,
+            ),
+        ],
+    )
+    with tempfile.TemporaryDirectory() as td:
+        out_pptx = Path(td) / "out.pptx"
+        compile_deck_to_pptx(deck, out_pptx)
+        prs = Presentation(str(out_pptx))
+        s2_tables = [sh.table for sh in prs.slides[1].shapes if sh.has_table]
+        assert len(s2_tables) == 1
+        tbl = s2_tables[0]
+        assert len(tbl.columns) == 2
+        assert tbl.cell(0, 0).text == "项目 / 维度"
+        assert tbl.cell(0, 1).text == "核心指标"
+
+        cov_png = render_v5_cover_preview(deck.slides[0], deck, Path(td) / "cov.png")
+        assert cov_png is not None
+        with Image.open(cov_png) as im:
+            px = im.convert("RGB").getpixel((20, 1060))
+            assert px == (255, 255, 255), f"Expected pure white cover background, got {px}"

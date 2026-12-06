@@ -217,16 +217,15 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
         style={{
           width: "100%",
           maxWidth: 720,
-          maxHeight: "90vh",
+          maxHeight: "88vh",
           display: "flex",
           flexDirection: "column",
           overflow: "hidden",
           background: "#FFFFFF",
           isolation: "isolate",
-          borderRadius: 14,
-          border: "1px solid var(--rule-hairline)",
-          borderTop: `3px solid ${accentColor}`,
-          boxShadow: "0 24px 60px rgba(20, 22, 25, 0.22)",
+          borderRadius: 12,
+          border: "1px solid #E5E7EB",
+          boxShadow: "0 24px 60px rgba(15, 23, 42, 0.20)",
         }}
       >
         <div
@@ -235,13 +234,13 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
             alignItems: "center",
             justifyContent: "space-between",
             padding: "14px 20px",
-            borderBottom: "1px solid var(--rule-hairline)",
+            borderBottom: "1px solid #E5E7EB",
             flexShrink: 0,
             background: "#FFFFFF",
           }}
         >
-          <div className="font-serif" style={{ fontSize: 17.5, fontWeight: 700, color: "var(--ink-primary)", letterSpacing: "-0.01em" }}>
-            AI 设置
+          <div style={{ fontSize: 15.5, fontWeight: 600, color: "#111827", letterSpacing: "-0.015em" }}>
+            模型与 API 设置
           </div>
           <button
             type="button"
@@ -315,7 +314,7 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
                 本地绘图与模板，免费使用
               </div>
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                {["5 套学术模板", "24 种顶刊图表", "原生 PPTX 导出"].map((tag) => (
+                {["10 套纯白模板", "24 种统计图表", "原生 PPTX 导出"].map((tag) => (
                   <span
                     key={tag}
                     style={{
@@ -340,7 +339,7 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
               <div style={{ fontSize: 11.5, fontWeight: 700, color: "var(--ink-secondary)" }}>
                 选择模型服务商（Key 仅存本地）
               </div>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 7 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8 }}>
                 {byokPresets.map((preset) => {
                   const selected = activePreset.id === preset.id;
                   return (
@@ -352,14 +351,15 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
                       style={{
                         minWidth: 0,
                         textAlign: "left",
-                        padding: "8px 10px",
-                        borderRadius: 7,
+                        padding: "9px 12px",
+                        borderRadius: 8,
                         cursor: "pointer",
-                        background: selected ? "#FCFBFA" : "#FFFFFF",
-                        border: selected ? `1.5px solid ${accentColor}` : "1px solid var(--rule-hairline)",
+                        background: selected ? "#F9FAFB" : "#FFFFFF",
+                        border: selected ? "1.5px solid #18181B" : "1px solid #E5E7EB",
                         display: "flex",
                         flexDirection: "column",
                         justifyContent: "flex-start",
+                        gap: 2,
                       }}
                     >
                       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 4, minWidth: 0 }}>
@@ -723,27 +723,20 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
             </div>
           )}
 
-          {activeMode !== "local" && (
-            <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", paddingBottom: 8 }}>
-              <button type="button" className="btn-editorial-ghost" disabled={testDisabled} onClick={handleTest} style={{ fontSize: 12 }}>
-                {testing ? "正在测试连通性..." : "测试模型连接"}
-              </button>
-              {testResult && (
-                <span
-                  style={{
-                    fontSize: 11.5,
-                    fontWeight: 600,
-                    padding: "3px 9px",
-                    borderRadius: 2,
-                    background: testResult.ok ? "#EBF5F0" : "#FDF2F2",
-                    color: testResult.ok ? "var(--audit-sage)" : "var(--nature-crimson)",
-                    border: `1px solid ${testResult.ok ? "#B7DEC9" : "#E5B4B4"}`,
-                  }}
-                >
-                  {testResult.message}
-                  {testResult.ok && testResult.latency_ms > 0 ? ` · ${testResult.latency_ms} ms` : ""}
-                </span>
-              )}
+          {activeMode !== "local" && testResult && (
+            <div
+              style={{
+                fontSize: 12,
+                fontWeight: 500,
+                padding: "7px 11px",
+                borderRadius: 8,
+                background: testResult.ok ? "#ECFDF5" : "#FEF2F2",
+                color: testResult.ok ? "#047857" : "#B91C1C",
+                border: `1px solid ${testResult.ok ? "#A7F3D0" : "#FECACA"}`,
+              }}
+            >
+              {testResult.message}
+              {testResult.ok && testResult.latency_ms > 0 ? ` · ${testResult.latency_ms} ms` : ""}
             </div>
           )}
 
@@ -754,29 +747,44 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
               display: "flex",
               alignItems: "center",
               justifyContent: "space-between",
+              gap: 10,
               padding: "12px 20px",
-              borderTop: "1px solid var(--rule-hairline)",
+              borderTop: "1px solid #E5E7EB",
               background: "#FFFFFF",
               flexShrink: 0,
+              flexWrap: "wrap",
             }}
           >
-            <button
-              type="button"
-              className="btn-editorial-ghost"
-              style={{ fontSize: 12 }}
-              onClick={() => {
-                setDraft(DEFAULT_AI_CONFIG);
-                setTestResult(null);
-                setRedeemResult(null);
-              }}
-            >
-              恢复本地引擎
-            </button>
+            <div style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+              <button
+                type="button"
+                className="studio-btn-ghost"
+                style={{ height: 32, fontSize: 12, padding: "0 11px" }}
+                onClick={() => {
+                  setDraft(DEFAULT_AI_CONFIG);
+                  setTestResult(null);
+                  setRedeemResult(null);
+                }}
+              >
+                恢复本地
+              </button>
+              {activeMode !== "local" && (
+                <button
+                  type="button"
+                  className="studio-btn-ghost"
+                  disabled={testDisabled}
+                  onClick={handleTest}
+                  style={{ height: 32, fontSize: 12, padding: "0 12px" }}
+                >
+                  {testing ? "测试中…" : "测试模型连接"}
+                </button>
+              )}
+            </div>
             <div style={{ display: "flex", gap: 8 }}>
-              <button type="button" className="btn-editorial-ghost" onClick={onClose}>
+              <button type="button" className="studio-btn-ghost" style={{ height: 32, fontSize: 12 }} onClick={onClose}>
                 取消
               </button>
-              <button type="submit" className="btn-editorial-primary" style={{ background: accentColor, borderColor: accentColor }}>
+              <button type="submit" className="studio-btn-dark" style={{ height: 32, fontSize: 12, padding: "0 16px" }}>
                 保存设置
               </button>
             </div>

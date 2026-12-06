@@ -173,9 +173,8 @@ export function hasCustomLogo(profile?: InstitutionProfile | null): boolean {
 
 export function getLightBgLogoUrl(profile?: InstitutionProfile | null): string {
   if (!profile) return "";
-  if (profile.renderMode === "monochrome" && profile.logoMonoDataUrl) return profile.logoMonoDataUrl;
   if (profile.renderMode === "white" && profile.logoWhiteDataUrl) return profile.logoWhiteDataUrl;
-  return profile.logoOriginalDataUrl || profile.logoMonoDataUrl || profile.logoWhiteDataUrl || "";
+  return profile.logoOriginalDataUrl || profile.logoWhiteDataUrl || profile.logoMonoDataUrl || "";
 }
 
 export function getDarkBgLogoUrl(profile?: InstitutionProfile | null): string {

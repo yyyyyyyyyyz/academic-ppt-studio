@@ -16,7 +16,7 @@ interface DeckOutlinePanelProps {
 export const DeckOutlinePanel: React.FC<DeckOutlinePanelProps> = ({
   slides,
   selectedSlideNo,
-  accentColor = "#2563EB",
+  accentColor = "#18181B",
   auditReport = null,
   onSelectSlide,
   onAddContentSlide,
@@ -34,8 +34,7 @@ export const DeckOutlinePanel: React.FC<DeckOutlinePanelProps> = ({
       style={{
         width: 192,
         background: "#FFFFFF",
-        borderRight: "1px solid var(--rule-hairline)",
-        borderTop: `2px solid ${accentColor}`,
+        borderRight: "1px solid #E5E7EB",
         display: "flex",
         flexDirection: "column",
         height: "100%",
@@ -150,28 +149,16 @@ export const DeckOutlinePanel: React.FC<DeckOutlinePanelProps> = ({
                 {sl.title || sl.section_name}
               </div>
 
-              {sl.slide_type === "content" && (
+              {sl.slide_type === "content" && auditReport && (
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 4, marginTop: 5 }}>
-                  {(sl.table_data || fig?.assets?.[0]?.engine === "origin_plot") && (
-                    <span style={{ fontSize: 9.5, padding: "1px 5px", borderRadius: 4, background: "#EFF6FF", color: "#1D4ED8", fontWeight: 600 }}>
-                      {sl.table_data ? "表格" : "图表"}
+                  {issueSlideNos.has(sl.slide_no) ? (
+                    <span style={{ fontSize: 9.5, padding: "1px 5px", borderRadius: 4, background: "#FEF3C7", color: "#B45309", fontWeight: 600 }}>
+                      待优化
                     </span>
-                  )}
-                  {fig?.assets?.[0]?.engine === "uploaded_image" && (
-                    <span style={{ fontSize: 9.5, padding: "1px 5px", borderRadius: 4, background: "#F0FDF4", color: "#15803D", fontWeight: 600 }}>
-                      插图
+                  ) : (
+                    <span style={{ fontSize: 9.5, padding: "1px 5px", borderRadius: 4, background: "#ECFDF5", color: "#047857", fontWeight: 600 }}>
+                      已通过
                     </span>
-                  )}
-                  {auditReport && (
-                    issueSlideNos.has(sl.slide_no) ? (
-                      <span style={{ fontSize: 9.5, padding: "1px 5px", borderRadius: 4, background: "#FEF3C7", color: "#B45309", fontWeight: 600 }}>
-                        待优化
-                      </span>
-                    ) : (
-                      <span style={{ fontSize: 9.5, padding: "1px 5px", borderRadius: 4, background: "#F0FDF4", color: "#15803D", fontWeight: 600 }}>
-                        已通过
-                      </span>
-                    )
                   )}
                 </div>
               )}
@@ -197,7 +184,7 @@ export const DeckOutlinePanel: React.FC<DeckOutlinePanelProps> = ({
             <Plus size={13} /> 过渡页
           </button>
         )}
-        <button type="button" onClick={onAddContentSlide} className="studio-btn-dark" style={{ flex: 1, height: 30, fontSize: 11.5 }}>
+        <button type="button" onClick={onAddContentSlide} className="studio-btn-ghost" style={{ flex: 1, height: 30, fontSize: 11.5 }}>
           <Plus size={13} /> 正文页
         </button>
       </div>

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Check, GraduationCap, RotateCcw, Search, Trash2, Upload, X } from "lucide-react";
 import { StudioSelect } from "./StudioSelect";
-import type { ScenarioType } from "../types/deckSpec";
+import type { DeckSpec, ScenarioType } from "../types/deckSpec";
 import {
   adaptUniversityColorToMorandi,
   buildUniversityPaletteId,
@@ -31,6 +31,7 @@ import type {
 interface UniversityBrandingModalProps {
   open: boolean;
   profile: InstitutionProfile;
+  activeDeckMeta?: DeckSpec["meta"] | null;
   currentPaletteId: string;
   currentFonts?: { ea: string; latin: string };
   accentColor: string;
@@ -51,14 +52,14 @@ const SCENARIO_OPTIONS: Array<{ id: ScenarioType; label: string }> = [
 ];
 
 const RENDER_MODE_OPTIONS: Array<{ id: LogoRenderMode; label: string }> = [
-  { id: "original", label: "原色" },
-  { id: "monochrome", label: "主题单色" },
-  { id: "white", label: "纯白反白" },
+  { id: "original", label: "保持原色" },
+  { id: "white", label: "深底反白" },
 ];
 
 export const UniversityBrandingModal: React.FC<UniversityBrandingModalProps> = ({
   open,
   profile,
+  activeDeckMeta = null,
   currentPaletteId,
   currentFonts,
   accentColor,
@@ -85,12 +86,32 @@ export const UniversityBrandingModal: React.FC<UniversityBrandingModalProps> = (
 
   useEffect(() => {
     if (!open) return;
-    setDraft(profile);
-    setQuery(profile.universityZh || "");
+    let hydrated: InstitutionProfile = {
+      ...profile,
+      renderMode: profile.renderMode === "white" ? "white" : "original",
+    };
+    if (activeDeckMeta) {
+      const affRaw = (activeDeckMeta.affiliation || "").trim();
+      const affParts = affRaw ? affRaw.split(/\s*[·|｜/／]\s*/).filter(Boolean) : [];
+      const fallbackUniv = affParts[0] || "";
+      const fallbackDept = affParts.length > 1 ? affParts.slice(1).join(" · ") : "";
+      hydrated = {
+        ...hydrated,
+        universityZh: hydrated.universityZh.trim() || fallbackUniv,
+        universityEn: hydrated.universityEn.trim() || (activeDeckMeta.university_en || "").trim(),
+        department: hydrated.department.trim() || fallbackDept,
+        author: hydrated.author.trim() || (activeDeckMeta.author || "").trim(),
+        advisor: hydrated.advisor.trim() || (activeDeckMeta.advisor || "").trim(),
+        dateStr: hydrated.dateStr.trim() || (activeDeckMeta.date_str || "").trim(),
+        scenario: hydrated.scenario || activeDeckMeta.scenario || "defense",
+      };
+    }
+    setDraft(hydrated);
+    setQuery(hydrated.universityZh || "");
     setDropdownOpen(false);
     setErrorMsg(null);
     setPaletteDirty(null);
-  }, [open, profile]);
+  }, [open, profile, activeDeckMeta]);
 
   // Close search dropdown on outside click
   useEffect(() => {
@@ -390,19 +411,19 @@ export const UniversityBrandingModal: React.FC<UniversityBrandingModalProps> = (
           maxHeight: "90vh",
           background: "#FFFFFF",
           isolation: "isolate",
-          borderTop: `3px solid ${previewPrimaryHex}`,
+          border: "1px solid #E5E7EB",
         }}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Minimalist Modal Header */}
-        <div className="studio-modal-header" style={{ padding: "12px 20px" }}>
+        {/* Minimalist Modal Header (pure monochrome shell — school color applies only to slide palette) */}
+        <div className="studio-modal-header" style={{ padding: "14px 20px" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <div
               style={{
-                width: 30,
-                height: 30,
-                borderRadius: 8,
-                background: previewPrimaryHex,
+                width: 28,
+                height: 28,
+                borderRadius: 7,
+                background: "#18181B",
                 color: "#FFFFFF",
                 display: "flex",
                 alignItems: "center",
@@ -410,9 +431,9 @@ export const UniversityBrandingModal: React.FC<UniversityBrandingModalProps> = (
                 flexShrink: 0,
               }}
             >
-              <GraduationCap size={16} />
+              <GraduationCap size={15} />
             </div>
-            <div style={{ fontSize: 15, fontWeight: 700, color: "var(--ink-primary)" }}>
+            <div style={{ fontSize: 15, fontWeight: 600, color: "#111827" }}>
               机构与署名
             </div>
           </div>
@@ -1147,7 +1168,7 @@ export const UniversityBrandingModal: React.FC<UniversityBrandingModalProps> = (
                         )
                       : importedPaletteId || currentPaletteId;
                   downloadLabThemePack(draft, effPal, importedFonts || currentFonts);
-                  setPackNotice("已导出 .astudio-lab.json");
+                  setPackNotice("已导出课题组主题包");
                 }}
               >
                 导出组包
@@ -1197,9 +1218,9 @@ export const UniversityBrandingModal: React.FC<UniversityBrandingModalProps> = (
                 type="submit"
                 disabled={saving || busy || processing}
                 className="studio-btn-dark"
-                style={{ background: previewPrimaryHex, borderColor: previewPrimaryHex, padding: "0 18px" }}
+                style={{ padding: "0 18px" }}
               >
-                {saving ? "应用中..." : "保存并应用"}
+                {saving ? "应用中…" : "保存并应用"}
               </button>
             </div>
           </div>

@@ -70,22 +70,22 @@ ACADEMIC_RC: Dict[str, Any] = {
     "axes.unicode_minus": False,
 }
 
-# v6.2.1 Nature Editorial Default Palettes (Fresh, Publication-Grade, Zero Muddy Gray)
+# Pure Nature / NPG Vivid Translucent Publication Data Palette
 NATURE_EDITORIAL_COLORS: List[str] = [
-    "#4E79A7",  # 柔和钢蓝
-    "#E6837A",  # 珊瑚粉
-    "#6BA59C",  # 雾松青
-    "#E8A864",  # 暖杏橙
-    "#9E84B6",  # 烟熏紫
-    "#8B95A5",  # 浅石板灰
+    "#3C5488",  # NPG 深海蓝
+    "#E64B35",  # NPG 珊瑚红
+    "#00A087",  # NPG 翡翠青
+    "#4DBBD5",  # NPG 晴空蓝
+    "#F39B7F",  # NPG 暖鲑橘
+    "#D1D5DB",  # 对照组浅灰
 ]
 
-# v6.3 Single-Series Contrast Hierarchy: Control neutral gray -> stepped slate blue -> optimal coral highlight
+# Single-Series Contrast Hierarchy: Control light gray -> sky blue -> deep navy -> optimal coral red hero
 NATURE_BLUE_PINK_RAMP: List[str] = [
-    "#B8C2CC",
-    "#8FA8C8",
-    "#5B84B1",
-    "#D95F59",
+    "#D1D5DB",
+    "#4DBBD5",
+    "#3C5488",
+    "#E64B35",
 ]
 
 # Quick Per-Chart Academic Color Presets (independent of global slide theme)
@@ -998,9 +998,9 @@ def render_chart_v6(
                 ylabel_override=ylabel,
             )
             for ax_pad in fig.axes:
-                ax_pad.tick_params(axis="x", pad=5)
-            fig.subplots_adjust(bottom=max(fig.subplotpars.bottom, 0.18))
-            fig.savefig(str(out_p), dpi=dpi, transparent=transparent, bbox_inches="tight", pad_inches=0.20)
+                ax_pad.tick_params(axis="x", pad=6)
+            fig.subplots_adjust(bottom=max(fig.subplotpars.bottom, 0.22))
+            fig.savefig(str(out_p), dpi=dpi, transparent=transparent, bbox_inches="tight", pad_inches=0.24)
 
             artifacts: Dict[str, str] = {"png": str(out_p)}
             if output_pdf:

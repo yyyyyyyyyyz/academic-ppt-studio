@@ -144,7 +144,7 @@ export const PaperFigureModal: React.FC<PaperFigureModalProps> = ({
     <div className="studio-modal-backdrop" style={{ zIndex: 90 }} onClick={onClose}>
       <div
         className="studio-modal-shell"
-        style={{ maxWidth: 1120, height: "88vh", background: "#FFFFFF", isolation: "isolate", borderTop: `3px solid ${accent}` }}
+        style={{ maxWidth: 960, height: "86vh", background: "#FFFFFF", isolation: "isolate", border: "1px solid #E5E7EB" }}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Modal Header */}
@@ -152,17 +152,17 @@ export const PaperFigureModal: React.FC<PaperFigureModalProps> = ({
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <div
               style={{
-                width: 30,
-                height: 30,
-                borderRadius: 8,
-                background: accent,
+                width: 28,
+                height: 28,
+                borderRadius: 7,
+                background: "#18181B",
                 color: "#FFFFFF",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
               }}
             >
-              <Sparkles size={15} />
+              <Sparkles size={14} />
             </div>
             <div style={{ fontSize: 14.5, fontWeight: 700, color: "var(--ink-primary)", display: "flex", alignItems: "center", gap: 8, whiteSpace: "nowrap" }}>
               <span>科研绘图工坊</span>

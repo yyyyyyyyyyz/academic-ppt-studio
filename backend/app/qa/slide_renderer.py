@@ -178,16 +178,21 @@ def render_slide_preview_png(
     is_tlt = spec.layout_id == LayoutId.three_line_table
     body_pt = resolve_body_font_pt(spec, 18.0)
 
-    # Layer 1: Scientific figure PNGs
-    if show_l1 and spec.figure_spec:
+    # Resolve shared figure box once so Layer 1 image and Layer 3 caption always match (fixes #12 orphan caption)
+    resolved_fig_box: Optional[FigureBoxIn] = None
+    if spec.figure_spec:
         if is_tlt and spec.figure_spec.assets and any(a.png_path for a in spec.figure_spec.assets):
-            _, _, trx, trw = resolve_column_split(0.56, 12.20, spec.column_ratio, default_left_frac=0.58, gap_in=0.30)
-            raw_box = FigureBoxIn(left=trx, top=1.68, width=trw, height=4.45)
+            _, _, trx, trw = resolve_column_split(0.56, 12.20, spec.column_ratio, default_left_frac=0.54, gap_in=0.30)
+            raw_box = FigureBoxIn(left=trx, top=1.64, width=trw, height=4.60)
         elif is_two_col:
             raw_box = FigureBoxIn(left=lx, top=spec.figure_spec.box_in.top, width=lw, height=spec.figure_spec.box_in.height)
         else:
             raw_box = spec.figure_spec.box_in
-        box = apply_safe_figure_scale(raw_box, getattr(spec, "figure_scale", 1.0))
+        resolved_fig_box = apply_safe_figure_scale(raw_box, getattr(spec, "figure_scale", 1.0))
+
+    # Layer 1: Scientific figure PNGs
+    if show_l1 and spec.figure_spec and resolved_fig_box is not None:
+        box = resolved_fig_box
         for asset in spec.figure_spec.assets:
             if not asset.png_path or not Path(asset.png_path).exists():
                 continue
@@ -287,9 +292,10 @@ def render_slide_preview_png(
             _draw_wrapped_text(draw, spec.title, _in_to_px(0.46), _in_to_px(0.52), _in_to_px(12.40), _load_font(24.0, True), s1, 1.1)
             if spec.takeaway:
                 _draw_wrapped_text(draw, spec.takeaway, _in_to_px(0.46), _in_to_px(1.03), _in_to_px(12.40), _load_font(18.0), (51, 65, 85), 1.2)
-            if spec.figure_spec:
-                box = spec.figure_spec.box_in
-                if show_l3:
+            if spec.figure_spec and resolved_fig_box is not None:
+                box = resolved_fig_box
+                has_any_png = any(a.png_path for a in spec.figure_spec.assets)
+                if show_l3 and has_any_png:
                     for asset in spec.figure_spec.assets:
                         if asset.label:
                             nb = asset.norm_box if len(asset.norm_box) == 4 else [0.0, 0.0, 1.0, 1.0]
@@ -303,8 +309,9 @@ def render_slide_preview_png(
                                 _in_to_px(a_left), _in_to_px(lbl_top),
                                 _in_to_px(a_w), _load_font(14.0, True, True), ink, 1.15, align="center",
                             )
-                cap_top = min(max(box.top + box.height + 0.12, 6.22 if spec.layout_id == LayoutId.frameless_63_37 else box.top + box.height + 0.10), 6.30)
-                _draw_wrapped_text(draw, spec.figure_spec.caption, _in_to_px(box.left), _in_to_px(cap_top), _in_to_px(box.width), _load_font(14.0, False, True), muted, 1.15)
+                if has_any_png and spec.figure_spec.caption:
+                    cap_top = min(max(box.top + box.height + 0.08, 6.22 if spec.layout_id == LayoutId.frameless_63_37 else box.top + box.height + 0.08), 6.34)
+                    _draw_wrapped_text(draw, spec.figure_spec.caption, _in_to_px(box.left), _in_to_px(cap_top), _in_to_px(box.width), _load_font(13.5, False, True), muted, 1.15)
             _draw_wrapped_text(draw, spec.footer_left, _in_to_px(0.46), _in_to_px(7.02), _in_to_px(8.2), _load_font(14.0, False, True), muted)
             footer_right_txt = (deck.meta.affiliation or "").strip()
             if footer_right_txt:
@@ -315,22 +322,55 @@ def render_slide_preview_png(
                     y = 2.05 + idx * 0.78
                     _draw_wrapped_text(draw, f"0{idx+1}   {item}", _in_to_px(0.85), _in_to_px(y), _in_to_px(11.2), _load_font(20.0, True), ink)
             elif is_tlt or (spec.table_data and spec.table_data.headers):
-                derived_rows = [[k.label, k.value, ""] for k in (spec.kpis or [])[:4]]
-                if not derived_rows and spec.insights:
-                    derived_rows = [[ins.heading, ins.highlight or "—", ins.body[:36]] for ins in spec.insights[:4]]
-                td = spec.table_data if (spec.table_data and spec.table_data.headers) else TableData(
-                    headers=["项目 / 维度", "核心指标", "说明"],
-                    rows=derived_rows or [["示例项", "—", "可在右侧编辑或粘贴 Excel/CSV 数据"]],
-                    caption="",
-                    highlight_best=False,
-                )
+                if spec.table_data and spec.table_data.headers:
+                    td = spec.table_data
+                else:
+                    kpi_list = (spec.kpis or [])[:4]
+                    ins_list = spec.insights or []
+                    if kpi_list:
+                        notes = []
+                        for idx_k in range(len(kpi_list)):
+                            if idx_k < len(ins_list):
+                                ins_k = ins_list[idx_k]
+                                note_txt = (f"{ins_k.heading}：{ins_k.body}" if ins_k.heading else ins_k.body).strip()
+                                notes.append(note_txt[:34])
+                            else:
+                                notes.append("")
+                        if any(notes):
+                            td = TableData(
+                                headers=["项目 / 维度", "核心指标", "要点说明"],
+                                rows=[[k.label, k.value, notes[i] or "关键观测项"] for i, k in enumerate(kpi_list)],
+                                caption="",
+                                highlight_best=False,
+                            )
+                        else:
+                            td = TableData(
+                                headers=["项目 / 维度", "核心指标"],
+                                rows=[[k.label, k.value] for k in kpi_list],
+                                caption="",
+                                highlight_best=False,
+                            )
+                    elif ins_list:
+                        td = TableData(
+                            headers=["项目 / 维度", "关键特征", "要点说明"],
+                            rows=[[ins.heading, ins.highlight or "核心项", ins.body[:36]] for ins in ins_list[:4]],
+                            caption="",
+                            highlight_best=False,
+                        )
+                    else:
+                        td = TableData(
+                            headers=["项目 / 维度", "核心指标"],
+                            rows=[["示例项", "待补充"]],
+                            caption="",
+                            highlight_best=False,
+                        )
                 has_fig_img = bool(spec.figure_spec and spec.figure_spec.assets and any(a.png_path for a in spec.figure_spec.assets))
                 if is_tlt and not has_fig_img:
                     t_left, t_top, t_w = 0.56, 1.76, 12.20
                     max_h = 3.55 if spec.insights else 4.55
                 elif is_tlt and has_fig_img:
-                    tlx, tlw, _, _ = resolve_column_split(0.56, 12.20, spec.column_ratio, default_left_frac=0.58, gap_in=0.30)
-                    t_left, t_top, t_w, max_h = tlx, 1.72, tlw, 4.45
+                    tlx, tlw, _, _ = resolve_column_split(0.56, 12.20, spec.column_ratio, default_left_frac=0.54, gap_in=0.30)
+                    t_left, t_top, t_w, max_h = tlx, 1.68, tlw, 4.55
                 else:
                     t_left, t_top, t_w, max_h = (rx, 1.72, rw, 3.0) if is_two_col else (8.68, 1.72, 4.18, 3.0)
                 t_bot = render_three_line_table_pil(

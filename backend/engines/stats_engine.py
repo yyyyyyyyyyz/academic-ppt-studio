@@ -810,12 +810,15 @@ def _finalize_stats_report(
         best_lbl = str(opt_ser["name"]).strip()
         ctrl_lbl = str(base_ser["name"]).strip()
         stage_lbl = str(cats[peak_i]).strip() if peak_i < len(cats) else ""
-        if best_lbl == ctrl_lbl or abs(best_v - ctrl_v) < 1e-9:
+        if not ctrl_lbl or not best_lbl or best_lbl == ctrl_lbl or abs(best_v - ctrl_v) < 1e-9:
             rel_gain = 0.0
             omni_p = 1.0
             p_str = "p = 1.00"
             stars = "ns"
-            summary = f"{best_lbl} 达 {best_v:g}{unit_suffix}（与 {ctrl_lbl} 持平，无显著差异）"
+            if best_lbl and ctrl_lbl and best_lbl != ctrl_lbl:
+                summary = f"{best_lbl} 达 {best_v:g}{unit_suffix}（与 {ctrl_lbl} 持平，无显著差异）"
+            else:
+                summary = f"{best_lbl or '主组'} 达 {best_v:g}{unit_suffix}"
         else:
             _, comp_p = welch_t_from_summary(
                 ctrl_v,
@@ -827,10 +830,15 @@ def _finalize_stats_report(
             )
             omni_p = float(comp_p)
             rel_gain = ((best_v - ctrl_v) / abs(ctrl_v) * 100.0) if abs(ctrl_v) > 1e-9 else 0.0
-            p_str = "p < 0.001" if omni_p < 0.001 else (f"p = {omni_p:.3f}" if omni_p < 0.05 else f"p = {omni_p:.2f}")
-            stars = p_to_stars(omni_p)
             stage_note = f"（{stage_lbl}）" if stage_lbl else ""
-            summary = f"{best_lbl}{stage_note} 达 {best_v:g}{unit_suffix}（较 {ctrl_lbl} {rel_gain:+.1f}%，{p_str}）"
+            if abs(rel_gain) < 0.05:
+                p_str = f"p = {omni_p:.2f}" if omni_p >= 0.05 else f"p = {omni_p:.3f}"
+                stars = "ns" if omni_p >= 0.05 else p_to_stars(omni_p)
+                summary = f"{best_lbl}{stage_note} 达 {best_v:g}{unit_suffix}（与 {ctrl_lbl} 基本持平，{p_str}）"
+            else:
+                p_str = "p < 0.001" if omni_p < 0.001 else (f"p = {omni_p:.3f}" if omni_p < 0.05 else f"p = {omni_p:.2f}")
+                stars = p_to_stars(omni_p)
+                summary = f"{best_lbl}{stage_note} 达 {best_v:g}{unit_suffix}（较 {ctrl_lbl} {rel_gain:+.1f}%，{p_str}）"
     else:
         best_lbl = str(cats[best_i]).strip() if cats and best_i < len(cats) else ""
         ref_i = _pick_ref_index(cats, means, best_i) if cats and means else None
@@ -845,12 +853,12 @@ def _finalize_stats_report(
         else:
             ctrl_lbl = str(cats[ref_i]).strip()
             ctrl_v = float(means[ref_i])
-            if best_lbl == ctrl_lbl or abs(best_v - ctrl_v) < 1e-9:
+            if not ctrl_lbl or not best_lbl or best_lbl == ctrl_lbl or abs(best_v - ctrl_v) < 1e-9:
                 rel_gain = 0.0
                 omni_p = 1.0
                 p_str = "p = 1.00"
                 stars = "ns"
-                summary = f"{best_lbl} 达 {best_v:g}{unit_suffix}（各组均值持平，无显著差异）"
+                summary = f"{best_lbl or '主组'} 达 {best_v:g}{unit_suffix}（各组均值持平，无显著差异）"
             else:
                 if (
                     pairwise_matrix
@@ -859,10 +867,10 @@ def _finalize_stats_report(
                 ):
                     omni_p = float(pairwise_matrix[min(ref_i, best_i)][max(ref_i, best_i)])
                 rel_gain = ((best_v - ctrl_v) / abs(ctrl_v) * 100.0) if abs(ctrl_v) > 1e-9 else 0.0
-                if abs(rel_gain) < 0.05 and omni_p >= 0.05:
-                    p_str = f"p = {omni_p:.2f}"
-                    stars = "ns"
-                    summary = f"{best_lbl} 达 {best_v:g}{unit_suffix}（与 {ctrl_lbl} 接近，{p_str}）"
+                if abs(rel_gain) < 0.05:
+                    p_str = f"p = {omni_p:.2f}" if omni_p >= 0.05 else f"p = {omni_p:.3f}"
+                    stars = "ns" if omni_p >= 0.05 else p_to_stars(omni_p)
+                    summary = f"{best_lbl} 达 {best_v:g}{unit_suffix}（与 {ctrl_lbl} 基本持平，{p_str}）"
                 else:
                     p_str = "p < 0.001" if omni_p < 0.001 else (f"p = {omni_p:.3f}" if omni_p < 0.05 else f"p = {omni_p:.2f}")
                     stars = p_to_stars(omni_p)

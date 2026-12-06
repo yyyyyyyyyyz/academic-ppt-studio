@@ -33,10 +33,10 @@ const DEFAULT_PRICING_CONFIG: V6IndiePricingConfig = {
       badge: "零门槛使用",
       recommended: false,
       features: [
-        "5 套学术模板 & 15 套顶刊配色",
-        "基础规则排版 & 原生 PPTX 导出",
-        "24 种顶刊多形态图表在线预览与标清导出",
-        "单图基础裁切 & 自带 API Key（BYOK）免费调用 AI",
+        "10 套纯白无框模板 & NPG / 顶刊配色",
+        "本地规则排版 & 原生 PPTX 导出",
+        "24 种统计图表预览与标清下载",
+        "单图基础裁切 & 自带 API Key 免费调用 AI",
       ],
     },
     {
@@ -47,9 +47,9 @@ const DEFAULT_PRICING_CONFIG: V6IndiePricingConfig = {
       badge: "主推 · 极低门槛",
       recommended: true,
       features: [
-        "免配 API Key，直接解锁 1 份满血无水印 PPTX",
-        "无标题杂乱草稿智能梳理大纲 + 评委高频追问讲稿",
-        "3 轮视觉自愈零溢框质检闭环",
+        "免配 API Key，直接解锁 1 份完整无水印 PPTX",
+        "杂乱草稿智能梳理大纲 + 汇报讲稿与提问准备",
+        "自动防重叠排版与字号对齐检查",
         "含 5 次深度洗图重标 + 600 DPI 全格式图包（PNG/SVG/PDF/PPTX）",
       ],
     },
@@ -61,9 +61,9 @@ const DEFAULT_PRICING_CONFIG: V6IndiePricingConfig = {
       badge: "答辩季性价比",
       recommended: false,
       features: [
-        "30 天内满血 PPT 生成、深度洗图重标、600 DPI 矢量全开放",
-        "防刷配额保障：每日至高 3 次满血生成 + 20 次深度洗图",
-        "支持跨设备 .astudio.json 工程文件无限次精修",
+        "30 天内智能 PPT 生成、深度洗图重标、600 DPI 矢量全开放",
+        "每日配额保障：至高 3 次智能生成 + 20 次深度洗图",
+        "支持跨设备工程文件导出与无限次精修",
         "优先体验后续全学科新图表与新模板更新",
       ],
     },
@@ -153,78 +153,91 @@ export const V6PricingRedeemModal: React.FC<V6PricingRedeemModalProps> = ({
     <div className="studio-modal-backdrop" style={{ zIndex: 90 }} onClick={onClose}>
       <div
         className="studio-modal-shell"
-        style={{ maxWidth: 840, maxHeight: "90vh", height: "auto", background: "#FFFFFF", isolation: "isolate", borderTop: `3px solid ${accentColor}` }}
+        style={{ maxWidth: 860, maxHeight: "90vh", height: "auto", background: "#FFFFFF", isolation: "isolate", border: "1px solid #E5E7EB" }}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="studio-modal-header">
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <div style={{ width: 30, height: 30, borderRadius: 8, background: accentColor, color: "#FFF", display: "flex", alignItems: "center", justifyContent: "center" }}>
-              <Sparkles size={15} />
+            <div style={{ width: 28, height: 28, borderRadius: 7, background: "#18181B", color: "#FFF", display: "flex", alignItems: "center", justifyContent: "center" }}>
+              <Sparkles size={14} />
             </div>
-            <div className="font-serif" style={{ fontSize: 17, fontWeight: 700, color: "var(--ink-primary)" }}>
-              升级 Pro
+            <div style={{ fontSize: 15.5, fontWeight: 600, color: "#111827", letterSpacing: "-0.015em" }}>
+              方案与兑换码
             </div>
           </div>
-          <button type="button" className="studio-icon-btn" onClick={onClose}>
+          <button type="button" className="studio-icon-btn" onClick={onClose} aria-label="关闭">
             <X size={16} />
           </button>
         </div>
 
         <div style={{ padding: 20, overflowY: "auto", display: "flex", flexDirection: "column", gap: 18 }}>
-          {/* 3-Tier Indie Pricing Cards */}
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 12 }}>
+          {/* 3-Tier Indie Pricing Cards — all bottom action buttons strictly aligned */}
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 14, alignItems: "stretch" }}>
             {(config?.plans || []).map((plan) => (
               <div
                 key={plan.id}
                 style={{
-                  border: plan.recommended ? `2px solid ${accentColor}` : "1px solid var(--rule-hairline)",
+                  height: "100%",
+                  border: plan.recommended ? "1.5px solid #18181B" : "1px solid #E5E7EB",
                   borderRadius: 12,
                   padding: 16,
-                  background: plan.recommended ? "#FCFBFA" : "#FFFFFF",
+                  background: plan.recommended ? "#F9FAFB" : "#FFFFFF",
                   display: "flex",
                   flexDirection: "column",
                   gap: 10,
                 }}
               >
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}>
-                  <span style={{ fontSize: 14, fontWeight: 700, color: "var(--ink-primary)" }}>{plan.name}</span>
+                  <span style={{ fontSize: 14, fontWeight: 600, color: "#111827" }}>{plan.name}</span>
                   <span
                     style={{
                       fontSize: 10,
-                      fontWeight: 700,
+                      fontWeight: 600,
                       padding: "2px 7px",
-                      borderRadius: 99,
-                      background: plan.recommended ? accentColor : "var(--paper-bg)",
-                      color: plan.recommended ? "#FFFFFF" : "var(--ink-muted)",
+                      borderRadius: 6,
+                      background: plan.recommended ? "#18181B" : "#F3F4F6",
+                      color: plan.recommended ? "#FFFFFF" : "#6B7280",
+                      whiteSpace: "nowrap",
                     }}
                   >
                     {plan.badge}
                   </span>
                 </div>
-                <div className="font-serif" style={{ fontSize: 28, fontWeight: 700, color: plan.recommended ? accentColor : "var(--ink-primary)" }}>
+                <div style={{ fontSize: 28, fontWeight: 700, color: "#111827", letterSpacing: "-0.025em", fontVariantNumeric: "tabular-nums" }}>
                   {plan.price_label}
                 </div>
-                <div style={{ display: "flex", flexDirection: "column", gap: 7, flex: 1 }}>
+                <div style={{ display: "flex", flexDirection: "column", gap: 8, flex: 1 }}>
                   {plan.features.map((f, i) => (
-                    <div key={i} style={{ display: "flex", alignItems: "flex-start", gap: 6, fontSize: 11.5, color: "var(--ink-secondary)", lineHeight: 1.5 }}>
-                      <Check size={13} color={accentColor} style={{ flexShrink: 0, marginTop: 2 }} />
-                      <span>{renderFeatureWithInlineCode(f)}</span>
+                    <div key={i} style={{ display: "flex", alignItems: "flex-start", gap: 6, fontSize: 12, color: "#4B5563", lineHeight: 1.5 }}>
+                      <Check size={13} color="#18181B" style={{ flexShrink: 0, marginTop: 3 }} />
+                      <span>{renderFeatureWithInlineCode(f.replace(/\.astudio\.json/g, "本地工程"))}</span>
                     </div>
                   ))}
                 </div>
-                {plan.id !== "free" && (
-                  <button
-                    type="button"
-                    className={plan.recommended ? "studio-btn-dark" : "studio-btn-ghost"}
-                    style={plan.recommended ? { width: "100%", height: 34, background: accentColor } : { width: "100%", height: 34 }}
-                    onClick={() => {
-                      trackFunnelEvent("click_get_code");
-                      setShopOpen(true);
-                    }}
-                  >
-                    获取「{plan.name}」兑换码
-                  </button>
-                )}
+                <div style={{ marginTop: "auto", paddingTop: 8 }}>
+                  {plan.id === "free" ? (
+                    <button
+                      type="button"
+                      disabled
+                      className="studio-btn-ghost"
+                      style={{ width: "100%", height: 34, fontSize: 12, color: "#6B7280", background: "#F9FAFB", cursor: "default", justifyContent: "center" }}
+                    >
+                      当前免费方案
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className={plan.recommended ? "studio-btn-dark" : "studio-btn-ghost"}
+                      style={{ width: "100%", height: 34, fontSize: 12, justifyContent: "center" }}
+                      onClick={() => {
+                        trackFunnelEvent("click_get_code");
+                        setShopOpen(true);
+                      }}
+                    >
+                      获取 {plan.name}
+                    </button>
+                  )}
+                </div>
               </div>
             ))}
           </div>
@@ -268,18 +281,77 @@ export const V6PricingRedeemModal: React.FC<V6PricingRedeemModalProps> = ({
               </div>
             )}
             {shopOpen && (
-              <div style={{ padding: 12, borderRadius: 8, background: "#FFFFFF", border: "1px solid var(--rule-hairline)", fontSize: 12, color: "var(--ink-secondary)", lineHeight: 1.7 }}>
-                <div>{config?.shop_note || "支持爱发电 / 面包多 / 小红书自动发码，付款后复制兑换码填入上方输入框即可秒解锁。"}</div>
-                {config?.shop_url && (
-                  <a href={config.shop_url} target="_blank" rel="noreferrer" style={{ color: accentColor, fontWeight: 700, display: "inline-flex", alignItems: "center", gap: 4, marginTop: 6 }}>
-                    前往自动发码小店 <ExternalLink size={12} />
-                  </a>
-                )}
-                {config?.shop_qr_url && (
-                  <div style={{ marginTop: 8 }}>
-                    <img src={config.shop_qr_url} alt="自动发码二维码" style={{ width: 150, height: 150, objectFit: "contain", borderRadius: 6, border: "1px solid #E2E8F0" }} />
+              <div
+                style={{
+                  padding: 14,
+                  borderRadius: 10,
+                  background: "#FFFFFF",
+                  border: "1px solid #E5E7EB",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 16,
+                  flexWrap: "wrap",
+                }}
+              >
+                <div style={{ flex: "1 1 260px", display: "flex", flexDirection: "column", gap: 8, fontSize: 12, color: "#4B5563", lineHeight: 1.6 }}>
+                  <div style={{ fontWeight: 600, color: "#111827" }}>自助获取兑换码</div>
+                  <div>{config?.shop_note || "支持爱发电 / 面包多 / 小红书自动发码，付款后复制兑换码填入此处即可秒解锁。"}</div>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", paddingTop: 2 }}>
+                    <a
+                      href={config?.shop_url || "https://afdian.com/"}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="studio-btn-dark"
+                      style={{ height: 32, padding: "0 14px", fontSize: 12, textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 6 }}
+                    >
+                      前往自动发码通道 <ExternalLink size={12} />
+                    </a>
+                    <span style={{ fontSize: 11, color: "#9CA3AF" }}>
+                      {config?.shop_url ? "付款后自动展示兑换码" : "也可使用自带 API Key 免费调用"}
+                    </span>
                   </div>
-                )}
+                </div>
+                <div style={{ flexShrink: 0, display: "flex", flexDirection: "column", alignItems: "center", gap: 4 }}>
+                  {config?.shop_qr_url ? (
+                    <img
+                      src={config.shop_qr_url}
+                      alt="自动发码二维码"
+                      style={{ width: 108, height: 108, objectFit: "contain", borderRadius: 8, border: "1px solid #E5E7EB", background: "#FFFFFF" }}
+                    />
+                  ) : (
+                    <div
+                      style={{
+                        width: 108,
+                        height: 108,
+                        borderRadius: 8,
+                        border: "1px solid #E5E7EB",
+                        background: "#F9FAFB",
+                        display: "flex",
+                        flexDirection: "column",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        gap: 4,
+                        padding: 8,
+                        textAlign: "center",
+                      }}
+                    >
+                      <svg viewBox="0 0 44 44" width="44" height="44" aria-hidden="true">
+                        <rect x="2" y="2" width="14" height="14" rx="2" fill="none" stroke="#18181B" strokeWidth="2.5" />
+                        <rect x="6" y="6" width="6" height="6" fill="#18181B" />
+                        <rect x="28" y="2" width="14" height="14" rx="2" fill="none" stroke="#18181B" strokeWidth="2.5" />
+                        <rect x="32" y="6" width="6" height="6" fill="#18181B" />
+                        <rect x="2" y="28" width="14" height="14" rx="2" fill="none" stroke="#18181B" strokeWidth="2.5" />
+                        <rect x="6" y="32" width="6" height="6" fill="#18181B" />
+                        <rect x="20" y="20" width="5" height="5" fill="#18181B" />
+                        <rect x="29" y="22" width="5" height="5" fill="#18181B" />
+                        <rect x="22" y="30" width="5" height="5" fill="#18181B" />
+                        <rect x="34" y="31" width="6" height="6" fill="#18181B" />
+                      </svg>
+                      <span style={{ fontSize: 10, color: "#6B7280", lineHeight: 1.2 }}>扫码或点左侧链接</span>
+                    </div>
+                  )}
+                </div>
               </div>
             )}
           </form>

@@ -267,15 +267,14 @@ export const LiteratureSplitterModal: React.FC<LiteratureSplitterModalProps> = (
       <div
         style={{
           width: "100%",
-          maxWidth: 1180,
+          maxWidth: 1080,
           height: "88vh",
           display: "flex",
           flexDirection: "column",
           background: "#FFFFFF",
-          borderRadius: 10,
-          border: "1px solid var(--rule-hairline)",
-          borderTop: `3px solid ${accent}`,
-          boxShadow: "0 24px 64px rgba(15, 23, 42, 0.28)",
+          borderRadius: 12,
+          border: "1px solid #E5E7EB",
+          boxShadow: "0 24px 64px rgba(15, 23, 42, 0.22)",
           overflow: "hidden",
           isolation: "isolate",
         }}
@@ -284,7 +283,7 @@ export const LiteratureSplitterModal: React.FC<LiteratureSplitterModalProps> = (
         <div
           style={{
             padding: "13px 20px",
-            borderBottom: "1px solid var(--rule-strong)",
+            borderBottom: "1px solid #E5E7EB",
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
@@ -293,18 +292,18 @@ export const LiteratureSplitterModal: React.FC<LiteratureSplitterModalProps> = (
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <span className="font-serif" style={{ fontSize: 18, fontWeight: 700, color: "var(--ink-primary)" }}>
+            <span style={{ fontSize: 15.5, fontWeight: 600, color: "#111827", letterSpacing: "-0.015em" }}>
               组图 / 文献拆图
             </span>
             {!hasActiveSlide && (
               <span
                 style={{
-                  fontSize: 10.5,
-                  fontWeight: 600,
+                  fontSize: 11,
+                  fontWeight: 500,
                   padding: "2px 8px",
-                  borderRadius: 99,
-                  background: `${accent}14`,
-                  color: accent,
+                  borderRadius: 6,
+                  background: "#F3F4F6",
+                  color: "#4B5563",
                 }}
               >
                 独立快用 · 切完直接导出高清图
@@ -646,11 +645,10 @@ export const LiteratureSplitterModal: React.FC<LiteratureSplitterModalProps> = (
                       style={{ display: "block", maxWidth: "100%", maxHeight: "56vh", objectFit: "contain" }}
                     />
 
-                    {/* Bounding-box Overlay — badge sits OUTSIDE top-left so source (a)/(b)/(c)/(d) is never obscured */}
+                    {/* Bounding-box Overlay — inset top-right badge never covers top-left (a)/(b)/(c)/(d) or neighbor borders */}
                     {(manualMode ? customBoxes : activeFigure.panels.map((p) => p.bbox_norm)).map((nb, idx) => {
                       const [x0, y0, x1, y1] = nb;
                       const lbl = manualMode ? chrLabel(idx) : activeFigure.panels[idx]?.label || chrLabel(idx);
-                      const badgeOutsideTop = y0 >= 0.045;
                       return (
                         <div
                           key={`${lbl}_${idx}`}
@@ -660,51 +658,58 @@ export const LiteratureSplitterModal: React.FC<LiteratureSplitterModalProps> = (
                             top: `${y0 * 100}%`,
                             width: `${(x1 - x0) * 100}%`,
                             height: `${(y1 - y0) * 100}%`,
-                            border: `2px solid ${accent}`,
-                            background: "rgba(37, 99, 235, 0.04)",
+                            border: "1.5px solid #18181B",
+                            background: "rgba(24, 24, 27, 0.03)",
                             pointerEvents: manualMode ? "auto" : "none",
                           }}
                         >
-                          <span
-                            className="font-mono"
+                          <div
                             style={{
                               position: "absolute",
-                              top: badgeOutsideTop ? -19 : -2,
-                              left: badgeOutsideTop ? -2 : -19,
-                              background: accent,
-                              color: "#FFFFFF",
-                              fontSize: 10.5,
-                              fontWeight: 700,
-                              lineHeight: "16px",
-                              padding: "0 5px",
-                              borderRadius: badgeOutsideTop ? "4px 4px 0 0" : "4px 0 0 4px",
-                              boxShadow: "0 1px 3px rgba(15, 23, 42, 0.2)",
+                              top: 4,
+                              right: 4,
+                              display: "inline-flex",
+                              alignItems: "center",
+                              gap: 2,
                             }}
                           >
-                            {lbl}
-                          </span>
-                          {manualMode && (
-                            <button
-                              type="button"
-                              onClick={(ev) => {
-                                ev.stopPropagation();
-                                setCustomBoxes((prev) => prev.filter((_, i) => i !== idx));
-                              }}
+                            <span
+                              className="font-mono"
                               style={{
-                                position: "absolute",
-                                top: 2,
-                                right: 2,
-                                border: "none",
-                                background: "rgba(20,22,25,0.75)",
+                                background: "rgba(24, 24, 27, 0.86)",
                                 color: "#FFFFFF",
-                                fontSize: 11,
-                                cursor: "pointer",
+                                fontSize: 10,
+                                fontWeight: 600,
+                                lineHeight: "16px",
                                 padding: "0 5px",
+                                borderRadius: 4,
+                                boxShadow: "0 1px 2px rgba(15, 23, 42, 0.18)",
                               }}
                             >
-                              ×
-                            </button>
-                          )}
+                              {lbl}
+                            </span>
+                            {manualMode && (
+                              <button
+                                type="button"
+                                onClick={(ev) => {
+                                  ev.stopPropagation();
+                                  setCustomBoxes((prev) => prev.filter((_, i) => i !== idx));
+                                }}
+                                style={{
+                                  border: "none",
+                                  background: "rgba(24, 24, 27, 0.86)",
+                                  color: "#FFFFFF",
+                                  fontSize: 10.5,
+                                  lineHeight: "16px",
+                                  borderRadius: 4,
+                                  cursor: "pointer",
+                                  padding: "0 5px",
+                                }}
+                              >
+                                ×
+                              </button>
+                            )}
+                          </div>
                         </div>
                       );
                     })}
@@ -755,9 +760,9 @@ export const LiteratureSplitterModal: React.FC<LiteratureSplitterModalProps> = (
                     key={pan.panel_id}
                     style={{
                       padding: 9,
-                      border: checked ? `1px solid ${accent}` : "1px solid var(--rule-hairline)",
-                      borderRadius: 2,
-                      background: checked ? "#FCFBFA" : "#FFFFFF",
+                      border: checked ? "1px solid #18181B" : "1px solid #E5E7EB",
+                      borderRadius: 8,
+                      background: checked ? "#F9FAFB" : "#FFFFFF",
                       display: "flex",
                       flexDirection: "column",
                       gap: 7,

@@ -822,12 +822,11 @@ def render_v5_toc_preview(
             cn, _ = _split_bilingual(raw, idx)
             cn_clean = re.sub(r"^\d{1,2}\s*[.、．:：)）-]?\s*", "", cn).strip() or cn
             if show_l2:
-                _draw_rounded_box(draw, 5.46, ry + 0.05, sq, sq, fill_hex=sh_hex, border_hex=None, radius=0.16)
-                _draw_rounded_box(draw, 5.40, ry, sq, sq, fill_hex=pal.s1, border_hex=None, radius=0.16)
-                _draw_dashed_line(draw, _px(6.56), _px(ry + sq - 0.02), _px(10.90), _px(ry + sq - 0.02), hex_to_rgb("#B8C4D4"), width=2, dash=4, gap=4)
+                _draw_rounded_box(draw, 5.40, ry, sq, sq, fill_hex=pal.s1, border_hex=None, radius=0.14)
+                _draw_dashed_line(draw, _px(6.56), _px(ry + sq - 0.02), _px(12.44), _px(ry + sq - 0.02), hex_to_rgb("#CBD5E1"), width=2, dash=4, gap=4)
             if show_l3:
                 _draw_text_box(draw, 5.40, ry, sq, sq, f"{idx + 1:02d}", size_pt=24.0, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
-                _draw_text_box(draw, 6.56, ry + 0.04, 4.80, sq - 0.10, cn_clean, size_pt=21.0, bold=True, color_hex=pal.ink, ea_font=ea_f, latin_font=lat_f)
+                _draw_text_box(draw, 6.56, ry + 0.04, 5.88, sq - 0.10, cn_clean, size_pt=21.0, bold=True, color_hex=pal.ink, ea_font=ea_f, latin_font=lat_f)
         out_p = Path(output_png)
         out_p.parent.mkdir(parents=True, exist_ok=True)
         canvas.convert("RGB").save(str(out_p), format="PNG")
@@ -937,10 +936,8 @@ def render_v5_toc_preview(
         cn, en = _split_bilingual(raw, idx)
         cn_clean = re.sub(r"^\d{1,2}\s*[.、．:：)）-]?\s*", "", cn).strip() or cn
         tile_c = roles["c1"]
-        shadow_tile = blend_with_white(tile_c, 0.78)
         if show_l2:
-            _draw_rounded_box(draw, 4.74, ry + 0.06, tile_s, tile_s, fill_hex=shadow_tile, border_hex=None, radius=0.18)
-            _draw_rounded_box(draw, 4.66, ry, tile_s, tile_s, fill_hex=tile_c, border_hex=None, radius=0.18)
+            _draw_rounded_box(draw, 4.66, ry, tile_s, tile_s, fill_hex=tile_c, border_hex=None, radius=0.14)
             _draw_dashed_line(draw, _px(5.74), _px(ry + tile_s - 0.02), _px(12.44), _px(ry + tile_s - 0.02), hex_to_rgb(rule_tint), width=2, dash=4, gap=4)
         if show_l3:
             _draw_text_box(draw, 4.66, ry, tile_s, tile_s, f"{idx+1:02d}", size_pt=24.0, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
@@ -985,14 +982,20 @@ def render_v5_slide_preview(
     # 1. Header Chrome (1:1 synced with v5_layouts.py)
     is_pdf = spec.layout_id.value.startswith("pdf_")
     variant = spec.header_variant or "nav_tabs"
-    tabs_raw = (spec.nav_sections or [s.section_name for s in deck.slides if s.section_name] or ["背景与意义", "内容与目的", "方法与思路", "难点与创新", "进度与安排", "结果与分析"])[:6]
+    _skip_secs = {"封面", "目录", "致谢", "致谢与交流", "参考文献"}
+    _deck_secs: List[str] = []
+    for _s in deck.slides:
+        _sn = (_s.section_name or "").strip()
+        if _sn and _sn not in _skip_secs and _s.slide_type.value not in ("cover", "toc", "closing") and _sn not in _deck_secs:
+            _deck_secs.append(_sn)
+    tabs_raw = (spec.nav_sections or _deck_secs or ["背景与目标", "核心方法", "关键结果", "总结展望"])[:6]
     active_idx = max(0, min(spec.active_nav_idx, len(tabs_raw) - 1))
     sec_raw = (spec.section_name or spec.title or "研究内容").strip()
     sec_heading = _clean_section_heading(spec)
     sec_short = sec_heading.split("：")[0].split("·")[0][:10]
     aff_hdr = (deck.meta.affiliation or "").strip()
-    if not aff_hdr or aff_hdr in ("School of Pharmaceutical Sciences", "药学院计算与合成实验室"):
-        aff_hdr = disc.default_affiliation
+    if aff_hdr in ("School of Pharmaceutical Sciences", "药学院计算与合成实验室"):
+        aff_hdr = ""
 
     if variant == "diamond_minimal":
         # Suite 02 (菱徽极简白 · 节点导轨): 0.75 pt horizontal progress rail + solid diamond active node + hollow circles
@@ -1028,7 +1031,7 @@ def render_v5_slide_preview(
             if not is_pdf:
                 _draw_text_box(draw, 0.46, 1.08, 12.41, 0.34, spec.takeaway, size_pt=14.0, bold=False, color_hex=pal.ink, highlight_phrase=spec.takeaway_highlight, highlight_color_hex=c2, ea_font=ea_f, latin_font=lat_f)
     elif variant == "trapezoid_hang":
-        # Suite 03 (倒梯形顶栏 · 斜切徽章): Top-left 15-deg chamfered dark badge + pure-white right progress bars
+        # Suite 03 (暖灰极简商务): Top-left chamfered dark badge + pure-white right progress bars
         n_tabs = max(len(tabs_raw), 1)
         active_cn, _ = _split_bilingual(tabs_raw[active_idx], active_idx, en_subs=pl.get("en_subs"))
         badge_h = 0.56

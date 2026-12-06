@@ -175,7 +175,7 @@ def test_five_differentiated_20page_template_packs_compile_and_audit(tmp_path: P
     names = [p.name for p in packs]
     assert any("典藏蓝" in n for n in names)
     assert any("菱徽极简白" in n for n in names)
-    assert any("倒梯形顶栏" in n for n in names)
+    assert any("暖灰" in n for n in names)
     assert any("胶囊页签" in n for n in names)
     assert any("拱顶侧栏" in n for n in names)
 

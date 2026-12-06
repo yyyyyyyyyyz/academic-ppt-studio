@@ -104,7 +104,7 @@ _UNIVERSAL_LAYOUT_COPY: Dict[LayoutId, Tuple[Tuple[Tuple[str, str, str], ...], T
     LayoutId.pdf_butterfly_vs: (
         (
             ("研究视角", "单因素静态分析：依赖经验设定\n耦合刻画不足：忽略非线性交互", "静态单因素"),
-            ("前沿热点", "纯数据驱动局限：小样本易过拟合\n可解释性薄弱：缺乏物理机理约束", "泛化局限"),
+            ("前沿热点", "纯数据驱动局限：小样本易过拟合\n可解释性薄弱：复杂边界下泛化稳定性待提升", "泛化局限"),
             ("应用现状", "迁移成本偏高：跨场景适配困难\n一致性波动大：缺少标准化工作流", "迁移成本高"),
             ("本课题范式", "机理与数据双驱：构建统一约束模型\n动态自适应调节：复杂工况精准收敛", "双驱动框架"),
             ("方法突破", "分层特征解耦：引入不确定性量化\n核心误差大降：较主流基线降 34.2%", "误差降幅"),
@@ -185,7 +185,7 @@ _UNIVERSAL_LAYOUT_COPY: Dict[LayoutId, Tuple[Tuple[Tuple[str, str, str], ...], T
     LayoutId.pdf_left_hero_fig_right_3stack: (
         (
             ("定量趋势与主效应解读", "全区间领先对照：核心指标综合提升 3.8 倍\n高线性拟合精度：多组实测拟合优度达 0.994", "趋势显著"),
-            ("机制归因与敏感性分析", "多维消融拆解：锁定主导性能增益核心模块\n高扰动稳健输出：有效抑制复杂边界衰减", "机制稳健"),
+            ("机制归因与敏感性分析", "关键因素拆解：识别主导效果变化的核心变量\n高扰动稳健输出：有效抑制复杂边界衰减", "机制稳健"),
             ("统计置信与边界结论", "三组独立重复：方差分析极显著 p < 0.001\n优异跨场景复现：满足顶刊统计严格规范", "高可重复"),
         ),
         (("综合增益", "3.8x", "s1"), ("拟合优度", "0.994", "s2"), ("置信水平", "p < 0.001", "s3")),
@@ -544,16 +544,16 @@ TEMPLATE_PACKS: Dict[TemplatePackId, TemplatePackProfile] = {
     ),
     TemplatePackId.executive_minimal: TemplatePackProfile(
         id=TemplatePackId.executive_minimal,
-        name="课题汇报 · 倒梯形顶栏",
-        short_title="倒梯形顶栏",
-        subtitle="檀棕低饱和绛灰 · 悬垂倒梯形导航 · 错位阴影目录 · 基金结题/评审风",
-        description="低饱和玫瑰檀棕配顶部柔灰通栏悬垂倒梯形标签、错位阴影序号目录与典雅双框封面，庄重有建筑秩序感。",
+        name="暖灰极简商务",
+        short_title="暖灰商务",
+        subtitle="石板炭灰 · 纯白无框 · 清晰三线表与综述 · 项目复盘/评审风",
+        description="石板炭灰配暖鲑橘点缀，纯白极简留白骨架与清晰层次目录，庄重克制且便于跨场景汇报。",
         cover_template=CoverTemplateId.top_bottom_bands_framed,
         header_variant="trapezoid_hang",
         design_style=DesignStyle.consulting_editorial,
-        recommended_palette_id="custom_7A4A48_B08A7E",
+        recommended_palette_id="custom_374151_F39B7F",
         canvas_bg_hex="#FFFFFF",
-        theme_tags=["低饱和檀棕灰", "悬垂倒梯形", "基金结题首选"],
+        theme_tags=["石板炭灰", "极简无框", "评审汇报首选"],
         content_layouts=_EXECUTIVE_LAYOUTS,
         blueprint=_content_blueprint(
             "科研课题进展与结题汇报",
@@ -1054,7 +1054,7 @@ def build_template_skeleton_deck(
                 kpis=kpis,
                 insights=insights,
                 table_data=table_data,
-                footer_left=f"{pack.name} · 学术汇报",
+                footer_left=(slides[0].title if slides else pack.short_title)[:36],
                 speaker_notes=f"经典学术版式：{lid.value}。可直接导入 Word 自动填充正文或替换论文原图。",
                 figure_spec=fig_spec_obj,
             )

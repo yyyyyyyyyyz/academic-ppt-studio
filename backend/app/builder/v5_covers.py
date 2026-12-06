@@ -361,7 +361,7 @@ def _build_cover_hero_band_bottom_bar(slide, spec: SlideSpec, deck: DeckSpec, pa
     title, subtitle, author, affiliation, advisor, date_str = _cover_meta_fields(spec, deck)
     scen_txt = _SCENARIO_LABELS.get(deck.meta.scenario.value, "学术答辩")
 
-    add_rect(slide, 0.0, 0.0, 13.333, 5.96, fill_hex="#FAFAF8", name="L2_cov_white_stage")
+    add_rect(slide, 0.0, 0.0, 13.333, 5.96, fill_hex="#FFFFFF", name="L2_cov_white_stage")
     add_rounded_box(slide, 0.36, 0.24, 12.61, 5.44, fill_hex="#FFFFFF", border_hex="#DCE2EA", border_pt=0.75, radius=0.02, name="L2_cov_arch_frame")
     add_rect(slide, 0.0, 5.96, 13.333, 0.08, fill_hex=pal.s2, name="L2_cov_divider_strip")
     add_rect(slide, 0.0, 6.04, 13.333, 1.46, fill_hex=pal.s1, name="L2_cov_bottom_bar")
@@ -494,7 +494,7 @@ def _build_cover_top_bottom_bands_framed(slide, spec: SlideSpec, deck: DeckSpec,
     add_rounded_box(slide, 0.44, 0.34, 12.45, 4.52, fill_hex=None, border_hex=blend_with_white(pal.s1, 0.60), border_pt=0.75, radius=0.015, name="L2_cov_inset_frame")
     add_rect(slide, 0.0, 5.20, 13.333, 0.06, fill_hex="#FFFFFF", name="L2_cov_gap_w")
     add_rect(slide, 0.0, 5.26, 13.333, 0.06, fill_hex=pal.s2, name="L2_cov_gap_line")
-    add_rect(slide, 0.0, 5.32, 13.333, 2.18, fill_hex="#FAFAF8", name="L2_cov_bot_white")
+    add_rect(slide, 0.0, 5.32, 13.333, 2.18, fill_hex="#FFFFFF", name="L2_cov_bot_white")
 
     if affiliation:
         _add_vector_crest(slide, 6.667, 1.06, 0.88, "#FFFFFF", ea_f=ea_f, lat_f=lat_f, monogram=mono, name_prefix="L2_cov_crest")
@@ -549,7 +549,8 @@ def _build_cover_left_aligned_rounded_panel(slide, spec: SlideSpec, deck: DeckSp
     add_rect(slide, 0.0, 0.0, 13.333, 0.96, fill_hex="#FFFFFF", name="L2_cov_top_white")
     add_rect(slide, 0.0, 0.96, 13.333, 3.24, fill_hex=pal.s1, name="L2_cov_mid_band")
     add_rect(slide, 0.0, 4.20, 13.333, 0.06, fill_hex=pal.s2, name="L2_cov_mid_trim")
-    add_rect(slide, 0.0, 4.26, 13.333, 3.24, fill_hex="#FAFAF8", name="L2_cov_bot_white")
+    add_rect(slide, 0.0, 4.26, 13.333, 3.24, fill_hex="#FFFFFF", name="L2_cov_bot_white")
+    add_rect(slide, 0.98, 0.45, 0.44, 0.045, fill_hex=pal.s1, name="L2_cov_top_rule")
 
     if affiliation:
         _add_vector_crest(slide, 9.26, 0.48, 0.46, pal.s1, ea_f=ea_f, lat_f=lat_f, monogram=mono, name_prefix="L2_cov_crest")
@@ -574,8 +575,8 @@ def _build_cover_left_aligned_rounded_panel(slide, spec: SlideSpec, deck: DeckSp
         name="L3_cov_title", ea_font=ea_f, latin_font=lat_f,
     )
     add_box_text(
-        slide, 9.10, 2.26, 3.80, 1.88,
-        "2026", size_pt=84.0, bold=True, color_hex=blend_with_white(pal.s1, 0.28),
+        slide, 9.30, 2.66, 3.16, 1.08,
+        "2026", size_pt=56.0, bold=True, color_hex=blend_with_white(pal.s1, 0.30),
         align=PP_ALIGN.RIGHT, anchor=MSO_ANCHOR.BOTTOM, line_spacing=0.95,
         name="L3_cov_year", ea_font=ea_f, latin_font=lat_f,
     )
@@ -609,7 +610,7 @@ def _build_cover_chevron_v_cut_banner(slide, spec: SlideSpec, deck: DeckSpec, pa
     title, subtitle, author, affiliation, advisor, date_str = _cover_meta_fields(spec, deck)
     scen_txt = _SCENARIO_LABELS.get(deck.meta.scenario.value, "硕士博士研究生论文答辩")
 
-    add_rect(slide, 0.0, 0.0, 13.333, 7.50, fill_hex="#FAFAF8", name="L2_cov_canvas_bg")
+    add_rect(slide, 0.0, 0.0, 13.333, 7.50, fill_hex="#FFFFFF", name="L2_cov_canvas_bg")
     _add_freeform_polygon(slide, _arch_dome_rim_pts(3.62, 4.92, thickness=0.10), fill_hex=pal.s2, border_hex=None, name="L2_cov_arch_rim")
     _add_freeform_polygon(slide, _arch_dome_polygon_pts(3.62, 4.92), fill_hex=pal.s1, border_hex=None, name="L2_cov_arch_dome")
 
@@ -751,7 +752,7 @@ def build_v5_part_divider_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: Sci
         add_rounded_box(slide, 5.56, 2.20, 2.21, 0.40, fill_hex="#F2F4F7", border_hex=None, radius=0.45, name="L2_div_part_pill")
         add_box_text(slide, 5.56, 2.20, 2.21, 0.40, part_pill_txt, size_pt=14.5, bold=True, color_hex=pal.s1, align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, name="L3_div_part_pill", ea_font=ea_f, latin_font=lat_f)
         add_box_text(slide, 1.20, 2.86, 10.93, 1.04, clean_div_t, size_pt=_adaptive_cover_title_pt(clean_div_t, 40.0), bold=True, color_hex=pal.s1, align=PP_ALIGN.CENTER, name="L3_div_title", ea_font=ea_f, latin_font=lat_f)
-        if sub_txt:
+        if sub_txt and sub_txt.strip() not in (div_desc_txt or ""):
             add_box_text(slide, 1.80, 4.02, 9.73, 0.42, sub_txt[:68], size_pt=14.0, bold=False, color_hex=pal.s2, align=PP_ALIGN.CENTER, name="L3_div_sub", ea_font=ea_f, latin_font=lat_f)
         for idx, ch_txt in enumerate(chips):
             cx = 2.65 + idx * 2.85
@@ -774,7 +775,7 @@ def build_v5_part_divider_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: Sci
         add_rounded_box(slide, 5.56, 2.20, 2.21, 0.40, fill_hex="#F2F4F7", border_hex=None, radius=0.45, name="L2_div_part_pill")
         add_box_text(slide, 5.56, 2.20, 2.21, 0.40, part_pill_txt, size_pt=14.5, bold=True, color_hex=pal.s1, align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, name="L3_div_part_pill", ea_font=ea_f, latin_font=lat_f)
         add_box_text(slide, 1.20, 2.86, 10.93, 1.04, clean_div_t, size_pt=_adaptive_cover_title_pt(clean_div_t, 40.0), bold=True, color_hex=pal.s1, align=PP_ALIGN.CENTER, name="L3_div_title", ea_font=ea_f, latin_font=lat_f)
-        if sub_txt:
+        if sub_txt and sub_txt.strip() not in (div_desc_txt or ""):
             add_box_text(slide, 1.80, 4.02, 9.73, 0.42, sub_txt[:68], size_pt=14.0, bold=False, color_hex=pal.s2, align=PP_ALIGN.CENTER, name="L3_div_sub", ea_font=ea_f, latin_font=lat_f)
         for idx, ch_txt in enumerate(chips):
             cx = 2.65 + idx * 2.85

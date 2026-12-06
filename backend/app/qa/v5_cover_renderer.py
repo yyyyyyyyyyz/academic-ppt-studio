@@ -107,7 +107,7 @@ def render_v5_cover_preview(
 
     if tpl == CoverTemplateId.hero_band_bottom_bar:
         if show_l2:
-            draw.rectangle([0, 0, 1920, _px(5.96)], fill=hex_to_rgb("#FAFAF8"))
+            draw.rectangle([0, 0, 1920, _px(5.96)], fill=(255, 255, 255))
             _draw_rounded_box(draw, 0.36, 0.24, 12.61, 5.44, fill_hex="#FFFFFF", border_hex="#DCE2EA", border_px=2, radius=0.02)
             draw.rectangle([0, _px(5.96), 1920, _px(6.04)], fill=hex_to_rgb(pal.s2))
             draw.rectangle([0, _px(6.04), 1920, 1080], fill=hex_to_rgb(pal.s1))
@@ -171,7 +171,7 @@ def render_v5_cover_preview(
             _draw_rounded_box(draw, 0.44, 0.34, 12.45, 4.52, fill_hex=None, border_hex=blend_with_white(pal.s1, 0.60), border_px=2, radius=0.015)
             draw.rectangle([0, _px(5.20), 1920, _px(5.26)], fill=(255, 255, 255))
             draw.rectangle([0, _px(5.26), 1920, _px(5.32)], fill=hex_to_rgb(pal.s2))
-            draw.rectangle([0, _px(5.32), 1920, 1080], fill=hex_to_rgb("#FAFAF8"))
+            draw.rectangle([0, _px(5.32), 1920, 1080], fill=(255, 255, 255))
         if affiliation:
             _draw_crest(draw, 6.667, 1.06, 0.88, "#FFFFFF", ea_f, lat_f, monogram=mono, show_l2=show_l2, show_l3=show_l3)
         if show_l3:
@@ -197,7 +197,8 @@ def render_v5_cover_preview(
             draw.rectangle([0, 0, 1920, _px(0.96)], fill=(255, 255, 255))
             draw.rectangle([0, _px(0.96), 1920, _px(4.20)], fill=hex_to_rgb(pal.s1))
             draw.rectangle([0, _px(4.20), 1920, _px(4.26)], fill=hex_to_rgb(pal.s2))
-            draw.rectangle([0, _px(4.26), 1920, 1080], fill=hex_to_rgb("#FAFAF8"))
+            draw.rectangle([0, _px(4.26), 1920, 1080], fill=(255, 255, 255))
+            draw.rectangle([_px(0.98), _px(0.45), _px(1.42), _px(0.495)], fill=hex_to_rgb(pal.s1))
             if subtitle:
                 draw.rectangle([_px(1.02), _px(4.68), _px(1.07), _px(5.56)], fill=hex_to_rgb(pal.s1))
             draw.line([_px(1.02), _px(6.02), _px(12.31), _px(6.02)], fill=hex_to_rgb("#DCE2EA"), width=2)
@@ -209,7 +210,7 @@ def render_v5_cover_preview(
             if univ_en:
                 _draw_text_box(draw, 9.58, 0.58, 3.24, 0.24, univ_en, size_pt=9.5, color_hex="#64748B", align="left", valign="top", ea_font=ea_f, latin_font=lat_f)
             _draw_text_box(draw, 0.98, 1.32, 8.20, 2.38, title, size_pt=_adaptive_cover_title_pt(title, 36.0), bold=True, color_hex="#FFFFFF", align="left", line_spacing=1.18, ea_font=ea_f, latin_font=lat_f)
-            _draw_text_box(draw, 9.10, 2.26, 3.80, 1.88, "2026", size_pt=84.0, bold=True, color_hex=blend_with_white(pal.s1, 0.28), align="right", valign="bottom", line_spacing=0.95, ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 9.30, 2.66, 3.16, 1.08, "2026", size_pt=56.0, bold=True, color_hex=blend_with_white(pal.s1, 0.30), align="right", valign="bottom", line_spacing=0.95, ea_font=ea_f, latin_font=lat_f)
             if subtitle:
                 _draw_text_box(draw, 1.24, 4.64, 11.10, 0.96, subtitle, size_pt=14.5, color_hex="#334155", align="left", line_spacing=1.35, ea_font=ea_f, latin_font=lat_f)
         if meta_labels:
@@ -221,7 +222,7 @@ def render_v5_cover_preview(
 
     else:  # chevron_v_cut_banner (Suite 5 · Sweeping arch dome)
         if show_l2:
-            draw.rectangle([0, 0, 1920, 1080], fill=hex_to_rgb("#FAFAF8"))
+            draw.rectangle([0, 0, 1920, 1080], fill=(255, 255, 255))
             draw.polygon(_px_pts(_arch_dome_rim_pts(3.62, 4.92, thickness=0.10)), fill=hex_to_rgb(pal.s2))
             draw.polygon(_px_pts(_arch_dome_polygon_pts(3.62, 4.92)), fill=hex_to_rgb(pal.s1))
         if affiliation:
@@ -331,7 +332,7 @@ def render_v5_part_divider_preview(
                 _draw_text_box(draw, 9.74, 0.34, 3.22, 0.44, aff_div, size_pt=15.0, bold=True, color_hex=pal.s1, align="left", ea_font=ea_f, latin_font=lat_f)
             _draw_text_box(draw, 5.56, 2.20, 2.21, 0.40, part_pill_txt, size_pt=14.5, bold=True, color_hex=pal.s1, align="center", ea_font=ea_f, latin_font=lat_f)
             _draw_text_box(draw, 1.20, 2.86, 10.93, 1.04, clean_div_t, size_pt=_adaptive_cover_title_pt(clean_div_t, 40.0), bold=True, color_hex=pal.s1, align="center", ea_font=ea_f, latin_font=lat_f)
-            if sub_txt:
+            if sub_txt and sub_txt.strip() not in (div_desc_txt or ""):
                 _draw_text_box(draw, 1.80, 4.02, 9.73, 0.42, sub_txt[:68], size_pt=14.0, color_hex=pal.s2, align="center", ea_font=ea_f, latin_font=lat_f)
             for idx, ch_txt in enumerate(chips):
                 _draw_text_box(draw, 2.65 + idx * 2.85, 4.72, 2.60, 0.42, f"•  {ch_txt}", size_pt=15.0, bold=True, color_hex=pal.ink, align="center", ea_font=ea_f, latin_font=lat_f)
@@ -352,7 +353,7 @@ def render_v5_part_divider_preview(
                 _draw_text_box(draw, 9.74, 0.34, 3.22, 0.44, aff_div, size_pt=15.0, bold=True, color_hex=pal.s1, align="left", ea_font=ea_f, latin_font=lat_f)
             _draw_text_box(draw, 5.56, 2.20, 2.21, 0.40, part_pill_txt, size_pt=14.5, bold=True, color_hex=pal.s1, align="center", ea_font=ea_f, latin_font=lat_f)
             _draw_text_box(draw, 1.20, 2.86, 10.93, 1.04, clean_div_t, size_pt=_adaptive_cover_title_pt(clean_div_t, 40.0), bold=True, color_hex=pal.s1, align="center", ea_font=ea_f, latin_font=lat_f)
-            if sub_txt:
+            if sub_txt and sub_txt.strip() not in (div_desc_txt or ""):
                 _draw_text_box(draw, 1.80, 4.02, 9.73, 0.42, sub_txt[:68], size_pt=14.0, color_hex=pal.s2, align="center", ea_font=ea_f, latin_font=lat_f)
             for idx, ch_txt in enumerate(chips):
                 _draw_text_box(draw, 2.65 + idx * 2.85, 4.66, 2.60, 0.42, f"•  {ch_txt}", size_pt=15.0, bold=True, color_hex=pal.ink, align="center", ea_font=ea_f, latin_font=lat_f)

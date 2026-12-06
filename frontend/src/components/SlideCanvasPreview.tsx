@@ -79,7 +79,6 @@ interface SlideCanvasPreviewProps {
 
 const maskBgFor = (color: "white" | "alabaster" | "primary", accentColor: string): string => {
   if (color === "primary") return accentColor;
-  if (color === "alabaster") return "#FAFAF8";
   return "#FFFFFF";
 };
 
@@ -99,7 +98,9 @@ const SlideLogoOverlay: React.FC<{
     contentPosition: profile.contentPosition,
   });
   if (!slot) return null;
-  const src = slot.isDarkBg ? getDarkBgLogoUrl(profile) : getLightBgLogoUrl(profile);
+  const src = slot.isDarkBg
+    ? (getDarkBgLogoUrl(profile) || profile.logoOriginalDataUrl)
+    : (profile.logoOriginalDataUrl || getLightBgLogoUrl(profile));
   if (!src) return null;
 
   const justify =
@@ -168,7 +169,7 @@ export const SlideCanvasPreview: React.FC<SlideCanvasPreviewProps> = ({
   totalSlides,
   previewUrl,
   previewLoading = false,
-  accentColor = "#2563EB",
+  accentColor = "#18181B",
   institutionProfile,
   layoutLabels,
   activeLayers,
@@ -281,11 +282,10 @@ export const SlideCanvasPreview: React.FC<SlideCanvasPreviewProps> = ({
           alignItems: "center",
           justifyContent: "space-between",
           gap: 10,
-          padding: "7px 11px",
+          padding: "7px 12px",
           background: "#FFFFFF",
           borderRadius: 10,
-          border: "1px solid var(--rule-hairline)",
-          borderTop: `2px solid ${accentColor}`,
+          border: "1px solid #E5E7EB",
           boxShadow: "var(--shadow-xs)",
         }}
       >
@@ -395,15 +395,15 @@ export const SlideCanvasPreview: React.FC<SlideCanvasPreviewProps> = ({
                   style={{
                     display: "inline-flex",
                     alignItems: "center",
-                    height: 24,
+                    height: 26,
                     fontSize: 11.5,
-                    padding: "0 9px",
+                    padding: "0 11px",
                     borderRadius: 6,
                     cursor: "pointer",
                     fontWeight: on ? 600 : 500,
-                    border: on ? "1px solid #E2E8F0" : "1px solid transparent",
+                    border: on ? "1px solid #E5E7EB" : "1px solid transparent",
                     background: on ? "#FFFFFF" : "transparent",
-                    color: on ? "#0F172A" : "#94A3B8",
+                    color: on ? "#111827" : "#9CA3AF",
                     boxShadow: on ? "0 1px 2px rgba(15, 23, 42, 0.06)" : "none",
                     transition: "all 120ms ease",
                     whiteSpace: "nowrap",
@@ -537,79 +537,85 @@ export const SlideCanvasPreview: React.FC<SlideCanvasPreviewProps> = ({
                       <span
                         style={{
                           position: "absolute",
-                          top: -22,
-                          left: 0,
-                          background: accentColor,
+                          top: "50%",
+                          right: 8,
+                          transform: "translateY(-50%)",
+                          background: "#18181B",
                           color: "#FFFFFF",
                           fontSize: 10,
-                          fontWeight: 600,
-                          padding: "1px 7px",
-                          borderRadius: 4,
+                          fontWeight: 500,
+                          padding: "2px 8px",
+                          borderRadius: 6,
                           display: "inline-flex",
                           alignItems: "center",
                           gap: 3,
                           whiteSpace: "nowrap",
-                          boxShadow: "0 2px 6px rgba(15,23,42,0.18)",
+                          boxShadow: "0 2px 6px rgba(15,23,42,0.16)",
+                          pointerEvents: "none",
                         }}
                       >
-                        <Pencil size={9} /> 点击编辑标题
+                        <Pencil size={9} /> 编辑标题
                       </span>
                     )}
                   </button>
 
-                  {/* Subtitle / Takeaway hotspot */}
-                  <button
-                    type="button"
-                    aria-label={isCover ? "点击原地编辑副标题" : "点击原地编辑核心结论"}
-                    title={isCover ? "点击原地编辑副标题" : "点击原地编辑核心结论"}
-                    onMouseEnter={() => setHoveredZone("takeaway")}
-                    onMouseLeave={() => setHoveredZone((z) => (z === "takeaway" ? null : z))}
-                    onClick={(ev) => {
-                      ev.stopPropagation();
-                      openInlineEditor("takeaway");
-                    }}
-                    onDoubleClick={(ev) => {
-                      ev.stopPropagation();
-                      openInlineEditor("takeaway");
-                    }}
-                    style={{
-                      position: "absolute",
-                      left: isCover ? "12%" : "4.5%",
-                      top: isCover ? "44%" : slide.slide_type === "content" ? "19.5%" : "50%",
-                      width: isCover ? "76%" : "86%",
-                      height: isCover ? "12%" : slide.slide_type === "content" ? "8%" : "12%",
-                      background: hoveredZone === "takeaway" || editingField === "takeaway" ? `${accentColor}12` : "transparent",
-                      border: hoveredZone === "takeaway" || editingField === "takeaway" ? `1.5px dashed ${accentColor}` : "1.5px solid transparent",
-                      borderRadius: 4,
-                      cursor: "text",
-                      zIndex: 5,
-                      padding: 0,
-                      transition: "all 120ms ease",
-                    }}
-                  >
-                    {hoveredZone === "takeaway" && editingField !== "takeaway" && (
-                      <span
-                        style={{
-                          position: "absolute",
-                          top: -22,
-                          left: 0,
-                          background: accentColor,
-                          color: "#FFFFFF",
-                          fontSize: 10,
-                          fontWeight: 600,
-                          padding: "1px 7px",
-                          borderRadius: 4,
-                          display: "inline-flex",
-                          alignItems: "center",
-                          gap: 3,
-                          whiteSpace: "nowrap",
-                          boxShadow: "0 2px 6px rgba(15,23,42,0.18)",
-                        }}
-                      >
-                        <Pencil size={9} /> {isCover ? "点击编辑副标题" : "点击编辑核心结论"}
-                      </span>
-                    )}
-                  </button>
+                  {/* Subtitle / Takeaway hotspot (omitted on TOC slides which have no takeaway) */}
+                  {slide.slide_type !== "toc" && (
+                    <button
+                      type="button"
+                      aria-label={isCover ? "点击原地编辑副标题" : "点击原地编辑核心结论"}
+                      title={isCover ? "点击原地编辑副标题" : "点击原地编辑核心结论"}
+                      onMouseEnter={() => setHoveredZone("takeaway")}
+                      onMouseLeave={() => setHoveredZone((z) => (z === "takeaway" ? null : z))}
+                      onClick={(ev) => {
+                        ev.stopPropagation();
+                        openInlineEditor("takeaway");
+                      }}
+                      onDoubleClick={(ev) => {
+                        ev.stopPropagation();
+                        openInlineEditor("takeaway");
+                      }}
+                      style={{
+                        position: "absolute",
+                        left: isCover ? "12%" : "4.5%",
+                        top: isCover ? "44%" : slide.slide_type === "content" ? "19.5%" : "50%",
+                        width: isCover ? "76%" : "86%",
+                        height: isCover ? "12%" : slide.slide_type === "content" ? "8%" : "12%",
+                        background: hoveredZone === "takeaway" || editingField === "takeaway" ? "rgba(24,24,27,0.06)" : "transparent",
+                        border: hoveredZone === "takeaway" || editingField === "takeaway" ? "1.5px dashed #18181B" : "1.5px solid transparent",
+                        borderRadius: 4,
+                        cursor: "text",
+                        zIndex: 5,
+                        padding: 0,
+                        transition: "all 120ms ease",
+                      }}
+                    >
+                      {hoveredZone === "takeaway" && editingField !== "takeaway" && (
+                        <span
+                          style={{
+                            position: "absolute",
+                            top: "50%",
+                            right: 8,
+                            transform: "translateY(-50%)",
+                            background: "#18181B",
+                            color: "#FFFFFF",
+                            fontSize: 10,
+                            fontWeight: 500,
+                            padding: "2px 8px",
+                            borderRadius: 6,
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: 3,
+                            whiteSpace: "nowrap",
+                            boxShadow: "0 2px 6px rgba(15,23,42,0.16)",
+                            pointerEvents: "none",
+                          }}
+                        >
+                          <Pencil size={9} /> {isCover ? "编辑副标题" : "编辑核心结论"}
+                        </span>
+                      )}
+                    </button>
+                  )}
 
                   {/* Footer citation hotspot on content slides */}
                   {slide.slide_type === "content" && (
@@ -922,14 +928,16 @@ export const SlideCanvasPreview: React.FC<SlideCanvasPreviewProps> = ({
             >
               <Pencil size={10} /> 标题
             </button>
-            <button
-              type="button"
-              className="btn-editorial-ghost"
-              onClick={() => openInlineEditor("takeaway")}
-              style={{ padding: "3px 9px", fontSize: 11.5, display: "inline-flex", alignItems: "center", gap: 4 }}
-            >
-              <Pencil size={10} /> {isCover ? "副标题" : "核心结论"}
-            </button>
+            {slide.slide_type !== "toc" && (
+              <button
+                type="button"
+                className="btn-editorial-ghost"
+                onClick={() => openInlineEditor("takeaway")}
+                style={{ padding: "3px 9px", fontSize: 11.5, display: "inline-flex", alignItems: "center", gap: 4 }}
+              >
+                <Pencil size={10} /> {isCover ? "副标题" : "核心结论"}
+              </button>
+            )}
             {slide.slide_type === "content" && (
               <>
                 <button

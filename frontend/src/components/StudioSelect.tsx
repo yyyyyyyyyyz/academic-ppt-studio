@@ -36,7 +36,7 @@ export const StudioSelect: React.FC<StudioSelectProps> = ({
   title,
   disabled = false,
   size = "sm",
-  accentColor = "#2563EB",
+  accentColor = "#18181B",
   style,
   menuMinWidth,
   align = "left",

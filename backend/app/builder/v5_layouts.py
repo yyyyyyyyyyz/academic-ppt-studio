@@ -573,11 +573,10 @@ def build_v5_toc_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificPa
             ry = start_y + idx * step_y
             cn, _ = _split_bilingual(raw, idx)
             cn_clean = re.sub(r"^\d{1,2}\s*[.、．:：)）-]?\s*", "", cn).strip() or cn
-            add_rounded_box(slide, 5.46, ry + 0.05, sq, sq, fill_hex=sh_hex, border_hex=None, radius=0.16, name=f"L2_toc_sq_sh_{idx}")
-            add_rounded_box(slide, 5.40, ry, sq, sq, fill_hex=pal.s1, border_hex=None, radius=0.16, name=f"L2_toc_sq_{idx}")
+            add_rounded_box(slide, 5.40, ry, sq, sq, fill_hex=pal.s1, border_hex=None, radius=0.14, name=f"L2_toc_sq_{idx}")
             add_box_text(slide, 5.40, ry, sq, sq, f"{idx + 1:02d}", size_pt=24.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, name=f"L3_toc_num_{idx}", ea_font=ea_f, latin_font=lat_f)
-            add_box_text(slide, 6.56, ry + 0.04, 4.80, sq - 0.10, cn_clean, size_pt=21.0, bold=True, color_hex=pal.ink, name=f"L3_toc_cn_{idx}", ea_font=ea_f, latin_font=lat_f)
-            add_line(slide, 6.56, ry + sq - 0.02, 10.90, ry + sq - 0.02, color_hex="#B8C4D4", width_pt=1.0, dashed=True)
+            add_box_text(slide, 6.56, ry + 0.04, 5.88, sq - 0.10, cn_clean, size_pt=21.0, bold=True, color_hex=pal.ink, name=f"L3_toc_cn_{idx}", ea_font=ea_f, latin_font=lat_f)
+            add_line(slide, 6.56, ry + sq - 0.02, 12.44, ry + sq - 0.02, color_hex="#CBD5E1", width_pt=0.9, dashed=True)
         return
 
     if pack == TemplatePackId.journal_2026_tabs:
@@ -657,9 +656,7 @@ def build_v5_toc_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificPa
         cn, en = _split_bilingual(raw, idx)
         cn_clean = re.sub(r"^\d{1,2}\s*[.、．:：)）-]?\s*", "", cn).strip() or cn
         tile_c = roles["c1"]
-        shadow_tile = blend_with_white(tile_c, 0.78)
-        add_rounded_box(slide, 4.74, ry + 0.06, tile_s, tile_s, fill_hex=shadow_tile, border_hex=None, radius=0.18, name=f"L2_toc_tile_bg_{idx}")
-        add_rounded_box(slide, 4.66, ry, tile_s, tile_s, fill_hex=tile_c, border_hex=None, radius=0.18, name=f"L2_toc_num_{idx}")
+        add_rounded_box(slide, 4.66, ry, tile_s, tile_s, fill_hex=tile_c, border_hex=None, radius=0.14, name=f"L2_toc_num_{idx}")
         add_box_text(slide, 4.66, ry, tile_s, tile_s, f"{idx+1:02d}", size_pt=24.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, name=f"L3_toc_num_{idx}", ea_font=ea_f, latin_font=lat_f)
         add_box_text(slide, 5.74, ry + 0.04, 5.80, 0.42, cn_clean, size_pt=22.0, bold=True, color_hex=pal.ink, anchor=MSO_ANCHOR.MIDDLE, name=f"L3_toc_cn_{idx}", ea_font=ea_f, latin_font=lat_f)
         if en:
@@ -738,14 +735,20 @@ def add_v5_header(
         return 1.38
 
     is_pdf = spec.layout_id.value.startswith("pdf_")
-    tabs_raw = (spec.nav_sections or [s.section_name for s in deck.slides if s.section_name] or ["背景与意义", "内容与目的", "方法与思路", "难点与创新", "进度与安排", "结果与分析"])[:6]
+    _skip_secs = {"封面", "目录", "致谢", "致谢与交流", "参考文献"}
+    _deck_secs: List[str] = []
+    for _s in deck.slides:
+        _sn = (_s.section_name or "").strip()
+        if _sn and _sn not in _skip_secs and _s.slide_type.value not in ("cover", "toc", "closing") and _sn not in _deck_secs:
+            _deck_secs.append(_sn)
+    tabs_raw = (spec.nav_sections or _deck_secs or ["背景与目标", "核心方法", "关键结果", "总结展望"])[:6]
     active_idx = max(0, min(spec.active_nav_idx, len(tabs_raw) - 1))
     sec_raw = (spec.section_name or spec.title or "研究内容").strip()
     sec_heading = _clean_section_heading(spec)
     sec_short = sec_heading.split("：")[0].split("·")[0][:10]
     aff_hdr = (deck.meta.affiliation or "").strip()
-    if not aff_hdr or aff_hdr in ("School of Pharmaceutical Sciences", "药学院计算与合成实验室"):
-        aff_hdr = disc.default_affiliation
+    if aff_hdr in ("School of Pharmaceutical Sciences", "药学院计算与合成实验室"):
+        aff_hdr = ""
 
     if variant == "diamond_minimal":
         # Suite 02 (菱徽极简白 · 节点导轨): 0.75 pt horizontal progress rail + solid 6x6pt diamond active node + hollow circles
@@ -797,7 +800,7 @@ def add_v5_header(
         return 1.16
 
     if variant == "trapezoid_hang":
-        # Suite 03 (倒梯形顶栏 · 斜切徽章): Top-left 15-deg chamfered dark badge (`01` + active chapter) + pure-white right progress bars
+        # Suite 03 (暖灰极简商务): Top-left chamfered dark badge (`01` + active chapter) + pure-white right progress bars
         n_tabs = max(len(tabs_raw), 1)
         active_cn, _ = _split_bilingual(tabs_raw[active_idx], active_idx, en_subs=disc.panel_labels.get("en_subs"))
         badge_h = 0.56
@@ -822,7 +825,7 @@ def add_v5_header(
             sx = bar_area_x + t_i * (seg_w + gap_b)
             cn_lbl, _ = _split_bilingual(raw_tab, t_i, en_subs=disc.panel_labels.get("en_subs"))
             is_act = t_i == active_idx
-            add_box_text(slide, sx, 0.10, seg_w, 0.22, f"{t_i + 1:02d} {cn_lbl[:5]}", size_pt=10.5 if is_act else 10.0, bold=is_act, color_hex=pal.s1 if is_act else "#94A3B8", align=PP_ALIGN.LEFT, name=f"L3_nav_tab_{t_i}", ea_font=ea_f, latin_font=lat_f)
+            add_box_text(slide, sx, 0.10, seg_w, 0.22, f"{t_i + 1:02d} {cn_lbl[:5]}", size_pt=10.5, bold=is_act, color_hex=pal.s1 if is_act else "#94A3B8", align=PP_ALIGN.LEFT, name=f"L3_nav_tab_{t_i}", ea_font=ea_f, latin_font=lat_f)
             add_rounded_box(
                 slide,
                 sx,
@@ -919,7 +922,7 @@ def add_v5_header(
                 add_box_text(slide, 0.18, ty + 0.06, sb_w - 0.26, 0.24, f"{t_i + 1:02d}", size_pt=10.5, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.LEFT, name=f"L3_nav_num_{t_i}", ea_font=ea_f, latin_font=lat_f)
                 add_box_text(slide, 0.18, ty + 0.30, sb_w - 0.26, 0.36, cn_lbl[:5], size_pt=11.5, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.LEFT, name=f"L3_nav_tab_{t_i}", ea_font=ea_f, latin_font=lat_f)
             else:
-                add_box_text(slide, 0.18, ty + 0.06, sb_w - 0.26, 0.24, f"{t_i + 1:02d}", size_pt=10.0, bold=False, color_hex="#CBD5E1", align=PP_ALIGN.LEFT, name=f"L3_nav_num_{t_i}", ea_font=ea_f, latin_font=lat_f)
+                add_box_text(slide, 0.18, ty + 0.06, sb_w - 0.26, 0.24, f"{t_i + 1:02d}", size_pt=10.5, bold=False, color_hex="#CBD5E1", align=PP_ALIGN.LEFT, name=f"L3_nav_num_{t_i}", ea_font=ea_f, latin_font=lat_f)
                 add_box_text(slide, 0.18, ty + 0.30, sb_w - 0.26, 0.36, cn_lbl[:5], size_pt=11.0, bold=False, color_hex="#E2E8F0", align=PP_ALIGN.LEFT, name=f"L3_nav_tab_{t_i}", ea_font=ea_f, latin_font=lat_f)
 
         add_box_text(slide, 1.62, 0.26, 11.20, 0.46, sec_raw if is_pdf else sec_heading, size_pt=21.0, bold=True, color_hex=pal.s1, line_spacing=1.02, name="L3_title", ea_font=ea_f, latin_font=lat_f)
@@ -940,7 +943,7 @@ def add_v5_header(
             add_rect(slide, ul_x, 0.545, ul_w, 0.035, fill_hex=pal.s1, name=f"L2_nav_active_line_{t_i}")
         else:
             add_box_text(slide, tx + 0.04, 0.11, tab_w - 0.08, 0.38, cn_lbl, size_pt=13.0, bold=False, color_hex="#64748B", align=PP_ALIGN.CENTER, name=f"L3_nav_tab_{t_i}", ea_font=ea_f, latin_font=lat_f)
-    add_box_text(slide, 12.28, 0.14, 0.58, 0.32, disc_mono, size_pt=10.0, bold=True, color_hex="#94A3B8", align=PP_ALIGN.RIGHT, name="L3_nav_crest", ea_font=ea_f, latin_font=lat_f)
+    add_box_text(slide, 12.28, 0.14, 0.58, 0.32, disc_mono, size_pt=10.5, bold=True, color_hex="#94A3B8", align=PP_ALIGN.RIGHT, name="L3_nav_crest", ea_font=ea_f, latin_font=lat_f)
     add_line(slide, 0.46, 0.58, 12.87, 0.58, color_hex="#CBD5E1", width_pt=0.5)
 
     if is_pdf:

@@ -1,31 +1,39 @@
 :root {
-  /* Modern Minimalist Productivity Tool Tokens (Linear / Notion inspired) */
-  --paper-bg: #F8FAFC;
+  /* Linear / Apple / Vercel Pure Monochrome UI Shell Tokens */
+  --paper-bg: #F7F8FA;
   --surface-pure: #FFFFFF;
-  --surface-subtle: #F8FAFC;
-  --surface-tint: #F1F5F9;
-  --ink-primary: #0F172A;
-  --ink-secondary: #475569;
-  --ink-muted: #64748B;
-  --rule-hairline: #E2E8F0;
-  --rule-hover: #CBD5E1;
-  --rule-strong: #0F172A;
+  --surface-subtle: #F9FAFB;
+  --surface-tint: #F3F4F6;
+  --ink-primary: #111827;
+  --ink-secondary: #6B7280;
+  --ink-muted: #9CA3AF;
+  --rule-hairline: #E5E7EB;
+  --rule-hover: #D1D5DB;
+  --rule-strong: #18181B;
 
-  /* Single Restrained Modern Cobalt Accent (preserving internal CSS var aliases) */
-  --brand-accent: #2563EB;
-  --brand-accent-dark: #1D4ED8;
-  --morandi-slate: #2563EB;
-  --morandi-slate-dark: #1D4ED8;
-  --morandi-plum: #475569;
-  --morandi-pine: #0F766E;
-  --nature-crimson: #DC2626;
-  --oxford-navy: #1E293B;
+  /* Single Restrained Deep Charcoal UI Primary (preserving legacy CSS var aliases) */
+  --brand-accent: #18181B;
+  --brand-accent-dark: #27272A;
+  --morandi-slate: #18181B;
+  --morandi-slate-dark: #27272A;
+  --morandi-plum: #374151;
+  --morandi-pine: #00A087;
+  --nature-crimson: #E64B35;
+  --oxford-navy: #18181B;
   --audit-sage: #15803D;
 
+  /* NPG Data Visualization Palette (slide canvas only) */
+  --npg-red: #E64B35;
+  --npg-navy: #3C5488;
+  --npg-teal: #00A087;
+  --npg-sky: #4DBBD5;
+  --npg-salmon: #F39B7F;
+  --npg-ctrl: #D1D5DB;
+
   --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
-  --shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.03);
-  --shadow-md: 0 10px 28px rgba(15, 23, 42, 0.07), 0 2px 6px rgba(15, 23, 42, 0.03);
-  --shadow-lg: 0 20px 52px rgba(15, 23, 42, 0.14), 0 4px 12px rgba(15, 23, 42, 0.05);
+  --shadow-sm: 0 2px 6px rgba(15, 23, 42, 0.04), 0 1px 2px rgba(15, 23, 42, 0.03);
+  --shadow-md: 0 10px 28px -6px rgba(15, 23, 42, 0.08), 0 2px 6px rgba(15, 23, 42, 0.03);
+  --shadow-lg: 0 24px 56px -12px rgba(15, 23, 42, 0.16), 0 4px 12px rgba(15, 23, 42, 0.05);
 
   --font-sans: "Inter", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, sans-serif;
   --font-serif: "Inter", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, sans-serif;
@@ -218,33 +226,168 @@ body {
 .editorial-input:focus,
 .editorial-select:focus,
 .editorial-textarea:focus {
-  border-color: var(--brand-accent);
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+  border-color: rgba(15, 23, 42, 0.35);
+  box-shadow: 0 0 0 3px rgba(15, 23, 42, 0.06);
+  outline: none;
+}
+
+/* Linear / Apple / Vercel Landing Atmospheric Backdrop */
+.landing-atmosphere {
+  position: relative;
+  background: linear-gradient(180deg, #FFFFFF 0%, #FAFAFA 100%);
+}
+
+.landing-atmosphere::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse 80% 50% at 50% -20%, rgba(15, 23, 42, 0.045), transparent 72%);
+  z-index: 0;
+}
+
+.landing-dot-grid {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 520px;
+  pointer-events: none;
+  opacity: 0.35;
+  background-image: radial-gradient(rgba(15, 23, 42, 0.16) 1px, transparent 1px);
+  background-size: 24px 24px;
+  -webkit-mask-image: radial-gradient(ellipse 72% 80% at 50% 24%, #000 18%, transparent 78%);
+  mask-image: radial-gradient(ellipse 72% 80% at 50% 24%, #000 18%, transparent 78%);
+  z-index: 0;
+}
+
+/* Hero Composer ("Exquisite Artifact") */
+.hero-composer {
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  background: #FFFFFF;
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  border-radius: 16px;
+  box-shadow:
+    0 0 0 4px rgba(15, 23, 42, 0.025),
+    0 12px 32px -8px rgba(15, 23, 42, 0.08),
+    0 2px 6px rgba(15, 23, 42, 0.03);
+  transition: border-color 160ms cubic-bezier(0.2, 0, 0, 1), box-shadow 160ms cubic-bezier(0.2, 0, 0, 1), background-color 160ms ease;
+}
+
+.hero-composer:focus-within {
+  border-color: rgba(15, 23, 42, 0.35);
+  box-shadow:
+    0 0 0 4px rgba(15, 23, 42, 0.045),
+    0 16px 38px -8px rgba(15, 23, 42, 0.12),
+    0 2px 8px rgba(15, 23, 42, 0.04);
+}
+
+.hero-composer.is-dragging {
+  border-color: #18181B;
+  border-style: dashed;
+  background: #F9FAFB;
+}
+
+/* Unified Pure-Text Ghost Nav Button */
+.nav-ghost-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: #4B5563;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 150ms cubic-bezier(0.2, 0, 0, 1), color 150ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.nav-ghost-btn:hover,
+.nav-ghost-btn.active {
+  background: #F3F4F6;
+  color: #111827;
+}
+
+/* Curated Gallery Item (Museum Wall — zero gray box around frame) */
+.gallery-exhibit {
+  border: none;
+  background: transparent;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  transition: transform 180ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.gallery-exhibit-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #FFFFFF;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+  transition: transform 180ms cubic-bezier(0.2, 0, 0, 1), box-shadow 180ms cubic-bezier(0.2, 0, 0, 1), border-color 180ms ease;
+}
+
+.gallery-exhibit:hover .gallery-exhibit-frame {
+  transform: translateY(-4px);
+  border-color: rgba(15, 23, 42, 0.18);
+  box-shadow: 0 16px 32px -12px rgba(15, 23, 42, 0.12);
+}
+
+.gallery-exhibit:disabled {
+  opacity: 0.65;
+  cursor: wait;
 }
 
 .studio-custom-select-btn:hover:not(:disabled) {
-  border-color: #CBD5E1 !important;
-  background-color: #F8FAFC !important;
+  border-color: #D1D5DB !important;
+  background-color: #F9FAFB !important;
 }
 
 .studio-custom-select-item:hover:not(:disabled) {
-  background-color: #F1F5F9 !important;
+  background-color: #F3F4F6 !important;
 }
 
-.home-preview-card {
-  background: #FFFFFF;
-  border: 1px solid #E2E8F0;
-  border-radius: 12px;
-  overflow: hidden;
-  cursor: pointer;
-  text-align: left;
-  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease, border-color 180ms ease;
+@keyframes modalBackdropIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
-.home-preview-card:hover {
-  transform: translateY(-3px);
-  border-color: #CBD5E1;
-  box-shadow: 0 14px 32px rgba(15, 23, 42, 0.09);
+@keyframes modalShellIn {
+  from {
+    opacity: 0;
+    transform: scale(0.98) translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes pulse {
+  0%, 100% {
+    transform: translateX(-25%);
+  }
+  50% {
+    transform: translateX(145%);
+  }
 }
 
 .alpha-checkerboard {
@@ -292,29 +435,31 @@ body {
   animation: editorialFadeIn 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Luxury Studio Control Hierarchy */
+/* Luxury Studio Control Hierarchy — Pure White + 1px #E5E7EB + Soft Glass Backdrop */
 .studio-modal-backdrop {
   position: fixed;
   inset: 0;
   z-index: 80;
-  background: rgba(15, 23, 42, 0.42);
-  backdrop-filter: blur(6px);
+  background: rgba(15, 23, 42, 0.28);
+  backdrop-filter: blur(4px);
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 20px;
+  padding: 24px;
+  animation: modalBackdropIn 160ms ease-out;
 }
 
 .studio-modal-shell {
   width: 100%;
   background: #FFFFFF;
   isolation: isolate;
-  border-radius: 16px;
-  border: 1px solid var(--rule-hairline);
-  box-shadow: var(--shadow-lg);
+  border-radius: 12px;
+  border: 1px solid #E5E7EB;
+  box-shadow: 0 24px 56px -12px rgba(15, 23, 42, 0.16), 0 4px 12px rgba(15, 23, 42, 0.05);
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  animation: modalShellIn 160ms ease-out;
 }
 
 .studio-modal-header {
@@ -453,48 +598,13 @@ body {
 
 .studio-btn-primary,
 .studio-btn-dark {
-  height: 33px;
-  padding: 0 15px;
+  height: 32px;
+  padding: 0 16px;
   border-radius: 8px;
-  border: 1px solid transparent;
-  background: var(--ink-primary);
+  border: 1px solid #18181B;
+  background: #18181B;
   color: #FFFFFF;
-  font-size: 12px;
-  font-weight: 600;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  cursor: pointer;
-  white-space: nowrap;
-  box-shadow: var(--shadow-xs);
-  transition: background-color 150ms ease, filter 150ms ease, transform 140ms ease;
-}
-
-.studio-btn-primary {
-  background: var(--morandi-slate);
-}
-
-.studio-btn-primary:hover:not(:disabled),
-.studio-btn-dark:hover:not(:disabled) {
-  filter: brightness(1.09);
-  transform: translateY(-0.5px);
-}
-
-.studio-btn-primary:disabled,
-.studio-btn-dark:disabled {
-  opacity: 0.55;
-  cursor: wait;
-}
-
-.studio-btn-ghost {
-  height: 33px;
-  padding: 0 13px;
-  border-radius: 8px;
-  border: 1px solid var(--rule-hairline);
-  background: #FFFFFF;
-  color: var(--ink-primary);
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 500;
   display: inline-flex;
   align-items: center;
@@ -502,12 +612,43 @@ body {
   gap: 6px;
   cursor: pointer;
   white-space: nowrap;
-  transition: background-color 140ms ease, border-color 140ms ease;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 1px 2px rgba(15, 23, 42, 0.08);
+  transition: all 150ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.studio-btn-primary:hover:not(:disabled),
+.studio-btn-dark:hover:not(:disabled) {
+  background: #27272A;
+  border-color: #27272A;
+}
+
+.studio-btn-primary:disabled,
+.studio-btn-dark:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.studio-btn-ghost {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid #E5E7EB;
+  background: #FFFFFF;
+  color: #111827;
+  font-size: 12.5px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 150ms cubic-bezier(0.2, 0, 0, 1);
 }
 
 .studio-btn-ghost:hover:not(:disabled) {
-  background: var(--surface-subtle);
-  border-color: var(--rule-hover);
+  background: #F3F4F6;
+  border-color: #D1D5DB;
 }
 
 .template-page-grid {

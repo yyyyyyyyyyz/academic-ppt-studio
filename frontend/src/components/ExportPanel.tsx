@@ -106,23 +106,22 @@ export const ExportPanel: React.FC<ExportPanelProps> = ({
           background: "#FFFFFF",
           isolation: "isolate",
           borderRadius: 12,
-          border: "1px solid #D6D2C8",
-          borderTop: `3px solid ${accentColor}`,
-          boxShadow: "0 24px 60px rgba(23, 23, 23, 0.22)",
+          border: "1px solid #E5E7EB",
+          boxShadow: "0 24px 60px rgba(15, 23, 42, 0.20)",
           overflow: "hidden",
         }}
       >
         <div
           style={{
             padding: "14px 22px",
-            borderBottom: "1px solid var(--rule-hairline)",
+            borderBottom: "1px solid #E5E7EB",
             display: "flex",
             justifyContent: "space-between",
             alignItems: "center",
             background: "#FFFFFF",
           }}
         >
-          <div className="font-serif" style={{ fontSize: 17.5, fontWeight: 700, color: "var(--ink-primary)" }}>
+          <div style={{ fontSize: 15.5, fontWeight: 600, color: "#111827", letterSpacing: "-0.015em" }}>
             导出 PPTX
           </div>
           <button
@@ -152,7 +151,7 @@ export const ExportPanel: React.FC<ExportPanelProps> = ({
                   编译中 {compileSlideStep || 1}/{deck.slides.length}
                 </>
               ) : (
-                "极速导出"
+                "导出 PPTX"
               )}
             </button>
             <button

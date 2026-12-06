@@ -177,14 +177,13 @@ export const MobileLandingView: React.FC<MobileLandingViewProps> = ({ plates }) 
               <div
                 style={{
                   background: "#FFFFFF",
-                  border: "1px solid var(--rule-hairline)",
-                  borderTop: "2.5px solid var(--morandi-slate)",
+                  border: "1px solid #E5E7EB",
                   borderRadius: 12,
                   padding: 10,
                   boxShadow: "var(--shadow-sm)",
                 }}
               >
-                <div style={{ width: "100%", aspectRatio: "16 / 9", borderRadius: 6, overflow: "hidden", background: "#FAFAF8", border: "1px solid #ECEAE3" }}>
+                <div style={{ width: "100%", aspectRatio: "16 / 9", borderRadius: 6, overflow: "hidden", background: "#FFFFFF", border: "1px solid #E5E7EB" }}>
                   <img src={p.preview_url} alt={p.name} style={{ width: "100%", height: "100%", objectFit: "contain", display: "block" }} />
                 </div>
                 <div style={{ marginTop: 9, fontSize: 12.5, fontWeight: 700, color: "var(--ink-primary)" }}>
