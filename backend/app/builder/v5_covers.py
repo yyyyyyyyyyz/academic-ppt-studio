@@ -706,14 +706,14 @@ def _build_cover_swiss_pure_white(slide, spec: SlideSpec, deck: DeckSpec, pal: S
     add_line(slide, 1.70, 0.65, 12.55, 0.65, color_hex="#E5E7EB", width_pt=0.75)
 
     add_box_text(
-        slide, 0.78, 0.92, 5.20, 0.34,
-        scen_txt, size_pt=12.5, bold=True, color_hex=accent,
+        slide, 0.78, 0.92, 5.20, 0.38,
+        scen_txt, size_pt=14.0, bold=True, color_hex=accent,
         align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE, name="L3_cov_scen_lbl", ea_font=ea_f, latin_font=lat_f,
     )
     if affiliation:
         add_box_text(
-            slide, 6.40, 0.92, 6.15, 0.34,
-            affiliation, size_pt=12.5, bold=False, color_hex="#4A4A46",
+            slide, 6.40, 0.92, 6.15, 0.38,
+            affiliation, size_pt=14.0, bold=False, color_hex="#4A4A46",
             align=PP_ALIGN.RIGHT, anchor=MSO_ANCHOR.MIDDLE, name="L3_cov_affil", ea_font=ea_f, latin_font=lat_f,
         )
 
@@ -751,7 +751,7 @@ def _build_cover_swiss_pure_white(slide, spec: SlideSpec, deck: DeckSpec, pal: S
             px = 0.78 + idx * cw
             add_box_text(
                 slide, px, 6.18, cw - 0.16, 0.44,
-                lbl, size_pt=13.5, bold=False, color_hex="#4A4A46",
+                lbl, size_pt=14.0, bold=False, color_hex="#4A4A46",
                 align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE,
                 name=f"L3_cov_meta_{idx}", ea_font=ea_f, latin_font=lat_f,
             )

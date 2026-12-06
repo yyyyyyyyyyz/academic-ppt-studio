@@ -117,16 +117,16 @@ def render_v5_cover_preview(
             draw.line([_px(0.78), _px(5.88), _px(12.55), _px(5.88)], fill=(15, 15, 15), width=3)
             draw.line([_px(0.78), _px(5.95), _px(12.55), _px(5.95)], fill=hex_to_rgb("#D1D5DB"), width=1)
         if show_l3:
-            _draw_text_box(draw, 0.78, 0.92, 5.20, 0.34, scen_txt, size_pt=12.5, bold=True, color_hex=accent, align="left", ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 0.78, 0.92, 5.20, 0.38, scen_txt, size_pt=14.0, bold=True, color_hex=accent, align="left", ea_font=ea_f, latin_font=lat_f)
             if affiliation:
-                _draw_text_box(draw, 6.40, 0.92, 6.15, 0.34, affiliation, size_pt=12.5, color_hex="#4A4A46", align="right", ea_font=ea_f, latin_font=lat_f)
+                _draw_text_box(draw, 6.40, 0.92, 6.15, 0.38, affiliation, size_pt=14.0, color_hex="#4A4A46", align="right", ea_font=ea_f, latin_font=lat_f)
             _draw_text_box(draw, 0.78, 1.96, 9.60, 1.92, title, size_pt=_adaptive_cover_title_pt(title, 38.0), bold=True, color_hex="#0F0F0F", align="left", line_spacing=1.22, ea_font=ea_f, latin_font=lat_f)
             if subtitle:
                 _draw_text_box(draw, 0.78, 4.30, 9.20, 0.86, subtitle, size_pt=15.0, color_hex="#4A4A46", align="left", valign="top", line_spacing=1.35, ea_font=ea_f, latin_font=lat_f)
             if meta_labels:
                 cw = min(3.20, 11.77 / len(meta_labels))
                 for idx, lbl in enumerate(meta_labels):
-                    _draw_text_box(draw, 0.78 + idx * cw, 6.18, cw - 0.16, 0.44, lbl, size_pt=13.5, color_hex="#4A4A46", align="left", ea_font=ea_f, latin_font=lat_f)
+                    _draw_text_box(draw, 0.78 + idx * cw, 6.18, cw - 0.16, 0.44, lbl, size_pt=14.0, color_hex="#4A4A46", align="left", ea_font=ea_f, latin_font=lat_f)
         out_p = Path(output_png)
         out_p.parent.mkdir(parents=True, exist_ok=True)
         canvas.convert("RGB").save(str(out_p), format="PNG")
