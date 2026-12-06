@@ -457,7 +457,7 @@ class ArtDirectorAgent:
                 slide.left_cards = [{"heading": ins.heading, "body": ins.body} for ins in slide.insights[:4]]
         elif slide.layout_id == LayoutId.bento_mosaic_grid:
             if not slide.left_cards:
-                slide.left_cards = [{"heading": ins.heading, "body": ins.body, "highlight": ins.highlight} for ins in slide.insights[:4]]
+                slide.left_cards = [{"heading": ins.heading, "body": ins.body, "highlight": ins.highlight or ""} for ins in slide.insights[:4]]
         elif slide.layout_id == LayoutId.funnel_screening_flow:
             if not slide.chevron_steps:
                 slide.chevron_steps = [
@@ -504,15 +504,18 @@ class ArtDirectorAgent:
         template_pack_id: Optional[TemplatePackId] = None,
     ) -> SlideSpec:
         if slide.slide_type == SlideType.cover:
-            slide.figure_spec = build_default_figure_spec(
-                ArchetypeId.A01,
-                slide_no=slide.slide_no,
-                palette_id=palette_id,
-                box_in=FigureBoxIn(left=7.35, top=1.35, width=5.45, height=4.80),
-                is_proposal=is_proposal,
-            )
-            slide.figure_spec.native_overlays = []
-            slide.figure_spec.caption = ""
+            if design_style == DesignStyle.zero_fill_frameless:
+                slide.figure_spec = build_default_figure_spec(
+                    ArchetypeId.A01,
+                    slide_no=slide.slide_no,
+                    palette_id=palette_id,
+                    box_in=FigureBoxIn(left=7.35, top=1.35, width=5.45, height=4.80),
+                    is_proposal=is_proposal,
+                )
+                slide.figure_spec.native_overlays = []
+                slide.figure_spec.caption = ""
+            else:
+                slide.figure_spec = None
             return slide
 
         if slide.slide_type != SlideType.content:
@@ -576,6 +579,26 @@ class ArtDirectorAgent:
             preset = "nature_grouped_bar"
             custom_plot_data = dict(table_chart_data)
 
+        valid_word_imgs = [p for p in (section_images or []) if p and Path(p).is_file()]
+        has_real_llm_chart = (
+            vp_mode == "origin_real_data"
+            and isinstance(vp.get("chart_data"), dict)
+            and bool(vp["chart_data"].get("categories") or vp["chart_data"].get("labels"))
+        )
+        has_real_smiles = bool(vp_smiles or section_smiles)
+        has_real_table = bool(slide.table_data is not None and slide.table_data.headers)
+        explicit_visual_tag = any(
+            tag in (slide.title or "") or tag in (slide.section_name or "")
+            for tag in ("（定量图表）", "(定量图表)", "（机理路线）", "(机理路线)", "（2D 结构）", "(2D 结构)", "（3D 构象）", "(3D 构象)")
+        )
+        has_real_visual_evidence = bool(
+            valid_word_imgs
+            or has_real_llm_chart
+            or has_real_smiles
+            or explicit_visual_tag
+            or (vp_mode in ("chemdraw_2d", "pymol_3d", "mechanism_3d_pathway", "blender_3d_ai"))
+        )
+
         if design_style != DesignStyle.zero_fill_frameless:
             llm_layout_raw = str(vp.get("layout_id") or "").strip()
             chosen_layout: Optional[LayoutId] = None
@@ -583,8 +606,24 @@ class ArtDirectorAgent:
                 if lid.value == llm_layout_raw:
                     chosen_layout = lid
                     break
-            if slide.table_data is not None:
-                chosen_layout = LayoutId.data_dashboard_table
+            if has_real_table and not valid_word_imgs:
+                # Render user's real Markdown/Word table as a crisp full-width native three-line table (zero fake charts!)
+                chosen_layout = LayoutId.three_line_table
+            elif not has_real_visual_evidence and not has_real_table:
+                # Pure-text section: NEVER force a fake plot/chemistry graphic; use clean pure-vector text/timeline layouts!
+                hint_txt = f"{slide.section_name} {slide.title} {slide.takeaway}"
+                if any(k in hint_txt for k in ("计划", "下一步", "排期", "里程碑", "路线", "阶段", "规划", "展望", "安排")):
+                    chosen_layout = LayoutId.pdf_ascending_4step_timeline
+                elif any(k in hint_txt for k in ("对比", "优势", "差异", "痛点", "挑战", "问题", "优缺点")):
+                    chosen_layout = LayoutId.pdf_butterfly_vs
+                else:
+                    pure_text_cycle = [
+                        LayoutId.pdf_tri_column_fig_cards,
+                        LayoutId.pdf_butterfly_vs,
+                        LayoutId.pdf_radial_4corner_ring,
+                        LayoutId.pdf_ascending_4step_timeline,
+                    ]
+                    chosen_layout = pure_text_cycle[content_index % len(pure_text_cycle)]
             pack = None
             if template_pack_id is not None:
                 from ..templates import get_template_pack
@@ -603,13 +642,15 @@ class ArtDirectorAgent:
             box = get_v5_figure_box(slide.layout_id, slide.header_variant or "nav_tabs")
             self._populate_v5_defaults(slide, is_proposal=is_proposal)
         else:
-            if mech_mode == "roadmap_4stage":
+            if has_real_table and not valid_word_imgs:
+                slide.layout_id = LayoutId.three_line_table
+                box = FigureBoxIn(left=0.46, top=1.68, width=12.40, height=4.42)
+            elif mech_mode == "roadmap_4stage":
                 slide.layout_id = LayoutId.full_roadmap
                 box = FigureBoxIn(left=0.46, top=1.68, width=12.40, height=4.10)
             else:
                 box = FigureBoxIn(left=0.46, top=1.68, width=7.75, height=4.42)
 
-        valid_word_imgs = [p for p in (section_images or []) if p and Path(p).is_file()]
         if valid_word_imgs:
             slide.figure_spec = FigureSpec(
                 figure_id=f"fig_{slide.slide_no:02d}",
@@ -624,8 +665,16 @@ class ArtDirectorAgent:
                         label=slide.section_name[:22],
                     )
                 ],
-                caption=f"Fig. {slide.slide_no}  {slide.section_name}（提取自原始文稿插图）",
+                caption=f"图 {slide.slide_no}  {slide.section_name}",
             )
+            return slide
+
+        # Pure-text or standalone real-table slide: DO NOT attach fabricated mock plots/chemistry figures!
+        if has_real_table and slide.layout_id == LayoutId.three_line_table and not has_real_llm_chart and not has_real_smiles:
+            slide.figure_spec = None
+            return slide
+        if not has_real_visual_evidence and not (has_real_table and table_chart_data):
+            slide.figure_spec = None
             return slide
 
         fig_spec = build_default_figure_spec(

@@ -4,6 +4,7 @@ import {
   FileText,
   FolderOpen,
   LayoutGrid,
+  MoreHorizontal,
   Palette,
   RotateCcw,
   Scissors,
@@ -41,8 +42,6 @@ import {
   trackFunnelEvent,
 } from "./api/v6Client";
 import { AdminCodesPage } from "./components/AdminCodesPage";
-import { LandingBeforeAfterStage } from "./components/LandingBeforeAfterStage";
-import type { LandingSpecimenScene } from "./components/LandingBeforeAfterStage";
 import { MobileLandingView } from "./components/MobileLandingView";
 import { deriveUniversityMonogram } from "./utils/universitySearch";
 import type { V6ParadigmInfo, V6ParadigmPlate, V6PlanDonePayload } from "./api/v6Client";
@@ -141,97 +140,61 @@ const DEFAULT_PARADIGM_META: Array<{
   exclusive_component_label: string;
   legacy_discipline_id: DisciplineId;
 }> = [
-  { id: "cs_eng", name: "计算、AI 与工程", short_name: "计算 AI", monogram: "AI", default_palette_id: "custom_5B4E6E_9E93B0", exclusive_component_label: "原生架构图 + 消融对比表", legacy_discipline_id: "cs_engineering" },
+  { id: "cs_eng", name: "计算、AI 与工程", short_name: "计算 AI", monogram: "AI", default_palette_id: "custom_2563EB_60A5FA", exclusive_component_label: "原生架构图 + 消融对比表", legacy_discipline_id: "cs_engineering" },
   { id: "life_med", name: "生命科学与医学", short_name: "生医", monogram: "Bio", default_palette_id: "custom_3A5B56_7E9E97", exclusive_component_label: "荧光洗图保比例尺 + 分布图", legacy_discipline_id: "bio_life" },
   { id: "chem_mat", name: "化学、药学与材料", short_name: "化材", monogram: "Chem", default_palette_id: "custom_2E475D_7D96A8", exclusive_component_label: "反应式结构 + 条件筛选表", legacy_discipline_id: "chem_pharma" },
   { id: "econ_soc", name: "经管与社科", short_name: "经管社科", monogram: "Soc", default_palette_id: "custom_7A4A48_B08A7E", exclusive_component_label: "实证回归三线表 + 路径图", legacy_discipline_id: "social_econ" },
 ];
 
-const SCENE_BEFORE_AFTER_COPY: Record<
-  ParadigmId,
+const HOME_PREVIEW_CARDS: Array<{
+  id: string;
+  title: string;
+  tag: string;
+  desc: string;
+  disc: DisciplineId;
+  paradigm: ParadigmId;
+  paletteId: string;
+  accent: string;
+  mockKpi: string;
+  mockBars: number[];
+}> = [
   {
-    beforeTitle: string;
-    beforeBadge: string;
-    beforeLines: string[];
-    afterTitle: string;
-    afterKpiValue: string;
-    afterKpiLabel: string;
-    afterBullets: string[];
-  }
-> = {
-  cs_eng: {
-    beforeTitle: "组会草稿_最终版2.docx",
-    beforeBadge: "fig_all_2x2.png（未拆分）",
-    beforeLines: [
-      "1. 我们试了稀疏跨模态注意力，在 6 个基准上 accuracy 从 81.2 涨到了 94.6...",
-      "显存好像降了 48.2%（32K 上下文），延迟降低 56.8%，需要画消融柱状图",
-      "基线 F1 79.5, +Sparse 85.1, +Cross-Modal 88.9, Full 92.8",
-      "旧版稠密注意力数据不要放进去了",
-    ],
-    afterTitle: "稀疏跨模态门控使推理延迟降低 56.8%，精度达 94.6%",
-    afterKpiValue: "94.6%",
-    afterKpiLabel: "Accuracy (p < 0.001)",
-    afterBullets: [
-      "六大公开基准全面领先，较基线净增 +13.4%",
-      "32K 长上下文显存峰值压缩 48.2%，支持单卡微调",
-      "模块消融与误差线柱状图 100% 原生可编辑",
-    ],
+    id: "project_report",
+    title: "项目汇报",
+    tag: "工程 / 产品",
+    desc: "结构化要点、核心指标与进度甘特",
+    disc: "cs_engineering",
+    paradigm: "cs_eng",
+    paletteId: "custom_2563EB_60A5FA",
+    accent: "#2563EB",
+    mockKpi: "94.6%",
+    mockBars: [42, 64, 78, 96],
   },
-  life_med: {
-    beforeTitle: "scRNA_实验记录.txt",
-    beforeBadge: "IF_merge_4panels.tif",
-    beforeLines: [
-      "小鼠队列 n=6，联用组 CD8+ T 细胞浸润明显增加（+128%，待算 ANOVA）",
-      "共聚焦暗底荧光图比例尺 20um 千万别裁掉，要提亮对比度",
-      "Ctrl 24.5±3.1, Low 46.8±3.6, High 69.4±2.9, Combo 84.6±2.4",
-      "预实验离群样本待剔除",
-    ],
-    afterTitle: "联合干预显著逆转 CD8+ T 细胞耗竭表型（+128%）",
-    afterKpiValue: "+128%",
-    afterKpiLabel: "T 细胞浸润 (p < 0.001)",
-    afterBullets: [
-      "自动校验正态性与方差齐性，输出精确 P 值与字母标记",
-      "暗底荧光洗图增强信号并严格保护比例尺",
-      "雨云分布 + 原始散点一键导出 600 DPI 矢量",
-    ],
+  {
+    id: "data_review",
+    title: "数据复盘",
+    tag: "分析 / 经管",
+    desc: "原生三线表、对比柱图与趋势结论",
+    disc: "social_econ",
+    paradigm: "econ_soc",
+    paletteId: "custom_2E475D_7D96A8",
+    accent: "#2E475D",
+    mockKpi: "+8.6%",
+    mockBars: [35, 52, 68, 88],
   },
-  chem_mat: {
-    beforeTitle: "催化条件筛选笔记.docx",
-    beforeBadge: "TEM_XPS_combo.png",
-    beforeLines: [
-      "CO2 电催化还原，双功能配体 L2 常压偶联收率 94.5%，选择性 >99%",
-      "空白对照 4.2%，L1 64.2%，L2 81.6%，优化后 94.5%（需转三线表）",
-      "DFT 决速步能垒从 1.42 eV 降到 0.68 eV，Fe3+ 价态可逆",
-      "旧条件溶剂 DMF 废弃",
-    ],
-    afterTitle: "双功能配体 L2 催化常压偶联产率达 94.5%（选择性 >99%）",
-    afterKpiValue: "94.5%",
-    afterKpiLabel: "最优产率 (ee > 99%)",
-    afterBullets: [
-      "CO₂ / Fe³⁺ 化学式自动编译为 PPT 原生真上下标",
-      "Excel 筛选表直贴生成顶刊三线表并高亮最优行",
-      "反应动力学与能垒曲线 1:1 数据联动",
-    ],
+  {
+    id: "defense_demo",
+    title: "答辩演示",
+    tag: "论文 / 课题",
+    desc: "极简封面目录、流程图与实证展板",
+    disc: "bio_life",
+    paradigm: "life_med",
+    paletteId: "custom_3A5B56_7E9E97",
+    accent: "#0F766E",
+    mockKpi: "p<0.001",
+    mockBars: [28, 56, 74, 92],
   },
-  econ_soc: {
-    beforeTitle: "DID_回归结果汇总.docx",
-    beforeBadge: "event_study_2x2.png",
-    beforeLines: [
-      "2016-2025 年 1840 家上市公司面板，政策冲击使 TFP 净增 +8.6%***",
-      "融资约束中介占比 46%，控制个体+年份固定效应，括号内为标准误",
-      "t-3: 0.004(0.015), t-1: 0.002(0.013), t+1: 0.052**, t+3: 0.086***",
-      "未缩尾样本回归仅作附录",
-    ],
-    afterTitle: "数字基建冲击使企业 TFP 净增 +8.6%（中介占比 46%）",
-    afterKpiValue: "+8.6%",
-    afterKpiLabel: "政策净效应 (***)",
-    afterBullets: [
-      "自动对齐星号显著性与括号标准误，无竖线三线表",
-      "事前平行趋势检验 + 动态边际效应置信带直出",
-      "页底文献角标自动去重汇总至参考文献页",
-    ],
-  },
-};
+];
 
 export function App() {
   const [palettes, setPalettes] = useState<PaletteInfo[]>([]);
@@ -251,6 +214,7 @@ export function App() {
   const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved">("idle");
   const [lastSavedAt, setLastSavedAt] = useState<number | null>(null);
   const [styleMenuOpen, setStyleMenuOpen] = useState(false);
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [settingsDrawerOpen, setSettingsDrawerOpen] = useState(false);
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [inspectorReq, setInspectorReq] = useState<{ tab: "v6studio" | "style" | "params" | "replace"; seq: number } | null>(null);
@@ -260,9 +224,12 @@ export function App() {
   const [quickDragging, setQuickDragging] = useState(false);
   const [importInitialText, setImportInitialText] = useState<string>("");
   const [importInitialFile, setImportInitialFile] = useState<File | null>(null);
+  const [importStartInOutline, setImportStartInOutline] = useState<boolean>(false);
   const [splitterInitialFile, setSplitterInitialFile] = useState<File | null>(null);
   const quickFileInputRef = useRef<HTMLInputElement | null>(null);
   const styleMenuRef = useRef<HTMLDivElement | null>(null);
+  const moreMenuRef = useRef<HTMLDivElement | null>(null);
+  const [failedHomeThumbs, setFailedHomeThumbs] = useState<Record<string, boolean>>({});
   const [pricingOpen, setPricingOpen] = useState(false);
   const [paperFigureTab, setPaperFigureTab] = useState<"v6studio" | "paper">("v6studio");
   const [paperFigureV6SubTab, setPaperFigureV6SubTab] = useState<"charts" | "washer" | "collage" | "export">("charts");
@@ -335,13 +302,27 @@ export function App() {
   const [aiConfig, setAiConfig] = useState<AiConfig>(() => loadAiConfig());
   const [hostedCredits, setHostedCredits] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
+  const [paletteBusy, setPaletteBusy] = useState(false);
+  const [palettePendingId, setPalettePendingId] = useState<string | null>(null);
+  const [paletteError, setPaletteError] = useState<string | null>(null);
+  const [previewLoadingSlide, setPreviewLoadingSlide] = useState<number | null>(null);
   const [importBusy, setImportBusy] = useState(false);
   const [demoBusy, setDemoBusy] = useState(false);
   const [splitterBusy, setSplitterBusy] = useState(false);
   const [exportBusy, setExportBusy] = useState(false);
   const slidePreviewTimerRef = useRef<number | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [landingZoomOpen, setLandingZoomOpen] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (!moreMenuOpen) return;
+    const onDocDown = (ev: MouseEvent) => {
+      if (moreMenuRef.current && !moreMenuRef.current.contains(ev.target as Node)) {
+        setMoreMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onDocDown);
+    return () => document.removeEventListener("mousedown", onDocDown);
+  }, [moreMenuOpen]);
 
   useEffect(() => {
     if (!styleMenuOpen) return;
@@ -355,16 +336,15 @@ export function App() {
   }, [styleMenuOpen]);
 
   useEffect(() => {
-    if (!landingZoomOpen && !settingsDrawerOpen) return;
+    if (!settingsDrawerOpen) return;
     const onKey = (ev: KeyboardEvent) => {
       if (ev.key === "Escape") {
-        setLandingZoomOpen(false);
         setSettingsDrawerOpen(false);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [landingZoomOpen, settingsDrawerOpen]);
+  }, [settingsDrawerOpen]);
 
   const [buildResult, setBuildResult] = useState<{
     pptx_url: string;
@@ -545,9 +525,14 @@ export function App() {
   };
 
   const refreshSlidePreview = async (curDeck: DeckSpec, slideNo: number, layers: string[]) => {
-    const res = await renderSlideLayersPreview(curDeck, slideNo, layers);
-    const key = `slide_${String(slideNo).padStart(2, "0")}`;
-    setPreviewUrls((prev) => ({ ...prev, [key]: appendCacheBust(res.preview_url, Date.now()) }));
+    setPreviewLoadingSlide(slideNo);
+    try {
+      const res = await renderSlideLayersPreview(curDeck, slideNo, layers);
+      const key = `slide_${String(slideNo).padStart(2, "0")}`;
+      setPreviewUrls((prev) => ({ ...prev, [key]: appendCacheBust(res.preview_url, Date.now()) }));
+    } finally {
+      setPreviewLoadingSlide((cur) => (cur === slideNo ? null : cur));
+    }
   };
 
   const handlePlanText = async (
@@ -651,23 +636,38 @@ export function App() {
     await refreshSlidePreview(deck, currentSlide.slide_no, safeNext);
   };
 
-  const handleUpdateSlide = (updatedSlide: SlideSpec) => {
+  const handleUpdateSlide = (updatedSlide: SlideSpec, immediate = false) => {
     if (!deck) return;
+    const isCoverSlide = updatedSlide.slide_type === "cover";
+    // Atomically sync deck.meta title/subtitle for cover edits so stale closures never wipe meta!
     const rawNext: DeckSpec = {
       ...deck,
+      meta: isCoverSlide
+        ? {
+            ...deck.meta,
+            deck_title: updatedSlide.title,
+            deck_subtitle: updatedSlide.takeaway,
+          }
+        : deck.meta,
       slides: deck.slides.map((s) => (s.slide_no === updatedSlide.slide_no ? updatedSlide : s)),
     };
     const { deck: syncedDeck, refSlideNo } = syncDeckReferenceSlide(rawNext);
     setDeck(syncedDeck);
     if (slidePreviewTimerRef.current !== null) {
       window.clearTimeout(slidePreviewTimerRef.current);
+      slidePreviewTimerRef.current = null;
     }
-    slidePreviewTimerRef.current = window.setTimeout(() => {
+    const runRefresh = () => {
       void refreshSlidePreview(syncedDeck, updatedSlide.slide_no, activeLayers);
       if (refSlideNo && refSlideNo !== updatedSlide.slide_no) {
         void refreshSlidePreview(syncedDeck, refSlideNo, activeLayers);
       }
-    }, 180);
+    };
+    if (immediate) {
+      runRefresh();
+    } else {
+      slidePreviewTimerRef.current = window.setTimeout(runRefresh, 120);
+    }
   };
 
   const handleUpdateCoverMeta = (patch: { deck_title?: string; deck_subtitle?: string }) => {
@@ -693,10 +693,9 @@ export function App() {
     const coverNo = nextDeck.slides.find((s) => s.slide_type === "cover")?.slide_no || 1;
     if (slidePreviewTimerRef.current !== null) {
       window.clearTimeout(slidePreviewTimerRef.current);
+      slidePreviewTimerRef.current = null;
     }
-    slidePreviewTimerRef.current = window.setTimeout(() => {
-      void refreshSlidePreview(nextDeck, coverNo, activeLayers);
-    }, 180);
+    void refreshSlidePreview(nextDeck, coverNo, activeLayers);
   };
 
   const handleOpenInspector = (tab: "v6studio" | "style" | "params" | "replace" = "v6studio") => {
@@ -719,20 +718,21 @@ export function App() {
     setErrorMsg(null);
   };
 
-  // Zero-config 1-click direct generation from homepage composite box
+  // Zero-config 1-click direct generation from homepage composite box (auto-match slide count, zero fake author/affiliation)
   const handleQuickDirectGenerate = async () => {
     const trimmed = quickInputText.trim();
     if (!trimmed && !quickInputFile) {
       trackFunnelEvent("open_studio_or_import");
-      setLandingDiscipline(activeLandingDisc);
+      setImportStartInOutline(false);
+      setLandingDiscipline("auto");
       setImportOpen(true);
       return;
     }
     trackFunnelEvent("open_studio_or_import");
     const defaultPack: TemplatePackId = selectedTemplatePackId || "editorial_precision";
-    const defaultPal = selectedPaletteId || landingPaletteId || "custom_2E475D_7D96A8";
-    const aff = formatAffiliationDisplay(institutionProfile) || "科研实验课题组";
-    const authorName = institutionProfile.author.trim() || "汇报人";
+    const defaultPal = selectedPaletteId || landingPaletteId || "custom_2563EB_60A5FA";
+    const aff = formatAffiliationDisplay(institutionProfile) || "";
+    const authorName = institutionProfile.author.trim() || "";
     try {
       if (quickInputFile) {
         const fd = new FormData();
@@ -742,17 +742,16 @@ export function App() {
         if (institutionProfile.advisor.trim()) fd.append("advisor", institutionProfile.advisor.trim());
         if (institutionProfile.dateStr.trim()) fd.append("date_str", institutionProfile.dateStr.trim());
         fd.append("scenario", institutionProfile.scenario || "defense");
-        fd.append("target_slide_count", "10");
+        fd.append("target_slide_count", "0");
         fd.append("palette_id", defaultPal);
-        fd.append("discipline", activeLandingDisc);
+        fd.append("discipline", "auto");
         fd.append("template_pack_id", defaultPack);
         fd.append("design_style", "defense_modular");
-        fd.append("include_dividers", "true");
         await handlePlanFile(fd);
         setQuickInputFile(null);
       } else {
         const firstLine = trimmed.split(/\r?\n/).find((l) => l.trim()) || "";
-        const inferredTitle = firstLine.replace(/^#+\s*/, "").trim().slice(0, 32) || "学术研究工作汇报";
+        const inferredTitle = firstLine.replace(/^#+\s*/, "").replace(/[*`]/g, "").trim().slice(0, 32) || "汇报演示";
         await handlePlanText({
           source_text: trimmed,
           deck_title: inferredTitle,
@@ -761,13 +760,12 @@ export function App() {
           advisor: institutionProfile.advisor.trim() || undefined,
           date_str: institutionProfile.dateStr.trim() || undefined,
           scenario: institutionProfile.scenario || "defense",
-          target_slide_count: 10,
+          target_slide_count: 0,
           palette_id: defaultPal,
-          discipline: activeLandingDisc,
+          discipline: "auto",
           is_proposal: false,
           design_style: "defense_modular",
           template_pack_id: defaultPack,
-          include_dividers: true,
         });
         setQuickInputText("");
       }
@@ -1013,23 +1011,40 @@ export function App() {
 
   const handleApplyPalette = async (paletteId: string) => {
     if (!deck) return;
-    setBusy(true);
+    setPaletteBusy(true);
+    setPalettePendingId(paletteId);
+    setPaletteError(null);
+    // Optimistically reflect palette selection so swatch highlight & HEX inputs sync immediately
+    const optimisticDeck: DeckSpec = {
+      ...deck,
+      meta: { ...deck.meta, palette_id: paletteId },
+    };
+    setDeck(optimisticDeck);
+    persistTemplateChoice(deck.meta.template_pack_id, paletteId);
+    let timeoutId: number | null = null;
     try {
-      const res = await applyPaletteToDeck(deck, paletteId, true);
+      const timeoutPromise = new Promise<never>((_, reject) => {
+        timeoutId = window.setTimeout(() => reject(new Error("配色重绘超时，请稍后重试或直接关闭弹窗继续编辑")), 30000);
+      });
+      const res = await Promise.race([applyPaletteToDeck(optimisticDeck, paletteId, true), timeoutPromise]);
       const ts = Date.now();
       const bustedPreviews: Record<string, string> = {};
       for (const [k, u] of Object.entries(res.artifact_urls || {})) {
         bustedPreviews[k] = appendCacheBust(u, ts);
       }
       setDeck(res.deck_spec);
-      setPreviewUrls(bustedPreviews);
+      setPreviewUrls((prev) => ({ ...prev, ...bustedPreviews }));
       setAssetUrls(bustAssetBundleMap(res.asset_urls || {}, ts));
       persistTemplateChoice(res.deck_spec.meta.template_pack_id, res.deck_spec.meta.palette_id);
       setPaletteOpen(false);
     } catch (err) {
-      setErrorMsg(String(err));
+      const msg = formatFriendlyError(err);
+      setPaletteError(msg);
+      setErrorMsg(msg);
     } finally {
-      setBusy(false);
+      if (timeoutId !== null) window.clearTimeout(timeoutId);
+      setPaletteBusy(false);
+      setPalettePendingId(null);
     }
   };
 
@@ -1568,20 +1583,8 @@ export function App() {
   const previewKey = currentSlide ? `slide_${String(currentSlide.slide_no).padStart(2, "0")}` : "";
   const activeLandingInfo = orderedDisciplines.find((d) => d.id === activeLandingDisc) || orderedDisciplines[0];
   const deckDiscInfo = deck ? disciplines.find((d) => d.id === deck.meta.discipline) : undefined;
-  const activeParadigmPlate = paradigmPlates.find((p) => p.paradigm_id === activeParadigm) || paradigmPlates[0];
-  const activeParadigmInfo = paradigms.find((p) => p.id === activeParadigm);
-  const activePlate = showcasePlates.find((p) => p.discipline_id === activeLandingDisc);
-  const landingDisplayUrl = activeParadigmPlate?.preview_url || activePlate?.preview_url || "";
-  const landingDisplayCaption = activeParadigmPlate?.caption || activePlate?.caption || activeLandingInfo?.sample_title || "";
-  const landingDisplayName = activeParadigmPlate?.name || activeParadigmInfo?.name || activeLandingInfo?.name || "全学科科研范式";
-  const defaultDiscMorandi =
-    (activeParadigmPlate?.palette_id && activeParadigmPlate.palette_id.toLowerCase() !== "custom_465169_8f97ad"
-      ? activeParadigmPlate.palette_id
-      : undefined) ||
-    DISCIPLINE_SPECIMEN_PACK_MAP[activeLandingDisc]?.paletteId ||
-    "custom_5B4E6E_9E93B0";
-  const landingPaletteId = landingPaletteOverride || defaultDiscMorandi;
-  const landingAccent = resolvePaletteAccent(landingPaletteId, palettes);
+  const landingPaletteId = landingPaletteOverride || "custom_2563EB_60A5FA";
+  const landingAccent = landingPaletteOverride ? resolvePaletteAccent(landingPaletteOverride, palettes) : "#2563EB";
   const activeAccent = deck ? resolvePaletteAccent(deck.meta.palette_id, palettes) : landingAccent;
 
   const paradigmList = paradigms.length
@@ -1589,31 +1592,11 @@ export function App() {
         ...p,
         default_palette_id:
           p.id === "cs_eng" && p.default_palette_id?.toLowerCase() === "custom_465169_8f97ad"
-            ? "custom_5B4E6E_9E93B0"
+            ? "custom_2563EB_60A5FA"
             : p.default_palette_id,
       }))
     : DEFAULT_PARADIGM_META;
 
-  const landingScenes: LandingSpecimenScene[] = DEFAULT_PARADIGM_META.map((meta) => {
-    const pInfo = paradigmList.find((p) => p.id === meta.id) || meta;
-    const pl = paradigmPlates.find((item) => item.paradigm_id === meta.id);
-    const legacyPl = showcasePlates.find((item) => item.discipline_id === meta.legacy_discipline_id);
-    const palId =
-      meta.id === activeParadigm && landingPaletteOverride
-        ? landingPaletteOverride
-        : pInfo.default_palette_id || meta.default_palette_id;
-    const copy = SCENE_BEFORE_AFTER_COPY[meta.id];
-    return {
-      id: meta.id,
-      name: pInfo.name,
-      caption: pl?.caption || legacyPl?.caption || meta.exclusive_component_label,
-      paletteLabel: formatPaletteLabel(palId, palettes),
-      accent: resolvePaletteAccent(palId, palettes),
-      previewUrl: pl?.preview_url || legacyPl?.preview_url || "",
-      ...copy,
-    };
-  });
-  const activeSceneIdx = Math.max(0, landingScenes.findIndex((s) => s.id === activeParadigm));
   const showInlineDraftLink = !deck && Boolean(savedDraft) && !offlineDraftDismissed;
 
   // Keep monochrome logo tint automatically synchronized with the active theme primary color
@@ -1651,32 +1634,33 @@ export function App() {
       {/* Tier 1: Quiet Morandi Top Accent Hairline */}
       <div style={{ height: 2.5, background: activeAccent, flexShrink: 0, transition: "background-color 220ms ease" }} />
 
-      {/* Tier 2: Frosted Architectural Masthead Header */}
+      {/* Minimal Single-Row Topbar (strictly nowrap) */}
       <header
         className="studio-topbar"
         style={{
           position: "relative",
           zIndex: 40,
-          height: 54,
-          padding: "0 16px",
-          background: "rgba(255, 255, 255, 0.92)",
-          backdropFilter: "blur(12px)",
+          height: 52,
+          padding: "0 20px",
+          background: "#FFFFFF",
           borderBottom: "1px solid var(--rule-hairline)",
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
+          flexWrap: "nowrap",
           gap: 10,
           flexShrink: 0,
         }}
       >
         {/* Left Zone: Brand + Project Title (in workspace) */}
-        <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0, flex: "1 1 auto" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0, flex: "1 1 auto", overflow: "hidden" }}>
           <button
             type="button"
             onClick={() => {
               setDeck(null);
               setInspectorOpen(false);
               setStyleMenuOpen(false);
+              setMoreMenuOpen(false);
             }}
             style={{
               background: "transparent",
@@ -1684,42 +1668,57 @@ export function App() {
               padding: 0,
               cursor: "pointer",
               display: "inline-flex",
-              alignItems: "baseline",
-              gap: 5,
+              alignItems: "center",
+              gap: 7,
               flexShrink: 0,
             }}
             title="返回首页"
           >
-            <span className="font-serif" style={{ fontSize: 19.5, fontWeight: 700, color: "var(--ink-primary)", letterSpacing: "-0.02em" }}>
-              Academic
+            <span
+              style={{
+                width: 22,
+                height: 22,
+                borderRadius: 6,
+                background: activeAccent,
+                color: "#FFFFFF",
+                fontSize: 11.5,
+                fontWeight: 700,
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                letterSpacing: "-0.02em",
+                flexShrink: 0,
+              }}
+            >
+              A
             </span>
-            <span className="font-serif" style={{ fontSize: 19.5, fontWeight: 600, fontStyle: "italic", color: activeAccent }}>
-              Studio
+            <span style={{ fontSize: 15.5, fontWeight: 700, color: "#0F172A", letterSpacing: "-0.025em", whiteSpace: "nowrap" }}>
+              Academic Studio
             </span>
           </button>
 
           {deck && (
             <>
-              <span style={{ width: 1, height: 18, background: "var(--rule-hairline)", flexShrink: 0 }} />
-              <div style={{ display: "flex", alignItems: "center", gap: 7, minWidth: 0, flex: "1 1 auto" }}>
+              <span style={{ width: 1, height: 16, background: "#E2E8F0", flexShrink: 0 }} />
+              <div style={{ display: "flex", alignItems: "center", gap: 7, minWidth: 0, flex: "1 1 auto", overflow: "hidden" }}>
                 <span
                   title={deck.meta.deck_title}
                   style={{
-                    fontSize: 13.5,
+                    fontSize: 13,
                     fontWeight: 600,
-                    color: "var(--ink-primary)",
+                    color: "#0F172A",
                     overflow: "hidden",
                     textOverflow: "ellipsis",
                     whiteSpace: "nowrap",
-                    maxWidth: 340,
+                    maxWidth: inspectorOpen ? 200 : 340,
                   }}
                 >
                   {deck.meta.deck_title}
                 </span>
                 <span
                   style={{
-                    fontSize: 10.5,
-                    color: saveStatus === "saving" ? activeAccent : "var(--ink-muted)",
+                    fontSize: 11,
+                    color: saveStatus === "saving" ? activeAccent : "#64748B",
                     whiteSpace: "nowrap",
                     flexShrink: 0,
                   }}
@@ -1735,20 +1734,21 @@ export function App() {
           )}
         </div>
 
-        {/* Center Zone: Clean Context-Focused Actions */}
+        {/* Center Zone: Single-Line Context Actions (collapses secondary tools into ··· when right drawer is open) */}
         {deck ? (
-          <div className="studio-pill-group" style={{ flexShrink: 0, position: "relative" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0, flexWrap: "nowrap" }}>
             <div ref={styleMenuRef} style={{ position: "relative", display: "inline-flex" }}>
               <button
                 type="button"
                 onClick={() => setStyleMenuOpen((v) => !v)}
-                className={`studio-pill-btn ${styleMenuOpen || templateGalleryOpen || paletteOpen || brandingOpen ? "active" : ""}`}
-                title="切换学术模板、配色方案或机构校徽"
+                className={`studio-btn-ghost ${styleMenuOpen || templateGalleryOpen || paletteOpen || brandingOpen ? "active" : ""}`}
+                style={{ height: 32, padding: "0 10px", fontSize: 12, gap: 6, whiteSpace: "nowrap" }}
+                title="切换模板、配色方案或机构校徽"
               >
                 <span
                   style={{
-                    width: 7,
-                    height: 7,
+                    width: 8,
+                    height: 8,
                     borderRadius: 99,
                     background: activeAccent,
                     display: "inline-block",
@@ -1760,14 +1760,14 @@ export function App() {
                 <div
                   style={{
                     position: "absolute",
-                    top: "calc(100% + 8px)",
+                    top: "calc(100% + 6px)",
                     left: 0,
-                    width: 210,
+                    width: 214,
                     background: "#FFFFFF",
-                    border: "1px solid var(--rule-hairline)",
+                    border: "1px solid #E2E8F0",
                     borderRadius: 10,
-                    boxShadow: "var(--shadow-lg)",
-                    padding: 6,
+                    boxShadow: "0 12px 32px rgba(15, 23, 42, 0.12)",
+                    padding: 5,
                     zIndex: 75,
                     display: "flex",
                     flexDirection: "column",
@@ -1780,22 +1780,23 @@ export function App() {
                       setStyleMenuOpen(false);
                       setTemplateGalleryOpen(true);
                     }}
-                    style={{ display: "flex", alignItems: "center", gap: 8, textAlign: "left", padding: "8px 10px", fontSize: 12, border: "none", background: "transparent", cursor: "pointer", borderRadius: 6, color: "var(--ink-primary)", fontWeight: 500 }}
+                    style={{ display: "flex", alignItems: "center", gap: 8, textAlign: "left", padding: "8px 10px", fontSize: 12, border: "none", background: "transparent", cursor: "pointer", borderRadius: 6, color: "#0F172A", fontWeight: 500 }}
                   >
-                    <LayoutGrid size={13} style={{ color: activeAccent }} /> 学术模板（5 套）
+                    <LayoutGrid size={13} style={{ color: activeAccent }} /> 模板库（5 套）
                   </button>
                   <button
                     type="button"
                     onClick={() => {
                       setStyleMenuOpen(false);
+                      setPaletteError(null);
                       setPaletteOpen(true);
                     }}
-                    style={{ display: "flex", alignItems: "center", justifyContent: "space-between", textAlign: "left", padding: "8px 10px", fontSize: 12, border: "none", background: "transparent", cursor: "pointer", borderRadius: 6, color: "var(--ink-primary)", fontWeight: 500 }}
+                    style={{ display: "flex", alignItems: "center", justifyContent: "space-between", textAlign: "left", padding: "8px 10px", fontSize: 12, border: "none", background: "transparent", cursor: "pointer", borderRadius: 6, color: "#0F172A", fontWeight: 500 }}
                   >
                     <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
                       <Palette size={13} style={{ color: activeAccent }} /> 配色方案
                     </span>
-                    <span style={{ fontSize: 10.5, color: "var(--ink-muted)" }}>{formatPaletteLabel(deck.meta.palette_id, palettes)}</span>
+                    <span style={{ fontSize: 10.5, color: "#64748B" }}>{formatPaletteLabel(deck.meta.palette_id, palettes)}</span>
                   </button>
                   <button
                     type="button"
@@ -1803,69 +1804,102 @@ export function App() {
                       setStyleMenuOpen(false);
                       setBrandingOpen(true);
                     }}
-                    style={{ display: "flex", alignItems: "center", gap: 8, textAlign: "left", padding: "8px 10px", fontSize: 12, border: "none", background: "transparent", cursor: "pointer", borderRadius: 6, color: "var(--ink-primary)", fontWeight: 500 }}
+                    style={{ display: "flex", alignItems: "center", gap: 8, textAlign: "left", padding: "8px 10px", fontSize: 12, border: "none", background: "transparent", cursor: "pointer", borderRadius: 6, color: "#0F172A", fontWeight: 500 }}
                   >
                     <Sparkles size={13} style={{ color: activeAccent }} /> 机构、校徽与署名
                   </button>
                 </div>
               )}
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                trackFunnelEvent("open_studio_or_import");
-                setPaperFigureTab("v6studio");
-                setPaperFigureV6SubTab("charts");
-                setPaperFigureOpen(true);
-              }}
-              className={`studio-pill-btn ${paperFigureOpen ? "active" : ""}`}
-            >
-              <span>绘图</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setSplitterOpen(true)}
-              className={`studio-pill-btn ${splitterOpen ? "active" : ""}`}
-            >
-              <span>拆图</span>
-            </button>
+            {!inspectorOpen ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    trackFunnelEvent("open_studio_or_import");
+                    setPaperFigureTab("v6studio");
+                    setPaperFigureV6SubTab("charts");
+                    setPaperFigureOpen(true);
+                  }}
+                  className={`studio-btn-ghost ${paperFigureOpen ? "active" : ""}`}
+                  style={{ height: 32, padding: "0 10px", fontSize: 12, whiteSpace: "nowrap" }}
+                >
+                  绘图
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSplitterOpen(true)}
+                  className={`studio-btn-ghost ${splitterOpen ? "active" : ""}`}
+                  style={{ height: 32, padding: "0 10px", fontSize: 12, whiteSpace: "nowrap" }}
+                >
+                  拆图
+                </button>
+              </>
+            ) : (
+              <div ref={moreMenuRef} style={{ position: "relative", display: "inline-flex" }}>
+                <button
+                  type="button"
+                  onClick={() => setMoreMenuOpen((v) => !v)}
+                  className={`studio-btn-ghost ${moreMenuOpen ? "active" : ""}`}
+                  style={{ height: 32, width: 32, padding: 0, justifyContent: "center" }}
+                  title="更多工具（绘图 / 拆图）"
+                  aria-label="更多工具"
+                >
+                  <MoreHorizontal size={15} />
+                </button>
+                {moreMenuOpen && (
+                  <div
+                    style={{
+                      position: "absolute",
+                      top: "calc(100% + 6px)",
+                      right: 0,
+                      width: 156,
+                      background: "#FFFFFF",
+                      border: "1px solid #E2E8F0",
+                      borderRadius: 10,
+                      boxShadow: "0 12px 32px rgba(15, 23, 42, 0.12)",
+                      padding: 5,
+                      zIndex: 75,
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: 2,
+                    }}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMoreMenuOpen(false);
+                        setPaperFigureTab("v6studio");
+                        setPaperFigureV6SubTab("charts");
+                        setPaperFigureOpen(true);
+                      }}
+                      style={{ display: "flex", alignItems: "center", gap: 8, textAlign: "left", padding: "7px 10px", fontSize: 12, border: "none", background: "transparent", cursor: "pointer", borderRadius: 6, color: "#0F172A", fontWeight: 500 }}
+                    >
+                      <BarChart3 size={13} style={{ color: activeAccent }} /> 独立绘图
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMoreMenuOpen(false);
+                        setSplitterOpen(true);
+                      }}
+                      style={{ display: "flex", alignItems: "center", gap: 8, textAlign: "left", padding: "7px 10px", fontSize: 12, border: "none", background: "transparent", cursor: "pointer", borderRadius: 6, color: "#0F172A", fontWeight: 500 }}
+                    >
+                      <Scissors size={13} style={{ color: activeAccent }} /> 组合图拆分
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         ) : (
-          <div className="studio-pill-group" style={{ flexShrink: 0 }}>
+          <nav style={{ display: "flex", alignItems: "center", gap: 4, flexShrink: 0, flexWrap: "nowrap" }}>
             <button
               type="button"
               onClick={() => setTemplateGalleryOpen(true)}
-              className={`studio-pill-btn ${templateGalleryOpen ? "active" : ""}`}
+              style={{ border: "none", background: templateGalleryOpen ? "#F1F5F9" : "transparent", color: "#334155", fontSize: 13, fontWeight: 500, padding: "6px 11px", borderRadius: 7, cursor: "pointer", whiteSpace: "nowrap" }}
             >
-              <span>模板</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setPaletteOpen(true)}
-              className={`studio-pill-btn ${paletteOpen ? "active" : ""}`}
-              title="配色方案"
-            >
-              <span
-                style={{
-                  width: 7,
-                  height: 7,
-                  borderRadius: 99,
-                  background: activeAccent,
-                  display: "inline-block",
-                }}
-              />
-              <span>配色</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setBrandingOpen(true)}
-              className={`studio-pill-btn ${brandingOpen ? "active" : ""}`}
-              title="机构、校徽与署名设置"
-            >
-              <span>机构</span>
-              {(hasCustomLogo(institutionProfile) || Boolean(institutionProfile.universityZh.trim())) && (
-                <span style={{ width: 5, height: 5, borderRadius: 99, background: activeAccent, display: "inline-block" }} />
-              )}
+              模板
             </button>
             <button
               type="button"
@@ -1875,27 +1909,27 @@ export function App() {
                 setPaperFigureV6SubTab("charts");
                 setPaperFigureOpen(true);
               }}
-              className={`studio-pill-btn ${paperFigureOpen ? "active" : ""}`}
+              style={{ border: "none", background: paperFigureOpen ? "#F1F5F9" : "transparent", color: "#334155", fontSize: 13, fontWeight: 500, padding: "6px 11px", borderRadius: 7, cursor: "pointer", whiteSpace: "nowrap" }}
             >
-              <span>绘图</span>
+              绘图
             </button>
             <button
               type="button"
               onClick={() => setSplitterOpen(true)}
-              className={`studio-pill-btn ${splitterOpen ? "active" : ""}`}
+              style={{ border: "none", background: splitterOpen ? "#F1F5F9" : "transparent", color: "#334155", fontSize: 13, fontWeight: 500, padding: "6px 11px", borderRadius: 7, cursor: "pointer", whiteSpace: "nowrap" }}
             >
-              <span>拆图</span>
+              拆图
             </button>
-          </div>
+          </nav>
         )}
 
         {/* Right Zone: Primary Actions + Settings Drawer Trigger */}
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 7, flex: "0 0 auto", flexShrink: 0 }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 6, flex: "0 0 auto", flexShrink: 0, flexWrap: "nowrap" }}>
           {!isHostedAiActive(aiConfig) && (
             <button
               type="button"
               className="studio-btn-ghost"
-              style={{ borderColor: `${activeAccent}66`, color: activeAccent, fontWeight: 700, fontSize: 12, padding: "0 11px" }}
+              style={{ height: 32, borderColor: `${activeAccent}44`, color: activeAccent, fontWeight: 600, fontSize: 12, padding: "0 11px", whiteSpace: "nowrap" }}
               title="方案与兑换码激活"
               onClick={() => {
                 trackFunnelEvent("click_get_code");
@@ -1910,9 +1944,11 @@ export function App() {
               <button
                 type="button"
                 className="studio-btn-ghost"
+                style={{ height: 32, padding: "0 11px", fontSize: 12, whiteSpace: "nowrap" }}
                 onClick={() => {
                   trackFunnelEvent("open_studio_or_import");
-                  setLandingDiscipline(deck.meta.discipline || activeLandingDisc);
+                  setImportStartInOutline(false);
+                  setLandingDiscipline(deck.meta.discipline || "auto");
                   setImportOpen(true);
                 }}
               >
@@ -1926,7 +1962,7 @@ export function App() {
                   setExportError(null);
                   setExportOpen(true);
                 }}
-                style={{ background: activeAccent }}
+                style={{ height: 32, padding: "0 13px", fontSize: 12, background: activeAccent, whiteSpace: "nowrap" }}
               >
                 导出
               </button>
@@ -1936,13 +1972,13 @@ export function App() {
             type="button"
             onClick={() => setSettingsDrawerOpen((v) => !v)}
             className={`studio-btn-ghost ${settingsDrawerOpen ? "active" : ""}`}
-            style={{ padding: "0 10px", gap: 5, fontSize: 12 }}
-            title="学科切换、自带 API 模型设置与工程文件管理"
+            style={{ height: 32, padding: "0 10px", gap: 5, fontSize: 12, whiteSpace: "nowrap" }}
+            title="模型设置、配色、机构署名与工程文件"
           >
             <Settings size={13} />
             <span>设置</span>
             {isCloudAiActive(aiConfig) && (
-              <span style={{ width: 6, height: 6, borderRadius: 99, background: "var(--audit-sage)", display: "inline-block" }} />
+              <span style={{ width: 6, height: 6, borderRadius: 99, background: "#10B981", display: "inline-block" }} />
             )}
           </button>
         </div>
@@ -2156,6 +2192,7 @@ export function App() {
             slides={deck.slides}
             selectedSlideNo={currentSlide.slide_no}
             accentColor={activeAccent}
+            auditReport={buildResult?.audit_report || null}
             onSelectSlide={setSelectedSlideNo}
             onAddContentSlide={handleAddContentSlide}
             onAddDividerSlide={handleAddDividerSlide}
@@ -2166,6 +2203,7 @@ export function App() {
             slide={currentSlide}
             totalSlides={deck.slides.length}
             previewUrl={previewUrls[previewKey]}
+            previewLoading={previewLoadingSlide === currentSlide.slide_no}
             accentColor={activeAccent}
             institutionProfile={institutionProfile}
             layoutLabels={deckDiscInfo?.layout_labels}
@@ -2276,424 +2314,474 @@ export function App() {
           )}
         </div>
       ) : (
-        <main style={{ flex: 1, overflowY: "auto", display: "flex", flexDirection: "column", position: "relative", zIndex: 1 }}>
+        <main style={{ flex: 1, overflowY: "auto", background: "#F8FAFC", display: "flex", flexDirection: "column" }}>
           <div
             className="editorial-fade-in"
             style={{
               width: "100%",
-              maxWidth: 1320,
+              maxWidth: 860,
               margin: "0 auto",
-              padding: "12px 26px 12px",
+              padding: "28px 24px 20px",
               flex: 1,
               display: "flex",
               flexDirection: "column",
-              justifyContent: "space-between",
-              gap: 12,
+              gap: 20,
             }}
           >
-            {/* Open-and-Work Split Hero: Left Composite Dropzone + 3 Shortcuts | Right Live Before->After Stage */}
+            {/* Centered Compact Headline + Plain-Language Subtitle */}
+            <div style={{ textAlign: "center", display: "flex", flexDirection: "column", alignItems: "center", gap: 8 }}>
+              <h1
+                style={{
+                  margin: 0,
+                  fontSize: "clamp(26px, 2.7vw, 34px)",
+                  lineHeight: 1.22,
+                  fontWeight: 700,
+                  letterSpacing: "-0.025em",
+                  color: "#0F172A",
+                }}
+              >
+                把文档和数据，快速变成干净的 PPT
+              </h1>
+              <p style={{ margin: 0, fontSize: 14, color: "#475569", lineHeight: 1.55, maxWidth: 580 }}>
+                粘贴文字或拖入 Word / PDF，无需配置 AI，直接导出原生可编辑 PPTX。
+              </p>
+            </div>
+
+            {/* C-Position Rounded Composite Input & Drag-Drop Card */}
             <div
+              onDragOver={(e) => {
+                e.preventDefault();
+                setQuickDragging(true);
+              }}
+              onDragLeave={() => setQuickDragging(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setQuickDragging(false);
+                const f = e.dataTransfer.files?.[0];
+                if (f) handleQuickDroppedFile(f);
+              }}
               style={{
-                display: "grid",
-                gridTemplateColumns: "minmax(380px, 0.92fr) minmax(460px, 1.08fr)",
-                gap: 28,
-                alignItems: "center",
-                flex: 1,
+                background: quickDragging ? "#EFF6FF" : "#FFFFFF",
+                border: quickDragging ? `2px dashed ${landingAccent}` : "1px solid #CBD5E1",
+                borderRadius: 14,
+                padding: "12px 16px 12px",
+                boxShadow: "0 4px 20px rgba(15, 23, 42, 0.04)",
+                display: "flex",
+                flexDirection: "column",
+                gap: 10,
+                transition: "border-color 140ms ease, background 140ms ease, box-shadow 140ms ease",
               }}
             >
-              {/* Left Column: Tightened Title + C-Position Composite Input + 3 High-Frequency Shortcuts */}
-              <div style={{ display: "flex", flexDirection: "column", gap: 12, position: "relative", zIndex: 2, minWidth: 0 }}>
-                <div>
-                  <h1
-                    className="font-serif"
-                    style={{
-                      margin: "0 0 6px 0",
-                      fontSize: "clamp(25px, 2.35vw, 33px)",
-                      lineHeight: 1.24,
-                      fontWeight: 700,
-                      letterSpacing: "-0.02em",
-                      color: "var(--ink-primary)",
-                    }}
-                  >
-                    粘贴笔记或拖入文件，直接出极简汇报
-                  </h1>
-                  <p style={{ margin: 0, fontSize: 13, color: "var(--ink-secondary)", lineHeight: 1.5 }}>
-                    零前置配置，先出原生可编辑 PPTX，再按需换风格与微调。
-                  </p>
-                </div>
-
-                {/* Single Lightweight Inline Draft Link (replaces both top full-width banner & large card) */}
-                {showInlineDraftLink && savedDraft && (
-                  <div
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      gap: 8,
-                      fontSize: 11.5,
-                      color: "var(--ink-muted)",
-                      padding: "0 2px",
-                    }}
-                  >
-                    <button
-                      type="button"
-                      onClick={handleResumeDraft}
-                      style={{
-                        border: "none",
-                        background: "transparent",
-                        padding: 0,
-                        cursor: "pointer",
-                        color: landingAccent,
-                        fontWeight: 600,
-                        fontSize: 11.5,
-                        display: "inline-flex",
-                        alignItems: "center",
-                        gap: 5,
-                        minWidth: 0,
-                        textAlign: "left",
-                      }}
-                      title={`恢复上次草稿：${savedDraft.title}`}
-                    >
-                      <RotateCcw size={11} style={{ flexShrink: 0 }} />
-                      <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                        恢复上次草稿 · {truncateBalancedTitle(savedDraft.title, 18)}（{formatSavedClock(savedDraft.savedAt)}）
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        void clearLatestDraft();
-                        setSavedDraft(null);
-                        setOfflineDraftDismissed(true);
-                      }}
-                      style={{ border: "none", background: "transparent", color: "var(--ink-muted)", cursor: "pointer", fontSize: 11, padding: "0 2px", flexShrink: 0 }}
-                    >
-                      忽略
-                    </button>
-                  </div>
-                )}
-
-                {/* C-Position Composite Input & Drag-and-Drop Zone */}
+              {/* Optional Lightweight Single-Line Draft Recovery at Top-Right of Input Box */}
+              {showInlineDraftLink && savedDraft && (
                 <div
-                  onDragOver={(e) => {
-                    e.preventDefault();
-                    setQuickDragging(true);
-                  }}
-                  onDragLeave={() => setQuickDragging(false)}
-                  onDrop={(e) => {
-                    e.preventDefault();
-                    setQuickDragging(false);
-                    const f = e.dataTransfer.files?.[0];
-                    if (f) handleQuickDroppedFile(f);
-                  }}
                   style={{
-                    background: quickDragging ? `${landingAccent}0A` : "#FFFFFF",
-                    border: quickDragging ? `2px dashed ${landingAccent}` : "1.5px solid #D5D0C5",
-                    borderRadius: 12,
-                    padding: 12,
-                    boxShadow: "0 8px 24px rgba(15, 23, 42, 0.05)",
                     display: "flex",
-                    flexDirection: "column",
-                    gap: 9,
-                    transition: "border-color 150ms ease, background 150ms ease",
+                    alignItems: "center",
+                    justifyContent: "flex-end",
+                    gap: 8,
+                    fontSize: 11.5,
+                    paddingBottom: 4,
+                    borderBottom: "1px solid #F1F5F9",
                   }}
                 >
-                  <textarea
-                    rows={4}
-                    value={quickInputText}
-                    onChange={(e) => setQuickInputText(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
-                        e.preventDefault();
-                        void handleQuickDirectGenerate();
-                      }
-                    }}
-                    placeholder={"直接粘贴论文摘要、实验记录或大纲（如 ## 1. 背景）…\n也可直接拖入 Word、PDF，或拖入组合图立即拆图"}
-                    style={{
-                      width: "100%",
-                      border: "none",
-                      outline: "none",
-                      resize: "none",
-                      background: "transparent",
-                      fontSize: 13,
-                      lineHeight: 1.6,
-                      color: "var(--ink-primary)",
-                      fontFamily: "inherit",
-                      minHeight: 84,
-                    }}
-                  />
-
-                  {quickInputFile && (
-                    <div
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "space-between",
-                        gap: 8,
-                        padding: "5px 9px",
-                        borderRadius: 7,
-                        background: `${landingAccent}10`,
-                        border: `1px solid ${landingAccent}33`,
-                        fontSize: 11.5,
-                        color: "var(--ink-primary)",
-                      }}
-                    >
-                      <span style={{ display: "inline-flex", alignItems: "center", gap: 6, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                        <FileText size={12} style={{ color: landingAccent, flexShrink: 0 }} />
-                        <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{quickInputFile.name}</span>
-                        <span style={{ color: "var(--ink-muted)", fontSize: 10.5 }}>
-                          ({(quickInputFile.size / 1024).toFixed(0)} KB)
-                        </span>
-                      </span>
-                      <button
-                        type="button"
-                        aria-label="移除文件"
-                        onClick={() => setQuickInputFile(null)}
-                        style={{ border: "none", background: "transparent", color: "var(--ink-muted)", cursor: "pointer", padding: 2, display: "inline-flex" }}
-                      >
-                        <X size={12} />
-                      </button>
-                    </div>
-                  )}
-
-                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, paddingTop: 6, borderTop: "1px solid #F0EDE6", flexWrap: "wrap" }}>
-                    <div style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                      <button
-                        type="button"
-                        className="studio-btn-ghost"
-                        style={{ height: 30, padding: "0 10px", fontSize: 11.5, gap: 5 }}
-                        onClick={() => quickFileInputRef.current?.click()}
-                      >
-                        <Upload size={12} /> 上传 Word / PDF / 图片
-                      </button>
-                      {(quickInputText.trim() || quickInputFile) && (
-                        <button
-                          type="button"
-                          className="studio-btn-ghost"
-                          style={{ height: 30, padding: "0 9px", fontSize: 11.5 }}
-                          onClick={() => {
-                            setImportInitialText(quickInputText);
-                            setImportInitialFile(quickInputFile);
-                            setLandingDiscipline(activeLandingDisc);
-                            setImportOpen(true);
-                          }}
-                        >
-                          先看大纲
-                        </button>
-                      )}
-                    </div>
-
-                    <button
-                      type="button"
-                      disabled={importBusy}
-                      onClick={() => void handleQuickDirectGenerate()}
-                      className="studio-btn-dark"
-                      style={{
-                        height: 32,
-                        padding: "0 15px",
-                        fontSize: 12.5,
-                        fontWeight: 700,
-                        background: landingAccent,
-                        gap: 5,
-                      }}
-                    >
-                      <Sparkles size={13} />
-                      {importBusy ? "生成中..." : quickInputText.trim() || quickInputFile ? "一键排 PPT" : "粘贴或上传内容"}
-                    </button>
-                  </div>
-                </div>
-
-                <input
-                  ref={quickFileInputRef}
-                  type="file"
-                  accept=".docx,.pdf,.md,.txt,.png,.jpg,.jpeg,.webp,.json,.astudio.json"
-                  hidden
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    e.target.value = "";
-                    if (f) handleQuickDroppedFile(f);
-                  }}
-                />
-
-                {/* 3 High-Frequency Plain-Language Rescue Shortcuts */}
-                <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: 7 }}>
-                  {[
-                    {
-                      icon: <FileText size={15} style={{ color: landingAccent }} />,
-                      title: "文稿一键排 PPT",
-                      desc: "忠于原文、不瞎编废话的极简汇报",
-                      onClick: () => {
-                        trackFunnelEvent("open_studio_or_import");
-                        setImportInitialText(quickInputText);
-                        setImportInitialFile(quickInputFile);
-                        setLandingDiscipline(activeLandingDisc);
-                        setImportOpen(true);
-                      },
-                    },
-                    {
-                      icon: <BarChart3 size={15} style={{ color: landingAccent }} />,
-                      title: "数据快速出图表",
-                      desc: "10 秒出干净统计图，可直接下载或入页",
-                      onClick: () => {
-                        trackFunnelEvent("open_studio_or_import");
-                        setPaperFigureTab("v6studio");
-                        setPaperFigureV6SubTab("charts");
-                        setPaperFigureOpen(true);
-                      },
-                    },
-                    {
-                      icon: <Scissors size={15} style={{ color: landingAccent }} />,
-                      title: "组图 / 长图一键拆开",
-                      desc: "多合一图片自动切分、去杂边导出",
-                      onClick: () => setSplitterOpen(true),
-                    },
-                  ].map((item) => (
-                    <button
-                      key={item.title}
-                      type="button"
-                      onClick={item.onClick}
-                      className="studio-card"
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: 11,
-                        padding: "9px 12px",
-                        background: "#FFFFFF",
-                        border: "1px solid var(--rule-hairline)",
-                        borderRadius: 9,
-                        cursor: "pointer",
-                        textAlign: "left",
-                        transition: "border-color 140ms ease, transform 140ms ease",
-                      }}
-                    >
-                      <div
-                        style={{
-                          width: 30,
-                          height: 30,
-                          borderRadius: 7,
-                          background: `${landingAccent}12`,
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "center",
-                          flexShrink: 0,
-                        }}
-                      >
-                        {item.icon}
-                      </div>
-                      <div style={{ minWidth: 0, flex: 1 }}>
-                        <div style={{ fontSize: 12.5, fontWeight: 700, color: "var(--ink-primary)", lineHeight: 1.3 }}>
-                          {item.title}
-                        </div>
-                        <div style={{ fontSize: 11, color: "var(--ink-muted)", marginTop: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                          {item.desc}
-                        </div>
-                      </div>
-                      <span style={{ fontSize: 12, color: "var(--ink-muted)", flexShrink: 0 }}>→</span>
-                    </button>
-                  ))}
-                </div>
-
-                {/* Quiet Secondary Links (no mandatory pre-entry discipline wall) */}
-                <div style={{ display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap", padding: "2px 2px 0", fontSize: 11.5 }}>
                   <button
                     type="button"
-                    disabled={demoBusy}
-                    onClick={() => void handleLoadDisciplineDemo(activeLandingDisc, landingPaletteId)}
-                    style={{ border: "none", background: "transparent", padding: 0, cursor: "pointer", color: "var(--ink-secondary)", fontWeight: 600, display: "inline-flex", alignItems: "center", gap: 4, fontSize: 11.5 }}
+                    onClick={handleResumeDraft}
+                    style={{
+                      border: "none",
+                      background: "transparent",
+                      padding: 0,
+                      cursor: "pointer",
+                      color: landingAccent,
+                      fontWeight: 600,
+                      fontSize: 11.5,
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 4,
+                      maxWidth: "82%",
+                    }}
+                    title={`恢复上次草稿：${savedDraft.title}`}
                   >
-                    <Sparkles size={11} style={{ color: landingAccent }} />
-                    {demoBusy ? "载入示例中..." : "体验完整示例"}
+                    <RotateCcw size={11} style={{ flexShrink: 0 }} />
+                    <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                      恢复上次草稿 · {truncateBalancedTitle(savedDraft.title, 20)}（{formatSavedClock(savedDraft.savedAt)}）
+                    </span>
                   </button>
                   <button
                     type="button"
-                    onClick={() => projectFileInputRef.current?.click()}
-                    style={{ border: "none", background: "transparent", padding: 0, cursor: "pointer", color: "var(--ink-secondary)", display: "inline-flex", alignItems: "center", gap: 4, fontSize: 11.5 }}
+                    onClick={() => {
+                      void clearLatestDraft();
+                      setSavedDraft(null);
+                      setOfflineDraftDismissed(true);
+                    }}
+                    style={{ border: "none", background: "transparent", color: "#94A3B8", cursor: "pointer", fontSize: 11, padding: 0 }}
                   >
-                    <FolderOpen size={11} /> 打开本地工程
+                    忽略
+                  </button>
+                </div>
+              )}
+
+              <textarea
+                rows={5}
+                value={quickInputText}
+                onChange={(e) => setQuickInputText(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+                    e.preventDefault();
+                    void handleQuickDirectGenerate();
+                  }
+                }}
+                placeholder={"直接粘贴汇报正文、Markdown 表格或提纲（支持 ## 标题与 | 表格 |）…\n也可直接拖入 Word (.docx)、PDF，或拖入组合图自动拆分"}
+                style={{
+                  width: "100%",
+                  border: "none",
+                  outline: "none",
+                  resize: "none",
+                  background: "transparent",
+                  fontSize: 13.5,
+                  lineHeight: 1.65,
+                  color: "#0F172A",
+                  fontFamily: "inherit",
+                  minHeight: 108,
+                }}
+              />
+
+              {quickInputFile && (
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: 8,
+                    padding: "6px 10px",
+                    borderRadius: 8,
+                    background: "#EFF6FF",
+                    border: "1px solid #BFDBFE",
+                    fontSize: 12,
+                    color: "#0F172A",
+                  }}
+                >
+                  <span style={{ display: "inline-flex", alignItems: "center", gap: 6, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    <FileText size={13} style={{ color: landingAccent, flexShrink: 0 }} />
+                    <span style={{ overflow: "hidden", textOverflow: "ellipsis", fontWeight: 500 }}>{quickInputFile.name}</span>
+                    <span style={{ color: "#64748B", fontSize: 11 }}>
+                      ({(quickInputFile.size / 1024).toFixed(0)} KB)
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    aria-label="移除文件"
+                    onClick={() => setQuickInputFile(null)}
+                    style={{ border: "none", background: "transparent", color: "#64748B", cursor: "pointer", padding: 2, display: "inline-flex" }}
+                  >
+                    <X size={13} />
+                  </button>
+                </div>
+              )}
+
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, paddingTop: 8, borderTop: "1px solid #F1F5F9" }}>
+                <div style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                  <button
+                    type="button"
+                    className="studio-btn-ghost"
+                    style={{ height: 34, padding: "0 12px", fontSize: 12, gap: 6, borderRadius: 8 }}
+                    onClick={() => quickFileInputRef.current?.click()}
+                  >
+                    <Upload size={13} /> 上传 Word / PDF / 图片
+                  </button>
+                  <button
+                    type="button"
+                    className="studio-btn-ghost"
+                    style={{ height: 34, padding: "0 10px", fontSize: 12, gap: 5, borderRadius: 8, color: "#475569" }}
+                    onClick={() => setBrandingOpen(true)}
+                  >
+                    机构署名
+                    {(hasCustomLogo(institutionProfile) || Boolean(institutionProfile.universityZh.trim())) && (
+                      <span style={{ width: 6, height: 6, borderRadius: 99, background: landingAccent, display: "inline-block" }} />
+                    )}
+                  </button>
+                </div>
+
+                <div style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+                  {(quickInputText.trim() || quickInputFile) && (
+                    <button
+                      type="button"
+                      className="studio-btn-ghost"
+                      style={{ height: 34, padding: "0 12px", fontSize: 12.5, borderRadius: 8 }}
+                      onClick={() => {
+                        setImportInitialText(quickInputText);
+                        setImportInitialFile(quickInputFile);
+                        setImportStartInOutline(true);
+                        setLandingDiscipline("auto");
+                        setImportOpen(true);
+                      }}
+                    >
+                      先看大纲
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    disabled={importBusy}
+                    onClick={() => void handleQuickDirectGenerate()}
+                    className="studio-btn-dark"
+                    style={{
+                      height: 36,
+                      padding: "0 18px",
+                      fontSize: 13,
+                      fontWeight: 600,
+                      borderRadius: 8,
+                      background: landingAccent,
+                      gap: 6,
+                    }}
+                  >
+                    <Sparkles size={13} />
+                    {importBusy ? "生成中..." : "一键出 PPT"}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <input
+              ref={quickFileInputRef}
+              type="file"
+              accept=".docx,.pdf,.md,.txt,.png,.jpg,.jpeg,.webp,.json,.astudio.json"
+              hidden
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                e.target.value = "";
+                if (f) handleQuickDroppedFile(f);
+              }}
+            />
+
+            {/* 3 Clear Horizontal Functional Shortcuts */}
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 10 }}>
+              {[
+                {
+                  icon: <FileText size={15} style={{ color: landingAccent }} />,
+                  title: "文稿一键出 PPT",
+                  desc: "忠于原文自动分页，支持表格直转",
+                  onClick: () => {
+                    trackFunnelEvent("open_studio_or_import");
+                    setImportInitialText(quickInputText);
+                    setImportInitialFile(quickInputFile);
+                    setImportStartInOutline(false);
+                    setLandingDiscipline("auto");
+                    setImportOpen(true);
+                  },
+                },
+                {
+                  icon: <BarChart3 size={15} style={{ color: landingAccent }} />,
+                  title: "数据快速画图",
+                  desc: "粘贴数据 10 秒出统计图直接下载",
+                  onClick: () => {
+                    trackFunnelEvent("open_studio_or_import");
+                    setPaperFigureTab("v6studio");
+                    setPaperFigureV6SubTab("charts");
+                    setPaperFigureOpen(true);
+                  },
+                },
+                {
+                  icon: <Scissors size={15} style={{ color: landingAccent }} />,
+                  title: "组合图一键拆开",
+                  desc: "多合一图片自动切分、去杂边导出",
+                  onClick: () => setSplitterOpen(true),
+                },
+              ].map((item) => (
+                <button
+                  key={item.title}
+                  type="button"
+                  onClick={item.onClick}
+                  className="studio-card"
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 10,
+                    padding: "11px 13px",
+                    background: "#FFFFFF",
+                    border: "1px solid #E2E8F0",
+                    borderRadius: 10,
+                    cursor: "pointer",
+                    textAlign: "left",
+                  }}
+                >
+                  <div
+                    style={{
+                      width: 32,
+                      height: 32,
+                      borderRadius: 8,
+                      background: "#EFF6FF",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      flexShrink: 0,
+                    }}
+                  >
+                    {item.icon}
+                  </div>
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <div style={{ fontSize: 13, fontWeight: 600, color: "#0F172A", lineHeight: 1.3 }}>
+                      {item.title}
+                    </div>
+                    <div style={{ fontSize: 11.5, color: "#64748B", marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                      {item.desc}
+                    </div>
+                  </div>
+                </button>
+              ))}
+            </div>
+
+            {/* Lower Section: 3 Clean Static Finished-Deck Preview Thumbnails */}
+            <section style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 4 }}>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: 12 }}>
+                <span style={{ fontWeight: 600, color: "#334155" }}>
+                  成品示例 · 点击直接体验编辑
+                </span>
+                <div style={{ display: "inline-flex", alignItems: "center", gap: 14 }}>
+                  <button
+                    type="button"
+                    onClick={() => projectFileInputRef.current?.click()}
+                    style={{ border: "none", background: "transparent", padding: 0, cursor: "pointer", color: "#64748B", fontSize: 12, display: "inline-flex", alignItems: "center", gap: 4 }}
+                  >
+                    <FolderOpen size={12} /> 打开本地工程
                   </button>
                   <button
                     type="button"
                     onClick={() => setTemplateGalleryOpen(true)}
-                    style={{ border: "none", background: "transparent", padding: 0, cursor: "pointer", color: "var(--ink-secondary)", display: "inline-flex", alignItems: "center", gap: 4, fontSize: 11.5 }}
+                    style={{ border: "none", background: "transparent", padding: 0, cursor: "pointer", color: landingAccent, fontWeight: 500, fontSize: 12 }}
                   >
-                    <LayoutGrid size={11} /> 浏览 5 套模板
+                    浏览全部模板 →
                   </button>
                 </div>
               </div>
 
-              {/* Right Column: Always-Rendered Interactive Before -> After Comparison Stage */}
-              <LandingBeforeAfterStage
-                scenes={landingScenes}
-                activeIdx={activeSceneIdx}
-                onSelectIdx={(nextIdx) => {
-                  const chosen = DEFAULT_PARADIGM_META[nextIdx];
-                  if (!chosen) return;
-                  setActiveParadigm(chosen.id);
-                  setActiveLandingDisc(chosen.legacy_discipline_id);
-                  setLandingPaletteOverride(null);
-                }}
-                onZoomOpen={() => setLandingZoomOpen(true)}
-              />
-            </div>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 14 }}>
+                {HOME_PREVIEW_CARDS.map((card) => {
+                  const pPlate = paradigmPlates.find((p) => p.paradigm_id === card.paradigm);
+                  const sPlate = showcasePlates.find((s) => s.discipline_id === card.disc);
+                  const thumbUrl = pPlate?.preview_url || sPlate?.preview_url || "";
+                  const imgFailed = Boolean(failedHomeThumbs[card.id]);
+                  return (
+                    <button
+                      key={card.id}
+                      type="button"
+                      disabled={demoBusy}
+                      className="home-preview-card"
+                      onClick={() => {
+                        setActiveParadigm(card.paradigm);
+                        setActiveLandingDisc(card.disc);
+                        void handleLoadDisciplineDemo(card.disc, card.paletteId);
+                      }}
+                      style={{
+                        border: "1px solid #E2E8F0",
+                        borderRadius: 11,
+                        background: "#FFFFFF",
+                        padding: 0,
+                        overflow: "hidden",
+                        textAlign: "left",
+                        cursor: demoBusy ? "wait" : "pointer",
+                        display: "flex",
+                        flexDirection: "column",
+                      }}
+                    >
+                      {/* 16:9 Thumbnail Stage: crisp miniature slide fallback underneath real PNG */}
+                      <div
+                        style={{
+                          position: "relative",
+                          width: "100%",
+                          aspectRatio: "16 / 9",
+                          background: "#FFFFFF",
+                          borderBottom: "1px solid #F1F5F9",
+                          overflow: "hidden",
+                        }}
+                      >
+                        {/* Always-rendered miniature static slide wireframe fallback */}
+                        <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", background: "#FFFFFF" }}>
+                          <div style={{ height: "15%", background: card.accent, padding: "0 10px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                            <span style={{ width: "38%", height: 5, borderRadius: 3, background: "rgba(255,255,255,0.9)" }} />
+                            <div style={{ display: "flex", gap: 4 }}>
+                              <span style={{ width: 16, height: 4, borderRadius: 2, background: "rgba(255,255,255,0.45)" }} />
+                              <span style={{ width: 16, height: 4, borderRadius: 2, background: "rgba(255,255,255,0.85)" }} />
+                            </div>
+                          </div>
+                          <div style={{ flex: 1, padding: "10px 12px", display: "grid", gridTemplateColumns: "0.95fr 1.05fr", gap: 8 }}>
+                            <div style={{ display: "flex", flexDirection: "column", gap: 5, justifyContent: "center" }}>
+                              <div style={{ fontSize: 15, fontWeight: 700, color: card.accent, lineHeight: 1.1 }}>{card.mockKpi}</div>
+                              <div style={{ height: 4, width: "90%", borderRadius: 2, background: "#CBD5E1" }} />
+                              <div style={{ height: 4, width: "74%", borderRadius: 2, background: "#E2E8F0" }} />
+                              <div style={{ height: 4, width: "82%", borderRadius: 2, background: "#E2E8F0" }} />
+                            </div>
+                            <div style={{ background: "#F8FAFC", border: "1px solid #E2E8F0", borderRadius: 5, padding: "8px 8px 5px", display: "flex", alignItems: "flex-end", gap: 5 }}>
+                              {card.mockBars.map((bh, bi) => (
+                                <div
+                                  key={bi}
+                                  style={{
+                                    flex: 1,
+                                    height: `${bh}%`,
+                                    borderRadius: "2px 2px 0 0",
+                                    background: card.accent,
+                                    opacity: bi === card.mockBars.length - 1 ? 1 : 0.28 + bi * 0.18,
+                                  }}
+                                />
+                              ))}
+                            </div>
+                          </div>
+                        </div>
 
-            {/* Clean Trust Footer */}
+                        {thumbUrl && !imgFailed && (
+                          <img
+                            src={thumbUrl}
+                            alt={card.title}
+                            loading="lazy"
+                            onError={() => setFailedHomeThumbs((prev) => ({ ...prev, [card.id]: true }))}
+                            style={{
+                              position: "absolute",
+                              inset: 0,
+                              width: "100%",
+                              height: "100%",
+                              objectFit: "cover",
+                              display: "block",
+                              background: "#FFFFFF",
+                            }}
+                          />
+                        )}
+                      </div>
+
+                      <div style={{ padding: "9px 12px", display: "flex", flexDirection: "column", gap: 2 }}>
+                        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
+                          <span style={{ fontSize: 12.5, fontWeight: 600, color: "#0F172A" }}>{card.title}</span>
+                          <span style={{ fontSize: 10.5, color: "#64748B", background: "#F1F5F9", padding: "1px 6px", borderRadius: 4 }}>
+                            {card.tag}
+                          </span>
+                        </div>
+                        <span style={{ fontSize: 11, color: "#64748B", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                          {card.desc}
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+
+            {/* Clean Quiet Footer */}
             <footer
               style={{
-                borderTop: "1px solid var(--rule-hairline)",
-                paddingTop: 8,
+                marginTop: "auto",
+                paddingTop: 12,
+                borderTop: "1px solid #E2E8F0",
                 display: "flex",
                 justifyContent: "space-between",
                 alignItems: "center",
                 fontSize: 11.5,
-                color: "var(--ink-muted)",
+                color: "#64748B",
               }}
             >
-              <span>本地优先 · 校徽与草稿仅存浏览器 · 原生可编辑 PPTX</span>
-              <span style={{ fontSize: 11.5 }}>
-                Academic Studio v6.4 · 文稿不用于模型训练
-              </span>
+              <span>本地解析免费可用 · 校徽与草稿仅存浏览器 · 原生可编辑 PPTX</span>
+              <span>Academic Studio</span>
             </footer>
           </div>
         </main>
-      )}
-
-      {/* Landing Specimen 1:1 HD Lightbox */}
-      {landingZoomOpen && landingDisplayUrl && (
-        <div
-          onClick={() => setLandingZoomOpen(false)}
-          style={{
-            position: "fixed",
-            inset: 0,
-            background: "rgba(15, 23, 42, 0.88)",
-            zIndex: 80,
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            justifyContent: "center",
-            padding: 20,
-          }}
-        >
-          <img
-            onClick={(ev) => ev.stopPropagation()}
-            src={landingDisplayUrl}
-            alt={landingDisplayCaption}
-            style={{
-              maxWidth: "94vw",
-              maxHeight: "84vh",
-              objectFit: "contain",
-              background: "#FFFFFF",
-              boxShadow: "0 24px 64px rgba(0, 0, 0, 0.55)",
-            }}
-          />
-          <div style={{ display: "flex", alignItems: "center", gap: 14, marginTop: 12 }} onClick={(ev) => ev.stopPropagation()}>
-            <span className="font-mono" style={{ color: "#E2E8F0", fontSize: 12 }}>
-              {landingDisplayName} · 1920×1080
-            </span>
-            <button type="button" className="btn-editorial-ghost" style={{ padding: "4px 12px", fontSize: 12 }} onClick={() => setLandingZoomOpen(false)}>
-              关闭 (Esc)
-            </button>
-          </div>
-        </div>
       )}
 
       <ImportModal
@@ -2707,9 +2795,11 @@ export function App() {
         initialPaletteId={deck ? deck.meta.palette_id : selectedPaletteId || landingPaletteId}
         initialText={importInitialText}
         initialFile={importInitialFile}
+        initialShowOutline={importStartInOutline}
         onConsumeInitialDraft={() => {
           setImportInitialText("");
           setImportInitialFile(null);
+          setImportStartInOutline(false);
         }}
         defaultProfile={institutionProfile}
         loading={importBusy}
@@ -2843,8 +2933,13 @@ export function App() {
         palettes={palettes}
         activePaletteId={deck ? deck.meta.palette_id : selectedPaletteId || landingPaletteId}
         recommendedPaletteId={deck ? deckDiscInfo?.default_palette_id : activeLandingInfo?.default_palette_id}
-        busy={busy}
-        onClose={() => setPaletteOpen(false)}
+        busy={paletteBusy}
+        pendingPaletteId={palettePendingId}
+        errorMessage={paletteError}
+        onClose={() => {
+          setPaletteError(null);
+          setPaletteOpen(false);
+        }}
         onApplyPalette={async (pid) => {
           persistTemplateChoice(undefined, pid);
           if (deck) {

@@ -222,7 +222,7 @@ export const V6PricingRedeemModal: React.FC<V6PricingRedeemModalProps> = ({
                       setShopOpen(true);
                     }}
                   >
-                    获取{plan.name}兑换码
+                    获取「{plan.name}」兑换码
                   </button>
                 )}
               </div>
@@ -242,8 +242,13 @@ export const V6PricingRedeemModal: React.FC<V6PricingRedeemModalProps> = ({
               gap: 10,
             }}
           >
-            <div style={{ fontSize: 12.5, fontWeight: 700, color: "var(--ink-primary)" }}>
-              已有兑换码？填入此处即刻激活
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+              <span style={{ fontSize: 12.5, fontWeight: 700, color: "var(--ink-primary)" }}>
+                已有兑换码？填入此处即刻激活
+              </span>
+              <span style={{ fontSize: 11, color: "#64748B" }}>
+                支持格式：PRO（通用次数）/ PACK（单次包）/ PASS（30 天畅用）
+              </span>
             </div>
             <div style={{ display: "flex", gap: 8 }}>
               <input
@@ -253,11 +258,8 @@ export const V6PricingRedeemModal: React.FC<V6PricingRedeemModalProps> = ({
                 placeholder="输入 PRO-XXXX-XXXX / PACK-XXXX-XXXX / PASS-XXXX-XXXX"
                 style={{ flex: 1, fontFamily: "var(--font-mono)" }}
               />
-              <button type="submit" disabled={checking || !code.trim()} className="studio-btn-dark" style={{ background: accentColor, padding: "0 16px" }}>
+              <button type="submit" disabled={checking || !code.trim()} className="studio-btn-dark" style={{ background: accentColor, padding: "0 18px", whiteSpace: "nowrap" }}>
                 {checking ? "核验中..." : "立即激活"}
-              </button>
-              <button type="button" className="studio-btn-ghost" onClick={() => setShopOpen((v) => !v)}>
-                <ExternalLink size={12} /> 获取兑换码
               </button>
             </div>
             {msg && (

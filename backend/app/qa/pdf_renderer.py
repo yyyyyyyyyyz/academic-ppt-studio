@@ -543,7 +543,10 @@ def render_pdf_layout_preview(
         seg_colors = (blend_with_white(P, 0.72), blend_with_white(P, 0.48), blend_with_white(P, 0.24), P)
         dates = [(kpis[i].value if i < len(kpis) and len(str(kpis[i].value)) <= 10 else f"阶段 0{i + 1}") for i in range(4)]
         if any(ch in str(dates[0]) for ch in ("%", "x", "<", ">")):
-            dates = ["2026 Q2", "2027 Q1", "2028 Q2", "2029 Q4"]
+            dates = [
+                (spec.kpis[i].value if i < len(spec.kpis or []) and spec.kpis[i].value else f"阶段 0{i + 1}")
+                for i in range(4)
+            ]
 
         bar_y, bar_h = reg.y(5.92), reg.h(0.48)
         seg_w = reg.w(12.41) / 4.0

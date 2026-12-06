@@ -756,8 +756,8 @@ def render_v5_toc_preview(
     disc_toc = get_discipline(getattr(deck.meta, "discipline", None))
     mono_toc = (getattr(deck.meta, "monogram", None) or "").strip() or disc_toc.monogram
     aff_toc = (deck.meta.affiliation or "").strip()
-    if not aff_toc or aff_toc in ("School of Pharmaceutical Sciences", "药学院计算与合成实验室"):
-        aff_toc = disc_toc.default_affiliation
+    if aff_toc in ("School of Pharmaceutical Sciences", "Department of Medicinal Chemistry", "药学院计算与合成实验室", "科研实验课题组"):
+        aff_toc = ""
 
     items = spec.toc_items or [f"{s.section_name}|Section {i+1:02d}" for i, s in enumerate(deck.slides) if s.section_name] or [
         "研究背景与科学问题|Background & Rationale",
@@ -786,7 +786,7 @@ def render_v5_toc_preview(
         for idx, raw in enumerate(items):
             ry = start_y + idx * step_y
             cn, _ = _split_bilingual(raw, idx)
-            cn_clean = re.sub(r"^\d{1,2}\s*", "", cn).strip() or cn
+            cn_clean = re.sub(r"^\d{1,2}\s*[.、．:：)）-]?\s*", "", cn).strip() or cn
             if show_l2:
                 _draw_rounded_box(draw, 5.00, ry, 5.18, pill_h, fill_hex="#F2F3F5", border_hex=None, radius=0.50)
             if show_l3:
@@ -820,7 +820,7 @@ def render_v5_toc_preview(
         for idx, raw in enumerate(items):
             ry = start_y + idx * step_y
             cn, _ = _split_bilingual(raw, idx)
-            cn_clean = re.sub(r"^\d{1,2}\s*", "", cn).strip() or cn
+            cn_clean = re.sub(r"^\d{1,2}\s*[.、．:：)）-]?\s*", "", cn).strip() or cn
             if show_l2:
                 _draw_rounded_box(draw, 5.46, ry + 0.05, sq, sq, fill_hex=sh_hex, border_hex=None, radius=0.16)
                 _draw_rounded_box(draw, 5.40, ry, sq, sq, fill_hex=pal.s1, border_hex=None, radius=0.16)
@@ -852,7 +852,7 @@ def render_v5_toc_preview(
         for idx, raw in enumerate(items):
             ry = start_y + idx * step_y
             cn, _ = _split_bilingual(raw, idx)
-            cn_clean = re.sub(r"^\d{1,2}\s*", "", cn).strip() or cn
+            cn_clean = re.sub(r"^\d{1,2}\s*[.、．:：)）-]?\s*", "", cn).strip() or cn
             if show_l2:
                 _draw_rounded_box(draw, 5.04, ry, 5.14, pill_h, fill_hex="#FFFFFF", border_hex="#CBD5E1", border_px=2, radius=0.50)
             if show_l3:
@@ -882,7 +882,7 @@ def render_v5_toc_preview(
         for idx, raw in enumerate(items):
             ry = start_y + idx * step_y
             cn, _ = _split_bilingual(raw, idx)
-            cn_clean = re.sub(r"^\d{1,2}\s*", "", cn).strip() or cn
+            cn_clean = re.sub(r"^\d{1,2}\s*[.、．:：)）-]?\s*", "", cn).strip() or cn
             if show_l2:
                 draw.rectangle([_px(5.10), _px(ry), _px(11.02), _px(ry + bar_h)], fill=hex_to_rgb("#F6F7F9"), outline=hex_to_rgb("#E5E7EB"), width=1)
                 _draw_polygon(draw, [(5.10, ry), (5.92, ry), (6.12, ry + bar_h * 0.5), (5.92, ry + bar_h), (5.10, ry + bar_h)], pal.s1)
@@ -898,8 +898,8 @@ def render_v5_toc_preview(
     disc_toc = get_discipline(getattr(deck.meta, "discipline", None))
     mono_toc = (getattr(deck.meta, "monogram", None) or "").strip() or disc_toc.monogram
     aff_toc = (deck.meta.affiliation or "").strip()
-    if not aff_toc or aff_toc in ("School of Pharmaceutical Sciences", "药学院计算与合成实验室"):
-        aff_toc = disc_toc.default_affiliation
+    if aff_toc in ("School of Pharmaceutical Sciences", "Department of Medicinal Chemistry", "药学院计算与合成实验室", "科研实验课题组"):
+        aff_toc = ""
     sub_tint = blend_with_white(pal.s4, 0.56)
     rule_tint = blend_with_white(pal.s3, 0.42)
     if show_l2:
@@ -935,7 +935,7 @@ def render_v5_toc_preview(
     for idx, raw in enumerate(items):
         ry = start_y + idx * step_y
         cn, en = _split_bilingual(raw, idx)
-        cn_clean = re.sub(r"^\d{1,2}\s*", "", cn).strip() or cn
+        cn_clean = re.sub(r"^\d{1,2}\s*[.、．:：)）-]?\s*", "", cn).strip() or cn
         tile_c = roles["c1"]
         shadow_tile = blend_with_white(tile_c, 0.78)
         if show_l2:
@@ -1059,31 +1059,48 @@ def render_v5_slide_preview(
             if not is_pdf:
                 _draw_text_box(draw, 0.46, 1.08, 12.41, 0.34, spec.takeaway, size_pt=14.0, bold=False, color_hex=pal.ink, highlight_phrase=spec.takeaway_highlight, highlight_color_hex=c2, ea_font=ea_f, latin_font=lat_f)
     elif variant == "top_tab_cards":
-        # Suite 04 (胶囊页签 · 悬浮圆角药丸): Left short report title + Right full-rounded floating pills
-        short_deck_t = (deck.meta.deck_title or "学术专题汇报").strip()[:12]
+        # Suite 04 (胶囊页签): Adaptive left title (no brutal truncation) + deduplicated right pills
+        raw_deck_t = (deck.meta.deck_title or "汇报演示").strip()
+        short_deck_t = raw_deck_t if len(raw_deck_t) <= 18 else (raw_deck_t[:17].rstrip() + "…")
+        hdr_pt = 12.2 if len(short_deck_t) <= 11 else (11.0 if len(short_deck_t) <= 15 else 10.0)
         if show_l2:
             draw.rectangle([_px(0.46), _px(0.19), _px(0.505), _px(0.43)], fill=hex_to_rgb(pal.s1))
         if show_l3:
-            _draw_text_box(draw, 0.60, 0.12, 3.10, 0.38, short_deck_t, size_pt=12.5, bold=True, color_hex=pal.ink, align="left", ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 0.60, 0.12, 3.24, 0.38, short_deck_t, size_pt=hdr_pt, bold=True, color_hex=pal.ink, align="left", ea_font=ea_f, latin_font=lat_f)
 
-        n_tabs = max(len(tabs_raw), 1)
-        pill_area_x = 3.92
-        pill_area_w = 8.95
-        gap = 0.09
-        pill_w = (pill_area_w - gap * (n_tabs - 1)) / n_tabs
+        dedup_tabs: List[str] = []
+        active_mapped = 0
         for t_i, raw_tab in enumerate(tabs_raw):
-            tx = pill_area_x + t_i * (pill_w + gap)
             cn_lbl, _ = _split_bilingual(raw_tab, t_i, en_subs=pl.get("en_subs"))
-            if t_i == active_idx:
+            cn_clean = re.sub(r"\s*[（(]续(?:\s*\d+)?[)）]\s*$", "", cn_lbl).strip() or cn_lbl
+            if cn_clean in dedup_tabs:
+                if t_i == active_idx:
+                    active_mapped = dedup_tabs.index(cn_clean)
+            else:
+                if t_i == active_idx:
+                    active_mapped = len(dedup_tabs)
+                dedup_tabs.append(cn_clean)
+        dedup_tabs = dedup_tabs[:6] or ["核心内容"]
+        n_tabs = len(dedup_tabs)
+        pill_area_x = 3.96
+        pill_area_w = 8.91
+        gap = 0.09
+        pill_w = min(2.05, (pill_area_w - gap * (n_tabs - 1)) / n_tabs)
+        start_px = pill_area_x + (pill_area_w - (pill_w * n_tabs + gap * (n_tabs - 1)))
+        for t_i, cn_lbl in enumerate(dedup_tabs):
+            tx = start_px + t_i * (pill_w + gap)
+            lbl_show = cn_lbl if len(cn_lbl) <= 7 else cn_lbl[:7]
+            p_pt = 11.4 if len(lbl_show) <= 5 else 10.6
+            if t_i == active_mapped:
                 if show_l2:
                     _draw_rounded_box(draw, tx, 0.15, pill_w, 0.33, fill_hex=pal.s1, border_hex=None, radius=0.50)
                 if show_l3:
-                    _draw_text_box(draw, tx + 0.04, 0.15, pill_w - 0.08, 0.33, cn_lbl[:6], size_pt=11.5, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
+                    _draw_text_box(draw, tx + 0.04, 0.15, pill_w - 0.08, 0.33, lbl_show, size_pt=p_pt, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
             else:
                 if show_l2:
                     _draw_rounded_box(draw, tx, 0.15, pill_w, 0.33, fill_hex=None, border_hex="#CBD5E1", border_px=2, radius=0.50)
                 if show_l3:
-                    _draw_text_box(draw, tx + 0.04, 0.15, pill_w - 0.08, 0.33, cn_lbl[:6], size_pt=11.2, bold=False, color_hex="#64748B", align="center", ea_font=ea_f, latin_font=lat_f)
+                    _draw_text_box(draw, tx + 0.04, 0.15, pill_w - 0.08, 0.33, lbl_show, size_pt=p_pt, bold=False, color_hex="#64748B", align="center", ea_font=ea_f, latin_font=lat_f)
         if show_l2:
             draw.line([_px(0.46), _px(0.60), _px(12.87), _px(0.60)], fill=hex_to_rgb("#E2E8F0"), width=1)
         if show_l3:
@@ -2146,49 +2163,59 @@ def render_v5_slide_preview(
             _draw_text_box(draw, 6.96, 3.24, 1.38, 1.14, "核心归因\n目标靶心", size_pt=15.0, bold=True, color_hex="#FFFFFF", align="center", line_spacing=1.18, ea_font=ea_f, latin_font=lat_f)
         factors = list(spec.insights[:4])
         defaults = [
-            InsightItem(index="01", heading="结构驱动因子", body="精确调控关键位阻与电子云密度。"),
-            InsightItem(index="02", heading="微环境协调", body="溶剂与界面极性协同降低能垒。"),
-            InsightItem(index="03", heading="动力学稳态", body="抑制副反应通道并延长寿命。"),
-            InsightItem(index="04", heading="表征强互证", body="原位谱学与理论计算直接吻合。"),
+            InsightItem(index="01", heading="核心因素 01", body="围绕主要影响因素展开说明。"),
+            InsightItem(index="02", heading="核心因素 02", body="补充关键前提与约束条件。"),
+            InsightItem(index="03", heading="核心因素 03", body="对比执行路径与效率差异。"),
+            InsightItem(index="04", heading="核心因素 04", body="结合结果数据验证改进效果。"),
         ]
         while len(factors) < 4:
             factors.append(defaults[len(factors)])
         branch_specs = [
-            (0.58, 1.66, 2.04, 3.30, 2.48, 3.81, c1, tints[0], borders[0]),
-            (3.74, 1.66, 5.20, 3.30, 5.64, 3.81, c2, tints[1], borders[1]),
-            (0.58, 4.30, 2.04, 4.30, 2.48, 3.81, c3, tints[2], borders[2]),
-            (3.74, 4.30, 5.20, 4.30, 5.64, 3.81, c4, tints[3], borders[3]),
+            (0.58, 1.62, 2.04, 3.32, 2.48, 3.81, c1, tints[0], borders[0]),
+            (3.74, 1.62, 5.20, 3.32, 5.64, 3.81, c2, tints[1], borders[1]),
+            (0.58, 4.26, 2.04, 4.26, 2.48, 3.81, c3, tints[2], borders[2]),
+            (3.74, 4.26, 5.20, 4.26, 5.64, 3.81, c4, tints[3], borders[3]),
         ]
         for idx, (fx, fy, lx1, ly1, lx2, ly2, fc, ft, fb) in enumerate(branch_specs):
             ins = factors[idx]
             if show_l2:
                 draw.line([_px(lx1), _px(ly1), _px(lx2), _px(ly2)], fill=hex_to_rgb(fc), width=3)
                 draw.ellipse([_px(lx2 - 0.10), _px(ly2 - 0.10), _px(lx2 + 0.10), _px(ly2 + 0.10)], fill=hex_to_rgb(fc), outline=(255, 255, 255), width=2)
-                _draw_elevated_box(canvas, fx, fy, 2.94, 1.64, fill_hex=ft, border_hex=fb, border_px=2, radius=0.07)
+                _draw_elevated_box(canvas, fx, fy, 2.94, 1.72, fill_hex=ft, border_hex=fb, border_px=2, radius=0.07)
                 draw = ImageDraw.Draw(canvas)
                 draw.rectangle([_px(fx + 0.04), _px(fy + 0.02), _px(fx + 2.90), _px(fy + 0.09)], fill=hex_to_rgb(fc))
-                _draw_rounded_box(draw, fx + 0.12, fy + 0.16, 0.50, 0.30, fill_hex=fc, border_hex=None, radius=0.24)
+                _draw_rounded_box(draw, fx + 0.12, fy + 0.16, 0.48, 0.30, fill_hex=fc, border_hex=None, radius=0.24)
             if show_l3:
-                _draw_text_box(draw, fx + 0.12, fy + 0.16, 0.50, 0.30, f"F{idx + 1}", size_pt=14.0, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
-                _draw_text_box(draw, fx + 0.70, fy + 0.14, 2.12, 0.36, ins.heading[:11], size_pt=14.5, bold=True, color_hex=fc, ea_font=ea_f, latin_font=lat_f)
-                _draw_text_box(draw, fx + 0.12, fy + 0.56, 2.70, 0.96, ins.body[:28], size_pt=14.0, color_hex=pal.ink, valign="top", line_spacing=1.10, ea_font=ea_f, latin_font=lat_f)
+                _draw_text_box(draw, fx + 0.12, fy + 0.16, 0.48, 0.30, f"F{idx + 1}", size_pt=13.5, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
+                hd_txt = (ins.heading or f"因素 {idx + 1}").strip()[:10]
+                hd_pt = 14.0 if len(hd_txt) <= 6 else 12.2
+                _draw_text_box(draw, fx + 0.66, fy + 0.14, 2.18, 0.36, hd_txt, size_pt=hd_pt, bold=True, color_hex=fc, line_spacing=1.0, ea_font=ea_f, latin_font=lat_f)
+                _draw_text_box(draw, fx + 0.12, fy + 0.62, 2.70, 0.98, (ins.body or "")[:44], size_pt=13.2, color_hex=pal.ink, valign="top", line_spacing=1.18, ea_font=ea_f, latin_font=lat_f)
+        has_real_kpis = bool(spec.kpis and len(spec.kpis) >= 1)
+        fig_h_box = 2.96 if has_real_kpis else 4.16
         if show_l2:
             _draw_elevated_box(canvas, 8.72, 1.50, 4.21, 4.62, fill_hex="#FFFFFF", border_hex="#D6E0EC", border_px=1, radius=0.06)
             draw = ImageDraw.Draw(canvas)
-            _draw_rounded_box(draw, 8.82, 1.78, 4.01, 2.90, fill_hex="#FFFFFF", border_hex=c5, border_px=2, dashed=True, radius=0.05)
-        _draw_chamfered_header_tab(canvas, draw, 9.42, 1.35, 2.80, 0.30, "因果实证图谱", fill_hex=c5, ea_font=ea_f, latin_font=lat_f, show_l2=show_l2, show_l3=show_l3)
-        _composite_figure_assets(canvas, draw, spec, pal, fig_box, show_l1, show_l2, show_l3, ea_font=ea_f, latin_font=lat_f)
-        akpis = [
-            (8.82, 1.94, c5, tints[4], spec.kpis[0].value if spec.kpis else "主因贡献", spec.kpis[0].label if spec.kpis else "核心机制锚点"),
-            (10.88, 1.95, alert_c, roles["alert_tint"], spec.kpis[1].value if len(spec.kpis) > 1 else "R2=0.98", spec.kpis[1].label if len(spec.kpis) > 1 else "多因素拟合"),
-        ]
-        for ax, aw, ac, at, av, al in akpis:
-            if show_l2:
-                _draw_rounded_box(draw, ax, 4.84, aw, 1.12, fill_hex=at, border_hex=ac, border_px=2, radius=0.06)
-                draw.rectangle([_px(ax + 0.04), _px(4.86), _px(ax + aw - 0.04), _px(4.92)], fill=hex_to_rgb(ac))
-            if show_l3:
-                _draw_text_box(draw, ax + 0.08, 4.98, aw - 0.16, 0.42, str(av)[:10], size_pt=16.5, bold=True, color_hex=ac, align="center", ea_font=ea_f, latin_font=lat_f)
-                _draw_text_box(draw, ax + 0.08, 5.46, aw - 0.16, 0.40, str(al)[:10], size_pt=14.0, color_hex=pal.ink, align="center", ea_font=ea_f, latin_font=lat_f)
+            _draw_rounded_box(draw, 8.82, 1.76, 4.01, fig_h_box, fill_hex="#FFFFFF", border_hex=c5, border_px=2, dashed=True, radius=0.05)
+        _draw_chamfered_header_tab(canvas, draw, 9.42, 1.35, 2.80, 0.30, "关联图谱" if spec.figure_spec else "核心摘要", fill_hex=c5, ea_font=ea_f, latin_font=lat_f, show_l2=show_l2, show_l3=show_l3)
+        if spec.figure_spec:
+            from ..schemas.deck_spec import FigureBoxIn as _FBI
+            _composite_figure_assets(canvas, draw, spec, pal, _FBI(left=8.88, top=1.82, width=3.89, height=fig_h_box - 0.12), show_l1, show_l2, show_l3, ea_font=ea_f, latin_font=lat_f)
+        elif show_l3 and spec.takeaway:
+            _draw_text_box(draw, 9.04, 2.18, 3.56, fig_h_box - 0.80, spec.takeaway, size_pt=15.0, color_hex=pal.ink, align="left", line_spacing=1.35, ea_font=ea_f, latin_font=lat_f)
+        if has_real_kpis:
+            akpis = [
+                (8.82, 1.94 if len(spec.kpis) > 1 else 4.01, c5, tints[4], spec.kpis[0].value, spec.kpis[0].label),
+            ]
+            if len(spec.kpis) > 1:
+                akpis.append((10.88, 1.95, alert_c, roles["alert_tint"], spec.kpis[1].value, spec.kpis[1].label))
+            for ax, aw, ac, at, av, al in akpis:
+                if show_l2:
+                    _draw_rounded_box(draw, ax, 4.86, aw, 1.10, fill_hex=at, border_hex=ac, border_px=2, radius=0.06)
+                    draw.rectangle([_px(ax + 0.04), _px(4.88), _px(ax + aw - 0.04), _px(4.94)], fill=hex_to_rgb(ac))
+                if show_l3:
+                    _draw_text_box(draw, ax + 0.08, 5.00, aw - 0.16, 0.42, str(av)[:14], size_pt=16.0, bold=True, color_hex=ac, align="center", ea_font=ea_f, latin_font=lat_f)
+                    _draw_text_box(draw, ax + 0.08, 5.46, aw - 0.16, 0.40, str(al)[:14], size_pt=13.5, color_hex=pal.ink, align="center", ea_font=ea_f, latin_font=lat_f)
 
     elif spec.layout_id == LayoutId.concentric_target_layers:
         c4 = roles.get("c4", accents[3 % len(accents)])

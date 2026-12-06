@@ -367,25 +367,26 @@ export const ExportPanel: React.FC<ExportPanelProps> = ({
                     <AlertTriangle size={18} color="var(--nature-crimson)" />
                   )}
                   <span
-                    className="font-serif"
                     style={{
                       fontWeight: 700,
-                      fontSize: 15,
-                      color: buildResult.audit_report.passed ? "var(--audit-sage)" : "var(--nature-crimson)",
+                      fontSize: 14.5,
+                      color: buildResult.audit_report.passed ? "#15803D" : "#B45309",
                     }}
                   >
-                    audit_pptx 印前门禁：{buildResult.audit_report.passed ? "通过检验 (0 项违规)" : "存在告警"}
+                    导出质量检查：{buildResult.audit_report.passed ? "全部通过（0 项问题）" : `发现 ${buildResult.audit_report.violations?.length || 1} 项待优化`}
                   </span>
                 </div>
                 <span
-                  className="font-mono"
                   style={{
-                    fontSize: 10.5,
-                    fontWeight: 700,
-                    color: buildResult.audit_report.passed ? "var(--audit-sage)" : "var(--nature-crimson)",
+                    fontSize: 11,
+                    fontWeight: 600,
+                    padding: "2px 8px",
+                    borderRadius: 99,
+                    background: buildResult.audit_report.passed ? "#DCFCE7" : "#FEF3C7",
+                    color: buildResult.audit_report.passed ? "#15803D" : "#B45309",
                   }}
                 >
-                  {buildResult.audit_report.passed ? "100% PASSED" : "ACTION NEEDED"}
+                  {buildResult.audit_report.passed ? "已通过" : "待优化"}
                 </span>
               </div>
 
@@ -423,7 +424,7 @@ export const ExportPanel: React.FC<ExportPanelProps> = ({
                   ["最小正文字号", `${buildResult.audit_report.min_body_pt_observed} pt`, buildResult.audit_report.min_body_pt_observed < 17.95],
                   ["最小元素字号", `${buildResult.audit_report.min_any_pt_observed} pt`, buildResult.audit_report.min_any_pt_observed < 13.95],
                   [
-                    "Unicode 假上下标",
+                    "假上下标符号",
                     buildResult.audit_report.unicode_sub_sup_count > 0
                       ? `${buildResult.audit_report.unicode_sub_sup_count}`
                       : (buildResult.audit_report.auto_fixed_sub_sup_count || 0) > 0
@@ -431,7 +432,7 @@ export const ExportPanel: React.FC<ExportPanelProps> = ({
                         : "0",
                     buildResult.audit_report.unicode_sub_sup_count > 0,
                   ],
-                  ["XML 双字体缺失", `${buildResult.audit_report.missing_xml_font_runs}`, buildResult.audit_report.missing_xml_font_runs > 0],
+                  ["双字体未绑定", `${buildResult.audit_report.missing_xml_font_runs}`, buildResult.audit_report.missing_xml_font_runs > 0],
                   ["重叠 / 越界元素", `${buildResult.audit_report.overlap_count} / ${buildResult.audit_report.out_of_bounds_count}`, buildResult.audit_report.overlap_count > 0 || buildResult.audit_report.out_of_bounds_count > 0],
                   ["缺失配图页", `${buildResult.audit_report.slides_missing_figure.length}`, buildResult.audit_report.slides_missing_figure.length > 0],
                 ] as Array<[string, string, boolean]>).map(([label, val, isBad], idx) => (
@@ -454,52 +455,76 @@ export const ExportPanel: React.FC<ExportPanelProps> = ({
                 ))}
               </div>
 
-              {/* Clickable Slide Violation List */}
+              {/* Clickable Plain-Chinese Slide Issue List (strips raw English rule & shape IDs) */}
               {buildResult.audit_report.violations && buildResult.audit_report.violations.length > 0 && (
                 <div
                   style={{
                     marginTop: 10,
-                    maxHeight: 132,
+                    maxHeight: 148,
                     overflowY: "auto",
                     background: "#FFFFFF",
-                    border: "1px solid #FECACA",
-                    borderRadius: 6,
-                    padding: "6px 8px",
+                    border: "1px solid #FDE68A",
+                    borderRadius: 8,
+                    padding: "8px 10px",
                     display: "flex",
                     flexDirection: "column",
-                    gap: 4,
+                    gap: 6,
                   }}
                 >
-                  {buildResult.audit_report.violations.slice(0, 20).map((v, vi) => (
-                    <div
-                      key={`${v.slide_no}_${v.rule}_${vi}`}
-                      style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, fontSize: 11, color: "#7F1D1D" }}
-                    >
-                      <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                        {v.message}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onJumpToSlide?.(v.slide_no);
-                          onClose();
-                        }}
-                        style={{
-                          flexShrink: 0,
-                          border: "1px solid #FCA5A5",
-                          background: "#FEF2F2",
-                          color: "#991B1B",
-                          borderRadius: 4,
-                          padding: "1px 6px",
-                          fontSize: 10.5,
-                          fontWeight: 700,
-                          cursor: onJumpToSlide ? "pointer" : "default",
-                        }}
+                  {buildResult.audit_report.violations.slice(0, 20).map((v, vi) => {
+                    const ruleKey = String(v.rule || "").toLowerCase();
+                    const cleanMsg = ruleKey.includes("overlap")
+                      ? "部分版式元素存在轻微重叠，建议微调字号或切换版式"
+                      : ruleKey.includes("bound")
+                        ? "个别元素接近或超出画布安全边距"
+                        : ruleKey.includes("body") && ruleKey.includes("font")
+                          ? "部分正文字号偏小，建议适当精简或放大字号"
+                          : ruleKey.includes("font")
+                            ? "部分标签字号偏小或字体未统一"
+                            : ruleKey.includes("sub") || ruleKey.includes("sup") || ruleKey.includes("unicode")
+                              ? "存在未转换的上下标符号（如 ²、₃），建议自动修正"
+                              : ruleKey.includes("figure")
+                                ? "当前内容页缺少配图，可按需插入图表或切换纯文字版式"
+                                : ruleKey.includes("fill")
+                                  ? "正文文本框存在冗余底色填充"
+                                  : ruleKey.includes("xml")
+                                    ? "部分中英文字体属性待统一绑定"
+                                    : String(v.message || "存在待优化排版细节")
+                                        .replace(/\bL[123]_[A-Za-z0-9_]+\b/g, "页面元素")
+                                        .replace(/\b[a-z]+_[a-z0-9_]+\b/g, "")
+                                        .replace(/\s{2,}/g, " ")
+                                        .trim() || "存在待优化排版细节";
+                    return (
+                      <div
+                        key={`${v.slide_no}_${v.rule}_${vi}`}
+                        style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, fontSize: 11.5, color: "#78350F" }}
                       >
-                        第 {v.slide_no} 页 →
-                      </button>
-                    </div>
-                  ))}
+                        <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                          第 {v.slide_no} 页：{cleanMsg}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onJumpToSlide?.(v.slide_no);
+                            onClose();
+                          }}
+                          style={{
+                            flexShrink: 0,
+                            border: "1px solid #FCD34D",
+                            background: "#FFFBEB",
+                            color: "#92400E",
+                            borderRadius: 5,
+                            padding: "2px 7px",
+                            fontSize: 10.5,
+                            fontWeight: 600,
+                            cursor: onJumpToSlide ? "pointer" : "default",
+                          }}
+                        >
+                          定位 →
+                        </button>
+                      </div>
+                    );
+                  })}
                 </div>
               )}
 
@@ -508,27 +533,26 @@ export const ExportPanel: React.FC<ExportPanelProps> = ({
                   href={buildResult.pptx_url}
                   download={buildResult.pptx_filename || `${deck.meta.deck_id}.pptx`}
                   onClick={() => onExportDownloaded?.()}
-                  className="btn-editorial-navy"
-                  style={{ textDecoration: "none" }}
+                  className="studio-btn-dark"
+                  style={{ textDecoration: "none", background: accentColor, height: 36, padding: "0 16px" }}
                 >
                   <Download size={14} /> 下载 PPTX
                 </a>
 
-                <button
-                  type="button"
-                  className="btn-editorial-ghost"
-                  disabled={busy || wordBusy}
-                  onClick={() => {
-                    setWordMsg(null);
-                    setWordModalOpen(true);
-                  }}
-                  style={{ borderColor: "var(--ink-primary)" }}
-                >
-                  <FileText size={14} /> Word 同步
-                </button>
+                {!buildResult.audit_report.passed && (
+                  <button
+                    type="button"
+                    className="studio-btn-ghost"
+                    disabled={busy}
+                    onClick={() => void onBuildPptx(true)}
+                    style={{ height: 36, padding: "0 14px", borderColor: "#F59E0B", color: "#B45309", fontWeight: 600 }}
+                  >
+                    {busy ? "修复中..." : "一键自动修复"}
+                  </button>
+                )}
 
                 {buildResult.is_memory_blob && (
-                  <span style={{ fontSize: 11.5, color: "var(--audit-sage)", fontWeight: 600 }}>
+                  <span style={{ fontSize: 11.5, color: "#15803D", fontWeight: 600 }}>
                     含校徽 · 纯内存编译未落盘
                   </span>
                 )}

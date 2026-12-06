@@ -67,7 +67,7 @@ def _pad_insights(spec: SlideSpec, n: int) -> List[InsightItem]:
         InsightItem(
             index="03",
             heading="定量验证与机理阐释",
-            body="通过多维度体外动力学及体内药效学验证，明确关键结合位点与构效关系规律，核心指标较对照体系提升显著。",
+            body="结合核心要点与阶段实测结果展开对比说明。",
         ),
         InsightItem(
             index="04",
@@ -1178,7 +1178,10 @@ def _build_pdf_ascending_4step_timeline(slide, spec: SlideSpec, deck: DeckSpec, 
     ]
     # Use clean academic stage / year markers if KPIs look like percentages/ratios
     if any(ch in str(dates[0]) for ch in ("%", "x", "<", ">")):
-        dates = ["2026 Q2", "2027 Q1", "2028 Q2", "2029 Q4"]
+        dates = [
+            (spec.kpis[i].value if i < len(spec.kpis or []) and spec.kpis[i].value else f"阶段 0{i + 1}")
+            for i in range(4)
+        ]
 
     # Bottom 4-segment gradient chevron/arrow ribbon bar
     bar_y = reg.y(5.92)

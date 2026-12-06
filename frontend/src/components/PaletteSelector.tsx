@@ -14,6 +14,8 @@ interface PaletteSelectorProps {
   activePaletteId: string;
   recommendedPaletteId?: string;
   busy: boolean;
+  pendingPaletteId?: string | null;
+  errorMessage?: string | null;
   onClose: () => void;
   onApplyPalette: (paletteId: string) => Promise<void>;
 }
@@ -24,13 +26,15 @@ export const PaletteSelector: React.FC<PaletteSelectorProps> = ({
   activePaletteId,
   recommendedPaletteId,
   busy,
+  pendingPaletteId = null,
+  errorMessage = null,
   onClose,
   onApplyPalette,
 }) => {
-  const [customPrimary, setCustomPrimary] = useState<string>("#2E475D");
-  const [primaryInput, setPrimaryInput] = useState<string>("#2E475D");
-  const [customAlert, setCustomAlert] = useState<string>("#7D96A8");
-  const [alertInput, setAlertInput] = useState<string>("#7D96A8");
+  const [customPrimary, setCustomPrimary] = useState<string>("#2563EB");
+  const [primaryInput, setPrimaryInput] = useState<string>("#2563EB");
+  const [customAlert, setCustomAlert] = useState<string>("#60A5FA");
+  const [alertInput, setAlertInput] = useState<string>("#60A5FA");
   const [catFilter, setCatFilter] = useState<string>("classic");
 
   useEffect(() => {
@@ -42,8 +46,19 @@ export const PaletteSelector: React.FC<PaletteSelectorProps> = ({
         setCustomAlert(meta.customAlert);
         setAlertInput(meta.customAlert);
       }
+      return;
     }
-  }, [activePaletteId]);
+    const found = palettes.find((p) => p.id === meta.baseId);
+    if (found) {
+      const series = found.series?.length ? found.series : [found.tokens.s1, found.tokens.s2];
+      const pHex = (series[meta.primaryIdx] || found.tokens.s1 || "#2563EB").toUpperCase();
+      const aHex = (found.tokens.alert || series[1] || found.tokens.s2 || "#60A5FA").toUpperCase();
+      setCustomPrimary(pHex);
+      setPrimaryInput(pHex);
+      setCustomAlert(aHex);
+      setAlertInput(aHex);
+    }
+  }, [activePaletteId, palettes]);
 
   if (!open) return null;
 
@@ -75,13 +90,26 @@ export const PaletteSelector: React.FC<PaletteSelectorProps> = ({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="studio-modal-header">
-          <div style={{ fontSize: 15, fontWeight: 700, color: "var(--ink-primary)", letterSpacing: "-0.01em" }}>
-            配色方案
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <span style={{ fontSize: 15, fontWeight: 700, color: "var(--ink-primary)", letterSpacing: "-0.01em" }}>
+              配色方案
+            </span>
+            {busy && (
+              <span style={{ fontSize: 11.5, color: "#2563EB", fontWeight: 500 }}>
+                正在同步幻灯片配色…
+              </span>
+            )}
           </div>
           <button type="button" onClick={onClose} className="studio-icon-btn" title="关闭">
             <X size={16} />
           </button>
         </div>
+
+        {errorMessage && (
+          <div style={{ padding: "8px 20px", background: "#FEF2F2", borderBottom: "1px solid #FECACA", color: "#B91C1C", fontSize: 12 }}>
+            {errorMessage}
+          </div>
+        )}
 
         <div
           style={{
@@ -111,17 +139,27 @@ export const PaletteSelector: React.FC<PaletteSelectorProps> = ({
             >
               {MORANDI_EDITORIAL_PRESETS.map((mp) => {
                 const isSelected = activePaletteId.toLowerCase() === mp.id.toLowerCase();
+                const isCardPending = busy && pendingPaletteId?.toLowerCase() === mp.id.toLowerCase();
                 return (
                   <button
                     key={mp.id}
                     type="button"
                     disabled={busy}
-                    onClick={() => onApplyPalette(mp.id)}
+                    onClick={() => {
+                      setCustomPrimary(mp.primary.toUpperCase());
+                      setPrimaryInput(mp.primary.toUpperCase());
+                      if (mp.swatches[1]) {
+                        setCustomAlert(mp.swatches[1].toUpperCase());
+                        setAlertInput(mp.swatches[1].toUpperCase());
+                      }
+                      void onApplyPalette(mp.id);
+                    }}
                     className={`studio-card ${isSelected ? "active" : ""}`}
                     style={{
                       padding: "13px 14px",
                       textAlign: "left",
                       cursor: busy ? "wait" : "pointer",
+                      opacity: busy && !isCardPending ? 0.65 : 1,
                       display: "flex",
                       flexDirection: "column",
                       gap: 9,
@@ -258,7 +296,11 @@ export const PaletteSelector: React.FC<PaletteSelectorProps> = ({
                 style={{ backgroundColor: customRamp[0] }}
               >
                 <Sparkles size={13} />
-                {busy ? "重绘中..." : isCustomActive ? "更新双色搭配" : "应用双色搭配"}
+                {busy && pendingPaletteId?.toLowerCase() === `custom_${customPrimary.replace(/^#/, "")}_${customAlert.replace(/^#/, "")}`.toLowerCase()
+                  ? "应用中..."
+                  : isCustomActive
+                    ? "更新双色搭配"
+                    : "应用双色搭配"}
               </button>
             </div>
           </div>
@@ -313,9 +355,22 @@ export const PaletteSelector: React.FC<PaletteSelectorProps> = ({
                 return (
                   <div
                     key={pal.id}
-                    onClick={() => !busy && onApplyPalette(pal.id)}
+                    onClick={() => {
+                      if (busy) return;
+                      const pHex = cardPrimaryHex.toUpperCase();
+                      const aHex = (pal.tokens.alert || fiveSwatches[1] || pHex).toUpperCase();
+                      setCustomPrimary(pHex);
+                      setPrimaryInput(pHex);
+                      setCustomAlert(aHex);
+                      setAlertInput(aHex);
+                      void onApplyPalette(pal.id);
+                    }}
                     className={`studio-card ${isSelected ? "active" : ""}`}
-                    style={{ padding: "11px 12px", cursor: busy ? "wait" : "pointer" }}
+                    style={{
+                      padding: "11px 12px",
+                      cursor: busy ? "wait" : "pointer",
+                      opacity: busy && pendingPaletteId !== pal.id ? 0.65 : 1,
+                    }}
                   >
                     <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 6 }}>
                       <div style={{ minWidth: 0 }}>

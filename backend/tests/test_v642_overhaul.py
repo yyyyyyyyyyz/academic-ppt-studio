@@ -1,0 +1,204 @@
+"""Golden-path verification tests for v6.4.2 Comprehensive Visual & Engine Overhaul."""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+import sys
+import tempfile
+
+from fastapi.testclient import TestClient
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO_ROOT))
+sys.path.insert(0, str(REPO_ROOT / "backend"))
+
+from backend.app.main import app  # noqa: E402
+from backend.engines.plot_engine import render_chart_v6  # noqa: E402
+
+
+GOLDEN_REPORT_MD = """# 智能客服系统季度项目汇报
+
+## 1. 项目背景与目标
+- 传统工单人工分流耗时较长，平均首次响应延迟高达 800ms，高峰期排队明显。
+- 本季度核心目标是将自动解决率提升 42%，单次调用成本压降至 0.08元 以内，用户满意度达到 90%。
+
+## 2. 核心方案与架构升级
+- 引入意图分层路由与轻量知识库检索，避免冗长上下文重复计算。
+- 建立灰度发布与自动回滚机制，确保线上可用性与数据安全可控。
+
+## 3. 性能对比数据表
+| 版本 | 自动解决率 | 响应延迟 | 单次成本 | 满意度 |
+| --- | --- | --- | --- | --- |
+| 旧版规则引擎 | 48% | 800ms | 0.21元 | 72% |
+| 检索增强 v1 | 69% | 460ms | 0.12元 | 83% |
+| 分层路由 v2 | 90% | 240ms | 0.08元 | 90% |
+
+## 4. 下一步计划
+- 阶段一：完成多渠道工单灰度放量，覆盖全部标准售后场景。
+- 阶段二：补齐异常意图监控看板与周度人工抽检闭环。
+- 阶段三：推进语音客服接入验证与跨部门知识库协同更新。
+"""
+
+FORBIDDEN_LEAKS = [
+    "清华大学",
+    "林教授",
+    "张明",
+    "Solvent-free",
+    "Mechanochem.",
+    "NMR & kinetics",
+    "体外动力学及体内药效学",
+    "2026 Q2",
+    "Variant A",
+    "CUSTOM_",
+    "Please feel free to criticize",
+    "School of Pharmaceutical Sciences",
+    "药学院计算与合成实验室",
+    "（续）（续）",
+    "(续) (续)",
+]
+
+
+def test_golden_path_zero_ai_4section_markdown_table():
+    """Zero API Key -> 4-section report w/ Markdown table & numbers -> clean PPTX passing audit."""
+    client = TestClient(app)
+    resp = client.post(
+        "/api/plan",
+        json={
+            "source_text": GOLDEN_REPORT_MD,
+            "deck_title": "智能客服系统季度项目汇报",
+            "author": "",
+            "affiliation": "",
+            "advisor": "",
+            "date_str": "",
+            "scenario": "defense",
+            "target_slide_count": 0,
+            "palette_id": "custom_2563EB_60A5FA",
+            "discipline": "auto",
+            "is_proposal": False,
+            "design_style": "defense_modular",
+            "cover_template": "hero_band_bottom_bar",
+            "template_pack_id": "editorial_precision",
+        },
+    )
+    assert resp.status_code == 200, resp.text
+    data = resp.json()
+    deck = data["deck_spec"]
+    slides = deck["slides"]
+    content_slides = [s for s in slides if s["slide_type"] == "content"]
+
+    # 1. All 4 real sections preserved (including section 4 下一步计划), zero forced padding/duplication
+    assert len(content_slides) == 4, [s["title"] for s in content_slides]
+    titles_joined = " | ".join(s["title"] for s in content_slides)
+    assert "项目背景" in titles_joined
+    assert "核心方案" in titles_joined
+    assert "性能对比" in titles_joined
+    assert "下一步计划" in titles_joined
+    assert "（续）" not in titles_joined and "(续)" not in titles_joined
+
+    # 2. Pure-text chapters must NOT get fake figures
+    for s in content_slides:
+        assert s.get("figure_spec") is None, f"Unexpected fake figure on slide: {s['title']}"
+
+    # 3. Markdown pipe table parsed cleanly into native three_line_table with 3 rows x 5 cols
+    table_slide = next(s for s in content_slides if "性能对比" in s["title"])
+    assert table_slide["layout_id"] == "three_line_table"
+    td = table_slide["table_data"]
+    assert td is not None
+    assert td["headers"] == ["版本", "自动解决率", "响应延迟", "单次成本", "满意度"]
+    assert len(td["rows"]) == 3
+    assert td["rows"][2][0] == "分层路由 v2"
+    assert "0.08元" in td["rows"][2][3]
+
+    # 4. Critical numbers preserved intact (no 42%->4, 800ms->800, 90%->9, 0.08元->0.0 slicing)
+    serialized = str(deck)
+    for token in ("42%", "800ms", "90%", "0.08元"):
+        assert token in serialized, f"Missing intact numeric token {token} in deck_spec"
+
+    # 5. Zero fake template contamination / hardcoded author / leaked palette ID
+    for leak in FORBIDDEN_LEAKS:
+        assert leak not in serialized, f"Forbidden leak found in deck_spec: {leak}"
+
+    # 6. Build actual PPTX and inspect XML text + audit_pptx gate
+    build_resp = client.post(
+        "/api/build/pptx",
+        json={"deck_spec": deck, "run_qa_loop": True},
+    )
+    assert build_resp.status_code == 200, build_resp.text
+    build_data = build_resp.json()
+    audit = build_data["audit_report"]
+    assert audit["overlap_count"] == 0, audit.get("violations")
+    assert audit["passed"] is True, audit.get("violations")
+
+    # Verify compiled PPTX text contains real user data and zero forbidden leaks
+    from pptx import Presentation
+
+    pptx_url = build_data["pptx_url"]
+    assert pptx_url.startswith("/api/artifacts/")
+    dl = client.get(pptx_url)
+    assert dl.status_code == 200 and len(dl.content) > 10_000
+    with tempfile.NamedTemporaryFile(suffix=".pptx", delete=False) as tf:
+        tf.write(dl.content)
+        tmp_path = tf.name
+    try:
+        prs = Presentation(tmp_path)
+        all_texts = []
+        for sl in prs.slides:
+            for shp in sl.shapes:
+                if shp.has_text_frame:
+                    all_texts.append(shp.text_frame.text)
+                if shp.has_table:
+                    for row in shp.table.rows:
+                        for cell in row.cells:
+                            all_texts.append(cell.text)
+        joined = "\n".join(all_texts)
+        for leak in FORBIDDEN_LEAKS:
+            assert leak not in joined, f"Forbidden leak found inside PPTX: {leak}"
+        assert "0.08元" in joined
+        assert "800ms" in joined
+        assert "感谢聆听" in joined
+        assert "Q & A" in joined
+        # TOC must never render stray ". 项目背景" dot residue
+        assert "\n. 项目背景" not in joined and " . 项目背景" not in joined
+    finally:
+        if os.path.exists(tmp_path):
+            os.unlink(tmp_path)
+
+
+def test_splitter_sample_caption_and_chart_tags():
+    """Built-in 2x2 sample hides raw filename & tags statistical plots as 数据统计图."""
+    client = TestClient(app)
+    resp = client.post("/api/literature/sample", json={"discipline": "bio_life"})
+    assert resp.status_code == 200, resp.text
+    payload = resp.json()
+    figs = payload.get("figures") or []
+    assert len(figs) == 1
+    assert "source_sample_composite_2x2" not in (figs[0].get("caption") or "")
+    panels = figs[0].get("panels") or []
+    assert len(panels) == 4
+    stat_count = sum(1 for p in panels if p.get("panel_tag") == "数据统计图")
+    assert stat_count >= 3, [(p.get("label"), p.get("panel_tag")) for p in panels]
+
+
+def test_plot_engine_global_palette_deepest_on_hero_series():
+    """In global color_preset, last/hero series (Ours) gets the darkest primary color, not Baseline."""
+    with tempfile.TemporaryDirectory() as td:
+        out_dir = Path(td)
+        res = render_chart_v6(
+            chart_type="grouped_bar",
+            headers=["Metric", "Baseline", "+Sparse", "Ours"],
+            rows=[["Acc", "80.1", "87.4", "94.6"], ["F1", "78.2", "85.9", "92.8"]],
+            output_png=out_dir / "test_stepped.png",
+            palette_id="custom_2563EB_60A5FA",
+            color_preset="global",
+        )
+        colors = res.get("active_colors") or []
+        assert len(colors) >= 3, colors
+
+        def _luma(hx: str) -> float:
+            h = hx.lstrip("#")
+            r, g, b = int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
+            return 0.299 * r + 0.587 * g + 0.114 * b
+
+        # Baseline (first) must be noticeably lighter than Ours (last)
+        assert _luma(colors[0]) > _luma(colors[-1]) + 35, f"Inverted colors: {colors}"

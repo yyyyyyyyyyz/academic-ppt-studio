@@ -301,18 +301,12 @@ def _resolve_chart_colors(
     else:
         roles = pal.slide_roles()
         c1 = roles["c1"]
-        if single_series_ramp and n >= 2:
-            cols = [blend_with_white(c1, max(0.0, 0.56 - 0.14 * min(i, 3))) for i in range(n - 1)] + [c1]
+        # Stepped hierarchy: light cool gray-blue for baselines (0..n-2), DEEPEST accent c1 for hero/Ours (last)!
+        if n >= 2:
+            ramp_steps = [blend_with_white(c1, max(0.18, 0.72 - 0.17 * min(i, 3))) for i in range(n - 1)]
+            cols = ramp_steps + [c1]
         else:
-            base = [
-                c1,
-                roles["alert"] if roles["alert"] != c1 else roles["c2"],
-                roles["c2"],
-                roles["c3"],
-                blend_with_white(c1, 0.42),
-                blend_with_white(roles["alert"], 0.35),
-            ]
-            cols = [base[i % len(base)] for i in range(max(n, 1))]
+            cols = [c1]
 
     if custom_colors:
         for idx, raw_c in enumerate(custom_colors):

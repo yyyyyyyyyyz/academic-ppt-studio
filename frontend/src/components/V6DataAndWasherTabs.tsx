@@ -4,7 +4,9 @@
  */
 
 import React, { useEffect, useRef, useState } from "react";
-import { Download, Loader2, RefreshCw, RotateCcw, ShieldCheck, Sparkles, Table, Upload, Wand2 } from "lucide-react";
+import { createPortal } from "react-dom";
+import { Download, Loader2, Maximize2, Plus, RefreshCw, RotateCcw, ShieldCheck, Sparkles, Table, Trash2, Upload, Wand2, X } from "lucide-react";
+import { StudioSelect } from "./StudioSelect";
 import {
   downloadSingleFigureExport,
   parseTableV6,
@@ -58,6 +60,7 @@ interface V6DataAndWasherTabsProps {
   initialWasherRelPath?: string;
   hasActiveSlide: boolean;
   layout?: "compact" | "wide";
+  hideInnerTabs?: boolean;
   onApplyChartToSlide?: (payload: V6DataSyncPayload) => Promise<void>;
   onApplyWashedToSlide?: (payload: V6WasherApplyPayload) => Promise<void>;
   onApplyCollageToSlide?: (payload: V6CollageApplyPayload) => Promise<void>;
@@ -131,6 +134,7 @@ export const V6DataAndWasherTabs: React.FC<V6DataAndWasherTabsProps> = ({
   initialWasherRelPath,
   hasActiveSlide,
   layout = "compact",
+  hideInnerTabs = false,
   onApplyChartToSlide,
   onApplyWashedToSlide,
   onApplyCollageToSlide,
@@ -153,6 +157,7 @@ export const V6DataAndWasherTabs: React.FC<V6DataAndWasherTabsProps> = ({
   const [chartRes, setChartRes] = useState<V6ChartRenderResult | null>(null);
   const [chartBusy, setChartBusy] = useState(false);
   const [chartErr, setChartErr] = useState<string | null>(null);
+  const [wideTableOpen, setWideTableOpen] = useState(false);
   const tableFileRef = useRef<HTMLInputElement | null>(null);
   const colorDebounceRef = useRef<number | null>(null);
 
@@ -486,7 +491,8 @@ export const V6DataAndWasherTabs: React.FC<V6DataAndWasherTabsProps> = ({
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-      {/* 4-Tab Real-Time Switcher */}
+      {/* 4-Tab Real-Time Switcher (hidden inside compact workspace drawer to avoid nested 2-layer tabs) */}
+      {!hideInnerTabs && (
       <div
         style={{
           display: "grid",
@@ -527,6 +533,7 @@ export const V6DataAndWasherTabs: React.FC<V6DataAndWasherTabsProps> = ({
           );
         })}
       </div>
+      )}
 
       {/* TAB 1: Data Table & 24 Publication Chart Morphologies */}
       {tab === "charts" && (
@@ -549,19 +556,13 @@ export const V6DataAndWasherTabs: React.FC<V6DataAndWasherTabsProps> = ({
                 <span style={{ fontSize: 10.5, fontWeight: 600, color: "var(--ink-muted)", whiteSpace: "nowrap" }}>
                   单图换色
                 </span>
-                <select
-                  aria-label="快捷学术色板"
+                <StudioSelect
                   value={colorPreset}
-                  onChange={(e) => handleChangeColorPreset(e.target.value)}
-                  className="editorial-select"
-                  style={{ height: 25, fontSize: 11, padding: "0 6px", width: "auto", minWidth: 106, borderRadius: 6 }}
-                >
-                  {QUICK_CHART_PALETTES.map((qp) => (
-                    <option key={qp.id} value={qp.id}>
-                      {qp.label}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(val) => handleChangeColorPreset(val)}
+                  options={QUICK_CHART_PALETTES.map((qp) => ({ value: qp.id, label: qp.label }))}
+                  ariaLabel="快捷学术色板"
+                  style={{ height: 26, fontSize: 11, minWidth: 112 }}
+                />
               </div>
 
               <div style={{ display: "inline-flex", alignItems: "center", gap: 5, flexWrap: "wrap" }}>
@@ -795,11 +796,14 @@ export const V6DataAndWasherTabs: React.FC<V6DataAndWasherTabsProps> = ({
             })}
           </div>
 
-          {/* Inline Editable Data Grid + Upload .csv / .xlsx */}
-          <div style={{ background: "#FFFFFF", border: "1px solid var(--rule-hairline)", borderRadius: 8, padding: 8, display: "flex", flexDirection: "column", gap: 6 }}>
+          {/* Data Editor: Compact summary + wide modal in narrow sidebar; full inline table in wide studio */}
+          <div style={{ background: "#FFFFFF", border: "1px solid var(--rule-hairline)", borderRadius: 8, padding: 9, display: "flex", flexDirection: "column", gap: 7 }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
               <span style={{ fontSize: 11.5, fontWeight: 700, color: "var(--ink-primary)", display: "inline-flex", alignItems: "center", gap: 4, whiteSpace: "nowrap", flexShrink: 0 }}>
-                <Table size={12} /> 实验数据
+                <Table size={12} /> 图表数据
+                <span style={{ fontSize: 10.5, fontWeight: 500, color: "#64748B" }}>
+                  ({rows.length}×{headers.length})
+                </span>
               </span>
               <div style={{ display: "flex", gap: 4, flexShrink: 0 }}>
                 <button type="button" className="studio-btn-ghost" style={{ height: 24, fontSize: 10.5, padding: "0 7px", whiteSpace: "nowrap" }} onClick={() => tableFileRef.current?.click()}>
@@ -812,7 +816,7 @@ export const V6DataAndWasherTabs: React.FC<V6DataAndWasherTabsProps> = ({
                   disabled={chartBusy}
                   onClick={() => runRenderChart(chartType, headers, rows, paletteId, true)}
                 >
-                  <RefreshCw size={10} /> 同步重绘
+                  <RefreshCw size={10} /> 重绘
                 </button>
               </div>
               <input
@@ -828,52 +832,269 @@ export const V6DataAndWasherTabs: React.FC<V6DataAndWasherTabsProps> = ({
               />
             </div>
 
-            <div style={{ overflowX: "auto" }}>
-              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 11 }}>
-                <thead>
-                  <tr>
-                    {headers.map((h, hi) => (
-                      <th key={hi} style={{ padding: 2 }}>
-                        <input
-                          value={h}
-                          onChange={(e) => setHeaders((prev) => prev.map((x, i) => (i === hi ? e.target.value : x)))}
-                          style={{ width: "100%", fontSize: 10.5, fontWeight: 700, padding: "3px 4px", border: "1px solid #E2E8F0", borderRadius: 4, background: "#F8FAFC" }}
-                        />
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((r, ri) => (
-                    <tr key={ri}>
-                      {r.map((cell, ci) => (
-                        <td key={ci} style={{ padding: 2 }}>
-                          <input
-                            value={cell}
-                            onChange={(e) => handleCellChange(ri, ci, e.target.value)}
-                            style={{ width: "100%", fontSize: 10.5, padding: "3px 4px", border: "1px solid #E2E8F0", borderRadius: 4 }}
-                          />
-                        </td>
-                      ))}
-                    </tr>
+            {layout === "compact" ? (
+              <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
+                  {headers.slice(0, 6).map((h, i) => (
+                    <span
+                      key={i}
+                      style={{
+                        fontSize: 10.5,
+                        color: "#334155",
+                        background: "#F8FAFC",
+                        border: "1px solid #E2E8F0",
+                        borderRadius: 5,
+                        padding: "2px 6px",
+                        maxWidth: 120,
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                        whiteSpace: "nowrap",
+                      }}
+                      title={h}
+                    >
+                      {h || `列 ${i + 1}`}
+                    </span>
                   ))}
-                </tbody>
-              </table>
-            </div>
+                  {headers.length > 6 && (
+                    <span style={{ fontSize: 10.5, color: "#64748B", padding: "2px 4px" }}>
+                      +{headers.length - 6} 列
+                    </span>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  className="studio-btn-ghost"
+                  onClick={() => setWideTableOpen(true)}
+                  style={{
+                    width: "100%",
+                    height: 32,
+                    fontSize: 12,
+                    fontWeight: 600,
+                    color: accentColor,
+                    borderColor: `${accentColor}44`,
+                    background: "#F8FAFC",
+                    gap: 6,
+                    borderRadius: 8,
+                  }}
+                >
+                  <Maximize2 size={12} /> 编辑数据（展开宽表）
+                </button>
+              </div>
+            ) : (
+              <>
+                <div style={{ overflowX: "auto" }}>
+                  <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 11.5 }}>
+                    <thead>
+                      <tr>
+                        {headers.map((h, hi) => (
+                          <th key={hi} style={{ padding: 2, minWidth: 84 }}>
+                            <input
+                              value={h}
+                              onChange={(e) => setHeaders((prev) => prev.map((x, i) => (i === hi ? e.target.value : x)))}
+                              style={{ width: "100%", fontSize: 11, fontWeight: 700, padding: "4px 6px", border: "1px solid #E2E8F0", borderRadius: 5, background: "#F8FAFC" }}
+                            />
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {rows.map((r, ri) => (
+                        <tr key={ri}>
+                          {r.map((cell, ci) => (
+                            <td key={ci} style={{ padding: 2, minWidth: 84 }}>
+                              <input
+                                value={cell}
+                                onChange={(e) => handleCellChange(ri, ci, e.target.value)}
+                                style={{ width: "100%", fontSize: 11, padding: "4px 6px", border: "1px solid #E2E8F0", borderRadius: 5 }}
+                              />
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
 
-            <div style={{ display: "flex", gap: 4 }}>
-              <input
-                className="editorial-input"
-                value={pasteBox}
-                onChange={(e) => setPasteBox(e.target.value)}
-                placeholder="或粘贴 Excel/CSV 多行数据后点解析..."
-                style={{ flex: 1, height: 26, fontSize: 10.5 }}
-              />
-              <button type="button" className="studio-btn-ghost" style={{ height: 26, fontSize: 10.5, padding: "0 8px" }} onClick={handleParsePaste}>
-                解析粘贴
-              </button>
-            </div>
+                <div style={{ display: "flex", gap: 4 }}>
+                  <input
+                    className="editorial-input"
+                    value={pasteBox}
+                    onChange={(e) => setPasteBox(e.target.value)}
+                    placeholder="或粘贴 Excel/CSV 多行数据后点解析..."
+                    style={{ flex: 1, height: 28, fontSize: 11 }}
+                  />
+                  <button type="button" className="studio-btn-ghost" style={{ height: 28, fontSize: 11, padding: "0 9px" }} onClick={handleParsePaste}>
+                    解析粘贴
+                  </button>
+                </div>
+              </>
+            )}
           </div>
+
+          {/* Wide Table Editor Portal Modal (triggered from compact right sidebar) */}
+          {wideTableOpen && typeof document !== "undefined" && createPortal(
+            <div
+              className="studio-modal-backdrop"
+              style={{ zIndex: 120 }}
+              onClick={() => setWideTableOpen(false)}
+            >
+              <div
+                className="studio-modal-shell"
+                style={{ maxWidth: 880, maxHeight: "86vh", background: "#FFFFFF" }}
+                onClick={(ev) => ev.stopPropagation()}
+              >
+                <div className="studio-modal-header">
+                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    <Table size={15} style={{ color: accentColor }} />
+                    <span style={{ fontSize: 14.5, fontWeight: 700, color: "#0F172A" }}>
+                      编辑图表数据（{rows.length} 行 × {headers.length} 列）
+                    </span>
+                  </div>
+                  <button type="button" className="studio-icon-btn" onClick={() => setWideTableOpen(false)} aria-label="关闭宽表">
+                    <X size={16} />
+                  </button>
+                </div>
+
+                <div style={{ flex: 1, overflowY: "auto", padding: 18, display: "flex", flexDirection: "column", gap: 14, background: "#F8FAFC" }}>
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+                    <div style={{ display: "flex", gap: 6 }}>
+                      <button
+                        type="button"
+                        className="studio-btn-ghost"
+                        style={{ height: 30, fontSize: 12, padding: "0 10px", gap: 4 }}
+                        onClick={() => setRows((prev) => [...prev, headers.map((_, ci) => (ci === 0 ? `组 ${prev.length + 1}` : "0"))])}
+                      >
+                        <Plus size={12} /> 添加行
+                      </button>
+                      <button
+                        type="button"
+                        className="studio-btn-ghost"
+                        style={{ height: 30, fontSize: 12, padding: "0 10px", gap: 4 }}
+                        onClick={() => {
+                          setHeaders((prev) => [...prev, `指标 ${prev.length}`]);
+                          setRows((prev) => prev.map((r) => [...r, "0"]));
+                        }}
+                      >
+                        <Plus size={12} /> 添加列
+                      </button>
+                    </div>
+                    <button
+                      type="button"
+                      className="studio-btn-ghost"
+                      style={{ height: 30, fontSize: 12, padding: "0 10px", gap: 5 }}
+                      onClick={() => tableFileRef.current?.click()}
+                    >
+                      <Upload size={12} /> 导入 CSV / Excel
+                    </button>
+                  </div>
+
+                  <div style={{ overflowX: "auto", background: "#FFFFFF", border: "1px solid #E2E8F0", borderRadius: 10, padding: 8 }}>
+                    <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12.5 }}>
+                      <thead>
+                        <tr>
+                          {headers.map((h, hi) => (
+                            <th key={hi} style={{ padding: 4, minWidth: 118 }}>
+                              <div style={{ display: "flex", alignItems: "center", gap: 3 }}>
+                                <input
+                                  value={h}
+                                  onChange={(e) => setHeaders((prev) => prev.map((x, i) => (i === hi ? e.target.value : x)))}
+                                  style={{ flex: 1, minWidth: 0, fontSize: 12, fontWeight: 700, padding: "6px 8px", border: "1px solid #CBD5E1", borderRadius: 6, background: "#F8FAFC", color: "#0F172A" }}
+                                />
+                                {headers.length > 2 && hi > 0 && (
+                                  <button
+                                    type="button"
+                                    title="删除此列"
+                                    onClick={() => {
+                                      setHeaders((prev) => prev.filter((_, i) => i !== hi));
+                                      setRows((prev) => prev.map((r) => r.filter((_, i) => i !== hi)));
+                                    }}
+                                    style={{ border: "none", background: "transparent", color: "#94A3B8", cursor: "pointer", padding: 2 }}
+                                  >
+                                    <Trash2 size={12} />
+                                  </button>
+                                )}
+                              </div>
+                            </th>
+                          ))}
+                          <th style={{ width: 32 }} />
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {rows.map((r, ri) => (
+                          <tr key={ri}>
+                            {r.map((cell, ci) => (
+                              <td key={ci} style={{ padding: 4, minWidth: 118 }}>
+                                <input
+                                  value={cell}
+                                  onChange={(e) => handleCellChange(ri, ci, e.target.value)}
+                                  style={{ width: "100%", fontSize: 12, padding: "6px 8px", border: "1px solid #E2E8F0", borderRadius: 6, color: "#0F172A", background: "#FFFFFF" }}
+                                />
+                              </td>
+                            ))}
+                            <td style={{ padding: 4, textAlign: "center" }}>
+                              {rows.length > 2 && (
+                                <button
+                                  type="button"
+                                  title="删除此行"
+                                  onClick={() => setRows((prev) => prev.filter((_, i) => i !== ri))}
+                                  style={{ border: "none", background: "transparent", color: "#94A3B8", cursor: "pointer", padding: 3 }}
+                                >
+                                  <Trash2 size={13} />
+                                </button>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  <div style={{ display: "flex", flexDirection: "column", gap: 6, background: "#FFFFFF", border: "1px solid #E2E8F0", borderRadius: 10, padding: 10 }}>
+                    <span style={{ fontSize: 11.5, fontWeight: 600, color: "#475569" }}>
+                      或直接粘贴 Excel / TSV / CSV / Markdown 表格数据：
+                    </span>
+                    <div style={{ display: "flex", gap: 8 }}>
+                      <textarea
+                        rows={2}
+                        className="editorial-textarea"
+                        value={pasteBox}
+                        onChange={(e) => setPasteBox(e.target.value)}
+                        placeholder={"Metric\tBaseline\tOurs\nAccuracy\t81.2\t94.6"}
+                        style={{ flex: 1, fontSize: 12, resize: "vertical", minHeight: 52 }}
+                      />
+                      <button
+                        type="button"
+                        className="studio-btn-ghost"
+                        style={{ alignSelf: "flex-end", height: 32, padding: "0 12px", fontSize: 12, whiteSpace: "nowrap" }}
+                        onClick={handleParsePaste}
+                      >
+                        解析替换
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <div style={{ padding: "12px 18px", borderTop: "1px solid #E2E8F0", background: "#FFFFFF", display: "flex", justifyContent: "flex-end", gap: 8, flexShrink: 0 }}>
+                  <button type="button" className="studio-btn-ghost" style={{ height: 34, padding: "0 14px", fontSize: 12.5 }} onClick={() => setWideTableOpen(false)}>
+                    取消
+                  </button>
+                  <button
+                    type="button"
+                    className="studio-btn-dark"
+                    style={{ height: 34, padding: "0 16px", fontSize: 12.5, background: accentColor, gap: 6 }}
+                    disabled={chartBusy}
+                    onClick={() => {
+                      setWideTableOpen(false);
+                      void runRenderChart(chartType, headers, rows, paletteId, true);
+                    }}
+                  >
+                    <RefreshCw size={12} /> 保存并重绘图表
+                  </button>
+                </div>
+              </div>
+            </div>,
+            document.body,
+          )}
 
           {chartErr && <div style={{ fontSize: 11, color: "#B91C1C" }}>{chartErr}</div>}
 

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
+import { StudioSelect } from "./StudioSelect";
 import type { TableDataSpec } from "../types/deckSpec";
 import {
   detectBestCellKeys,
@@ -206,18 +207,18 @@ export const ThreeLineTableEditor: React.FC<ThreeLineTableEditorProps> = ({
             最优高亮
           </label>
           {active.highlight_best && (
-            <select
+            <StudioSelect
               value={active.best_mode || "auto"}
-              onChange={(e) =>
-                onChange({ ...active, best_mode: e.target.value as "auto" | "max" | "min" })
+              onChange={(val) =>
+                onChange({ ...active, best_mode: val as "auto" | "max" | "min" })
               }
-              className="editorial-select"
-              style={{ width: "auto", height: 23, fontSize: 10.5, padding: "0 6px" }}
-            >
-              <option value="auto">自动</option>
-              <option value="max">最大</option>
-              <option value="min">最小</option>
-            </select>
+              options={[
+                { value: "auto", label: "自动" },
+                { value: "max", label: "最大" },
+                { value: "min", label: "最小" },
+              ]}
+              style={{ height: 25, fontSize: 11, minWidth: 72 }}
+            />
           )}
         </div>
         <label style={{ display: "inline-flex", alignItems: "center", gap: 6, cursor: "pointer", fontWeight: 600, color: "var(--ink-primary)" }}>

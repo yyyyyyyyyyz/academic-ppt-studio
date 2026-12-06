@@ -16,6 +16,7 @@ import {
 } from "../api/client";
 import type { TemplateShowcaseGridItem } from "../api/client";
 import { SmoothSlideImage } from "./SmoothSlideImage";
+import { StudioSelect } from "./StudioSelect";
 
 interface TemplateGalleryModalProps {
   open: boolean;
@@ -554,29 +555,27 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                 </div>
 
                 {paletteMode === "override" && (
-                  <select
+                  <StudioSelect
                     value={overridePaletteId}
-                    onChange={(e) => setOverridePaletteId(e.target.value)}
-                    className="editorial-select"
-                    style={{ width: "auto", height: 30, padding: "0 8px", fontSize: 11.5, maxWidth: 185 }}
-                  >
-                    <optgroup label="主题配色">
-                      {MORANDI_EDITORIAL_PRESETS.map((mp) => (
-                        <option key={mp.id} value={mp.id}>
-                          {mp.name}
-                        </option>
-                      ))}
-                    </optgroup>
-                    <optgroup label="顶刊经典配色">
-                      {palettes
+                    onChange={(val) => setOverridePaletteId(val)}
+                    options={[
+                      ...MORANDI_EDITORIAL_PRESETS.map((mp) => ({
+                        value: mp.id,
+                        label: mp.name,
+                        group: "主题配色",
+                      })),
+                      ...palettes
                         .filter((p) => !p.id.startsWith("sci_") && p.id !== "custom_user")
-                        .map((pal) => (
-                          <option key={pal.id} value={pal.id}>
-                            {pal.name}
-                          </option>
-                        ))}
-                    </optgroup>
-                  </select>
+                        .map((pal) => ({
+                          value: pal.id,
+                          label: pal.name,
+                          group: "顶刊经典配色",
+                        })),
+                    ]}
+                    style={{ height: 30, fontSize: 11.5, minWidth: 150, maxWidth: 195 }}
+                    menuMinWidth={205}
+                    align="right"
+                  />
                 )}
               </>
             )}
@@ -601,7 +600,7 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
               flexShrink: 0,
             }}
           >
-            <div style={{ display: "flex", alignItems: "center", gap: 5, flexWrap: "nowrap", overflowX: "auto" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 5, flexWrap: "nowrap", overflowX: "auto", minWidth: 0, flex: "1 1 auto" }}>
               <span style={{ fontSize: 11, fontWeight: 700, color: "var(--ink-muted)", whiteSpace: "nowrap" }}>
                 示例语境：
               </span>
@@ -630,8 +629,8 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
               })}
             </div>
             {loadingGrid && (
-              <span style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 11, color: "var(--morandi-slate)", fontWeight: 600, whiteSpace: "nowrap" }}>
-                <Loader2 size={12} className="spin" /> 同步高清图...
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 11, color: "#2563EB", fontWeight: 600, whiteSpace: "nowrap", flexShrink: 0, paddingLeft: 8 }}>
+                <Loader2 size={12} className="spin" /> 加载高清图…
               </span>
             )}
           </div>
@@ -724,19 +723,25 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                                 void openCarousel(pk, mini?.slide_no || mi + 2);
                               }}
                               style={{
+                                position: "relative",
                                 width: "100%",
                                 aspectRatio: "16 / 9",
                                 background: "#FFFFFF",
-                                borderRadius: 3,
-                                border: "1px solid #D5D0C5",
+                                borderRadius: 4,
+                                border: "1px solid #E2E8F0",
                                 overflow: "hidden",
                                 display: "flex",
                                 alignItems: "center",
                                 justifyContent: "center",
-                                boxShadow: "0 1px 2px rgba(15, 23, 42, 0.05)",
+                                boxShadow: "0 1px 2px rgba(15, 23, 42, 0.04)",
                               }}
                             >
-                              {miniSrc ? (
+                              <TemplateMiniInnerWireframe
+                                idx={mi}
+                                primary={primary}
+                                secondary={pk.signature_colors?.[1] || "#94A3B8"}
+                              />
+                              {miniSrc && (
                                 <img
                                   src={miniSrc}
                                   alt={mini?.title || `P${mi + 2}`}
@@ -750,13 +755,7 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                                       img.style.display = "none";
                                     }
                                   }}
-                                  style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
-                                />
-                              ) : (
-                                <TemplateMiniInnerWireframe
-                                  idx={mi}
-                                  primary={primary}
-                                  secondary={pk.signature_colors?.[1] || "#94A3B8"}
+                                  style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", display: "block", background: "#FFFFFF" }}
                                 />
                               )}
                             </div>
@@ -767,19 +766,26 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                       {/* Right 1 Large 16:9 Cover Preview — Edge-to-Edge Zero White Letterbox Bars */}
                       <div
                         style={{
+                          position: "relative",
                           width: "100%",
                           aspectRatio: "16 / 9",
-                          background: "#EDEAE2",
-                          borderRadius: 4,
-                          border: "1px solid #D8D3C8",
+                          background: "#F1F5F9",
+                          borderRadius: 5,
+                          border: "1px solid #E2E8F0",
                           overflow: "hidden",
                           display: "flex",
                           alignItems: "center",
                           justifyContent: "center",
-                          boxShadow: "0 1px 3px rgba(15, 23, 42, 0.06)",
+                          boxShadow: "0 1px 3px rgba(15, 23, 42, 0.05)",
                         }}
                       >
-                        {pk.cover_slide?.thumb_url || pk.cover_slide?.preview_url ? (
+                        <TemplateMiniCoverWireframe
+                          packId={pk.id}
+                          primary={primary}
+                          secondary={pk.signature_colors?.[1] || "#94A3B8"}
+                          name={meta.name}
+                        />
+                        {(pk.cover_slide?.thumb_url || pk.cover_slide?.preview_url) && (
                           <img
                             src={pk.cover_slide.thumb_url || pk.cover_slide.preview_url}
                             alt={meta.name}
@@ -793,14 +799,7 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                                 img.style.display = "none";
                               }
                             }}
-                            style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
-                          />
-                        ) : (
-                          <TemplateMiniCoverWireframe
-                            packId={pk.id}
-                            primary={primary}
-                            secondary={pk.signature_colors?.[1] || "#94A3B8"}
-                            name={meta.name}
+                            style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", display: "block", background: "#FFFFFF" }}
                           />
                         )}
                       </div>

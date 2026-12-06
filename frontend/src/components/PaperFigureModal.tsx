@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Check, Copy, Download, FileText, Loader2, Maximize2, Sparkles, Upload, X } from "lucide-react";
 import { fetchPaperFigureSkill, generatePaperFigures } from "../api/client";
 import { V6DataAndWasherTabs } from "./V6DataAndWasherTabs";
+import { StudioSelect } from "./StudioSelect";
 import type { V6CollageApplyPayload, V6DataSyncPayload, V6WasherApplyPayload } from "./V6DataAndWasherTabs";
 import type { ParadigmId } from "../utils/draftStorage";
 import { MORANDI_EDITORIAL_PRESETS, resolvePaletteAccent } from "../types/deckSpec";
@@ -357,47 +358,36 @@ export const PaperFigureModal: React.FC<PaperFigureModalProps> = ({
             </div>
 
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-              <label style={{ fontSize: 11.5 }}>
+              <div style={{ fontSize: 11.5 }}>
                 <div style={{ fontWeight: 600, color: "#475569", marginBottom: 4 }}>所属学科</div>
-                <select
-                  className="editorial-select"
+                <StudioSelect
                   value={discipline}
-                  onChange={(e) => setDiscipline(e.target.value as DisciplineOptionId)}
-                  style={{ height: 32, borderRadius: 8, fontSize: 12 }}
-                >
-                  <option value="auto">自动识别</option>
-                  {disciplines.map((d) => (
-                    <option key={d.id} value={d.id}>
-                      {d.short_name}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                  onChange={(val) => setDiscipline(val as DisciplineOptionId)}
+                  options={[
+                    { value: "auto", label: "自动识别" },
+                    ...disciplines.map((d) => ({ value: d.id, label: d.short_name })),
+                  ]}
+                  style={{ width: "100%", height: 32, fontSize: 12 }}
+                />
+              </div>
 
-              <label style={{ fontSize: 11.5 }}>
+              <div style={{ fontSize: 11.5 }}>
                 <div style={{ fontWeight: 600, color: "var(--ink-secondary)", marginBottom: 4 }}>色系搭配</div>
-                <select
-                  className="editorial-select"
+                <StudioSelect
                   value={paletteId}
-                  onChange={(e) => setPaletteId(e.target.value)}
-                  style={{ height: 32, borderRadius: 8, fontSize: 12 }}
-                >
-                  <optgroup label="主题配色">
-                    {MORANDI_EDITORIAL_PRESETS.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.name}
-                      </option>
-                    ))}
-                  </optgroup>
-                  <optgroup label="经典国际顶刊色板">
-                    {(journalPalettes.length > 0 ? journalPalettes : palettes).map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name}
-                      </option>
-                    ))}
-                  </optgroup>
-                </select>
-              </label>
+                  onChange={(val) => setPaletteId(val)}
+                  options={[
+                    ...MORANDI_EDITORIAL_PRESETS.map((m) => ({ value: m.id, label: m.name, group: "主题配色" })),
+                    ...(journalPalettes.length > 0 ? journalPalettes : palettes).map((p) => ({
+                      value: p.id,
+                      label: p.name,
+                      group: "经典顶刊色板",
+                    })),
+                  ]}
+                  style={{ width: "100%", height: 32, fontSize: 12 }}
+                  align="right"
+                />
+              </div>
             </div>
 
             <label style={{ fontSize: 11.5 }}>

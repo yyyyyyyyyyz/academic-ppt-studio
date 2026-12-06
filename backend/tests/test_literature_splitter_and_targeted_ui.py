@@ -273,11 +273,11 @@ def test_discipline_targeted_parameter_overrides_in_refine(tmp_path: Path, monke
     discs = disc_resp.json()["disciplines"]
     assert all(d.get("hero_title") and d.get("figure_panel_categories") for d in discs)
 
-    # Plan a cs_engineering deck and refine system architecture + ablation labels
+    # Plan a cs_engineering deck with explicit diagram/chart tags and refine architecture + ablation labels
     plan_cs = client.post(
         "/api/plan",
         json={
-            "source_text": "# 多模态稀疏注意力\n## 1. 系统架构设计\n采用双流编码器与稀疏交叉注意力，延迟降至 11 ms。\n## 2. 消融实验\nAccuracy 达到 94.6%。",
+            "source_text": "# 多模态稀疏注意力\n## 1. 系统架构设计（机理路线）\n采用双流编码器与稀疏交叉注意力，延迟降至 11 ms。\n## 2. 消融实验（定量图表）\nAccuracy 达到 94.6%。",
             "discipline": "cs_engineering",
             "palette_id": "science",
             "target_slide_count": 5,

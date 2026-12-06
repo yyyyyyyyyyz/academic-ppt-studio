@@ -441,17 +441,23 @@ def classify_panel_tag(
     mn = arr.min(axis=2)
     sat = (mx - mn) / np.maximum(mx, 1.0)
     vivid_ratio = float((sat > 0.35).mean())
-    if vivid_ratio < 0.015:
-        return "示意图"
+    # Detect perpendicular X & Y coordinate axes so low-saturation violin/raincloud & line plots are labeled "数据统计图"!
+    gray = arr.mean(axis=2)
+    dark_px = gray < 155.0
+    has_horiz_axis = bool(dark_px.shape[0] > 40 and float(dark_px.mean(axis=1).max()) >= 0.36)
+    has_vert_axis = bool(dark_px.shape[1] > 40 and float(dark_px.mean(axis=0).max()) >= 0.34)
+    has_axes = has_horiz_axis and has_vert_axis
 
-    # High density of saturated colored interior blocks indicates heatmap / matrix
     if vivid_ratio > 0.24:
         for preferred in ("ROC/混淆矩阵", "实验指标", "数据统计图"):
             if preferred in cats:
                 return preferred
         return "数据统计图"
 
-    return "数据统计图"
+    if has_axes or vivid_ratio >= 0.008:
+        return "数据统计图"
+
+    return "示意图"
 
 
 def segment_composite_figure(

@@ -520,8 +520,8 @@ def build_v5_toc_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificPa
 
     mono_toc = _deck_monogram(deck, disc_toc)
     aff_toc = (deck.meta.affiliation or "").strip()
-    if not aff_toc or aff_toc in ("School of Pharmaceutical Sciences", "药学院计算与合成实验室"):
-        aff_toc = disc_toc.default_affiliation
+    if aff_toc in ("School of Pharmaceutical Sciences", "Department of Medicinal Chemistry", "药学院计算与合成实验室", "科研实验课题组"):
+        aff_toc = ""
 
     items = spec.toc_items or [f"{s.section_name}|Section {i+1:02d}" for i, s in enumerate(deck.slides) if s.section_name] or [
         "研究背景与科学问题|Background & Rationale",
@@ -547,7 +547,7 @@ def build_v5_toc_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificPa
         for idx, raw in enumerate(items):
             ry = start_y + idx * step_y
             cn, _ = _split_bilingual(raw, idx)
-            cn_clean = re.sub(r"^\d{1,2}\s*", "", cn).strip() or cn
+            cn_clean = re.sub(r"^\d{1,2}\s*[.、．:：)）-]?\s*", "", cn).strip() or cn
             add_rounded_box(slide, 5.00, ry, 5.18, pill_h, fill_hex="#F2F3F5", border_hex=None, radius=0.50, name=f"L2_toc_pill_{idx}")
             add_box_text(slide, 5.36, ry, 0.88, pill_h, f"{idx + 1:02d}", size_pt=24.0, bold=True, color_hex=pal.s1, align=PP_ALIGN.CENTER, name=f"L3_toc_num_{idx}", ea_font=ea_f, latin_font=lat_f)
             add_box_text(slide, 6.32, ry, 3.68, pill_h, cn_clean, size_pt=21.0, bold=True, color_hex=pal.ink, name=f"L3_toc_cn_{idx}", ea_font=ea_f, latin_font=lat_f)
@@ -572,7 +572,7 @@ def build_v5_toc_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificPa
         for idx, raw in enumerate(items):
             ry = start_y + idx * step_y
             cn, _ = _split_bilingual(raw, idx)
-            cn_clean = re.sub(r"^\d{1,2}\s*", "", cn).strip() or cn
+            cn_clean = re.sub(r"^\d{1,2}\s*[.、．:：)）-]?\s*", "", cn).strip() or cn
             add_rounded_box(slide, 5.46, ry + 0.05, sq, sq, fill_hex=sh_hex, border_hex=None, radius=0.16, name=f"L2_toc_sq_sh_{idx}")
             add_rounded_box(slide, 5.40, ry, sq, sq, fill_hex=pal.s1, border_hex=None, radius=0.16, name=f"L2_toc_sq_{idx}")
             add_box_text(slide, 5.40, ry, sq, sq, f"{idx + 1:02d}", size_pt=24.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, name=f"L3_toc_num_{idx}", ea_font=ea_f, latin_font=lat_f)
@@ -596,7 +596,7 @@ def build_v5_toc_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificPa
         for idx, raw in enumerate(items):
             ry = start_y + idx * step_y
             cn, _ = _split_bilingual(raw, idx)
-            cn_clean = re.sub(r"^\d{1,2}\s*", "", cn).strip() or cn
+            cn_clean = re.sub(r"^\d{1,2}\s*[.、．:：)）-]?\s*", "", cn).strip() or cn
             add_rounded_box(slide, 5.04, ry, 5.14, pill_h, fill_hex="#FFFFFF", border_hex="#CBD5E1", border_pt=0.9, radius=0.50, name=f"L2_toc_pill_{idx}")
             add_box_text(slide, 5.42, ry, 0.86, pill_h, f"{idx + 1:02d}", size_pt=24.0, bold=True, color_hex=pal.s1, align=PP_ALIGN.CENTER, name=f"L3_toc_num_{idx}", ea_font=ea_f, latin_font=lat_f)
             add_box_text(slide, 6.36, ry, 3.64, pill_h, cn_clean, size_pt=21.0, bold=True, color_hex=pal.ink, name=f"L3_toc_cn_{idx}", ea_font=ea_f, latin_font=lat_f)
@@ -618,7 +618,7 @@ def build_v5_toc_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificPa
         for idx, raw in enumerate(items):
             ry = start_y + idx * step_y
             cn, _ = _split_bilingual(raw, idx)
-            cn_clean = re.sub(r"^\d{1,2}\s*", "", cn).strip() or cn
+            cn_clean = re.sub(r"^\d{1,2}\s*[.、．:：)）-]?\s*", "", cn).strip() or cn
             add_rect(slide, 5.10, ry, 5.92, bar_h, fill_hex="#F6F7F9", border_hex="#E5E7EB", border_pt=0.6, name=f"L2_toc_bar_{idx}")
             add_polygon(
                 slide,
@@ -655,7 +655,7 @@ def build_v5_toc_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificPa
     for idx, raw in enumerate(items):
         ry = start_y + idx * step_y
         cn, en = _split_bilingual(raw, idx)
-        cn_clean = re.sub(r"^\d{1,2}\s*", "", cn).strip() or cn
+        cn_clean = re.sub(r"^\d{1,2}\s*[.、．:：)）-]?\s*", "", cn).strip() or cn
         tile_c = roles["c1"]
         shadow_tile = blend_with_white(tile_c, 0.78)
         add_rounded_box(slide, 4.74, ry + 0.06, tile_s, tile_s, fill_hex=shadow_tile, border_hex=None, radius=0.18, name=f"L2_toc_tile_bg_{idx}")
@@ -847,25 +847,42 @@ def add_v5_header(
         return 1.16
 
     if variant == "top_tab_cards":
-        # Suite 04 (胶囊页签 · 悬浮圆角药丸): Left short report title + Right full-rounded floating pills (outlined vs solid active)
-        short_deck_t = (deck.meta.deck_title or "学术专题汇报").strip()[:12]
+        # Suite 04 (胶囊页签): Adaptive left title (no brutal truncation) + deduplicated right pills
+        raw_deck_t = (deck.meta.deck_title or "汇报演示").strip()
+        short_deck_t = raw_deck_t if len(raw_deck_t) <= 18 else (raw_deck_t[:17].rstrip() + "…")
+        hdr_pt = 12.2 if len(short_deck_t) <= 11 else (11.0 if len(short_deck_t) <= 15 else 10.0)
         add_rect(slide, 0.46, 0.19, 0.045, 0.24, fill_hex=pal.s1, name="L2_pill_hdr_tick")
-        add_box_text(slide, 0.60, 0.12, 3.10, 0.38, short_deck_t, size_pt=12.5, bold=True, color_hex=pal.ink, align=PP_ALIGN.LEFT, name="L3_pill_hdr_title", ea_font=ea_f, latin_font=lat_f)
+        add_box_text(slide, 0.60, 0.12, 3.24, 0.38, short_deck_t, size_pt=hdr_pt, bold=True, color_hex=pal.ink, align=PP_ALIGN.LEFT, name="L3_pill_hdr_title", ea_font=ea_f, latin_font=lat_f)
 
-        n_tabs = max(len(tabs_raw), 1)
-        pill_area_x = 3.92
-        pill_area_w = 8.95
-        gap = 0.09
-        pill_w = (pill_area_w - gap * (n_tabs - 1)) / n_tabs
+        dedup_tabs: List[str] = []
+        active_mapped = 0
         for t_i, raw_tab in enumerate(tabs_raw):
-            tx = pill_area_x + t_i * (pill_w + gap)
             cn_lbl, _ = _split_bilingual(raw_tab, t_i, en_subs=disc.panel_labels.get("en_subs"))
-            if t_i == active_idx:
+            cn_clean = re.sub(r"\s*[（(]续(?:\s*\d+)?[)）]\s*$", "", cn_lbl).strip() or cn_lbl
+            if cn_clean in dedup_tabs:
+                if t_i == active_idx:
+                    active_mapped = dedup_tabs.index(cn_clean)
+            else:
+                if t_i == active_idx:
+                    active_mapped = len(dedup_tabs)
+                dedup_tabs.append(cn_clean)
+        dedup_tabs = dedup_tabs[:6] or ["核心内容"]
+        n_tabs = len(dedup_tabs)
+        pill_area_x = 3.96
+        pill_area_w = 8.91
+        gap = 0.09
+        pill_w = min(2.05, (pill_area_w - gap * (n_tabs - 1)) / n_tabs)
+        start_px = pill_area_x + (pill_area_w - (pill_w * n_tabs + gap * (n_tabs - 1)))
+        for t_i, cn_lbl in enumerate(dedup_tabs):
+            tx = start_px + t_i * (pill_w + gap)
+            lbl_show = cn_lbl if len(cn_lbl) <= 7 else cn_lbl[:7]
+            p_pt = 11.4 if len(lbl_show) <= 5 else 10.6
+            if t_i == active_mapped:
                 add_rounded_box(slide, tx, 0.15, pill_w, 0.33, fill_hex=pal.s1, border_hex=None, radius=0.50, name=f"L2_tab_pill_{t_i}")
-                add_box_text(slide, tx + 0.04, 0.15, pill_w - 0.08, 0.33, cn_lbl[:6], size_pt=11.5, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, name=f"L3_nav_tab_{t_i}", ea_font=ea_f, latin_font=lat_f)
+                add_box_text(slide, tx + 0.04, 0.15, pill_w - 0.08, 0.33, lbl_show, size_pt=p_pt, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, name=f"L3_nav_tab_{t_i}", ea_font=ea_f, latin_font=lat_f)
             else:
                 add_rounded_box(slide, tx, 0.15, pill_w, 0.33, fill_hex=None, border_hex="#CBD5E1", border_pt=0.75, radius=0.50, name=f"L2_tab_pill_{t_i}")
-                add_box_text(slide, tx + 0.04, 0.15, pill_w - 0.08, 0.33, cn_lbl[:6], size_pt=11.2, bold=False, color_hex="#64748B", align=PP_ALIGN.CENTER, name=f"L3_nav_tab_{t_i}", ea_font=ea_f, latin_font=lat_f)
+                add_box_text(slide, tx + 0.04, 0.15, pill_w - 0.08, 0.33, lbl_show, size_pt=p_pt, bold=False, color_hex="#64748B", align=PP_ALIGN.CENTER, name=f"L3_nav_tab_{t_i}", ea_font=ea_f, latin_font=lat_f)
         add_line(slide, 0.46, 0.60, 12.87, 0.60, color_hex="#E2E8F0", width_pt=0.5)
         add_box_text(slide, 0.46, 0.70, 10.76, 0.40, sec_raw if is_pdf else sec_heading, size_pt=20.5, bold=True, color_hex=pal.s1, line_spacing=1.02, name="L3_title", ea_font=ea_f, latin_font=lat_f)
         if not is_pdf:
@@ -2131,19 +2148,19 @@ def _build_fishbone_cause_matrix(slide, spec: SlideSpec, deck: DeckSpec, pal: Sc
 
     factors = list(spec.insights[:4])
     defaults = [
-        InsightItem(index="01", heading="结构驱动因子", body="精确调控关键位阻与电子云密度。"),
-        InsightItem(index="02", heading="微环境协调", body="溶剂与界面极性协同降低能垒。"),
-        InsightItem(index="03", heading="动力学稳态", body="抑制副反应通道并延长寿命。"),
-        InsightItem(index="04", heading="表征强互证", body="原位谱学与理论计算直接吻合。"),
+        InsightItem(index="01", heading="核心因素 01", body="围绕主要影响因素展开说明。"),
+        InsightItem(index="02", heading="核心因素 02", body="补充关键前提与约束条件。"),
+        InsightItem(index="03", heading="核心因素 03", body="对比执行路径与效率差异。"),
+        InsightItem(index="04", heading="核心因素 04", body="结合结果数据验证改进效果。"),
     ]
     while len(factors) < 4:
         factors.append(defaults[len(factors)])
 
     branch_specs = [
-        (0.58, 1.66, 2.04, 3.30, 2.48, 3.81, c1, tints[0], borders[0]),
-        (3.74, 1.66, 5.20, 3.30, 5.64, 3.81, c2, tints[1], borders[1]),
-        (0.58, 4.30, 2.04, 4.30, 2.48, 3.81, c3, tints[2], borders[2]),
-        (3.74, 4.30, 5.20, 4.30, 5.64, 3.81, c4, tints[3], borders[3]),
+        (0.58, 1.62, 2.04, 3.32, 2.48, 3.81, c1, tints[0], borders[0]),
+        (3.74, 1.62, 5.20, 3.32, 5.64, 3.81, c2, tints[1], borders[1]),
+        (0.58, 4.26, 2.04, 4.26, 2.48, 3.81, c3, tints[2], borders[2]),
+        (3.74, 4.26, 5.20, 4.26, 5.64, 3.81, c4, tints[3], borders[3]),
     ]
     for idx, (fx, fy, lx1, ly1, lx2, ly2, fc, ft, fb) in enumerate(branch_specs):
         ins = factors[idx]
@@ -2154,29 +2171,37 @@ def _build_fishbone_cause_matrix(slide, spec: SlideSpec, deck: DeckSpec, pal: Sc
         joint.line.color.rgb = _rgb("#FFFFFF")
         joint.line.width = Pt(1.2)
 
-        add_rounded_box(slide, fx, fy, 2.94, 1.64, fill_hex=ft, border_hex=fb, border_pt=0.9, radius=0.07, shadow=True)
+        add_rounded_box(slide, fx, fy, 2.94, 1.72, fill_hex=ft, border_hex=fb, border_pt=0.9, radius=0.07, shadow=True)
         add_rect(slide, fx + 0.04, fy + 0.02, 2.86, 0.07, fill_hex=fc)
-        add_rounded_box(slide, fx + 0.12, fy + 0.16, 0.50, 0.30, fill_hex=fc, border_hex=None, radius=0.24)
-        add_box_text(slide, fx + 0.12, fy + 0.16, 0.50, 0.30, f"F{idx + 1}", size_pt=14.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, ea_font=ea_f, latin_font=lat_f)
-        add_box_text(slide, fx + 0.70, fy + 0.14, 2.12, 0.36, ins.heading[:11], size_pt=14.5, bold=True, color_hex=fc, ea_font=ea_f, latin_font=lat_f)
-        add_box_text(slide, fx + 0.12, fy + 0.56, 2.70, 0.96, ins.body[:28], size_pt=14.0, color_hex=pal.ink, anchor=MSO_ANCHOR.TOP, line_spacing=1.10, ea_font=ea_f, latin_font=lat_f)
+        add_rounded_box(slide, fx + 0.12, fy + 0.16, 0.48, 0.30, fill_hex=fc, border_hex=None, radius=0.24)
+        add_box_text(slide, fx + 0.12, fy + 0.16, 0.48, 0.30, f"F{idx + 1}", size_pt=13.5, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, ea_font=ea_f, latin_font=lat_f)
+        hd_txt = (ins.heading or f"因素 {idx + 1}").strip()[:10]
+        hd_pt = 14.0 if len(hd_txt) <= 6 else 12.2
+        add_box_text(slide, fx + 0.66, fy + 0.14, 2.18, 0.36, hd_txt, size_pt=hd_pt, bold=True, color_hex=fc, line_spacing=1.0, anchor=MSO_ANCHOR.MIDDLE, ea_font=ea_f, latin_font=lat_f)
+        add_box_text(slide, fx + 0.12, fy + 0.62, 2.70, 0.98, (ins.body or "")[:44], size_pt=13.2, color_hex=pal.ink, anchor=MSO_ANCHOR.TOP, line_spacing=1.18, ea_font=ea_f, latin_font=lat_f)
 
-    # Right Verification Figure + Dual Attribution KPIs
+    # Right Verification Figure + Optional Real KPIs (expand figure when no KPIs so it is never squashed!)
+    has_real_kpis = bool(spec.kpis and len(spec.kpis) >= 1)
+    fig_h_box = 2.96 if has_real_kpis else 4.16
     add_rounded_box(slide, 8.72, 1.50, 4.21, 4.62, fill_hex="#FFFFFF", border_hex="#D6E0EC", border_pt=0.85, radius=0.06, shadow=True)
-    add_rounded_box(slide, 8.82, 1.78, 4.01, 2.90, fill_hex="#FFFFFF", border_hex=c5, border_pt=1.0, dashed=True, radius=0.05)
-    add_chamfered_header_tab(slide, 9.42, 1.35, 2.80, 0.30, "因果实证图谱", fill_hex=c5, ea_font=ea_f, latin_font=lat_f)
+    add_rounded_box(slide, 8.82, 1.76, 4.01, fig_h_box, fill_hex="#FFFFFF", border_hex=c5, border_pt=1.0, dashed=True, radius=0.05)
+    add_chamfered_header_tab(slide, 9.42, 1.35, 2.80, 0.30, "关联图谱" if spec.figure_spec else "核心摘要", fill_hex=c5, ea_font=ea_f, latin_font=lat_f)
     if spec.figure_spec:
-        figure_renderer(slide, spec.figure_spec, pal, override_box=get_v5_figure_box(LayoutId.fishbone_cause_matrix), ea_font=ea_f, latin_font=lat_f)
+        figure_renderer(slide, spec.figure_spec, pal, override_box=FigureBoxIn(left=8.88, top=1.82, width=3.89, height=fig_h_box - 0.12), ea_font=ea_f, latin_font=lat_f)
+    elif spec.takeaway:
+        add_box_text(slide, 9.04, 2.18, 3.56, fig_h_box - 0.80, spec.takeaway, size_pt=15.0, color_hex=pal.ink, align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE, line_spacing=1.35, ea_font=ea_f, latin_font=lat_f)
 
-    akpis = [
-        (8.82, 1.94, c5, tints[4], spec.kpis[0].value if spec.kpis else "主因贡献", spec.kpis[0].label if spec.kpis else "核心机制锚点"),
-        (10.88, 1.95, alert_c, roles["alert_tint"], spec.kpis[1].value if len(spec.kpis) > 1 else "R2=0.98", spec.kpis[1].label if len(spec.kpis) > 1 else "多因素拟合"),
-    ]
-    for ax, aw, ac, at, av, al in akpis:
-        add_rounded_box(slide, ax, 4.84, aw, 1.12, fill_hex=at, border_hex=ac, border_pt=0.85, radius=0.06)
-        add_rect(slide, ax + 0.04, 4.86, aw - 0.08, 0.06, fill_hex=ac)
-        add_box_text(slide, ax + 0.08, 4.98, aw - 0.16, 0.42, str(av)[:10], size_pt=16.5, bold=True, color_hex=ac, align=PP_ALIGN.CENTER, ea_font=ea_f, latin_font=lat_f)
-        add_box_text(slide, ax + 0.08, 5.46, aw - 0.16, 0.40, str(al)[:10], size_pt=14.0, color_hex=pal.ink, align=PP_ALIGN.CENTER, ea_font=ea_f, latin_font=lat_f)
+    if has_real_kpis:
+        akpis = [
+            (8.82, 1.94 if len(spec.kpis) > 1 else 4.01, c5, tints[4], spec.kpis[0].value, spec.kpis[0].label),
+        ]
+        if len(spec.kpis) > 1:
+            akpis.append((10.88, 1.95, alert_c, roles["alert_tint"], spec.kpis[1].value, spec.kpis[1].label))
+        for ax, aw, ac, at, av, al in akpis:
+            add_rounded_box(slide, ax, 4.86, aw, 1.10, fill_hex=at, border_hex=ac, border_pt=0.85, radius=0.06)
+            add_rect(slide, ax + 0.04, 4.88, aw - 0.08, 0.06, fill_hex=ac)
+            add_box_text(slide, ax + 0.08, 5.00, aw - 0.16, 0.42, str(av)[:14], size_pt=16.0, bold=True, color_hex=ac, align=PP_ALIGN.CENTER, ea_font=ea_f, latin_font=lat_f)
+            add_box_text(slide, ax + 0.08, 5.46, aw - 0.16, 0.40, str(al)[:14], size_pt=13.5, color_hex=pal.ink, align=PP_ALIGN.CENTER, ea_font=ea_f, latin_font=lat_f)
 
 
 def _build_concentric_target_layers(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificPalette, figure_renderer: Callable) -> None:

@@ -1293,10 +1293,10 @@ def add_native_vector_mech_group(
 
     if mode == "roadmap_4stage":
         stages = data.get("stages", [
-            {"num": "01", "title": "Pain Point", "sub": "Solvent-free goal", "icon": "prohibited_flask"},
-            {"num": "02", "title": "Mechanochem.", "sub": "High-energy shear", "icon": "ball_mill"},
-            {"num": "03", "title": "Confinement", "sub": "Porous synergy", "icon": "porous_hex"},
-            {"num": "04", "title": "Validation", "sub": "NMR & kinetics", "icon": "nmr_spectrum"},
+            {"num": "01", "title": "背景定义", "sub": "明确核心目标", "icon": "target"},
+            {"num": "02", "title": "方案设计", "sub": "拆解关键模块", "icon": "gear"},
+            {"num": "03", "title": "核心推进", "sub": "迭代执行优化", "icon": "layers"},
+            {"num": "04", "title": "复盘验证", "sub": "量化成效验收", "icon": "check"},
         ])
         n = min(4, len(stages))
         slot_w = width_in / max(n, 1)
@@ -1333,10 +1333,10 @@ def add_native_vector_mech_group(
 
     if mode == "sunburst_pathway":
         cats = data.get("categories", [
-            {"title": "Photocatalysis", "sub": "Visible light"},
-            {"title": "Mechanochem.", "sub": "Solvent-free"},
-            {"title": "Porous Cage", "sub": "Zeolite / MOF"},
-            {"title": "Operando NMR", "sub": "Real-time"},
+            {"title": "背景目标", "sub": "核心痛点"},
+            {"title": "方案设计", "sub": "模块协同"},
+            {"title": "关键数据", "sub": "指标对比"},
+            {"title": "后续计划", "sub": "阶段里程碑"},
         ])
         cx, cy = left_in + width_in * 0.5, top_in + height_in * 0.5
         cw, ch = min(2.1, width_in * 0.34), min(0.84, height_in * 0.24)

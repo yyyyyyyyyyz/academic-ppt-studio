@@ -223,29 +223,25 @@ class OutlineAgent:
             takeaway, kpis, insights, table_data = _build_deterministic_slide_fields(sec, idx)
             txt_hint = f"{sec.heading} {takeaway}".lower()
 
-            if discipline == DisciplineId.chem_pharma or sec.smiles:
-                is_3d = any(k in txt_hint for k in ("3d", "立体", "构象", "对接", "口袋", "球棍", "结合")) or (idx % 2 == 1)
+            if sec.smiles:
+                is_3d = any(k in txt_hint for k in ("3d", "立体", "构象", "对接", "口袋", "球棍", "结合"))
                 v_mode = "3d" if is_3d else "2d"
                 v_style = styles_3d[idx % len(styles_3d)] if is_3d else styles_2d[idx % len(styles_2d)]
-                smi = (
-                    sec.smiles[0]
-                    if sec.smiles
-                    else (doc.detected_smiles[idx % len(doc.detected_smiles)] if doc.detected_smiles else "")
-                )
+                smi = sec.smiles[0]
+            elif table_data is not None:
+                v_mode = "table"
+                v_style = "three_line_table"
+                smi = ""
             else:
-                use_diagram = is_proposal or (idx % 2 == 0 and table_data is None)
-                if use_diagram:
-                    v_mode = "diagram"
-                    modes = disc_prof.recommended_mech_modes or ["roadmap_4stage"]
-                    v_style = modes[(idx // 2) % len(modes)]
-                else:
-                    v_mode = "chart"
-                    presets = disc_prof.recommended_origin_presets or ["nature_grouped_bar"]
-                    v_style = presets[(idx // 2) % len(presets)]
+                # Pure-text chapters default to clean native typography/flow instead of fake charts
+                has_flow_hint = any(k in txt_hint for k in ("流程", "架构", "步骤", "计划", "路线", "阶段", "机制", "框架"))
+                v_mode = "diagram" if has_flow_hint else "text"
+                modes = disc_prof.recommended_mech_modes or ["roadmap_4stage"]
+                v_style = modes[(idx // 2) % len(modes)] if has_flow_hint else "clean_cards"
                 smi = ""
 
-            clean_title = clean_prose_without_smiles(sec.heading)[:22] or f"研究板块 {idx + 1:02d}"
-            lid = LayoutId.data_dashboard_table.value if table_data is not None else layouts[idx % len(layouts)]
+            clean_title = clean_prose_without_smiles(sec.heading)[:28] or f"板块 {idx + 1:02d}"
+            lid = LayoutId.three_line_table.value if table_data is not None else layouts[idx % len(layouts)]
 
             slides.append(
                 {
@@ -279,8 +275,11 @@ class OutlineAgent:
         proposal_flag = doc.is_proposal_hint if is_proposal is None else is_proposal
         resolved_disc = resolve_discipline(discipline, text=doc.raw_text, title=doc.title, detected_smiles=doc.detected_smiles)
         disc_prof = get_discipline(resolved_disc)
-        n_total = max(3, min(40, int(target_slide_count)))
-        num_content = max(1, n_total - (2 if n_total <= 3 else 3))
+        if int(target_slide_count or 0) <= 0:
+            num_content = max(1, len(doc.sections))
+        else:
+            n_total = max(3, min(40, int(target_slide_count)))
+            num_content = max(len(doc.sections), n_total - (2 if n_total <= 3 else 3)) if len(doc.sections) <= n_total else max(1, n_total - (2 if n_total <= 3 else 3))
 
         llm_res = self._build_llm_outline(
             doc,

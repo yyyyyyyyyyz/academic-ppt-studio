@@ -53,16 +53,51 @@ _NAMED_METRIC_PAT = re.compile(
     flags=re.IGNORECASE,
 )
 _CN_METRIC_PAT = re.compile(
-    r"(选择性(?:倍数|高达)?|抑瘤率|分离收率|收率|口服生物利用度|半衰期|相对分子量|分子量|结合自由能|纯度|降低|提升|金属残留"
-    r"|准确率|召回率|推理延迟|显存占用|中位无进展生存期|总生存期|法拉第效率|过电位|比容量|回归系数|中介效应|样本量)"
-    r"[^，。；\n]{0,10}?(?:达|为|至|约|高达|=|:|：|<|>)?\s*(-?\d+(?:\.\d+)?\s*(?:%|个百分点|倍|mol%|ppm|h|min|ms|FPS|mV/dec|mAh/g|eV|nm|nM|kcal/mol|月|例|家))",
+    r"(选择性(?:倍数|高达)?|抑瘤率|分离收率|收率|口服生物利用度|半衰期|相对分子量|分子量|结合自由能|纯度|降低|提升|下降|增长|缩短|节省|压缩|成本|延迟|耗时|金属残留"
+    r"|准确率|召回率|覆盖率|满意度|转化率|完成率|通过率|推理延迟|显存占用|中位无进展生存期|总生存期|法拉第效率|过电位|比容量|回归系数|中介效应|样本量)"
+    r"[^，。；\n]{0,10}?(?:达|为|至|约|高达|降至|升至|=|:|：|<|>)?\s*(-?\d+(?:\.\d+)?\s*(?:%|个百分点|倍|mol%|ppm|h|min|ms|s|FPS|mV/dec|mAh/g|eV|nm|nM|kcal/mol|元/次|万元|亿元|元|万|亿|条|次|天|周|月|例|家|GB|MB|TB))",
+)
+
+_MD_TABLE_SEP_PAT = re.compile(r"^\s*\|?(?:\s*:?-{2,}:?\s*\|)+\s*:?-{2,}:?\s*\|?\s*$")
+_LEADING_BULLET_PAT = re.compile(r"^(?:[-*•▪▸►]\s+|>\s+)")
+_LEADING_INDEX_PAT = re.compile(
+    r"^(?:#{1,6}\s*)*(?:\d+(?:\.\d+)*\s*[.、:：)\]]\s*|[（(]\d+[)）]\s*|[一二三四五六七八九十]+\s*[、.．:：]\s*|第[一二三四五六七八九十\d]+[章节部分节]\s*)"
 )
 
 
+def strip_markdown_markup(text: str) -> str:
+    """Remove raw Markdown syntax (#, -, *, **, __, backticks) without disturbing math/numbers."""
+    s = (text or "").strip()
+    s = re.sub(r"^#{1,6}\s+", "", s)
+    s = _LEADING_BULLET_PAT.sub("", s)
+    s = re.sub(r"\*\*([^*\n]+)\*\*", r"\1", s)
+    s = re.sub(r"__([^_\n]+)__", r"\1", s)
+    s = re.sub(r"`([^`\n]+)`", r"\1", s)
+    s = re.sub(r"\s{2,}", " ", s)
+    return s.strip()
+
+
+def strip_leading_section_index(heading: str) -> str:
+    """Clean heading text so TOC/dividers never produce '01 . 项目背景' or '聚焦1. 项目背景'."""
+    s = strip_markdown_markup(heading)
+    s = _LEADING_INDEX_PAT.sub("", s).strip()
+    return s or strip_markdown_markup(heading)
+
+
+def _split_md_table_row(line: str) -> List[str]:
+    stripped = line.strip()
+    if stripped.startswith("|"):
+        stripped = stripped[1:]
+    if stripped.endswith("|"):
+        stripped = stripped[:-1]
+    return [strip_markdown_markup(c.strip()) for c in stripped.split("|")]
+
+
 def clean_prose_without_smiles(text: str) -> str:
-    """Remove inline SMILES annotations while keeping readable scientific prose."""
+    """Remove inline SMILES annotations & raw Markdown bullet/heading markers while keeping readable prose."""
     cleaned = _SMILES_STRIP_PAT.sub("", text or "")
-    cleaned = re.sub(r"\s{2,}", " ", cleaned)
+    lines = [strip_markdown_markup(ln) for ln in cleaned.splitlines() if ln.strip()]
+    cleaned = "\n".join(ln for ln in lines if ln)
     cleaned = re.sub(r"\(\s*\)|（\s*）", "", cleaned)
     return cleaned.strip()
 
@@ -170,7 +205,7 @@ def extract_chart_data_from_table(table: ParsedTable, heading: str = "") -> Opti
                 col_vals.append(float(m.group(1)))
                 valid_nums += 1
                 if not unit_hint:
-                    u_m = re.search(r"(nM|μM|%|h|ms|FPS|eV|mV/dec|倍|mg/kg|kcal/mol|月)", cell)
+                    u_m = re.search(r"(nM|μM|%|h|ms|s|FPS|eV|mV/dec|倍|mg/kg|kcal/mol|元/次|万元|元|月|GB|MB)", cell)
                     if u_m:
                         unit_hint = u_m.group(1)
             else:
@@ -387,47 +422,94 @@ def parse_document_file(
     return parse_scientific_text(text, default_title=default_title)
 
 
-def parse_scientific_text(text: str, default_title: str = "学术研究工作汇报") -> ParsedDocument:
+def parse_scientific_text(text: str, default_title: str = "工作汇报") -> ParsedDocument:
     raw = (text or "").strip()
     if not raw:
         raw = (
             f"# {default_title}\n"
-            "## 1. 研究背景与痛点立题\n传统均相溶剂合成存在高稀释、能耗高与分离繁琐等瓶颈，亟需绿色高效的固相限域催化方案。\n"
-            "## 2. 科学问题与研究空白\n当前纳米催化剂易在机械剪切或高温下发生团聚失活，且副产物水分子抑制催化循环。\n"
-            "## 3. 总体技术路线\n构建无溶剂球磨与微孔分子筛限域协同体系，串联原位核磁表征与动力学验证。\n"
-            "## 4. 催化机理与活性中心解析\n通过三维配位构型调控及双催化循环实现低能垒 C–N 交叉偶联。\n"
-            "## 5. 定量动力学与多维度表征\n产物分离收率达到 91.2%，过程质量强度 PMI 降低 91.7%，XPS 证实高价金属位点稳定存在。\n"
-            "## 6. 总结与展望\n形成可推广的绿色合成范式，为药物中间体放大生产提供新途径。"
+            "## 1. 背景与目标\n梳理当前核心业务与研究痛点，明确本阶段关键交付目标与评估指标。\n"
+            "## 2. 方案与推进\n按优先级拆解核心模块，推进关键节点验证与跨团队协作。\n"
+            "## 3. 核心进展与数据\n汇总阶段性实测结果与基线对比，定位主要收益来源。\n"
+            "## 4. 总结与下一步计划\n总结阶段性经验，明确下阶段里程碑与资源安排。"
         )
 
-    lines = [ln.strip() for ln in raw.splitlines() if ln.strip()]
-    title = default_title
+    lines = [ln.rstrip() for ln in raw.splitlines() if ln.strip()]
+    title = strip_markdown_markup(default_title) or "工作汇报"
     sections: List[ParsedSection] = []
-    cur_heading = "研究背景与科学问题"
+    cur_heading = "核心内容"
     cur_paras: List[str] = []
+    cur_tables: List[ParsedTable] = []
 
-    for idx, ln in enumerate(lines):
-        if idx == 0 and (ln.startswith("# ") or (not _HEADING_PAT.match(ln) and len(ln) <= 45)):
-            clean_t = ln.lstrip("# ").strip()
+    def _flush() -> None:
+        nonlocal cur_paras, cur_tables
+        if cur_paras or cur_tables:
+            sec = ParsedSection(
+                heading=cur_heading,
+                content="\n".join(cur_paras),
+                paragraphs=list(cur_paras),
+                tables=list(cur_tables),
+            )
+            sections.append(_finalize_section(sec))
+            cur_paras = []
+            cur_tables = []
+
+    n_lines = len(lines)
+    idx = 0
+    while idx < n_lines:
+        ln = lines[idx].strip()
+        if idx == 0 and (ln.startswith("# ") or (not _HEADING_PAT.match(ln) and "|" not in ln and len(ln) <= 52)):
+            clean_t = strip_markdown_markup(ln)
             if clean_t:
                 title = clean_t
+            idx += 1
             continue
-        if _HEADING_PAT.match(ln) and len(ln) <= 65:
-            if cur_paras:
-                sections.append(_finalize_section(ParsedSection(heading=cur_heading, content="\n".join(cur_paras), paragraphs=list(cur_paras))))
-                cur_paras = []
-            cur_heading = ln.lstrip("# ").strip()
-        else:
-            cur_paras.append(ln)
 
-    if cur_paras:
-        sections.append(_finalize_section(ParsedSection(heading=cur_heading, content="\n".join(cur_paras), paragraphs=list(cur_paras))))
+        # Detect Markdown pipe table block: header row + separator row (|---|---|) + data rows
+        if "|" in ln and idx + 1 < n_lines and _MD_TABLE_SEP_PAT.match(lines[idx + 1].strip()):
+            hdrs = _split_md_table_row(ln)
+            idx += 2  # skip header + separator
+            t_rows: List[List[str]] = []
+            while idx < n_lines:
+                cand = lines[idx].strip()
+                if "|" not in cand or _HEADING_PAT.match(cand):
+                    break
+                if _MD_TABLE_SEP_PAT.match(cand):
+                    idx += 1
+                    continue
+                row_cells = _split_md_table_row(cand)
+                if any(c.strip() for c in row_cells):
+                    # Normalize cell count to header count
+                    if len(row_cells) < len(hdrs):
+                        row_cells.extend([""] * (len(hdrs) - len(row_cells)))
+                    t_rows.append(row_cells[: len(hdrs)])
+                idx += 1
+            if len(hdrs) >= 2 and t_rows:
+                cur_tables.append(ParsedTable(headers=hdrs, rows=t_rows))
+            continue
+
+        if _HEADING_PAT.match(ln) and len(ln) <= 72 and "|" not in ln:
+            _flush()
+            cleaned_h = strip_leading_section_index(ln)
+            cur_heading = cleaned_h or strip_markdown_markup(ln)
+            idx += 1
+            continue
+
+        cleaned_line = strip_markdown_markup(ln)
+        if cleaned_line:
+            cur_paras.append(cleaned_line)
+        idx += 1
+
+    _flush()
 
     if not sections:
-        chunks = [raw[i : i + 260] for i in range(0, len(raw), 260)]
-        default_heads = ["研究背景与痛点", "研究空白与科学假说", "总体技术路线", "机理与微观结构", "定量数据与表征", "总结与展望"]
-        for i, ch in enumerate(chunks[:6]):
-            sections.append(_finalize_section(ParsedSection(heading=default_heads[i % len(default_heads)], content=ch, paragraphs=[ch])))
+        paras = [strip_markdown_markup(p) for p in re.split(r"\n{2,}", raw) if strip_markdown_markup(p)]
+        if len(paras) >= 2:
+            for i, ch in enumerate(paras[:8]):
+                sections.append(_finalize_section(ParsedSection(heading=f"要点 {i + 1}", content=ch, paragraphs=[ch])))
+        else:
+            chunks = [raw[i : i + 260] for i in range(0, len(raw), 260)]
+            for i, ch in enumerate(chunks[:6]):
+                sections.append(_finalize_section(ParsedSection(heading=f"第 {i + 1} 部分", content=strip_markdown_markup(ch), paragraphs=[strip_markdown_markup(ch)])))
 
     smiles_matches: List[str] = []
     for sec in sections:

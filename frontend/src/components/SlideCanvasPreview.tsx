@@ -7,6 +7,7 @@ import { getDarkBgLogoUrl, getLightBgLogoUrl, hasCustomLogo } from "../utils/pro
 import type { InstitutionProfile } from "../utils/profileStorage";
 import { formatCompactCitation, findReferenceSlide, collectUniqueCitations } from "../utils/citationFormatter";
 import { SmoothSlideImage } from "./SmoothSlideImage";
+import { StudioSelect } from "./StudioSelect";
 
 const LAYOUT_OPTIONS: Array<{ id: LayoutId; label: string }> = [
   { id: "three_line_table", label: "学术三线表" },
@@ -56,12 +57,13 @@ interface SlideCanvasPreviewProps {
   slide: SlideSpec;
   totalSlides?: number;
   previewUrl?: string;
+  previewLoading?: boolean;
   accentColor?: string;
   institutionProfile?: InstitutionProfile | null;
   layoutLabels?: Record<string, string>;
   activeLayers: string[];
   onToggleLayer: (layer: string) => void;
-  onUpdateSlide: (updated: SlideSpec) => void;
+  onUpdateSlide: (updated: SlideSpec, immediate?: boolean) => void;
   onUpdateCoverMeta?: (patch: { deck_title?: string; deck_subtitle?: string }) => void;
   onUpdateFonts?: (ea: string, latin: string) => void;
   onUpdateCoverTemplate?: (tpl: CoverTemplateId) => void;
@@ -165,7 +167,8 @@ export const SlideCanvasPreview: React.FC<SlideCanvasPreviewProps> = ({
   slide,
   totalSlides,
   previewUrl,
-  accentColor = "var(--rule-strong)",
+  previewLoading = false,
+  accentColor = "#2563EB",
   institutionProfile,
   layoutLabels,
   activeLayers,
@@ -211,26 +214,22 @@ export const SlideCanvasPreview: React.FC<SlideCanvasPreviewProps> = ({
   const commitInlineEditor = () => {
     if (!editingField) return;
     if (editingField === "title") {
-      if (isCover && onUpdateCoverMeta) {
-        onUpdateCoverMeta({ deck_title: editDraft });
-      }
-      onUpdateSlide({ ...slide, title: editDraft });
+      // Single atomic update (App.tsx syncs deck.meta.deck_title when slide_type === "cover")
+      onUpdateSlide({ ...slide, title: editDraft }, true);
     } else if (editingField === "takeaway") {
-      if (isCover && onUpdateCoverMeta) {
-        onUpdateCoverMeta({ deck_subtitle: editDraft });
-      }
-      onUpdateSlide({ ...slide, takeaway: editDraft });
+      onUpdateSlide({ ...slide, takeaway: editDraft }, true);
     } else if (editingField === "citation") {
       const raw = editDraft.trim();
       const fmt = raw ? formatCompactCitation(raw) : "";
-      onUpdateSlide({ ...slide, citation: fmt || raw });
+      onUpdateSlide({ ...slide, citation: fmt || raw }, true);
     }
     setEditingField(null);
   };
 
   const primaryAsset = slide.figure_spec?.assets?.[0];
   const isUploadedImg = primaryAsset?.engine === "uploaded_image";
-  const isTableSlide = slide.layout_id === "three_line_table";
+  const isTableSlide = slide.layout_id === "three_line_table" || Boolean(slide.table_data?.rows?.length);
+  const hasVisualElement = Boolean(slide.figure_spec) || isTableSlide;
   const figBox = slide.figure_spec?.box_in;
   const figOverlayStyle: React.CSSProperties | null =
     slide.slide_type === "content" && figBox && figBox.width > 1 && figBox.height > 1
@@ -290,82 +289,68 @@ export const SlideCanvasPreview: React.FC<SlideCanvasPreviewProps> = ({
           boxShadow: "var(--shadow-xs)",
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", fontSize: 12 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "nowrap", fontSize: 12, minWidth: 0 }}>
           {onUpdateFonts && (
-            <select
-              className="editorial-select"
+            <StudioSelect
               value={curFontId}
-              onChange={(e) => {
-                const found = FONT_PRESETS.find((f) => f.id === e.target.value);
+              onChange={(val) => {
+                const found = FONT_PRESETS.find((f) => f.id === val);
                 if (found) onUpdateFonts(found.ea, found.latin);
               }}
-              style={{ width: "auto", fontSize: 12, padding: "4px 8px", background: "var(--paper-bg)" }}
-            >
-              {FONT_PRESETS.map((fp) => (
-                <option key={fp.id} value={fp.id}>
-                  {fp.label}
-                </option>
-              ))}
-            </select>
+              options={FONT_PRESETS.map((fp) => ({ value: fp.id, label: fp.label }))}
+              title="切换全局字体"
+              style={{ minWidth: 138, height: 30, fontSize: 12 }}
+            />
           )}
 
           {(slide.slide_type === "cover" || slide.slide_type === "closing") && onUpdateCoverTemplate && (
-            <select
-              className="editorial-select"
+            <StudioSelect
               value={deck.meta.cover_template || "hero_band_bottom_bar"}
-              onChange={(e) => onUpdateCoverTemplate(e.target.value as CoverTemplateId)}
-              style={{ width: "auto", fontSize: 12, padding: "4px 8px", background: "var(--paper-bg)" }}
-            >
-              {COVER_TEMPLATE_OPTIONS.map((tpl) => (
-                <option key={tpl.id} value={tpl.id}>
-                  {tpl.name}
-                </option>
-              ))}
-            </select>
+              onChange={(val) => onUpdateCoverTemplate(val as CoverTemplateId)}
+              options={COVER_TEMPLATE_OPTIONS.map((tpl) => ({ value: tpl.id, label: tpl.name }))}
+              title="切换封面样式"
+              style={{ minWidth: 132, height: 30, fontSize: 12 }}
+            />
           )}
 
           {slide.slide_type === "content" && (
-            <label style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 11.5, color: "var(--ink-muted)" }}>
+            <div style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 12, color: "#64748B" }}>
               <span style={{ whiteSpace: "nowrap" }}>版式</span>
-              <select
-                className="editorial-select"
-                title="换一种版式"
+              <StudioSelect
                 value={slide.layout_id}
-                onChange={(e) => onUpdateSlide({ ...slide, layout_id: e.target.value as LayoutId })}
-                style={{ width: "auto", fontSize: 12, padding: "4px 8px", background: "var(--paper-bg)" }}
-              >
-                {LAYOUT_OPTIONS.map((opt) => (
-                  <option key={opt.id} value={opt.id}>
-                    {layoutLabels?.[opt.id] || opt.label}
-                  </option>
-                ))}
-              </select>
-            </label>
+                onChange={(val) => onUpdateSlide({ ...slide, layout_id: val as LayoutId }, true)}
+                options={LAYOUT_OPTIONS.map((opt) => ({
+                  value: opt.id,
+                  label: layoutLabels?.[opt.id] || opt.label,
+                }))}
+                title="换一种版式"
+                style={{ minWidth: 148, height: 30, fontSize: 12 }}
+                menuMinWidth={210}
+              />
+            </div>
           )}
         </div>
 
-        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "nowrap", flexShrink: 0 }}>
           {onPrevSlide && onNextSlide && (
-            <div style={{ display: "inline-flex", alignItems: "center", border: "1px solid #D5D1C8", borderRadius: 2, overflow: "hidden" }}>
+            <div style={{ display: "inline-flex", alignItems: "center", border: "1px solid #E2E8F0", borderRadius: 8, overflow: "hidden", background: "#FFFFFF" }}>
               <button
                 type="button"
-                className="btn-editorial-ghost"
                 disabled={slide.slide_no <= 1}
                 onClick={onPrevSlide}
-                style={{ border: "none", padding: "4px 8px", fontSize: 11.5 }}
+                style={{ border: "none", background: "transparent", padding: "0 8px", height: 28, fontSize: 12, color: slide.slide_no <= 1 ? "#CBD5E1" : "#334155", cursor: slide.slide_no <= 1 ? "default" : "pointer" }}
                 title="上一页"
               >
                 ←
               </button>
-              <span className="font-mono" style={{ padding: "0 7px", fontSize: 11, color: "var(--ink-secondary)" }}>
+              <span style={{ padding: "0 6px", fontSize: 11.5, fontWeight: 500, color: "#475569", whiteSpace: "nowrap" }}>
                 {slide.slide_no}/{totalSlides || deck.slides.length}
               </span>
               <button
                 type="button"
-                className="btn-editorial-ghost"
                 disabled={slide.slide_no >= (totalSlides || deck.slides.length)}
                 onClick={onNextSlide}
-                style={{ border: "none", borderLeft: "1px solid #D5D1C8", padding: "4px 8px", fontSize: 11.5 }}
+                style={{ border: "none", borderLeft: "1px solid #E2E8F0", background: "transparent", padding: "0 8px", height: 28, fontSize: 12, color: slide.slide_no >= (totalSlides || deck.slides.length) ? "#CBD5E1" : "#334155", cursor: slide.slide_no >= (totalSlides || deck.slides.length) ? "default" : "pointer" }}
                 title="下一页"
               >
                 →
@@ -375,14 +360,25 @@ export const SlideCanvasPreview: React.FC<SlideCanvasPreviewProps> = ({
           {previewUrl && (
             <button
               type="button"
-              className="btn-editorial-ghost"
+              className="studio-btn-ghost"
               onClick={() => setZoomOpen(true)}
-              style={{ fontSize: 11.5, padding: "4px 10px" }}
+              style={{ height: 30, fontSize: 11.5, padding: "0 10px", whiteSpace: "nowrap" }}
             >
-              高清放大
+              放大
             </button>
           )}
-          <div style={{ display: "inline-flex", gap: 4, alignItems: "center" }}>
+          {/* Soft light-gray/white segmented pill switch for canvas layers */}
+          <div
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              padding: 2,
+              gap: 2,
+              borderRadius: 8,
+              background: "#F1F5F9",
+              border: "1px solid #E2E8F0",
+            }}
+          >
             {[
               { id: "L1", label: "配图", title: "显示/隐藏配图" },
               { id: "L2", label: "版式框", title: "显示/隐藏版式框" },
@@ -399,53 +395,46 @@ export const SlideCanvasPreview: React.FC<SlideCanvasPreviewProps> = ({
                   style={{
                     display: "inline-flex",
                     alignItems: "center",
-                    gap: 4,
+                    height: 24,
                     fontSize: 11.5,
-                    padding: "4px 8px",
+                    padding: "0 9px",
                     borderRadius: 6,
                     cursor: "pointer",
-                    fontWeight: on ? 700 : 500,
-                    border: on ? "1px solid var(--ink-primary)" : "1px dashed #C7C2B8",
-                    background: on ? "var(--ink-primary)" : "#F4F2EC",
-                    color: on ? "#FFFFFF" : "#94A3B8",
-                    transition: "all 140ms ease",
+                    fontWeight: on ? 600 : 500,
+                    border: on ? "1px solid #E2E8F0" : "1px solid transparent",
+                    background: on ? "#FFFFFF" : "transparent",
+                    color: on ? "#0F172A" : "#94A3B8",
+                    boxShadow: on ? "0 1px 2px rgba(15, 23, 42, 0.06)" : "none",
+                    transition: "all 120ms ease",
                     whiteSpace: "nowrap",
                   }}
                 >
-                  <span
-                    style={{
-                      width: 5,
-                      height: 5,
-                      borderRadius: 99,
-                      background: on ? "#86EFAC" : "#CBD5E1",
-                      display: "inline-block",
-                    }}
-                  />
-                  <span>{ly.label}</span>
+                  {ly.label}
                 </button>
               );
             })}
           </div>
-          {slide.slide_type === "content" && onToggleInspector && (
+          {/* Only surface chart/table inspector button when the current slide actually has a chart, image, or table */}
+          {slide.slide_type === "content" && hasVisualElement && onToggleInspector && (
             <button
               type="button"
               onClick={onToggleInspector}
               className={inspectorOpen ? "studio-btn-dark" : "studio-btn-ghost"}
               style={{
-                height: 28,
+                height: 30,
                 padding: "0 10px",
                 fontSize: 11.5,
                 gap: 5,
-                background: inspectorOpen ? accentColor : undefined,
-                borderColor: inspectorOpen ? accentColor : `${accentColor}66`,
-                color: inspectorOpen ? "#FFFFFF" : accentColor,
+                background: inspectorOpen ? accentColor : "#FFFFFF",
+                borderColor: inspectorOpen ? accentColor : "#CBD5E1",
+                color: inspectorOpen ? "#FFFFFF" : "#0F172A",
                 fontWeight: 600,
                 whiteSpace: "nowrap",
               }}
               title="展开或收起右侧微调抽屉"
             >
               <SlidersHorizontal size={12} />
-              <span>{slide.figure_spec ? "图表微调" : isTableSlide ? "编辑表格" : "页面微调"}</span>
+              <span>{isTableSlide && !slide.figure_spec ? "编辑表格" : isUploadedImg ? "图片精修" : "图表微调"}</span>
             </button>
           )}
         </div>
@@ -472,6 +461,30 @@ export const SlideCanvasPreview: React.FC<SlideCanvasPreviewProps> = ({
             justifyContent: "center",
           }}
         >
+          {previewLoading && (
+            <div
+              style={{
+                position: "absolute",
+                top: 0,
+                left: 0,
+                right: 0,
+                height: 3,
+                background: `${accentColor}22`,
+                overflow: "hidden",
+                zIndex: 30,
+              }}
+            >
+              <div
+                style={{
+                  width: "45%",
+                  height: "100%",
+                  background: accentColor,
+                  borderRadius: 99,
+                  animation: "pulse 0.9s ease-in-out infinite",
+                }}
+              />
+            </div>
+          )}
           {previewUrl ? (
             <>
               <SmoothSlideImage
@@ -498,6 +511,10 @@ export const SlideCanvasPreview: React.FC<SlideCanvasPreviewProps> = ({
                     onMouseEnter={() => setHoveredZone("title")}
                     onMouseLeave={() => setHoveredZone((z) => (z === "title" ? null : z))}
                     onClick={(ev) => {
+                      ev.stopPropagation();
+                      openInlineEditor("title");
+                    }}
+                    onDoubleClick={(ev) => {
                       ev.stopPropagation();
                       openInlineEditor("title");
                     }}
@@ -548,6 +565,10 @@ export const SlideCanvasPreview: React.FC<SlideCanvasPreviewProps> = ({
                     onMouseEnter={() => setHoveredZone("takeaway")}
                     onMouseLeave={() => setHoveredZone((z) => (z === "takeaway" ? null : z))}
                     onClick={(ev) => {
+                      ev.stopPropagation();
+                      openInlineEditor("takeaway");
+                    }}
+                    onDoubleClick={(ev) => {
                       ev.stopPropagation();
                       openInlineEditor("takeaway");
                     }}

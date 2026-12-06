@@ -1,11 +1,12 @@
 import React from "react";
 import { Plus, Trash2 } from "lucide-react";
-import type { SlideSpec } from "../types/deckSpec";
+import type { AuditReport, SlideSpec } from "../types/deckSpec";
 
 interface DeckOutlinePanelProps {
   slides: SlideSpec[];
   selectedSlideNo: number;
   accentColor?: string;
+  auditReport?: AuditReport | null;
   onSelectSlide: (slideNo: number) => void;
   onAddContentSlide: () => void;
   onAddDividerSlide?: () => void;
@@ -15,12 +16,19 @@ interface DeckOutlinePanelProps {
 export const DeckOutlinePanel: React.FC<DeckOutlinePanelProps> = ({
   slides,
   selectedSlideNo,
-  accentColor = "#2E475D",
+  accentColor = "#2563EB",
+  auditReport = null,
   onSelectSlide,
   onAddContentSlide,
   onAddDividerSlide,
   onDeleteSlide,
 }) => {
+  const issueSlideNos = new Set<number>();
+  if (auditReport?.violations?.length) {
+    for (const v of auditReport.violations) {
+      if (typeof v.slide_no === "number") issueSlideNos.add(v.slide_no);
+    }
+  }
   return (
     <aside
       style={{
@@ -145,24 +153,25 @@ export const DeckOutlinePanel: React.FC<DeckOutlinePanelProps> = ({
               {sl.slide_type === "content" && (
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 4, marginTop: 5 }}>
                   {(sl.table_data || fig?.assets?.[0]?.engine === "origin_plot") && (
-                    <span style={{ fontSize: 9.5, padding: "1px 5px", borderRadius: 4, background: "#EAF1F5", color: "#2E475D", fontWeight: 600 }}>
-                      真数据联动
+                    <span style={{ fontSize: 9.5, padding: "1px 5px", borderRadius: 4, background: "#EFF6FF", color: "#1D4ED8", fontWeight: 600 }}>
+                      {sl.table_data ? "表格" : "图表"}
                     </span>
                   )}
                   {fig?.assets?.[0]?.engine === "uploaded_image" && (
-                    <span style={{ fontSize: 9.5, padding: "1px 5px", borderRadius: 4, background: "#EAF1EF", color: "#3A5B56", fontWeight: 600 }}>
-                      深度洗图
+                    <span style={{ fontSize: 9.5, padding: "1px 5px", borderRadius: 4, background: "#F0FDF4", color: "#15803D", fontWeight: 600 }}>
+                      插图
                     </span>
                   )}
-                  {sl.speaker_notes && sl.speaker_notes.includes("追问") && (
-                    <span style={{ fontSize: 9.5, padding: "1px 5px", borderRadius: 4, background: "#F4ECE9", color: "#7A4A48", fontWeight: 600 }}>
-                      含评委追问
-                    </span>
-                  )}
-                  {fig?.qa_passed !== false && (
-                    <span style={{ fontSize: 9.5, padding: "1px 5px", borderRadius: 4, background: "#F1EEEA", color: "#525D6A", fontWeight: 600 }}>
-                      质检通过
-                    </span>
+                  {auditReport && (
+                    issueSlideNos.has(sl.slide_no) ? (
+                      <span style={{ fontSize: 9.5, padding: "1px 5px", borderRadius: 4, background: "#FEF3C7", color: "#B45309", fontWeight: 600 }}>
+                        待优化
+                      </span>
+                    ) : (
+                      <span style={{ fontSize: 9.5, padding: "1px 5px", borderRadius: 4, background: "#F0FDF4", color: "#15803D", fontWeight: 600 }}>
+                        已通过
+                      </span>
+                    )
                   )}
                 </div>
               )}

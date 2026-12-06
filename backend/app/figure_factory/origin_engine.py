@@ -922,9 +922,12 @@ def _plot_clinical_forest_plot(fig: plt.Figure, palette: ScientificPalette, data
 
 
 def _plot_cs_ablation_bar(fig: plt.Figure, palette: ScientificPalette, data: Dict[str, Any]) -> None:
-    """CS / AI: Progressive Ablation Study Grouped Bar Chart."""
+    """CS / AI: Progressive Ablation Study Grouped Bar Chart (hero 'Ours' in deepest primary accent)."""
     roles = palette.slide_roles()
-    cols = [roles["c3"], roles["c2"], roles["c1"], roles["alert"]]
+    c1 = roles["c1"]
+    from .palettes import blend_with_white as _bww
+
+    cols = [_bww(c1, 0.70), _bww(c1, 0.48), _bww(c1, 0.24), c1]
     ax = fig.add_axes([0.14, 0.14, 0.82, 0.68])
     _style_origin_axes(ax, palette.ink)
     ax.spines["top"].set_visible(False)

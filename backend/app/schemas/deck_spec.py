@@ -372,11 +372,11 @@ class SlideSpec(BaseModel):
     takeaway_badge: Optional[str] = None
     takeaway_highlight: Optional[str] = None
     chevron_steps: List[str] = Field(default_factory=list)
-    left_cards: List[Dict[str, str]] = Field(default_factory=list)
-    right_chain: List[Dict[str, str]] = Field(default_factory=list)
+    left_cards: List[Dict[str, Any]] = Field(default_factory=list)
+    right_chain: List[Dict[str, Any]] = Field(default_factory=list)
     profile_card: Optional[Dict[str, Any]] = None
     callout_badges: List[Dict[str, Any]] = Field(default_factory=list)
-    strategy_cards: List[Dict[str, str]] = Field(default_factory=list)
+    strategy_cards: List[Dict[str, Any]] = Field(default_factory=list)
     bottom_banner: Optional[Dict[str, Any]] = None
     pain_points: List[str] = Field(default_factory=list)
     figure_chips: List[str] = Field(default_factory=list)
@@ -406,15 +406,15 @@ class DeckSpec(BaseModel):
 class PlanRequest(BaseModel):
     source_text: str = ""
     deck_title: Optional[str] = None
-    author: str = "Researcher"
-    affiliation: str = "School of Pharmaceutical Sciences"
+    author: str = ""
+    affiliation: str = ""
     advisor: str = ""
     date_str: str = ""
     university_zh: str = ""
     university_en: str = ""
     department: str = ""
     scenario: ScenarioType = ScenarioType.defense
-    target_slide_count: int = Field(default=10, ge=3, le=40)
+    target_slide_count: int = Field(default=0, ge=0, le=40)
     palette_id: str = "lancet"
     discipline: str = "auto"
     is_proposal: bool = False

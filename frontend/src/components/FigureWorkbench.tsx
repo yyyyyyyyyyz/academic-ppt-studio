@@ -90,7 +90,7 @@ const VIEW_PRESETS_3D: Array<{ label: string; deg: number[] }> = [
   { label: "翻转", deg: [0, 90, 0] },
 ];
 
-type InspectorTab = "v6studio" | "style" | "params" | "replace";
+type InspectorTab = "v6studio" | "washer" | "style" | "params" | "replace";
 
 const ORIGIN_TO_V6_CHART_MAP: Record<string, string> = {
   nature_grouped_bar: "grouped_bar",
@@ -767,9 +767,10 @@ export const FigureWorkbench: React.FC<FigureWorkbenchProps> = ({
           </div>
         </div>
 
-        <div className="studio-tab-bar" style={{ gridTemplateColumns: "repeat(4, minmax(0, 1fr))" }}>
+        <div className="studio-tab-bar" style={{ gridTemplateColumns: "repeat(5, minmax(0, 1fr))" }}>
           {[
-            { id: "v6studio" as const, label: "图表/洗图" },
+            { id: "v6studio" as const, label: "图表" },
+            { id: "washer" as const, label: "洗图" },
             { id: "style" as const, label: "样式" },
             { id: "params" as const, label: "微调" },
             { id: "replace" as const, label: "换图" },
@@ -779,7 +780,7 @@ export const FigureWorkbench: React.FC<FigureWorkbenchProps> = ({
               type="button"
               onClick={() => setActiveTab(tb.id)}
               className={`studio-tab-btn ${activeTab === tb.id ? "active" : ""}`}
-              style={{ whiteSpace: "nowrap", fontSize: 11, padding: "0 4px" }}
+              style={{ whiteSpace: "nowrap", fontSize: 11, padding: "0 3px" }}
             >
               {tb.label}
             </button>
@@ -798,24 +799,48 @@ export const FigureWorkbench: React.FC<FigureWorkbenchProps> = ({
           />
         )}
 
-        {activeTab === "v6studio" ? (() => {
+        {(activeTab === "v6studio" || activeTab === "washer") ? (() => {
           const derived = deriveSlideChartContext(slide, discipline, paradigm);
+          if (activeTab === "v6studio" && slide.layout_id === "three_line_table" && !fig) {
+            return null;
+          }
           return (
-            <V6DataAndWasherTabs
-              slideKey={`${slide.slide_no}_${fig?.figure_id || "vector"}_${primaryAsset?.preset || ""}_${discipline}_${paradigm}`}
-              paletteId={paletteId}
-              accentColor={accentColor}
-              paradigm={paradigm}
-              initialChartType={derived.chartType}
-              initialHeaders={derived.headers}
-              initialRows={derived.rows}
-              initialYLabel={derived.ylabel}
-              hasActiveSlide={Boolean(fig)}
-              layout="compact"
-              onApplyChartToSlide={onApplyV6ChartToSlide}
-              onApplyWashedToSlide={onApplyV6WashedToSlide}
-              onApplyCollageToSlide={onApplyV6CollageToSlide}
-            />
+            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              <V6DataAndWasherTabs
+                slideKey={`${slide.slide_no}_${fig?.figure_id || "vector"}_${primaryAsset?.preset || ""}_${discipline}_${paradigm}`}
+                paletteId={paletteId}
+                accentColor={accentColor}
+                paradigm={paradigm}
+                initialTab={activeTab === "washer" ? "washer" : "charts"}
+                hideInnerTabs
+                initialChartType={derived.chartType}
+                initialHeaders={derived.headers}
+                initialRows={derived.rows}
+                initialYLabel={derived.ylabel}
+                hasActiveSlide={Boolean(fig)}
+                layout="compact"
+                onApplyChartToSlide={onApplyV6ChartToSlide}
+                onApplyWashedToSlide={onApplyV6WashedToSlide}
+                onApplyCollageToSlide={onApplyV6CollageToSlide}
+              />
+              {onOpenPaperFigure && (
+                <button
+                  type="button"
+                  onClick={onOpenPaperFigure}
+                  style={{
+                    border: "none",
+                    background: "transparent",
+                    color: "#64748B",
+                    fontSize: 11,
+                    cursor: "pointer",
+                    textAlign: "center",
+                    padding: "4px 0 2px",
+                  }}
+                >
+                  打开全屏绘图工坊（拼板 / 多格式导出）→
+                </button>
+              )}
+            </div>
           );
         })() : activeTab === "params" ? (
           <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
@@ -1090,14 +1115,14 @@ export const FigureWorkbench: React.FC<FigureWorkbenchProps> = ({
           </div>
         ) : (
         <>
-        {/* Live Preview Box */}
+        {/* Live Preview Box (solid white stage prevents checkerboard flash when switching tabs) */}
         <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
           <div
-            className="alpha-checkerboard"
             style={{
               width: "100%",
               height: 158,
               borderRadius: 10,
+              background: "#FFFFFF",
               border: "1px solid #E2E8F0",
               display: "flex",
               alignItems: "center",

@@ -494,7 +494,7 @@ def _add_content_header_and_footer(
     )
     _add_native_textbox(
         slide, 9.10, 7.02, 3.76, 0.32,
-        text=f"{deck.meta.affiliation} · {pal.id.upper()}", size_pt=14.0, bold=False, color_hex=pal.muted,
+        text=(deck.meta.affiliation or "").strip() or (deck.meta.deck_title or "")[:24], size_pt=14.0, bold=False, color_hex=pal.muted,
         align=PP_ALIGN.RIGHT, line_spacing=1.0, name="L3_footer_right",
         ea_font=ea_font, latin_font=latin_font,
     )
@@ -649,15 +649,14 @@ def _build_content_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: Scientific
         td = spec.table_data
         if not (td and td.headers):
             from ..schemas.deck_spec import TableData as _TD
+            derived_rows = [[k.label, k.value, ""] for k in (spec.kpis or [])[:4]]
+            if not derived_rows and spec.insights:
+                derived_rows = [[ins.heading, ins.highlight or "—", ins.body[:36]] for ins in spec.insights[:4]]
             td = _TD(
-                headers=["Method / Group", "Metric A (%)", "Metric B (%)", "Latency (ms)"],
-                rows=[
-                    ["Baseline", "78.4 ± 1.8", "74.2 ± 2.1", "42.6"],
-                    ["Variant A", "86.1 ± 1.4", "83.5 ± 1.6", "28.4"],
-                    ["Proposed", "94.6 ± 0.9", "92.8 ± 1.1", "18.2"],
-                ],
-                caption="Table 1  Quantitative comparison (paste Excel/CSV in right inspector).",
-                highlight_best=True,
+                headers=["项目 / 维度", "核心指标", "说明"],
+                rows=derived_rows or [["示例项", "—", "可在右侧编辑或粘贴 Excel/CSV 数据"]],
+                caption="",
+                highlight_best=False,
             )
 
         rows_count = len(td.rows) + 1

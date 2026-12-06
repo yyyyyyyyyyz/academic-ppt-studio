@@ -66,12 +66,12 @@ def _render_sunburst_preview(
     """A09: Concentric Sunburst or auto-switched 4-branch Pathway Hub when labels are long."""
     plt.rcParams.update({"font.sans-serif": ["Arial", "Liberation Sans", "Microsoft YaHei", "Noto Sans CJK SC", "WenQuanYi Zen Hei", "DejaVu Sans"], "axes.unicode_minus": False})
     categories = data.get("categories", [
-        {"title": "Photocatalysis", "sub": "Visible light", "icon": "light_wave"},
-        {"title": "Mechanochemistry", "sub": "Solvent-free", "icon": "ball_mill"},
-        {"title": "Porous Confinement", "sub": "Zeolite / MOF", "icon": "porous_hex"},
-        {"title": "NMR & Operando", "sub": "Real-time probe", "icon": "nmr_spectrum"},
+        {"title": "目标设定", "sub": "核心指标", "icon": "light_wave"},
+        {"title": "方案设计", "sub": "模块协同", "icon": "gear"},
+        {"title": "实施落地", "sub": "路径推进", "icon": "porous_hex"},
+        {"title": "复盘验证", "sub": "定量评估", "icon": "nmr_spectrum"},
     ])
-    center_title = data.get("center_title", "Green\nSynthesis")
+    center_title = data.get("center_title", "核心\n框架")
     long_text = any(len(c["title"]) > 10 for c in categories)
 
     fig, ax = plt.subplots(figsize=(box_w_in, box_h_in), dpi=dpi)
@@ -206,10 +206,10 @@ def _render_roadmap_4stage_preview(
     """A10 roadmap_4stage: 4-Stage Closed-Loop Technical Roadmap with unified icons."""
     plt.rcParams.update({"font.sans-serif": ["Arial", "Liberation Sans", "Microsoft YaHei", "Noto Sans CJK SC", "WenQuanYi Zen Hei", "DejaVu Sans"], "axes.unicode_minus": False})
     stages = data.get("stages", [
-        {"num": "01", "title": "Pain Point", "sub": "Solvent-free goal", "icon": "prohibited_flask"},
-        {"num": "02", "title": "Mechanochem.", "sub": "High-energy shear", "icon": "ball_mill"},
-        {"num": "03", "title": "Confinement", "sub": "Porous synergy", "icon": "porous_hex"},
-        {"num": "04", "title": "Validation", "sub": "NMR & kinetics", "icon": "nmr_spectrum"},
+        {"num": "01", "title": "背景定义", "sub": "明确核心目标", "icon": "target"},
+        {"num": "02", "title": "方案设计", "sub": "拆解关键模块", "icon": "gear"},
+        {"num": "03", "title": "核心推进", "sub": "迭代执行优化", "icon": "layers"},
+        {"num": "04", "title": "复盘验证", "sub": "量化成效验收", "icon": "check"},
     ])
     tmp_icons_dir = output_png.parent / "_icons"
     aspect = float(box_h_in) / max(float(box_w_in), 1.0)
@@ -250,12 +250,17 @@ def _render_roadmap_4stage_preview(
             ax.annotate("", xy=(xs[idx + 1] - 1.0, 2.75), xytext=(x + 1.0, 2.75),
                         arrowprops=dict(arrowstyle="->", lw=2.4, color=pal.s2))
 
-    # Closed-loop feedback arc underneath
+    # Closed-loop feedback arc underneath with opaque pill label so dashed line never crosses text
     ax.annotate(
-        "", xy=(1.5, 0.42), xytext=(10.5, 0.42),
-        arrowprops=dict(arrowstyle="->", lw=1.8, linestyle="--", color=pal.s3, connectionstyle="arc3,rad=0.10"),
+        "", xy=(1.5, 0.46), xytext=(10.5, 0.46),
+        arrowprops=dict(arrowstyle="->", lw=1.8, linestyle="--", color=pal.s3, connectionstyle="arc3,rad=0.055"),
+        zorder=2,
     )
-    ax.text(6.0, 0.14, "Closed-Loop Iteration & Scale-Up", ha="center", va="center", fontsize=fs_loop, fontweight="bold", color=pal.s2)
+    ax.text(
+        6.0, 0.16, "闭环反馈与持续优化", ha="center", va="center",
+        fontsize=fs_loop, fontweight="bold", color=pal.s2, zorder=6,
+        bbox=dict(boxstyle="round,pad=0.22", facecolor="#FFFFFF", edgecolor="none"),
+    )
 
     output_png.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(str(output_png), dpi=dpi, transparent=True)
@@ -757,8 +762,11 @@ def _render_cs_system_architecture(
 
     # Residual skip connection arc over top
     ax.annotate("", xy=(7.48, 3.38), xytext=(2.25, 4.46),
-                arrowprops=dict(arrowstyle="-|>,head_width=0.24,head_length=0.36", lw=2.0, linestyle="--", color=alert_c, connectionstyle="arc3,rad=-0.24"), zorder=5)
-    ax.text(4.88, 4.86, "Residual Skip", ha="center", va="center", fontsize=10.2, fontweight="bold", color=alert_c)
+                arrowprops=dict(arrowstyle="-|>,head_width=0.24,head_length=0.36", lw=2.0, linestyle="--", color=alert_c, connectionstyle="arc3,rad=-0.24"), zorder=4)
+    ax.text(
+        4.88, 5.02, "Residual Skip", ha="center", va="center", fontsize=10.2, fontweight="bold", color=alert_c, zorder=7,
+        bbox=dict(boxstyle="round,pad=0.20", facecolor="#FFFFFF", edgecolor="none"),
+    )
 
     output_png.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(str(output_png), dpi=dpi, transparent=True, bbox_inches="tight", pad_inches=0.06)

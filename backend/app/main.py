@@ -572,7 +572,7 @@ def api_get_word_outline_skill() -> Dict[str, object]:
 async def api_outline_from_file(
     request: Request,
     file: UploadFile = File(...),
-    target_slide_count: int = Form(default=8),
+    target_slide_count: int = Form(default=0),
     scenario: ScenarioType = Form(default=ScenarioType.defense),
     discipline: str = Form(default="auto"),
     is_proposal: bool = Form(default=False),
@@ -684,12 +684,12 @@ async def api_plan_upload(
     request: Request,
     file: UploadFile = File(...),
     deck_title: Optional[str] = Form(default=None),
-    author: str = Form(default="Researcher"),
-    affiliation: str = Form(default="School of Pharmaceutical Sciences"),
+    author: str = Form(default=""),
+    affiliation: str = Form(default=""),
     advisor: str = Form(default=""),
     date_str: str = Form(default=""),
     scenario: ScenarioType = Form(default=ScenarioType.defense),
-    target_slide_count: int = Form(default=10),
+    target_slide_count: int = Form(default=0),
     palette_id: str = Form(default="lancet"),
     discipline: str = Form(default="auto"),
     is_proposal: bool = Form(default=False),
@@ -1160,7 +1160,10 @@ def _serialize_lit_figure(fig: Dict[str, Any], bust: Optional[str] = None) -> Di
     orig_u = _to_artifact_url(fig["orig_path"])
     if bust and orig_u:
         orig_u = _with_cache_bust(orig_u, bust)
-    return {**fig, "orig_rel_path": _rel(fig["orig_path"]), "orig_url": orig_u, "panels": panels_out}
+    raw_cap = str(fig.get("caption") or "")
+    if "source_sample_composite_2x2" in raw_cap:
+        raw_cap = "2×2 组合图示例"
+    return {**fig, "caption": raw_cap, "orig_rel_path": _rel(fig["orig_path"]), "orig_url": orig_u, "panels": panels_out}
 
 
 class LiteratureResplitRequest(BaseModel):

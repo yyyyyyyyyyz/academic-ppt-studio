@@ -306,22 +306,23 @@ def render_slide_preview_png(
                 cap_top = min(max(box.top + box.height + 0.12, 6.22 if spec.layout_id == LayoutId.frameless_63_37 else box.top + box.height + 0.10), 6.30)
                 _draw_wrapped_text(draw, spec.figure_spec.caption, _in_to_px(box.left), _in_to_px(cap_top), _in_to_px(box.width), _load_font(14.0, False, True), muted, 1.15)
             _draw_wrapped_text(draw, spec.footer_left, _in_to_px(0.46), _in_to_px(7.02), _in_to_px(8.2), _load_font(14.0, False, True), muted)
-            _draw_wrapped_text(draw, f"{deck.meta.affiliation} · {pal.id.upper()}", _in_to_px(9.10), _in_to_px(7.02), _in_to_px(3.76), _load_font(14.0, False, True), muted, align="right")
+            footer_right_txt = (deck.meta.affiliation or "").strip()
+            if footer_right_txt:
+                _draw_wrapped_text(draw, footer_right_txt, _in_to_px(9.10), _in_to_px(7.02), _in_to_px(3.76), _load_font(14.0, False, True), muted, align="right")
 
             if spec.slide_type == SlideType.toc:
                 for idx, item in enumerate((spec.toc_items or [])[:6]):
                     y = 2.05 + idx * 0.78
                     _draw_wrapped_text(draw, f"0{idx+1}   {item}", _in_to_px(0.85), _in_to_px(y), _in_to_px(11.2), _load_font(20.0, True), ink)
             elif is_tlt or (spec.table_data and spec.table_data.headers):
-                td = spec.table_data or TableData(
-                    headers=["Method / Group", "Metric A (%)", "Metric B (%)", "Latency (ms)"],
-                    rows=[
-                        ["Baseline", "78.4 ± 1.8", "74.2 ± 2.1", "42.6"],
-                        ["Variant A", "86.1 ± 1.4", "83.5 ± 1.6", "28.4"],
-                        ["Proposed", "94.6 ± 0.9", "92.8 ± 1.1", "18.2"],
-                    ],
-                    caption="Table 1  Quantitative comparison",
-                    highlight_best=True,
+                derived_rows = [[k.label, k.value, ""] for k in (spec.kpis or [])[:4]]
+                if not derived_rows and spec.insights:
+                    derived_rows = [[ins.heading, ins.highlight or "—", ins.body[:36]] for ins in spec.insights[:4]]
+                td = spec.table_data if (spec.table_data and spec.table_data.headers) else TableData(
+                    headers=["项目 / 维度", "核心指标", "说明"],
+                    rows=derived_rows or [["示例项", "—", "可在右侧编辑或粘贴 Excel/CSV 数据"]],
+                    caption="",
+                    highlight_best=False,
                 )
                 has_fig_img = bool(spec.figure_spec and spec.figure_spec.assets and any(a.png_path for a in spec.figure_spec.assets))
                 if is_tlt and not has_fig_img:

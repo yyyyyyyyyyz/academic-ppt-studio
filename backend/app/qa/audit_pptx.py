@@ -79,6 +79,7 @@ _MICRO_CHROME_PREFIXES = (
     "L3_nav_tab_en_",
     "L3_nav_num_",
     "L3_nav_crest",
+    "L3_pill_hdr_title",
     "L3_footer_",
     "L3_page_num",
     "L3_toc_sub_",
@@ -365,7 +366,8 @@ def audit_pptx(pptx_path: Union[Path, str, io.BytesIO], deck_spec: Optional[Deck
                         )
                     )
 
-        if not is_structural and fig_count == 0:
+        expects_figure = not (spec_slide is not None and spec_slide.figure_spec is None)
+        if not is_structural and fig_count == 0 and expects_figure:
             slides_missing_figure.append(s_idx)
             violations.append(AuditViolation(slide_no=s_idx, rule="every_content_slide_has_figure", message=f"Content slide {s_idx} has zero scientific figure assets."))
 

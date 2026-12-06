@@ -518,8 +518,8 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 6 }}>
                   {(
                     [
-                      { id: "local", title: "本地 OriginPro + Blender PBR", sub: "600 DPI 矢量 + Cycles .py" },
-                      { id: "gemini", title: "Gemini 图像模型", sub: "Nano Banana / Imagen" },
+                      { id: "local", title: "本地确定性绘图引擎", sub: "高清矢量图表与流程图" },
+                      { id: "gemini", title: "Gemini 图像生成", sub: "gemini-2.5-flash-image" },
                       { id: "openai", title: "OpenAI 兼容生图", sub: "gpt-image-1 / 中转站" },
                     ] as Array<{ id: FigureProviderMode; title: string; sub: string }>
                   ).map((fp) => {
@@ -676,7 +676,7 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
 
                 {shopTipOpen && (
                   <div style={{ padding: 10, borderRadius: 6, background: "#FFFFFF", border: "1px solid var(--rule-hairline)", fontSize: 11.5, color: "var(--ink-secondary)", lineHeight: 1.6 }}>
-                    单次省心包（¥4.9，解锁 1 份满血无水印 PPTX + 5 次深度洗图重标）或 30 天畅用码（¥19.9）：支持爱发电 / 面包多 / 小红书自动发卡，付款拿到 PRO / PACK / PASS 兑换码填入上方即秒激活。
+                    单次省心包（¥4.9，PACK 码）或 30 天畅用码（¥19.9，PASS 码）及通用次数码（PRO 码）：付款后填入上方输入框即秒激活。
                   </div>
                 )}
 
@@ -699,10 +699,10 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
                 }}
               >
                 <div style={{ fontSize: 12.5, fontWeight: 600, color: "var(--ink-primary)" }}>
-                  解锁 Word 成稿与深度洗图
+                  Word / PDF 本地解析永久免费，Pro 解锁云端 AI 增强
                 </div>
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                  {["Word/PDF 自动成稿", "深度洗图重标 Pro", "答辩追问与讲稿"].map((tag) => (
+                  {["AI 智能提炼与润色", "深度洗图重标 Pro", "答辩追问与讲稿"].map((tag) => (
                     <span
                       key={tag}
                       style={{

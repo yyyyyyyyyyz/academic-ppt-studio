@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Check, GraduationCap, RotateCcw, Search, Trash2, Upload, X } from "lucide-react";
+import { StudioSelect } from "./StudioSelect";
 import type { ScenarioType } from "../types/deckSpec";
 import {
   adaptUniversityColorToMorandi,
@@ -787,34 +788,34 @@ export const UniversityBrandingModal: React.FC<UniversityBrandingModalProps> = (
                 </div>
 
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-                  <label style={{ fontSize: 11.5 }}>
+                  <div style={{ fontSize: 11.5 }}>
                     <div style={{ color: "var(--ink-muted)", marginBottom: 3 }}>封面位置</div>
-                    <select
-                      className="editorial-select"
+                    <StudioSelect
                       value={draft.coverPosition}
-                      onChange={(e) =>
-                        setDraft((prev) => ({ ...prev, coverPosition: e.target.value as CoverLogoPosition }))
+                      onChange={(val) =>
+                        setDraft((prev) => ({ ...prev, coverPosition: val as CoverLogoPosition }))
                       }
-                      style={{ fontSize: 12, padding: "5px 8px" }}
-                    >
-                      <option value="top_left">左上安全区</option>
-                      <option value="top_right">右上安全区</option>
-                    </select>
-                  </label>
-                  <label style={{ fontSize: 11.5 }}>
+                      options={[
+                        { value: "top_left", label: "左上安全区" },
+                        { value: "top_right", label: "右上安全区" },
+                      ]}
+                      style={{ width: "100%", height: 32, fontSize: 12 }}
+                    />
+                  </div>
+                  <div style={{ fontSize: 11.5 }}>
                     <div style={{ color: "var(--ink-muted)", marginBottom: 3 }}>正文位置</div>
-                    <select
-                      className="editorial-select"
+                    <StudioSelect
                       value={draft.contentPosition}
-                      onChange={(e) =>
-                        setDraft((prev) => ({ ...prev, contentPosition: e.target.value as ContentLogoPosition }))
+                      onChange={(val) =>
+                        setDraft((prev) => ({ ...prev, contentPosition: val as ContentLogoPosition }))
                       }
-                      style={{ fontSize: 12, padding: "5px 8px" }}
-                    >
-                      <option value="header_right">页眉右上</option>
-                      <option value="footer_left">底栏左下</option>
-                    </select>
-                  </label>
+                      options={[
+                        { value: "header_right", label: "页眉右上" },
+                        { value: "footer_left", label: "底栏左下" },
+                      ]}
+                      style={{ width: "100%", height: 32, fontSize: 12 }}
+                    />
+                  </div>
                 </div>
               </div>
             </div>
@@ -1103,21 +1104,15 @@ export const UniversityBrandingModal: React.FC<UniversityBrandingModalProps> = (
                     style={{ fontSize: 12.5 }}
                   />
                 </label>
-                <label style={{ fontSize: 11.5 }}>
+                <div style={{ fontSize: 11.5 }}>
                   <div style={{ fontWeight: 600, color: "var(--ink-secondary)", marginBottom: 3 }}>汇报类型</div>
-                  <select
-                    className="editorial-select"
+                  <StudioSelect
                     value={draft.scenario}
-                    onChange={(e) => setDraft((prev) => ({ ...prev, scenario: e.target.value as ScenarioType }))}
-                    style={{ fontSize: 12.5 }}
-                  >
-                    {SCENARIO_OPTIONS.map((sc) => (
-                      <option key={sc.id} value={sc.id}>
-                        {sc.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                    onChange={(val) => setDraft((prev) => ({ ...prev, scenario: val as ScenarioType }))}
+                    options={SCENARIO_OPTIONS.map((sc) => ({ value: sc.id, label: sc.label }))}
+                    style={{ width: "100%", height: 34, fontSize: 12.5 }}
+                  />
+                </div>
               </div>
             </div>
           </div>

@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { KeyRound, Lock, RefreshCw, ShieldCheck } from "lucide-react";
+import { StudioSelect } from "./StudioSelect";
 import {
   adminGenerateCodes,
   adminListCodes,
@@ -194,16 +195,21 @@ export const AdminCodesPage: React.FC = () => {
           </div>
 
           <div style={{ display: "grid", gridTemplateColumns: "repeat(5, minmax(0, 1fr))", gap: 8 }}>
-            <label style={{ fontSize: 11 }}>
+            <div style={{ fontSize: 11 }}>
               <div style={{ color: "var(--ink-muted)", marginBottom: 3 }}>前缀</div>
-              <select className="editorial-select" value={newPrefix} onChange={(e) => setNewPrefix(e.target.value)}>
-                <option value="PRO">PRO · 标准 Pro</option>
-                <option value="PACK">PACK · 单次省心包</option>
-                <option value="PASS">PASS · 30天畅用码</option>
-                <option value="XHS">XHS · 小红书引流</option>
-                <option value="LAB">LAB · 课题组团购</option>
-              </select>
-            </label>
+              <StudioSelect
+                value={newPrefix}
+                onChange={(val) => setNewPrefix(val)}
+                options={[
+                  { value: "PRO", label: "PRO · 标准 Pro" },
+                  { value: "PACK", label: "PACK · 单次省心包" },
+                  { value: "PASS", label: "PASS · 30天畅用码" },
+                  { value: "XHS", label: "XHS · 小红书引流" },
+                  { value: "LAB", label: "LAB · 课题组团购" },
+                ]}
+                style={{ width: "100%", height: 34 }}
+              />
+            </div>
             <label style={{ fontSize: 11 }}>
               <div style={{ color: "var(--ink-muted)", marginBottom: 3 }}>数量</div>
               <input className="editorial-input" type="number" min={1} max={100} value={newCount} onChange={(e) => setNewCount(Number(e.target.value))} />

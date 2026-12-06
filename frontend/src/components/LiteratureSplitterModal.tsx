@@ -3,6 +3,13 @@ import { extractLiterature, loadLiteratureSample, resplitLiteratureFigure } from
 import { downloadSingleFigureExport } from "../api/v6Client";
 import { resolvePaletteAccent } from "../types/deckSpec";
 import { addToCollageTray } from "../utils/collageTray";
+import { StudioSelect } from "./StudioSelect";
+
+function cleanFigCaption(raw?: string): string {
+  const s = (raw || "").trim();
+  if (!s || s.includes("source_sample_composite_2x2")) return "2×2 组合图示例";
+  return s;
+}
 import type {
   DisciplineId,
   DisciplineInfo,
@@ -306,29 +313,27 @@ export const LiteratureSplitterModal: React.FC<LiteratureSplitterModalProps> = (
           </div>
 
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <select
-              className="editorial-select"
+            <StudioSelect
               value={selectedDisc}
-              onChange={(e) => setSelectedDisc(e.target.value as DisciplineOptionId)}
-              style={{ width: "auto", fontSize: 12, padding: "5px 9px" }}
-            >
-              <option value="auto">学科：自动识别</option>
-              {disciplines.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.short_name}
-                </option>
-              ))}
-            </select>
+              onChange={(val) => setSelectedDisc(val as DisciplineOptionId)}
+              options={[
+                { value: "auto", label: "学科：自动识别" },
+                ...disciplines.map((d) => ({ value: d.id, label: d.short_name })),
+              ]}
+              style={{ minWidth: 132, height: 32, fontSize: 12 }}
+            />
 
-            <button
-              type="button"
-              className="btn-editorial-ghost"
-              disabled={extracting}
-              onClick={() => void handleLoadBuiltInSample()}
-              style={{ padding: "6px 12px", fontSize: 12, whiteSpace: "nowrap" }}
-            >
-              试用顶刊组合图示例
-            </button>
+            {session && (
+              <button
+                type="button"
+                className="studio-btn-ghost"
+                disabled={extracting}
+                onClick={() => void handleLoadBuiltInSample()}
+                style={{ height: 32, padding: "0 12px", fontSize: 12, whiteSpace: "nowrap" }}
+              >
+                载入 2×2 示例
+              </button>
+            )}
             <button
               type="button"
               className="btn-editorial-primary"
@@ -486,7 +491,7 @@ export const LiteratureSplitterModal: React.FC<LiteratureSplitterModalProps> = (
                         <span style={{ color: "var(--ink-muted)" }}>{fig.panels.length} 子图</span>
                       </div>
                       <div style={{ fontSize: 11, color: "var(--ink-secondary)", marginTop: 2, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                        {fig.caption}
+                        {cleanFigCaption(fig.caption)}
                       </div>
                     </button>
                   );
@@ -636,15 +641,16 @@ export const LiteratureSplitterModal: React.FC<LiteratureSplitterModalProps> = (
                   >
                     <img
                       src={activeFigure.orig_url}
-                      alt={activeFigure.caption}
+                      alt={cleanFigCaption(activeFigure.caption)}
                       draggable={false}
                       style={{ display: "block", maxWidth: "100%", maxHeight: "56vh", objectFit: "contain" }}
                     />
 
-                    {/* Bounding-box Overlay */}
+                    {/* Bounding-box Overlay — badge sits OUTSIDE top-left so source (a)/(b)/(c)/(d) is never obscured */}
                     {(manualMode ? customBoxes : activeFigure.panels.map((p) => p.bbox_norm)).map((nb, idx) => {
                       const [x0, y0, x1, y1] = nb;
                       const lbl = manualMode ? chrLabel(idx) : activeFigure.panels[idx]?.label || chrLabel(idx);
+                      const badgeOutsideTop = y0 >= 0.045;
                       return (
                         <div
                           key={`${lbl}_${idx}`}
@@ -655,7 +661,7 @@ export const LiteratureSplitterModal: React.FC<LiteratureSplitterModalProps> = (
                             width: `${(x1 - x0) * 100}%`,
                             height: `${(y1 - y0) * 100}%`,
                             border: `2px solid ${accent}`,
-                            background: "rgba(0, 70, 139, 0.06)",
+                            background: "rgba(37, 99, 235, 0.04)",
                             pointerEvents: manualMode ? "auto" : "none",
                           }}
                         >
@@ -663,14 +669,16 @@ export const LiteratureSplitterModal: React.FC<LiteratureSplitterModalProps> = (
                             className="font-mono"
                             style={{
                               position: "absolute",
-                              top: 2,
-                              left: 2,
+                              top: badgeOutsideTop ? -19 : -2,
+                              left: badgeOutsideTop ? -2 : -19,
                               background: accent,
                               color: "#FFFFFF",
                               fontSize: 10.5,
                               fontWeight: 700,
-                              padding: "1px 5px",
-                              borderRadius: 1,
+                              lineHeight: "16px",
+                              padding: "0 5px",
+                              borderRadius: badgeOutsideTop ? "4px 4px 0 0" : "4px 0 0 4px",
+                              boxShadow: "0 1px 3px rgba(15, 23, 42, 0.2)",
                             }}
                           >
                             {lbl}
@@ -770,60 +778,43 @@ export const LiteratureSplitterModal: React.FC<LiteratureSplitterModalProps> = (
                       </span>
                     </div>
 
-                    <div className="alpha-checkerboard" style={{ height: 96, display: "flex", alignItems: "center", justifyContent: "center", border: "1px solid #ECEAE3", padding: 4 }}>
+                    <div style={{ height: 96, display: "flex", alignItems: "center", justifyContent: "center", background: "#FFFFFF", border: "1px solid #E2E8F0", borderRadius: 6, padding: 4 }}>
                       {pan.png_url && (
                         <img src={pan.png_url} alt={pan.panel_id} style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }} />
                       )}
                     </div>
 
                     <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-                      <select
-                        className="editorial-select"
+                      <StudioSelect
                         value={
                           categoryOptions.includes(tagMap[pan.panel_id] || pan.panel_tag)
                             ? tagMap[pan.panel_id] || pan.panel_tag
                             : "数据统计图"
                         }
-                        onChange={(e) => setTagMap((prev) => ({ ...prev, [pan.panel_id]: e.target.value }))}
-                        style={{ flex: 1, fontSize: 11, padding: "4px 6px" }}
-                      >
-                        {categoryOptions.map((cat) => (
-                          <option key={cat} value={cat}>
-                            {cat}
-                          </option>
-                        ))}
-                      </select>
+                        onChange={(val) => setTagMap((prev) => ({ ...prev, [pan.panel_id]: val }))}
+                        options={categoryOptions.map((cat) => ({ value: cat, label: cat }))}
+                        style={{ flex: 1, height: 28, fontSize: 11 }}
+                      />
                       {onSendPanelToWasher && (
                         <button
                           type="button"
-                          className="btn-editorial-ghost"
-                          style={{ padding: "3px 7px", fontSize: 10.5, whiteSpace: "nowrap" }}
+                          className="studio-btn-ghost"
+                          style={{ height: 28, padding: "0 8px", fontSize: 11, whiteSpace: "nowrap" }}
                           onClick={() => onSendPanelToWasher(pan)}
                           title="进入洗图重标"
                         >
                           洗图
                         </button>
                       )}
-                      {onSendPanelToChartReconstruct && (
-                        <button
-                          type="button"
-                          className="btn-editorial-ghost"
-                          style={{ padding: "3px 7px", fontSize: 10.5, whiteSpace: "nowrap" }}
-                          onClick={() => onSendPanelToChartReconstruct(pan)}
-                          title="提取数据重绘统计图"
-                        >
-                          重绘
-                        </button>
-                      )}
                     </div>
 
-                    {/* 4 Standalone Lightweight Single-Panel Export Actions */}
-                    <div style={{ display: "grid", gridTemplateColumns: hasActiveSlide && onInsertPanelToSlide ? "repeat(4, minmax(0, 1fr))" : "repeat(3, minmax(0, 1fr))", gap: 4 }}>
+                    {/* Clean Compact Export Actions (3 buttons max instead of 5-6 stacked) */}
+                    <div style={{ display: "grid", gridTemplateColumns: hasActiveSlide && onInsertPanelToSlide ? "1fr 1fr 1fr" : "1fr 1fr", gap: 5 }}>
                       <button
                         type="button"
                         disabled={exportingKey !== null}
-                        className="btn-editorial-ghost"
-                        style={{ padding: "3.5px 2px", fontSize: 10.5, justifyContent: "center", whiteSpace: "nowrap" }}
+                        className="studio-btn-ghost"
+                        style={{ height: 28, padding: "0 4px", fontSize: 11, justifyContent: "center", whiteSpace: "nowrap" }}
                         title="导出 600 DPI 高清 PNG"
                         onClick={async () => {
                           setExportingKey(`${pan.panel_id}_png`);
@@ -846,8 +837,8 @@ export const LiteratureSplitterModal: React.FC<LiteratureSplitterModalProps> = (
                       <button
                         type="button"
                         disabled={exportingKey !== null}
-                        className="btn-editorial-ghost"
-                        style={{ padding: "3.5px 2px", fontSize: 10.5, justifyContent: "center", whiteSpace: "nowrap" }}
+                        className="studio-btn-ghost"
+                        style={{ height: 28, padding: "0 4px", fontSize: 11, justifyContent: "center", whiteSpace: "nowrap" }}
                         title="导出单页可编辑 .pptx"
                         onClick={async () => {
                           setExportingKey(`${pan.panel_id}_pptx`);
@@ -857,7 +848,7 @@ export const LiteratureSplitterModal: React.FC<LiteratureSplitterModalProps> = (
                               rel_path: pan.rel_path,
                               format: "pptx",
                               title: `${tagMap[pan.panel_id] || pan.panel_tag} (${pan.label})`,
-                              caption: activeFigure?.caption || "",
+                              caption: cleanFigCaption(activeFigure?.caption),
                             });
                           } catch (ex) {
                             setErr(String(ex));
@@ -868,39 +859,53 @@ export const LiteratureSplitterModal: React.FC<LiteratureSplitterModalProps> = (
                       >
                         {exportingKey === `${pan.panel_id}_pptx` ? "..." : "单页 PPTX"}
                       </button>
-                      <button
-                        type="button"
-                        className="btn-editorial-ghost"
-                        style={{ padding: "3.5px 2px", fontSize: 10.5, justifyContent: "center", whiteSpace: "nowrap" }}
-                        onClick={() => {
-                          addToCollageTray({
-                            label: `子图 ${pan.label}`,
-                            relPath: pan.rel_path,
-                            url: pan.png_url || "",
-                            source: "literature",
-                          });
-                          onSendPanelToCollage?.(pan);
-                        }}
-                      >
-                        拼板
-                      </button>
                       {hasActiveSlide && onInsertPanelToSlide && (
                         <button
                           type="button"
                           disabled={busy}
-                          className="btn-editorial-primary"
+                          className="studio-btn-dark"
                           onClick={() =>
                             onInsertPanelToSlide(
                               { ...pan, panel_tag: tagMap[pan.panel_id] || pan.panel_tag },
                               activeFigure,
                             )
                           }
-                          style={{ padding: "3.5px 2px", fontSize: 10.5, background: accent, borderColor: accent, justifyContent: "center", whiteSpace: "nowrap" }}
+                          style={{ height: 28, padding: "0 4px", fontSize: 11, background: accent, borderColor: accent, justifyContent: "center", whiteSpace: "nowrap" }}
                         >
                           插入当前页
                         </button>
                       )}
                     </div>
+                    {(onSendPanelToCollage || onSendPanelToChartReconstruct) && (
+                      <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, fontSize: 10.5, color: "#64748B" }}>
+                        {onSendPanelToChartReconstruct && (
+                          <button
+                            type="button"
+                            onClick={() => onSendPanelToChartReconstruct(pan)}
+                            style={{ border: "none", background: "transparent", padding: 0, color: "#64748B", fontSize: 10.5, cursor: "pointer" }}
+                          >
+                            提取重绘
+                          </button>
+                        )}
+                        {onSendPanelToCollage && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              addToCollageTray({
+                                label: `子图 ${pan.label}`,
+                                relPath: pan.rel_path,
+                                url: pan.png_url || "",
+                                source: "literature",
+                              });
+                              onSendPanelToCollage(pan);
+                            }}
+                            style={{ border: "none", background: "transparent", padding: 0, color: "#64748B", fontSize: 10.5, cursor: "pointer" }}
+                          >
+                            送去拼板
+                          </button>
+                        )}
+                      </div>
+                    )}
                   </div>
                 );
               })}
