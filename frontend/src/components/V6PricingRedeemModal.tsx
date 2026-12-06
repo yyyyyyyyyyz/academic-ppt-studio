@@ -73,13 +73,8 @@ export const V6PricingRedeemModal: React.FC<V6PricingRedeemModalProps> = ({
             <div style={{ width: 30, height: 30, borderRadius: 8, background: accentColor, color: "#FFF", display: "flex", alignItems: "center", justifyContent: "center" }}>
               <Sparkles size={15} />
             </div>
-            <div>
-              <div className="font-serif" style={{ fontSize: 17, fontWeight: 700, color: "var(--ink-primary)" }}>
-                解锁 Pro
-              </div>
-              <div style={{ fontSize: 11.5, color: "var(--ink-muted)" }}>
-                自带 Key 免费 · 兑换码即填即用
-              </div>
+            <div className="font-serif" style={{ fontSize: 17, fontWeight: 700, color: "var(--ink-primary)" }}>
+              升级 Pro
             </div>
           </div>
           <button type="button" className="studio-icon-btn" onClick={onClose}>

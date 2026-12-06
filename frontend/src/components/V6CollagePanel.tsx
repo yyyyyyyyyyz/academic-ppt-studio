@@ -447,7 +447,7 @@ export const V6CollagePanel: React.FC<V6CollagePanelProps> = ({
 
           {tray.length === 0 ? (
             <div style={{ fontSize: 11, color: "var(--ink-muted)", padding: "10px 6px", textAlign: "center", background: "var(--paper-bg)", borderRadius: 6 }}>
-              在「① 24图表」生成统计图、「② 洗图重标」清洗原图或「文献拆图」保存子图后，素材会自动出现在此处；也可直接上传本地图片。
+              在「① 图表」生成统计图、「② 洗图」清洗原图或「拆图」保存子图后，素材会自动出现在此处；也可直接上传本地图片。
             </div>
           ) : (
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(88px, 1fr))", gap: 6, maxHeight: 170, overflowY: "auto" }}>

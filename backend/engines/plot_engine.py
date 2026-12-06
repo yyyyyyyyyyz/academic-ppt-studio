@@ -107,8 +107,8 @@ CHART_COLOR_PRESET_CATALOG: List[Dict[str, Any]] = [
     {"id": "science", "name": "Science", "colors": CHART_COLOR_PRESETS["science"]},
     {"id": "lancet", "name": "Lancet", "colors": CHART_COLOR_PRESETS["lancet"]},
     {"id": "cell", "name": "Cell", "colors": CHART_COLOR_PRESETS["cell"]},
-    {"id": "morandi_blue", "name": "莫兰迪蓝灰阶", "colors": CHART_COLOR_PRESETS["morandi_blue"]},
-    {"id": "morandi_warm", "name": "莫兰迪暖棕阶", "colors": CHART_COLOR_PRESETS["morandi_warm"]},
+    {"id": "morandi_blue", "name": "蓝灰阶", "colors": CHART_COLOR_PRESETS["morandi_blue"]},
+    {"id": "morandi_warm", "name": "暖棕阶", "colors": CHART_COLOR_PRESETS["morandi_warm"]},
     {"id": "blue_red", "name": "蓝红对比", "colors": CHART_COLOR_PRESETS["blue_red"]},
 ]
 

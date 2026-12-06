@@ -38,7 +38,7 @@ export function searchUniversities(query: string, limit = 16): UniversityPreset[
     } else if (en.includes(q)) {
       score = 45;
     } else {
-      // Subsequence fuzzy match (e.g. "浙工" -> "浙江工业大学", "zgt" -> "zjut")
+      // Subsequence fuzzy match (e.g. "示大" -> "示例大学")
       let qi = 0;
       for (let i = 0; i < zh.length && qi < q.length; i++) {
         if (zh[i] === q[qi]) qi++;

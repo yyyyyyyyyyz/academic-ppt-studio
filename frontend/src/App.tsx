@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { ArrowUpRight, Download, FileText, FolderOpen, GraduationCap, LayoutGrid, RotateCcw, Scissors, Sparkles } from "lucide-react";
+import { ArrowUpRight, FileText, FolderOpen, RotateCcw, Sparkles } from "lucide-react";
 import {
   applyLiteraturePanel,
   applyPaletteToDeck,
@@ -1305,7 +1305,7 @@ export function App() {
 
           <span style={{ width: 1, height: 18, background: "var(--rule-hairline)", flexShrink: 0 }} />
 
-          {/* 4-Paradigm Auto-Activated Capsule Switcher */}
+          {/* 4-Paradigm Discipline Switcher */}
           <div ref={discDropdownRef} style={{ position: "relative", flexShrink: 0 }}>
             <button
               type="button"
@@ -1313,7 +1313,7 @@ export function App() {
               style={{
                 display: "inline-flex",
                 alignItems: "center",
-                gap: 6,
+                gap: 5,
                 padding: "4px 10px",
                 borderRadius: 999,
                 border: "1px solid var(--rule-hairline)",
@@ -1324,22 +1324,18 @@ export function App() {
                 cursor: "pointer",
                 transition: "border-color 150ms ease",
               }}
-              title="后台自动感知 4 大科研范式，交叉学科可手动一键切换"
+              title={activeParadigmInfo?.name || activeParadigmPlate?.name || "切换学科"}
             >
               <span
-                className="font-mono"
                 style={{
-                  fontSize: 10,
-                  fontWeight: 700,
-                  padding: "1px 5px",
-                  borderRadius: 4,
+                  width: 6,
+                  height: 6,
+                  borderRadius: 99,
                   background: activeAccent,
-                  color: "#FFFFFF",
+                  display: "inline-block",
                 }}
-              >
-                {activeParadigmInfo?.monogram || activeParadigmPlate?.monogram || "AI"}
-              </span>
-              <span>{activeParadigmInfo?.short_name || activeParadigmPlate?.short_name || "4 大范式"}</span>
+              />
+              <span>学科</span>
               <span style={{ fontSize: 10, color: "var(--ink-muted)" }}>▾</span>
             </button>
 
@@ -1362,7 +1358,7 @@ export function App() {
                 }}
               >
                 <div style={{ fontSize: 10.5, fontWeight: 700, color: "var(--ink-muted)", padding: "5px 8px" }}>
-                  四大底层科研范式（交叉学科可手动切换）
+                  选择学科
                 </div>
                 {(paradigms.length
                   ? paradigms
@@ -1461,7 +1457,7 @@ export function App() {
           )}
         </div>
 
-        {/* Center Zone: Unified Segmented Pill Bar */}
+        {/* Center Zone: Unified 2-Char Segmented Pill Bar */}
         <div className="studio-pill-group" style={{ flexShrink: 0 }}>
           <button
             type="button"
@@ -1474,28 +1470,26 @@ export function App() {
             type="button"
             onClick={() => setPaletteOpen(true)}
             className={`studio-pill-btn ${paletteOpen ? "active" : ""}`}
+            title={deck ? formatPaletteLabel(deck.meta.palette_id, palettes) : "配色方案"}
           >
             <span
               style={{
-                width: 9,
-                height: 9,
+                width: 8,
+                height: 8,
                 borderRadius: 99,
                 background: activeAccent,
                 display: "inline-block",
               }}
             />
-            <span>
-              {deck ? formatPaletteLabel(deck.meta.palette_id, palettes).replace(/^莫兰迪\s*·\s*/, "") : "配色"}
-            </span>
+            <span>配色</span>
           </button>
           <button
             type="button"
             onClick={() => setBrandingOpen(true)}
             className={`studio-pill-btn ${brandingOpen ? "active" : ""}`}
-            title="高校校徽、校色与署名设置"
+            title="机构、校徽与署名设置"
           >
-            <GraduationCap size={13} />
-            <span>高校与署名</span>
+            <span>机构</span>
             {(hasCustomLogo(institutionProfile) || Boolean(institutionProfile.universityZh.trim())) && (
               <span
                 style={{
@@ -1513,7 +1507,7 @@ export function App() {
             onClick={() => setSplitterOpen(true)}
             className={`studio-pill-btn ${splitterOpen ? "active" : ""}`}
           >
-            文献拆图
+            <span>拆图</span>
           </button>
           <button
             type="button"
@@ -1523,7 +1517,7 @@ export function App() {
             }}
             className={`studio-pill-btn ${paperFigureOpen ? "active" : ""}`}
           >
-            <span>绘图工坊</span>
+            <span>绘图</span>
           </button>
           <button
             type="button"
@@ -1532,42 +1526,43 @@ export function App() {
               setModelSettingsOpen(true);
             }}
             className={`studio-pill-btn ${modelSettingsOpen ? "active" : ""}`}
-          >
-            <span>AI 设置</span>
-            <span
-              className="font-mono"
-              style={{
-                fontSize: 10,
-                padding: "1px 5px",
-                borderRadius: 4,
-                background: isCloudAiActive(aiConfig) ? "#EBF5F0" : "#E2E8F0",
-                color: isCloudAiActive(aiConfig) ? "var(--audit-sage)" : "#475569",
-              }}
-            >
-              {isHostedAiActive(aiConfig)
+            title={
+              isHostedAiActive(aiConfig)
                 ? hostedCredits !== null
-                  ? `Pro·${hostedCredits}`
-                  : "Pro"
+                  ? `模型设置 · Pro 剩余 ${hostedCredits} 次`
+                  : "模型设置 · Pro 已激活"
                 : isCloudAiActive(aiConfig)
-                  ? aiConfig.model || aiConfig.provider
-                  : "本地"}
-            </span>
+                  ? `模型设置 · ${aiConfig.model || aiConfig.provider}`
+                  : "模型设置 · 本地引擎"
+            }
+          >
+            <span>模型</span>
+            <span
+              style={{
+                width: 6,
+                height: 6,
+                borderRadius: 99,
+                background: isCloudAiActive(aiConfig) ? "var(--audit-sage)" : "#94A3B8",
+                display: "inline-block",
+              }}
+            />
           </button>
         </div>
 
-        {/* Right Zone: Unlock Pro / Project Menu / Export Actions */}
+        {/* Right Zone: Pro / Project Menu / Import / Export Actions */}
         <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 7, flex: "0 0 auto", flexShrink: 0 }}>
           {!isHostedAiActive(aiConfig) && (
             <button
               type="button"
               className="studio-btn-ghost"
-              style={{ borderColor: `${activeAccent}66`, color: activeAccent, fontWeight: 700, fontSize: 11.5, padding: "0 10px" }}
+              style={{ borderColor: `${activeAccent}66`, color: activeAccent, fontWeight: 700, fontSize: 12, padding: "0 11px" }}
+              title="方案与兑换码激活"
               onClick={() => {
                 trackFunnelEvent("click_get_code");
                 setPricingOpen(true);
               }}
             >
-              解锁 Pro
+              Pro
             </button>
           )}
           {deck && (
@@ -1577,7 +1572,7 @@ export function App() {
                 className="studio-btn-ghost"
                 onClick={() => setProjectMenuOpen((v) => !v)}
               >
-                <FolderOpen size={13} /> 工程 ▾
+                工程 ▾
               </button>
               {projectMenuOpen && (
                 <div
@@ -1635,7 +1630,7 @@ export function App() {
               setImportOpen(true);
             }}
           >
-            导入文稿
+            导入
           </button>
           {deck && (
             <button
@@ -1648,7 +1643,7 @@ export function App() {
               }}
               style={{ background: activeAccent }}
             >
-              导出 PPTX
+              导出
             </button>
           )}
         </div>
@@ -1869,14 +1864,14 @@ export function App() {
                 flex: 1,
               }}
             >
-              {/* Left Typographic Narrative — All-Discipline Quiet Luxury */}
+              {/* Left Typographic Narrative — Minimalist Quiet Hero */}
               <div style={{ display: "flex", flexDirection: "column", position: "relative", zIndex: 2 }}>
                 <div
                   style={{
                     display: "inline-flex",
                     alignItems: "center",
                     gap: 8,
-                    marginBottom: 10,
+                    marginBottom: 14,
                   }}
                 >
                   <span
@@ -1888,40 +1883,40 @@ export function App() {
                     }}
                   />
                   <span className="kicker" style={{ color: landingAccent }}>
-                    ALL-DISCIPLINE SCIENTIFIC PRESENTATION STUDIO
+                    ACADEMIC STUDIO
                   </span>
                 </div>
 
                 <h1
                   className="font-serif"
                   style={{
-                    margin: "0 0 12px 0",
-                    fontSize: "clamp(28px, 2.75vw, 38px)",
-                    lineHeight: 1.18,
+                    margin: "0 0 14px 0",
+                    fontSize: "clamp(30px, 2.9vw, 40px)",
+                    lineHeight: 1.2,
                     fontWeight: 700,
                     letterSpacing: "-0.02em",
                     color: "var(--ink-primary)",
                   }}
                 >
-                  全学科科研汇报与
+                  学术汇报与
                   <br />
-                  高定学术图谱工作台
+                  发表级图谱工作台
                 </h1>
 
                 <p
                   style={{
-                    margin: "0 0 16px 0",
-                    fontSize: 13.5,
+                    margin: "0 0 26px 0",
+                    fontSize: 14,
                     lineHeight: 1.65,
                     color: "var(--ink-secondary)",
-                    maxWidth: 460,
+                    maxWidth: 400,
                   }}
                 >
-                  5 套莫兰迪模板、24 种顶刊统计图表与文献洗图重标，一键导出 100% 原生可编辑 PPTX。
+                  原生可编辑科研演示与统计绘图。
                 </p>
 
-                {/* Single Dominant Primary CTA + Secondary Outline Buttons */}
-                <div style={{ display: "flex", flexDirection: "column", gap: 9, marginBottom: 12 }}>
+                {/* Core 3 Actions Only (Deduplicated from Topbar) */}
+                <div style={{ display: "flex", flexDirection: "column", gap: 10, maxWidth: 340 }}>
                   <button
                     type="button"
                     className="btn-editorial-primary"
@@ -1939,34 +1934,18 @@ export function App() {
                     }}
                   >
                     <FileText size={15} />
-                    导入文稿
+                    导入
                   </button>
 
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-                    <button
-                      type="button"
-                      className="btn-editorial-ghost"
-                      style={{
-                        flex: 1,
-                        padding: "8px 12px",
-                        fontSize: 12.5,
-                        borderColor: "var(--rule-hover)",
-                        color: "var(--ink-primary)",
-                        justifyContent: "center",
-                      }}
-                      onClick={() => setTemplateGalleryOpen(true)}
-                    >
-                      <LayoutGrid size={13} />
-                      浏览模板
-                    </button>
+                  <div style={{ display: "flex", gap: 10 }}>
                     <button
                       type="button"
                       className="btn-editorial-ghost"
                       disabled={busy}
                       style={{
                         flex: 1,
-                        padding: "8px 12px",
-                        fontSize: 12.5,
+                        padding: "9px 14px",
+                        fontSize: 13,
                         borderColor: "var(--rule-hover)",
                         color: "var(--ink-primary)",
                         justifyContent: "center",
@@ -1974,7 +1953,23 @@ export function App() {
                       onClick={() => void handleLoadDisciplineDemo(activeLandingDisc, landingPaletteId)}
                     >
                       <Sparkles size={13} style={{ color: landingAccent }} />
-                      {busy ? "载入中..." : "体验示例"}
+                      {busy ? "载入中..." : "示例"}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-editorial-ghost"
+                      style={{
+                        flex: 1,
+                        padding: "9px 14px",
+                        fontSize: 13,
+                        borderColor: "var(--rule-hover)",
+                        color: "var(--ink-primary)",
+                        justifyContent: "center",
+                      }}
+                      onClick={() => projectFileInputRef.current?.click()}
+                    >
+                      <FolderOpen size={13} />
+                      打开
                     </button>
                   </div>
                 </div>
@@ -1983,7 +1978,8 @@ export function App() {
                 {savedDraft && (
                   <div
                     style={{
-                      marginBottom: 18,
+                      marginTop: 20,
+                      maxWidth: 380,
                       padding: "10px 14px",
                       borderRadius: 10,
                       background: "#FFFFFF",
@@ -1999,7 +1995,7 @@ export function App() {
                         继续上次编辑：{savedDraft.title}
                       </div>
                       <div style={{ fontSize: 11, color: "var(--ink-muted)", marginTop: 2 }}>
-                        {savedDraft.slideCount} 页 · 上次保存 {formatSavedClock(savedDraft.savedAt)}
+                        {savedDraft.slideCount} 页 · {formatSavedClock(savedDraft.savedAt)}
                       </div>
                     </div>
                     <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
@@ -2009,7 +2005,7 @@ export function App() {
                         style={{ height: 28, fontSize: 11.5, background: landingAccent, padding: "0 10px" }}
                         onClick={handleResumeDraft}
                       >
-                        <RotateCcw size={11} /> 继续编辑
+                        <RotateCcw size={11} /> 恢复
                       </button>
                       <button
                         type="button"
@@ -2020,99 +2016,11 @@ export function App() {
                           setSavedDraft(null);
                         }}
                       >
-                        清除草稿
+                        忽略
                       </button>
                     </div>
                   </div>
                 )}
-
-                {/* Quiet Secondary Utility Strip */}
-                <div
-                  style={{
-                    display: "flex",
-                    flexWrap: "wrap",
-                    alignItems: "center",
-                    gap: 3,
-                    marginBottom: 14,
-                  }}
-                >
-                  <button
-                    type="button"
-                    className="studio-inline-link"
-                    onClick={() => {
-                      trackFunnelEvent("open_studio_or_import");
-                      setPaperFigureTab("v6studio");
-                      setPaperFigureV6SubTab("charts");
-                      setPaperFigureOpen(true);
-                    }}
-                  >
-                    <Sparkles size={12.5} style={{ color: landingAccent }} />
-                    <span>24 种图表工坊</span>
-                  </button>
-                  <span style={{ color: "var(--rule-hover)", fontSize: 11 }}>·</span>
-                  <button
-                    type="button"
-                    className="studio-inline-link"
-                    onClick={() => setSplitterOpen(true)}
-                  >
-                    <Scissors size={12} />
-                    <span>文献拆图洗图</span>
-                  </button>
-                  <span style={{ color: "var(--rule-hover)", fontSize: 11 }}>·</span>
-                  <a
-                    href="/api/sample/pptx"
-                    download="Academic_Studio_2Page_Sample.pptx"
-                    className="studio-inline-link"
-                    style={{ textDecoration: "none", color: landingAccent, fontWeight: 600 }}
-                  >
-                    <Download size={12} />
-                    <span>下载 2 页原生示例 PPTX</span>
-                  </a>
-                  <span style={{ color: "var(--rule-hover)", fontSize: 11 }}>·</span>
-                  <button
-                    type="button"
-                    className="studio-inline-link"
-                    onClick={() => projectFileInputRef.current?.click()}
-                  >
-                    <FolderOpen size={12} />
-                    <span>打开工程</span>
-                  </button>
-                </div>
-
-                {/* 3 Quiet Architectural Capability Pillars */}
-                <div
-                  style={{
-                    display: "grid",
-                    gridTemplateColumns: "repeat(3, 1fr)",
-                    borderTop: "1px solid var(--rule-hairline)",
-                    paddingTop: 14,
-                    gap: 14,
-                  }}
-                >
-                  {[
-                    { num: "01", title: "低饱和莫兰迪体系", desc: "5 套建筑级答辩模板，全学科零偏科" },
-                    { num: "02", title: "全学科图谱与拆图", desc: "定量谱图、机理图与 PDF 自动拆子图" },
-                    { num: "03", title: "全原生可编辑导出", desc: "600 DPI 图谱与真矢量 PPTX 直出" },
-                  ].map((pil, idx) => (
-                    <div
-                      key={pil.num}
-                      style={{
-                        borderLeft: idx > 0 ? "1px solid var(--rule-hairline)" : "none",
-                        paddingLeft: idx > 0 ? 16 : 0,
-                      }}
-                    >
-                      <div className="font-mono" style={{ fontSize: 11.5, fontWeight: 700, color: landingAccent }}>
-                        {pil.num}
-                      </div>
-                      <div style={{ fontSize: 12.5, fontWeight: 700, color: "var(--ink-primary)", marginTop: 5 }}>
-                        {pil.title}
-                      </div>
-                      <div style={{ fontSize: 11.5, color: "var(--ink-muted)", lineHeight: 1.5, marginTop: 4 }}>
-                        {pil.desc}
-                      </div>
-                    </div>
-                  ))}
-                </div>
               </div>
 
               {/* Right Column: Museum-Matted 16:9 Live Specimen Stage + 4-Paradigm Switcher */}
@@ -2154,7 +2062,7 @@ export function App() {
                       />
                     ) : (
                       <div style={{ textAlign: "center", padding: 24, color: "var(--ink-muted)", fontSize: 12.5 }}>
-                        点击左侧「体验 4 大范式示例」预览 {landingDisplayName} 实景幻灯片
+                        点击左侧「示例」预览 {landingDisplayName} 实景幻灯片
                       </div>
                     )}
                   </div>
@@ -2292,9 +2200,9 @@ export function App() {
                 color: "var(--ink-muted)",
               }}
             >
-              <span>4 大科研范式 · 5 套莫兰迪模板 · 24 种顶刊图表 · 深度洗图重标 · 原生可编辑 PPTX</span>
+              <span>本地优先 · 原生可编辑 PPTX</span>
               <span style={{ fontSize: 11.5 }}>
-                Academic Studio v6.3 · 本地优先处理，文稿不用于模型训练
+                Academic Studio v6.3 · 文稿不用于模型训练
               </span>
             </footer>
           </div>

@@ -287,11 +287,11 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                   ? `${activePackMeta.code} ${activePackMeta.name} · 20 页预览`
                   : "学术模板"}
               </div>
-              <div style={{ fontSize: 11, color: "var(--ink-muted)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                {carouselPack
-                  ? "支持 ← / → 键翻页，点击缩略图直达"
-                  : "5 套莫兰迪 20 页答辩体系，点击翻阅全套页面"}
-              </div>
+              {carouselPack && (
+                <div style={{ fontSize: 11, color: "var(--ink-muted)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                  ← / → 键翻页
+                </div>
+              )}
             </div>
           </div>
 
@@ -324,7 +324,7 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                     className={`studio-pill-btn ${paletteMode === "recommended" ? "active" : ""}`}
                     style={{ height: 26, fontSize: 11.5, padding: "0 9px" }}
                   >
-                    原配莫兰迪
+                    默认
                   </button>
                   <button
                     type="button"
@@ -332,7 +332,7 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                     className={`studio-pill-btn ${paletteMode === "override" ? "active" : ""}`}
                     style={{ height: 26, fontSize: 11.5, padding: "0 9px" }}
                   >
-                    统一配色
+                    统一
                   </button>
                 </div>
 
@@ -343,7 +343,7 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                     className="editorial-select"
                     style={{ width: "auto", height: 30, padding: "0 8px", fontSize: 11.5, maxWidth: 185 }}
                   >
-                    <optgroup label="莫兰迪低饱和 (推荐)">
+                    <optgroup label="主题配色">
                       {MORANDI_EDITORIAL_PRESETS.map((mp) => (
                         <option key={mp.id} value={mp.id}>
                           {mp.name}

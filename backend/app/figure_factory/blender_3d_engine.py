@@ -58,7 +58,7 @@ BLENDER_SCENE_CATALOG: List[Dict[str, str]] = [
         "id": "multiscale_framework_3d",
         "name": "3D 多尺度系统架构与层级矩阵",
         "discipline": "social_econ",
-        "desc": "三阶建筑感玻璃与低饱和莫兰迪架构层 + 均衡枢纽球与支撑柱",
+        "desc": "三阶建筑感玻璃与低饱和架构层 + 均衡枢纽球与支撑柱",
     },
 ]
 

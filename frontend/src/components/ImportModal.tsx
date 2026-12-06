@@ -497,12 +497,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
             >
               <FileText size={16} />
             </div>
-            <div>
-              <div style={{ fontSize: 15, fontWeight: 700, color: "#0F172A" }}>导入文稿</div>
-              <div style={{ fontSize: 11.5, color: "#64748B" }}>
-                支持 Word / PDF 导入或粘贴大纲
-              </div>
-            </div>
+            <div style={{ fontSize: 15, fontWeight: 700, color: "#0F172A" }}>导入文稿</div>
           </div>
 
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -569,7 +564,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
             {/* Auto-Inherited Template & Palette Banner */}
             {(() => {
               const curPack = TEMPLATE_PACK_OPTIONS.find((t) => t.id === templatePackId) || TEMPLATE_PACK_OPTIONS[0];
-              const curPalLabel = formatPaletteLabel(paletteId, palettes).replace(/^莫兰迪\s*·\s*/, "");
+              const curPalLabel = formatPaletteLabel(paletteId, palettes);
               return (
                 <div
                   style={{
@@ -671,7 +666,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
                     onTemplateChoiceChanged?.(templatePackId, nextPal);
                   }}
                 >
-                  <optgroup label="莫兰迪配色">
+                  <optgroup label="主题配色">
                     {MORANDI_EDITORIAL_PRESETS.map((mp) => (
                       <option key={mp.id} value={mp.id}>
                         {mp.name}

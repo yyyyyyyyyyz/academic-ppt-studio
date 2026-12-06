@@ -1,5 +1,5 @@
 import React, { useRef, useState } from "react";
-import { Check, Copy, Download, Monitor, Sparkles } from "lucide-react";
+import { Check, Copy, Monitor } from "lucide-react";
 import type { V6ParadigmPlate } from "../api/v6Client";
 
 interface MobileLandingViewProps {
@@ -120,13 +120,13 @@ export const MobileLandingView: React.FC<MobileLandingViewProps> = ({ plates }) 
       {/* Hero Intro */}
       <div style={{ padding: "18px 16px 12px" }}>
         <div className="kicker" style={{ color: "var(--morandi-slate)", marginBottom: 6 }}>
-          SCIENTIFIC PRESENTATION STUDIO
+          ACADEMIC STUDIO
         </div>
         <h1 className="font-serif" style={{ margin: "0 0 8px", fontSize: 24, lineHeight: 1.28, color: "var(--ink-primary)" }}>
-          顶刊级科研 PPT 与数据图谱工作台
+          学术汇报与发表级图谱工作台
         </h1>
         <p style={{ margin: 0, fontSize: 13, lineHeight: 1.6, color: "var(--ink-secondary)" }}>
-          4 大科研范式自动适配 · 5 套莫兰迪模板 · 24 种统计图表互转 · 100% 原生可编辑 PPTX 导出。
+          原生可编辑科研演示与统计绘图。
         </p>
       </div>
 
@@ -210,31 +210,6 @@ export const MobileLandingView: React.FC<MobileLandingViewProps> = ({ plates }) 
             />
           ))}
         </div>
-      </div>
-
-      {/* 3 Quick Value Cards */}
-      <div style={{ padding: "10px 16px", display: "flex", flexDirection: "column", gap: 8 }}>
-        {[
-          { title: "5 套低饱和莫兰迪学术模板", desc: "涵盖开题、组会、答辩与顶刊汇报，20 页结构开箱即用。" },
-          { title: "24 种顶刊统计图表免费转换", desc: "上传 Excel/CSV 自动跑统计学检验，导出 600 DPI SVG / PDF / PPTX。" },
-          { title: "100% 原生可编辑 PPTX 导出", desc: "三线表、矢量图形与微软雅黑/Arial 双字体在 PowerPoint / WPS 直接改。" },
-        ].map((v) => (
-          <div key={v.title} style={{ background: "#FFFFFF", border: "1px solid var(--rule-hairline)", borderRadius: 10, padding: "10px 12px" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12.5, fontWeight: 700, color: "var(--ink-primary)" }}>
-              <Sparkles size={13} color="var(--morandi-slate)" /> {v.title}
-            </div>
-            <div style={{ fontSize: 11.5, color: "var(--ink-secondary)", marginTop: 3, lineHeight: 1.5 }}>{v.desc}</div>
-          </div>
-        ))}
-
-        <a
-          href="/api/sample/pptx"
-          download="Academic_Studio_2Page_Sample.pptx"
-          className="studio-btn-ghost"
-          style={{ width: "100%", height: 38, textDecoration: "none", fontSize: 12.5, marginTop: 2 }}
-        >
-          <Download size={14} /> 下载 2 页原生可编辑示例 PPTX
-        </a>
       </div>
 
       {/* Sticky Prominent Desktop Opening CTA Banner */}

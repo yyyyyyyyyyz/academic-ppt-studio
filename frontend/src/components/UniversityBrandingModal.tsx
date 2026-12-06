@@ -394,13 +394,8 @@ export const UniversityBrandingModal: React.FC<UniversityBrandingModalProps> = (
             >
               <GraduationCap size={16} />
             </div>
-            <div>
-              <div style={{ fontSize: 15, fontWeight: 700, color: "var(--ink-primary)" }}>
-                高校与署名
-              </div>
-              <div style={{ fontSize: 11, color: "var(--ink-muted)", marginTop: 1 }}>
-                校徽自动抠底、官方校色与全套署名同步
-              </div>
+            <div style={{ fontSize: 15, fontWeight: 700, color: "var(--ink-primary)" }}>
+              机构与署名
             </div>
           </div>
           <button type="button" onClick={onClose} className="studio-icon-btn" aria-label="关闭">
@@ -843,7 +838,7 @@ export const UniversityBrandingModal: React.FC<UniversityBrandingModalProps> = (
                         universityZh: val,
                       }));
                     }}
-                    placeholder="搜索校名、简称、英文或拼音，亦可直接输入"
+                    placeholder="搜索高校或输入机构名"
                     style={{ paddingLeft: 30, fontSize: 12.5 }}
                   />
                 </div>
@@ -975,7 +970,7 @@ export const UniversityBrandingModal: React.FC<UniversityBrandingModalProps> = (
                             onChange={(e) => handleToggleMorandi(e.target.checked)}
                             style={{ accentColor: previewPrimaryHex }}
                           />
-                          莫兰迪适配
+                          柔和适配
                         </label>
                       )}
                     </div>
@@ -1038,7 +1033,7 @@ export const UniversityBrandingModal: React.FC<UniversityBrandingModalProps> = (
                   className="editorial-input"
                   value={draft.universityEn}
                   onChange={(e) => setDraft((prev) => ({ ...prev, universityEn: e.target.value }))}
-                  placeholder="Zhejiang University of Technology"
+                  placeholder="Example University"
                   style={{ fontSize: 12 }}
                 />
               </label>
@@ -1050,7 +1045,7 @@ export const UniversityBrandingModal: React.FC<UniversityBrandingModalProps> = (
                   className="editorial-input"
                   value={draft.department}
                   onChange={(e) => setDraft((prev) => ({ ...prev, department: e.target.value }))}
-                  placeholder="例：药学院 · 药物化学课题组"
+                  placeholder="某学院 · 某研究中心"
                   style={{ fontSize: 12.5 }}
                 />
               </label>

@@ -430,7 +430,7 @@ PALETTES: Dict[str, ScientificPalette] = {
     ),
     "sci_morandi_catalysis": ScientificPalette(
         id="sci_morandi_catalysis",
-        name="催化 · 莫兰迪青",
+        name="催化 · 柔雅青",
         category="SCI Measured",
         description="柔雅青绿 · 多组催化对照",
         series=["#81C9D3", "#B8D09E", "#EC7576", "#D3D3D3", "#BDA4D1", "#BCBC7F", "#89B687", "#E7CB8D", "#F0904D"],
@@ -529,13 +529,13 @@ _SWATCH_ROT_PAT = re.compile(r"^([a-z0-9_]+)__p([0-4])$")
 
 
 MORANDI_EDITORIAL_PRESETS: Dict[str, Tuple[str, str]] = {
-    "custom_2E475D_7D96A8": ("莫兰迪 · 雾岚深蓝", "低饱和雾蓝 · 理性答辩"),
-    "custom_5B4E6E_9E93B0": ("莫兰迪 · 暮紫灰岚", "烟紫灰岚 · 极简叙事"),
-    "custom_7A4A48_B08A7E": ("莫兰迪 · 檀棕绛灰", "温润檀棕 · 临床与人文"),
-    "custom_3A5B56_7E9E97": ("莫兰迪 · 苍松雾绿", "松烟青绿 · 生医与顶刊"),
-    "custom_6E5B43_B49D7E": ("莫兰迪 · 暖岩砂金", "暖岩砂金 · 工程与博士"),
-    "custom_465169_8F97AD": ("莫兰迪 · 烟岚黛青", "清雅靛灰 · 极简叙事"),
-    "custom_364654_8D7B68": ("莫兰迪 · 石墨砂金", "石墨砂金 · 工程与博士"),
+    "custom_2E475D_7D96A8": ("雾岚深蓝", "低饱和雾蓝 · 理性答辩"),
+    "custom_5B4E6E_9E93B0": ("暮紫灰岚", "烟紫灰岚 · 极简叙事"),
+    "custom_7A4A48_B08A7E": ("檀棕绛灰", "温润檀棕 · 临床与人文"),
+    "custom_3A5B56_7E9E97": ("苍松雾绿", "松烟青绿 · 生医与顶刊"),
+    "custom_6E5B43_B49D7E": ("暖岩砂金", "暖岩砂金 · 工程与博士"),
+    "custom_465169_8F97AD": ("烟岚黛青", "清雅靛灰 · 极简叙事"),
+    "custom_364654_8D7B68": ("石墨砂金", "石墨砂金 · 工程与博士"),
 }
 
 

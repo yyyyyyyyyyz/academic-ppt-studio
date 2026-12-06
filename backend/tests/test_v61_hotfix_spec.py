@@ -136,7 +136,7 @@ def test_v61_guards_scanned_pdf_file_limits_cleanup_copy_and_funnel(tmp_path: Pa
     # 1. Fixed copy & entitlements (no 3 templates / 10 palettes, no 算工范式)
     bst = client.get("/api/billing/status").json()
     tier_txt = " ".join(f"{t['name']} {t['desc']}" for t in bst["feature_tiers"])
-    assert "5 套莫兰迪模板" in tier_txt and "15 套顶刊配色" in tier_txt
+    assert "5 套学术模板" in tier_txt and "15 套顶刊配色" in tier_txt
     assert "3 套顶刊模板" not in tier_txt
 
     pmeta = client.get("/api/v6/paradigms").json()

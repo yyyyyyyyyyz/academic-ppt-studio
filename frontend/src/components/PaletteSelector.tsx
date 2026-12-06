@@ -75,13 +75,8 @@ export const PaletteSelector: React.FC<PaletteSelectorProps> = ({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="studio-modal-header">
-          <div>
-            <div style={{ fontSize: 15, fontWeight: 700, color: "var(--ink-primary)", letterSpacing: "-0.01em" }}>
-              配色方案
-            </div>
-            <div style={{ fontSize: 11.5, color: "var(--ink-muted)", marginTop: 2 }}>
-              莫兰迪高定、顶刊色板与双色自定义
-            </div>
+          <div style={{ fontSize: 15, fontWeight: 700, color: "var(--ink-primary)", letterSpacing: "-0.01em" }}>
+            配色方案
           </div>
           <button type="button" onClick={onClose} className="studio-icon-btn" title="关闭">
             <X size={16} />
@@ -103,7 +98,7 @@ export const PaletteSelector: React.FC<PaletteSelectorProps> = ({
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
               <span className="kicker" style={{ color: "var(--morandi-slate)" }}>
-                莫兰迪高定
+                主题配色
               </span>
             </div>
 

@@ -7,10 +7,10 @@ from typing import Any, Dict, List
 FEATURE_TIERS: List[Dict[str, Any]] = [
     {
         "id": "outline_planner",
-        "name": "5 套莫兰迪模板、15 套顶刊配色与原生 PPTX 导出",
+        "name": "5 套学术模板、15 套顶刊配色与原生 PPTX 导出",
         "tier": "free",
         "badge": "免费开放",
-        "desc": "免费基础引擎支持手动大纲套用 5 套莫兰迪模板、15 套顶刊配色与全原生可编辑 PPTX 导出。",
+        "desc": "免费基础引擎支持手动大纲套用 5 套学术模板、15 套顶刊配色与全原生可编辑 PPTX 导出。",
     },
     {
         "id": "literature_splitter",

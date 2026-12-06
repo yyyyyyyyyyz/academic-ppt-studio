@@ -73,8 +73,8 @@ const QUICK_CHART_PALETTES: Array<{ id: string; label: string }> = [
   { id: "science", label: "Science" },
   { id: "lancet", label: "Lancet" },
   { id: "cell", label: "Cell" },
-  { id: "morandi_blue", label: "莫兰迪蓝灰" },
-  { id: "morandi_warm", label: "莫兰迪暖棕" },
+  { id: "morandi_blue", label: "蓝灰阶" },
+  { id: "morandi_warm", label: "暖棕阶" },
   { id: "blue_red", label: "蓝红对比" },
 ];
 
@@ -496,10 +496,10 @@ export const V6DataAndWasherTabs: React.FC<V6DataAndWasherTabsProps> = ({
         }}
       >
         {[
-          { id: "charts" as const, label: layout === "wide" ? "① 24 种图表" : "① 图表" },
-          { id: "washer" as const, label: layout === "wide" ? "② 深度洗图" : "② 洗图" },
-          { id: "collage" as const, label: layout === "wide" ? "③ 科研拼板" : "③ 拼板" },
-          { id: "export" as const, label: layout === "wide" ? "④ 下载导出" : "④ 导出" },
+          { id: "charts" as const, label: "① 图表" },
+          { id: "washer" as const, label: "② 洗图" },
+          { id: "collage" as const, label: "③ 拼板" },
+          { id: "export" as const, label: "④ 导出" },
         ].map((t) => {
           const active = tab === t.id;
           return (

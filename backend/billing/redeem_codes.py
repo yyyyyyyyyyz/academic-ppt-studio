@@ -50,7 +50,7 @@ def get_indie_pricing_config() -> Dict[str, Any]:
                 "badge": "零门槛使用",
                 "recommended": False,
                 "features": [
-                    "5 套莫兰迪模板 & 15 套顶刊配色",
+                    "5 套学术模板 & 15 套顶刊配色",
                     "基础规则排版 & 原生 PPTX 导出",
                     "24 种顶刊多形态图表在线预览与标清导出",
                     "单图基础裁切 & 自带 API Key（BYOK）免费调用 AI",

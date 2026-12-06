@@ -1,6 +1,6 @@
 ---
 name: paper-to-figure
-description: Convert scientific Word/PDF papers into OriginPro 600 DPI publication charts (+ SVG/CSV) and Blender Cycles 3D PBR visuals (+ runnable bpy script) strictly harmonized to Morandi & top-journal palettes.
+description: Convert scientific Word/PDF papers into OriginPro 600 DPI publication charts (+ SVG/CSV) and Blender Cycles 3D PBR visuals (+ runnable bpy script) strictly harmonized to low-saturation & top-journal palettes.
 ---
 
 # 发表级科研生图引擎规范 · Paper-to-Figure Skill (v2.0 — Blender 3D + OriginPro 600 DPI)
@@ -9,7 +9,7 @@ description: Convert scientific Word/PDF papers into OriginPro 600 DPI publicati
 本 Skill 指导多模态大语言模型（Claude / Gemini / DeepSeek / Qwen / GPT）与生图引擎，将上传论文（`.docx` / `.pdf`）直接提炼为 **OriginPro 600 DPI 统计发表图** 与 **Blender 级 3D PBR 科学立体图**，同步输出 `.svg` 矢量、`.csv` 工程数据表与可直接导入 Blender 4.x Cycles 运行的 `.py` (`bpy`) 源码脚本。
 
 ## 2. 四大发表级铁律
-1. **低饱和莫兰迪 / 顶刊配色严格锁定**：纯白 `#FFFFFF` 透底画布，零廉价阴影与脏灰底纹，精准同步 5 套莫兰迪高定灰调与 15 套顶刊配色。
+1. **低饱和主题 / 顶刊配色严格锁定**：纯白 `#FFFFFF` 透底画布，零廉价阴影与脏灰底纹，精准同步 5 套低饱和灰调与 15 套顶刊配色。
 2. **Word 多列表格零幻觉解析**：完整解析 Word 表格中的多列对比数据与 `均值 ± SD` 误差区间，驱动 OriginPro 600 DPI 散点柱图、a/b 双联组合图、双 Y 轴置信带、3D 响应曲面与 4PL 剂量拟合曲线。
 3. **Blender 级 3D PBR 光追与 `bpy` 源码同步**：内置 Cook-Torrance 物理材质（金属纳米颗粒、磨砂玻璃剖切壳层、陶瓷微球、柔和地面接触影）及 6 大全学科 3D 场景，并附带完整可运行 Blender 4.x Cycles 脚本。
 4. **严格零文字底图与可编辑矢量叠加**：3D 渲染画面零乱码文字，数据图支持 `.svg` 矢量编辑与 `.csv` 工程复现。

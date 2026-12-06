@@ -498,7 +498,7 @@ export interface MorandiPreset {
 export const MORANDI_EDITORIAL_PRESETS: MorandiPreset[] = [
   {
     id: "custom_2E475D_7D96A8",
-    name: "莫兰迪 · 雾岚深蓝",
+    name: "雾岚深蓝",
     shortName: "雾岚深蓝",
     primary: "#2E475D",
     accent: "#7D96A8",
@@ -507,7 +507,7 @@ export const MORANDI_EDITORIAL_PRESETS: MorandiPreset[] = [
   },
   {
     id: "custom_5B4E6E_9E93B0",
-    name: "莫兰迪 · 暮紫灰岚",
+    name: "暮紫灰岚",
     shortName: "暮紫灰岚",
     primary: "#5B4E6E",
     accent: "#9E93B0",
@@ -516,7 +516,7 @@ export const MORANDI_EDITORIAL_PRESETS: MorandiPreset[] = [
   },
   {
     id: "custom_7A4A48_B08A7E",
-    name: "莫兰迪 · 檀棕绛灰",
+    name: "檀棕绛灰",
     shortName: "檀棕绛灰",
     primary: "#7A4A48",
     accent: "#B08A7E",
@@ -525,7 +525,7 @@ export const MORANDI_EDITORIAL_PRESETS: MorandiPreset[] = [
   },
   {
     id: "custom_3A5B56_7E9E97",
-    name: "莫兰迪 · 苍松雾绿",
+    name: "苍松雾绿",
     shortName: "苍松雾绿",
     primary: "#3A5B56",
     accent: "#7E9E97",
@@ -534,7 +534,7 @@ export const MORANDI_EDITORIAL_PRESETS: MorandiPreset[] = [
   },
   {
     id: "custom_6E5B43_B49D7E",
-    name: "莫兰迪 · 暖岩砂金",
+    name: "暖岩砂金",
     shortName: "暖岩砂金",
     primary: "#6E5B43",
     accent: "#B49D7E",
@@ -544,8 +544,8 @@ export const MORANDI_EDITORIAL_PRESETS: MorandiPreset[] = [
 ];
 
 const LEGACY_MORANDI_NAMES: Record<string, string> = {
-  custom_465169_8f97ad: "莫兰迪 · 烟岚黛青",
-  custom_364654_8d7b68: "莫兰迪 · 石墨砂金",
+  custom_465169_8f97ad: "烟岚黛青",
+  custom_364654_8d7b68: "石墨砂金",
 };
 
 export const DISCIPLINE_SPECIMEN_PACK_MAP: Record<

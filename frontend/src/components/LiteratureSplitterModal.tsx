@@ -267,10 +267,7 @@ export const LiteratureSplitterModal: React.FC<LiteratureSplitterModalProps> = (
         >
           <div style={{ display: "flex", alignItems: "baseline", gap: 12 }}>
             <span className="font-serif" style={{ fontSize: 18, fontWeight: 700, color: "var(--ink-primary)" }}>
-              文献图表提取与智能分割
-            </span>
-            <span style={{ fontSize: 12, color: "var(--ink-muted)" }}>
-              支持 PDF 论文 / Word / 组合图自动裁切 (a, b, c...) 与手动框选
+              文献拆图
             </span>
           </div>
 

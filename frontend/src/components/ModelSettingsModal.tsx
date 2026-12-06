@@ -310,7 +310,7 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
                 本地绘图与模板，免费使用
               </div>
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                {["5 套莫兰迪模板", "24 种顶刊图表", "原生 PPTX 导出"].map((tag) => (
+                {["5 套学术模板", "24 种顶刊图表", "原生 PPTX 导出"].map((tag) => (
                   <span
                     key={tag}
                     style={{

@@ -55,10 +55,10 @@ def _make_mini_deck(pack_id: TemplatePackId, cover_tpl: CoverTemplateId, header_
             deck_title="多尺度催化机理与定量实证研究",
             deck_subtitle="Multiscale Catalysis & Quantitative Verification",
             author="陈晨",
-            affiliation="浙江工业大学 · 药学院",
-            university_zh="浙江工业大学",
-            university_en="Zhejiang University of Technology",
-            department="药学院",
+            affiliation="示例大学 · 某研究中心",
+            university_zh="示例大学",
+            university_en="Example University",
+            department="某研究中心",
             advisor="王教授",
             date_str="2026 年 12 月",
             palette_id="custom_004B8D_C5A059",
@@ -92,7 +92,7 @@ def test_zero_builtin_university_logo_assets_and_valid_json() -> None:
     ids = [row["id"] for row in data]
     assert len(ids) == len(set(ids)), "Duplicate university id found in universities.json"
     by_id = {row["id"]: row for row in data}
-    assert "zjut" in by_id and by_id["zjut"]["nameZh"] == "浙江工业大学"
+    assert "zjut" in by_id and by_id["zjut"]["primaryColor"] == "#004B8D"
     assert "tsinghua" in by_id and by_id["tsinghua"]["nameZh"] == "清华大学"
     assert "pku" in by_id and "zju" in by_id
     for row in data:
@@ -118,7 +118,7 @@ def test_branding_repr_redacts_base64() -> None:
     b = InstitutionBranding(
         logo_base64="data:image/png;base64,SUPER_SECRET_LOGO_PAYLOAD_12345",
         logo_white_base64="data:image/png;base64,SUPER_SECRET_WHITE_PAYLOAD_67890",
-        university_zh="浙江工业大学",
+        university_zh="示例大学",
     )
     txt = repr(b)
     assert "SUPER_SECRET_LOGO_PAYLOAD_12345" not in txt
@@ -155,9 +155,9 @@ def test_all_5_suites_logo_placement_aspect_lock_dark_inversion_and_audit() -> N
                     show_on_closing=True,
                     cover_position=cover_pos,
                     content_position="header_right",
-                    university_zh="浙江工业大学",
-                    university_en="Zhejiang University of Technology",
-                    department="药学院",
+                    university_zh="示例大学",
+                    university_en="Example University",
+                    department="某研究中心",
                 )
                 buf = io.BytesIO()
                 compile_deck_to_pptx(deck, buf, institution_branding=branding)
@@ -264,8 +264,8 @@ def test_api_build_pptx_with_logo_never_writes_logo_to_disk(tmp_path: Path, monk
                 "show_on_cover": True,
                 "show_on_content_slides": False,
                 "show_on_closing": True,
-                "university_zh": "浙江工业大学",
-                "university_en": "Zhejiang University of Technology",
+                "university_zh": "示例大学",
+                "university_en": "Example University",
             },
         },
     )

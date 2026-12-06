@@ -163,13 +163,8 @@ export const PaperFigureModal: React.FC<PaperFigureModalProps> = ({
             >
               <Sparkles size={15} />
             </div>
-            <div>
-              <div style={{ fontSize: 14.5, fontWeight: 700, color: "var(--ink-primary)", display: "flex", alignItems: "center", gap: 8, whiteSpace: "nowrap" }}>
-                <span>科研绘图工坊</span>
-              </div>
-              <div style={{ fontSize: 11, color: "var(--ink-muted)", marginTop: 1, whiteSpace: "nowrap" }}>
-                24 种顶刊图表 · 深度洗图 · 科研拼板
-              </div>
+            <div style={{ fontSize: 14.5, fontWeight: 700, color: "var(--ink-primary)", display: "flex", alignItems: "center", gap: 8, whiteSpace: "nowrap" }}>
+              <span>科研绘图工坊</span>
             </div>
           </div>
 
@@ -373,7 +368,7 @@ export const PaperFigureModal: React.FC<PaperFigureModalProps> = ({
                   onChange={(e) => setPaletteId(e.target.value)}
                   style={{ height: 32, borderRadius: 8, fontSize: 12 }}
                 >
-                  <optgroup label="莫兰迪低饱和高定（推荐）">
+                  <optgroup label="主题配色">
                     {MORANDI_EDITORIAL_PRESETS.map((m) => (
                       <option key={m.id} value={m.id}>
                         {m.name}
