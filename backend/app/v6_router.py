@@ -292,7 +292,7 @@ def deck_v6_to_studio_deck(deck_v6: DeckSpecV6) -> DeckSpec:
         "dual_figure_compare": LayoutId.pdf_dual_header_fig_cards,
         "multi_panel_grid": LayoutId.pdf_banner_dualfig_bottom,
         "horizontal_pipeline": LayoutId.pdf_ascending_4step_timeline,
-        "academic_three_line_table": LayoutId.pdf_summary_left2_rightfig,
+        "academic_three_line_table": LayoutId.three_line_table,
         "versus_split": LayoutId.pdf_butterfly_vs,
     }
     tpl_id = TemplatePackId(deck_v6.theme.template_id) if deck_v6.theme.template_id in {t.value for t in TemplatePackId} else TemplatePackId.editorial_precision
@@ -480,11 +480,26 @@ async def api_v6_plan_stream(
     paradigm_override: str = Form(default=""),
     palette_id: str = Form(default=""),
     template_id: str = Form(default=""),
+    use_free_trial: bool = Form(default=False),
     file: Optional[UploadFile] = File(default=None),
 ):
-    """SSE real-time 6-stage progress streaming for v6.0 creation flow."""
+    """SSE real-time 6-stage progress streaming for v6.0 creation flow (plus 1-time capped guest trial)."""
     st = _settings()
     provider = _provider_from_request(request)
+    trial_max_slides: Optional[int] = None
+    trial_remaining_after: Optional[int] = None
+    if use_free_trial:
+        client_ip = _client_ip_from_request(request)
+        fp = (request.headers.get("X-Device-Fingerprint") or "").strip()[:128]
+        store = BillingStore(default_billing_db_path(st.repo_root))
+        if not store.consume_guest_trial(client_ip, fp, detail=f"stream:{(file.filename if file else 'text')[:60]}", limit=1):
+            raise HTTPException(
+                status_code=402,
+                detail="免费试跑额度已用完（限 1 次）。请在「模型」中填写自有 API Key（免费）或激活 Pro 兑换码继续使用。",
+            )
+        trial_max_slides = 6
+        trial_remaining_after = 0
+
     session_id = f"v6_{uuid.uuid4().hex[:10]}"
     work_dir = st.decks_root / session_id
     work_dir.mkdir(parents=True, exist_ok=True)
@@ -501,8 +516,9 @@ async def api_v6_plan_stream(
         def _cb(stage: str, msg: str, pct: int) -> None:
             events_buf.append((stage, msg, pct))
 
-        yield _sse("progress", {"stage": "extract", "message": "正在多信号解析文稿结构、表格与插图上下文...", "percent": 10})
+        yield _sse("progress", {"stage": "extract", "message": "正在解析文稿结构、表格与插图上下文...", "percent": 15})
         doc = _extract_bytes_document(file_bytes=file_bytes, file_name=file_name, raw_text=raw_text, title=title, img_dir=work_dir / "doc_imgs")
+        yield _sse("progress", {"stage": "plan", "message": "正在规划章节与学术版式...", "percent": 42})
         deck_v6 = plan_deck_v6(
             doc,
             scene=scene,
@@ -512,13 +528,15 @@ async def api_v6_plan_stream(
             provider=provider,
             progress_cb=_cb,
         )
+        if trial_max_slides is not None and len(deck_v6.slides) > trial_max_slides:
+            deck_v6.slides = deck_v6.slides[:trial_max_slides]
         deck_v6.deck_id = session_id
         for stg, msg, pct in events_buf:
             yield _sse("progress", {"stage": stg, "message": msg, "percent": pct})
         events_buf.clear()
 
-        yield _sse("progress", {"stage": "plot", "message": "正在确定性计算统计检验并渲染 600 DPI 顶刊图表与范式组件...", "percent": 75})
-        heal_res = run_visual_self_heal(deck_v6, work_dir, max_rounds=3, provider=provider, progress_cb=_cb)
+        yield _sse("progress", {"stage": "plot", "message": "正在渲染高分辨率统计图表与页面预览...", "percent": 75})
+        heal_res = run_visual_self_heal(deck_v6, work_dir, max_rounds=1 if trial_max_slides else 3, provider=provider, progress_cb=_cb)
         for stg, msg, pct in events_buf:
             yield _sse("progress", {"stage": stg, "message": msg, "percent": pct})
 
@@ -527,6 +545,7 @@ async def api_v6_plan_stream(
         (work_dir / "deck_spec.json").write_text(studio_deck.model_dump_json(by_alias=True, indent=2), encoding="utf-8")
         bust = uuid.uuid4().hex[:6]
         preview_map, studio_pptx = _render_studio_template_outputs(studio_deck, work_dir, bust=bust)
+        yield _sse("progress", {"stage": "done", "message": "全部页面编译完成", "percent": 100})
         yield _sse(
             "done",
             {
@@ -537,6 +556,8 @@ async def api_v6_plan_stream(
                 "pptx_url": _artifact_url(studio_pptx, bust=bust),
                 "audit": heal_res["audit"],
                 "heal_history": heal_res["heal_history"],
+                "trial_used": bool(use_free_trial),
+                "trial_remaining": trial_remaining_after,
             },
         )
 
@@ -922,6 +943,149 @@ def api_v6_deck_compile(req: DeckV6CompileReq) -> Dict[str, Any]:
         "audit": heal_res["audit"],
         "heal_history": heal_res["heal_history"],
     }
+
+
+def _client_ip_from_request(request: Request) -> str:
+    xff = (request.headers.get("X-Forwarded-For") or "").strip()
+    if xff:
+        return xff.split(",")[0].strip()
+    xri = (request.headers.get("X-Real-IP") or "").strip()
+    if xri:
+        return xri
+    return (request.client.host if request.client else "") or "127.0.0.1"
+
+
+@v6_router.get("/trial/status")
+def api_v6_trial_status(request: Request) -> Dict[str, Any]:
+    """Return lightweight 1-time guest free trial availability (IP + optional fingerprint hash)."""
+    st = _settings()
+    store = BillingStore(default_billing_db_path(st.repo_root))
+    ip = _client_ip_from_request(request)
+    fp = (request.headers.get("X-Device-Fingerprint") or "").strip()[:128]
+    rem = store.get_guest_trial_remaining(ip, fp, limit=1)
+    return {"remaining": rem, "limit": 1, "max_slides": 6}
+
+
+class SingleFigureExportReq(BaseModel):
+    rel_path: str
+    format: str = "pptx"  # "pptx" | "png_600"
+    title: str = ""
+    caption: str = ""
+    overlays: Optional[List[Dict[str, Any]]] = None
+
+
+@v6_router.post("/figures/export-single")
+def api_v6_export_single_figure(req: SingleFigureExportReq):
+    """Export a standalone split/washed figure directly to 600 DPI PNG or 1-slide editable PPTX (in-memory)."""
+    src = _resolve_rel(req.rel_path)
+    fmt = (req.format or "pptx").strip().lower()
+    safe_stem = re.sub(r"[^A-Za-z0-9_-]+", "_", (req.title or src.stem).strip())[:48] or "figure"
+
+    if fmt in ("png", "png_600"):
+        with Image.open(src) as im_raw:
+            rgba = im_raw.convert("RGBA")
+            # Gently upscale small cropped panels so 600 DPI physical print stays crisp (<= 3600px long edge)
+            long_edge = max(rgba.width, rgba.height)
+            if long_edge < 1800:
+                scale = min(2.5, 1800.0 / max(1, long_edge))
+                rgba = rgba.resize(
+                    (int(round(rgba.width * scale)), int(round(rgba.height * scale))),
+                    Image.Resampling.LANCZOS,
+                )
+            buf = io.BytesIO()
+            rgba.save(buf, format="PNG", dpi=(600, 600))
+            buf.seek(0)
+        return StreamingResponse(
+            buf,
+            media_type="image/png",
+            headers={
+                "Content-Disposition": f'attachment; filename="{safe_stem}_600dpi.png"',
+                "Cache-Control": "no-store",
+            },
+        )
+
+    from lxml import etree as _etree
+    from pptx import Presentation as _Pres
+    from pptx.enum.text import MSO_ANCHOR as _ANCHOR, PP_ALIGN as _ALIGN
+    from pptx.oxml.ns import qn as _qn
+    from pptx.util import Inches as _In
+    from app.builder.xml_utils import configure_zero_fill_textbox as _cfg_tb, populate_paragraph as _pop_p
+
+    prs = _Pres()
+    prs.slide_width = _In(13.333)
+    prs.slide_height = _In(7.5)
+    slide = prs.slides.add_slide(prs.slide_layouts[6])
+    fill = slide.background.fill
+    fill.solid()
+    from pptx.dml.color import RGBColor as _RGB
+    fill.fore_color.rgb = _RGB(255, 255, 255)
+
+    has_title = bool((req.title or "").strip())
+    if has_title:
+        tb_t = slide.shapes.add_textbox(_In(0.60), _In(0.36), _In(12.13), _In(0.54))
+        tb_t.name = "L3_title"
+        _cfg_tb(tb_t, word_wrap=True, anchor=_ANCHOR.MIDDLE)
+        _pop_p(tb_t.text_frame.paragraphs[0], req.title.strip()[:80], size_pt=22.0, bold=True, color_hex="#1E293B", align=_ALIGN.LEFT)
+
+    box_l, box_t = 0.65, 1.05 if has_title else 0.52
+    box_w, box_h = 12.03, 5.75 if has_title else 6.26
+    with Image.open(src) as im_sz:
+        iw, ih = max(1, im_sz.width), max(1, im_sz.height)
+    aspect = iw / float(ih)
+    if box_w / box_h >= aspect:
+        ph = box_h
+        pw = ph * aspect
+    else:
+        pw = box_w
+        ph = pw / aspect
+    pl = box_l + (box_w - pw) * 0.5
+    pt = box_t + (box_h - ph) * 0.5
+
+    img_bio = io.BytesIO(src.read_bytes())
+    pic = slide.shapes.add_picture(img_bio, _In(pl), _In(pt), height=_In(ph))
+    pic.name = "L1_standalone_figure"
+    try:
+        nv = pic._element.find(_qn("p:nvPicPr"))
+        cnv = nv.find(_qn("p:cNvPicPr")) if nv is not None else None
+        if cnv is not None:
+            locks = cnv.find(_qn("a:picLocks"))
+            if locks is None:
+                locks = _etree.SubElement(cnv, _qn("a:picLocks"))
+            locks.set("noChangeAspect", "1")
+    except Exception:
+        pass
+
+    # Optional editable overlay textboxes from washer relabeling
+    if req.overlays:
+        for oi, ov in enumerate(req.overlays[:12]):
+            txt = (str(ov.get("text_zh") or "") or str(ov.get("text_en") or "")).strip()
+            if not txt:
+                continue
+            rx = max(0.0, min(0.92, float(ov.get("x_norm", 0.04))))
+            ry = max(0.0, min(0.92, float(ov.get("y_norm", 0.04 + oi * 0.08))))
+            fpt = max(14.0, min(28.0, float(ov.get("font_pt", 15.0))))
+            otb = slide.shapes.add_textbox(_In(pl + rx * pw), _In(pt + ry * ph), _In(2.6), _In(0.38))
+            otb.name = f"L3_overlay_{oi}"
+            _cfg_tb(otb, word_wrap=True, anchor=_ANCHOR.MIDDLE)
+            _pop_p(otb.text_frame.paragraphs[0], txt[:48], size_pt=fpt, bold=True, color_hex="#1E293B")
+
+    if (req.caption or "").strip():
+        tb_c = slide.shapes.add_textbox(_In(0.65), _In(6.92), _In(12.03), _In(0.38))
+        tb_c.name = "L3_caption"
+        _cfg_tb(tb_c, word_wrap=True, anchor=_ANCHOR.MIDDLE)
+        _pop_p(tb_c.text_frame.paragraphs[0], req.caption.strip()[:120], size_pt=14.0, color_hex="#64748B", align=_ALIGN.CENTER)
+
+    out_buf = io.BytesIO()
+    prs.save(out_buf)
+    out_buf.seek(0)
+    return StreamingResponse(
+        out_buf,
+        media_type="application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        headers={
+            "Content-Disposition": f'attachment; filename="{safe_stem}_slide.pptx"',
+            "Cache-Control": "no-store",
+        },
+    )
 
 
 @v6_router.get("/billing/plans")

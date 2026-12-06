@@ -339,6 +339,9 @@ class TableData(BaseModel):
     headers: List[str]
     rows: List[List[str]]
     caption: Optional[str] = None
+    highlight_best: bool = False
+    best_mode: Literal["auto", "max", "min"] = "auto"
+    align_significance: bool = False
 
 
 class SlideSpec(BaseModel):
@@ -356,6 +359,12 @@ class SlideSpec(BaseModel):
     toc_items: List[str] = Field(default_factory=list)
     footer_left: str = "Academic PPT Design Studio · 2026"
     speaker_notes: str = ""
+
+    # v6.4 Academic Trio & Safe Tuning Knobs (optional, backward-compatible)
+    citation: Optional[str] = None
+    column_ratio: Optional[Literal["50:50", "60:40", "65:35"]] = None
+    figure_scale: float = Field(default=1.0, ge=0.85, le=1.15)
+    body_font_pt: Optional[float] = Field(default=None, ge=18.0, le=22.0)
 
     # v5.0 Defense Modular & Consulting Layout Fields (optional, backward-compatible)
     nav_sections: List[str] = Field(default_factory=list)
@@ -508,6 +517,7 @@ class AuditReport(BaseModel):
     min_body_pt_observed: float = 18.0
     min_any_pt_observed: float = 14.0
     unicode_sub_sup_count: int = 0
+    auto_fixed_sub_sup_count: int = 0
     missing_xml_font_runs: int = 0
     slides_missing_figure: List[int] = Field(default_factory=list)
     slides_below_qa_score: List[int] = Field(default_factory=list)

@@ -4,9 +4,11 @@ import type { CoverTemplateId, DeckSpec, LayoutId, SlideSpec } from "../types/de
 import { resolveSlideLogoSlot, SLIDE_H_IN, SLIDE_W_IN } from "../utils/logoPlacement";
 import { getDarkBgLogoUrl, getLightBgLogoUrl, hasCustomLogo } from "../utils/profileStorage";
 import type { InstitutionProfile } from "../utils/profileStorage";
+import { formatCompactCitation, findReferenceSlide, collectUniqueCitations } from "../utils/citationFormatter";
 import { SmoothSlideImage } from "./SmoothSlideImage";
 
 const LAYOUT_OPTIONS: Array<{ id: LayoutId; label: string }> = [
+  { id: "three_line_table", label: "学术三线表" },
   { id: "pdf_summary_left2_rightfig", label: "PDF · 左二摘要+右图谱" },
   { id: "pdf_butterfly_vs", label: "PDF · 蝴蝶对撞双翼" },
   { id: "pdf_dual_header_fig_cards", label: "PDF · 目标栏+双拼实证" },
@@ -63,6 +65,7 @@ interface SlideCanvasPreviewProps {
   onUpdateCoverTemplate?: (tpl: CoverTemplateId) => void;
   onPrevSlide?: () => void;
   onNextSlide?: () => void;
+  onAddReferenceSlide?: () => void;
 }
 
 const maskBgFor = (color: "white" | "alabaster" | "primary", accentColor: string): string => {
@@ -165,6 +168,7 @@ export const SlideCanvasPreview: React.FC<SlideCanvasPreviewProps> = ({
   onUpdateCoverTemplate,
   onPrevSlide,
   onNextSlide,
+  onAddReferenceSlide,
 }) => {
   const [showNotes, setShowNotes] = useState(false);
   const [zoomOpen, setZoomOpen] = useState(false);
@@ -410,7 +414,12 @@ export const SlideCanvasPreview: React.FC<SlideCanvasPreviewProps> = ({
       >
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
           <label style={{ fontSize: 12 }}>
-            <div style={{ fontWeight: 600, marginBottom: 4, color: "var(--ink-secondary)" }}>标题</div>
+            <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 600, marginBottom: 4, color: "var(--ink-secondary)" }}>
+              <span>标题</span>
+              <span style={{ fontSize: 10, fontWeight: 400, color: "var(--ink-muted)" }}>
+                支持 CO_2 / Fe&#123;3+&#125; / $E=mc^2$
+              </span>
+            </div>
             <input
               className="editorial-input"
               value={slide.title}
@@ -427,12 +436,68 @@ export const SlideCanvasPreview: React.FC<SlideCanvasPreviewProps> = ({
           </label>
         </div>
 
-        <div style={{ display: "flex", justifyContent: "flex-end" }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+          {slide.slide_type === "content" ? (
+            <div style={{ display: "flex", alignItems: "center", gap: 6, flex: 1, minWidth: 260 }}>
+              <span style={{ fontSize: 11.5, fontWeight: 600, color: "var(--ink-secondary)", whiteSpace: "nowrap" }}>
+                引文
+              </span>
+              <input
+                className="editorial-input"
+                value={slide.citation || ""}
+                onChange={(e) => onUpdateSlide({ ...slide, citation: e.target.value })}
+                onPaste={(e) => {
+                  const pasted = e.clipboardData.getData("text");
+                  if (pasted && (/^@\w+\s*\{/.test(pasted.trim()) || /10\.\d{4,9}\//.test(pasted))) {
+                    e.preventDefault();
+                    onUpdateSlide({ ...slide, citation: formatCompactCitation(pasted) });
+                  }
+                }}
+                onBlur={(e) => {
+                  const raw = e.target.value.trim();
+                  if (!raw) return;
+                  const fmt = formatCompactCitation(raw);
+                  if (fmt && fmt !== raw) {
+                    onUpdateSlide({ ...slide, citation: fmt });
+                  }
+                }}
+                placeholder="粘贴 DOI、BibTeX 或 作者, 期刊, 年份"
+                style={{ flex: 1, height: 28, fontSize: 11.5 }}
+              />
+              {(() => {
+                const refSl = findReferenceSlide(deck);
+                const totalCits = collectUniqueCitations(deck).length;
+                if (refSl && totalCits > 0) {
+                  return (
+                    <span style={{ fontSize: 10.5, color: "var(--audit-sage)", whiteSpace: "nowrap" }}>
+                      已汇总 {totalCits} 条
+                    </span>
+                  );
+                }
+                if (!refSl && totalCits > 0 && onAddReferenceSlide) {
+                  return (
+                    <button
+                      type="button"
+                      className="btn-editorial-ghost"
+                      onClick={onAddReferenceSlide}
+                      style={{ padding: "3px 8px", fontSize: 10.5, whiteSpace: "nowrap" }}
+                    >
+                      + 参考文献页
+                    </button>
+                  );
+                }
+                return null;
+              })()}
+            </div>
+          ) : (
+            <span />
+          )}
+
           <button
             type="button"
             className="btn-editorial-ghost"
             onClick={() => setShowNotes(!showNotes)}
-            style={{ padding: "4px 10px", fontSize: 11.5 }}
+            style={{ padding: "4px 10px", fontSize: 11.5, flexShrink: 0 }}
           >
             {showNotes ? "收起备注" : "演讲备注"}
           </button>

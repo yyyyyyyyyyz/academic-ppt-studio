@@ -14,6 +14,10 @@ import {
 } from "../utils/logoProcessor";
 import type { LogoRenderMode } from "../utils/logoProcessor";
 import {
+  downloadLabThemePack,
+  readLabThemePackFile,
+} from "../utils/labThemePack";
+import {
   getLightBgLogoUrl,
   hasCustomLogo,
 } from "../utils/profileStorage";
@@ -27,12 +31,14 @@ interface UniversityBrandingModalProps {
   open: boolean;
   profile: InstitutionProfile;
   currentPaletteId: string;
+  currentFonts?: { ea: string; latin: string };
   accentColor: string;
   busy?: boolean;
   onClose: () => void;
   onSaveProfile: (
     nextProfile: InstitutionProfile,
     paletteAction?: { type: "apply"; paletteId: string } | { type: "restore"; paletteId: string } | null,
+    fontsOverride?: { ea: string; latin: string } | null,
   ) => Promise<void>;
 }
 
@@ -53,12 +59,17 @@ export const UniversityBrandingModal: React.FC<UniversityBrandingModalProps> = (
   open,
   profile,
   currentPaletteId,
+  currentFonts,
   accentColor,
   busy = false,
   onClose,
   onSaveProfile,
 }) => {
   const [draft, setDraft] = useState<InstitutionProfile>(profile);
+  const [importedFonts, setImportedFonts] = useState<{ ea: string; latin: string } | null>(null);
+  const [importedPaletteId, setImportedPaletteId] = useState<string>("");
+  const [packNotice, setPackNotice] = useState<string | null>(null);
+  const labPackInputRef = useRef<HTMLInputElement | null>(null);
   const [query, setQuery] = useState("");
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [dragActive, setDragActive] = useState(false);
@@ -346,7 +357,13 @@ export const UniversityBrandingModal: React.FC<UniversityBrandingModalProps> = (
           action = { type: "restore", paletteId: cleaned.previousPaletteId };
         }
       }
-      await onSaveProfile(cleaned, action);
+      if (!action && importedPaletteId && importedPaletteId.toLowerCase() !== currentPaletteId.toLowerCase()) {
+        action = { type: "apply", paletteId: importedPaletteId };
+      }
+      await onSaveProfile(cleaned, action, importedFonts);
+      setImportedFonts(null);
+      setImportedPaletteId("");
+      setPackNotice(null);
       onClose();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : String(err));
@@ -1105,7 +1122,7 @@ export const UniversityBrandingModal: React.FC<UniversityBrandingModalProps> = (
             </div>
           </div>
 
-          {/* Minimalist Footer */}
+          {/* Minimalist Footer with Lab Theme Pack (.astudio-lab.json) Export / Import */}
           <div
             style={{
               padding: "12px 20px",
@@ -1115,11 +1132,68 @@ export const UniversityBrandingModal: React.FC<UniversityBrandingModalProps> = (
               alignItems: "center",
               justifyContent: "space-between",
               gap: 10,
+              flexWrap: "wrap",
+              flexShrink: 0,
             }}
           >
-            <span style={{ fontSize: 11.5, color: "var(--ink-muted)" }}>
-              校徽仅保存在本地浏览器，导出时即时编译不落盘
-            </span>
+            <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+              <button
+                type="button"
+                className="studio-btn-ghost"
+                style={{ height: 30, fontSize: 11.5, padding: "0 10px" }}
+                title="导出课题组主题包 (.astudio-lab.json，不含 PPT 内容)"
+                onClick={() => {
+                  const effPal =
+                    draft.syncSchoolColor && draft.primaryColor
+                      ? buildUniversityPaletteId(
+                          draft.primaryColor,
+                          draft.accentColor || draft.primaryColor,
+                          draft.morandiAdapt,
+                        )
+                      : importedPaletteId || currentPaletteId;
+                  downloadLabThemePack(draft, effPal, importedFonts || currentFonts);
+                  setPackNotice("已导出 .astudio-lab.json");
+                }}
+              >
+                导出组包
+              </button>
+              <button
+                type="button"
+                className="studio-btn-ghost"
+                style={{ height: 30, fontSize: 11.5, padding: "0 10px" }}
+                title="导入课题组主题包 (.astudio-lab.json)"
+                onClick={() => labPackInputRef.current?.click()}
+              >
+                导入组包
+              </button>
+              <input
+                ref={labPackInputRef}
+                type="file"
+                accept=".json,.astudio-lab.json"
+                hidden
+                onChange={async (e) => {
+                  const f = e.target.files?.[0];
+                  e.currentTarget.value = "";
+                  if (!f) return;
+                  try {
+                    const res = await readLabThemePackFile(f, draft);
+                    setDraft(res.profile);
+                    setQuery(res.profile.universityZh || "");
+                    setImportedFonts(res.fonts);
+                    setImportedPaletteId(res.paletteId);
+                    setPackNotice(`已载入「${res.packName}」，点保存生效`);
+                    setErrorMsg(null);
+                  } catch (ex) {
+                    setErrorMsg(ex instanceof Error ? ex.message : String(ex));
+                  }
+                }}
+              />
+              {packNotice && (
+                <span style={{ fontSize: 11, color: "var(--audit-sage)", fontWeight: 600 }}>
+                  {packNotice}
+                </span>
+              )}
+            </div>
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
               <button type="button" className="studio-btn-ghost" onClick={onClose}>
                 取消

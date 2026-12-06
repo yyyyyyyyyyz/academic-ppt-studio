@@ -25,10 +25,59 @@ from pptx.oxml.ns import qn
 from ..schemas.deck_spec import AuditReport, AuditViolation, DeckSpec, DesignStyle, SlideType, V5_LAYOUT_IDS
 
 
-UNICODE_FORBIDDEN = set("₀₁₂₃₄₅₆₇₈₉⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻")
+UNICODE_FORBIDDEN = set("₀₁₂₃₄₅₆₇₈₉₊₋⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻")
+
+
+def _count_source_unicode_sub_sup(deck_spec: Optional[DeckSpec]) -> int:
+    """Count raw Unicode sub/superscript glyphs in input DeckSpec text that the compiler normalizes to XML baseline."""
+    if not deck_spec:
+        return 0
+    total = 0
+
+    def _scan(val: Optional[str]) -> None:
+        nonlocal total
+        if val:
+            total += sum(1 for c in val if c in UNICODE_FORBIDDEN)
+
+    _scan(deck_spec.meta.deck_title)
+    _scan(deck_spec.meta.deck_subtitle)
+    for sl in deck_spec.slides:
+        _scan(sl.title)
+        _scan(sl.takeaway)
+        _scan(sl.citation)
+        for ins in sl.insights:
+            _scan(ins.heading)
+            _scan(ins.body)
+        for kpi in sl.kpis:
+            _scan(kpi.value)
+            _scan(kpi.label)
+        if sl.table_data:
+            _scan(sl.table_data.caption)
+            for h in sl.table_data.headers:
+                _scan(h)
+            for row in sl.table_data.rows:
+                for cell in row:
+                    _scan(cell)
+        for item in sl.toc_items:
+            _scan(item)
+        for card in sl.left_cards:
+            for v in card.values():
+                _scan(v)
+        for card in sl.right_chain:
+            for v in card.values():
+                _scan(v)
+        for card in sl.strategy_cards:
+            for v in card.values():
+                _scan(v)
+        for pt in sl.pain_points:
+            _scan(pt)
+        if sl.figure_spec:
+            _scan(sl.figure_spec.caption)
+    return total
 EMU_PER_INCH = 914400.0
 _MICRO_CHROME_PREFIXES = (
     "L3_nav_tab_en_",
+    "L3_nav_num_",
     "L3_nav_crest",
     "L3_footer_",
     "L3_page_num",
@@ -106,7 +155,7 @@ def audit_pptx(pptx_path: Union[Path, str, io.BytesIO], deck_spec: Optional[Deck
         if any(shp_name.startswith(pref) for pref in _MICRO_CHROME_PREFIXES):
             return 9.0 if is_v5_slide else 14.0
         if shp_name.startswith("L3_nav_tab_"):
-            return 13.0
+            return 10.5 if is_v5_slide else 13.0
         return 14.0
 
     def _audit_text_runs(s_idx: int, shp_name: str, paragraphs, *, check_body_18: bool = False, min_floor: float = 14.0) -> None:
@@ -144,8 +193,14 @@ def audit_pptx(pptx_path: Union[Path, str, io.BytesIO], deck_spec: Optional[Deck
                         violations.append(AuditViolation(slide_no=s_idx, rule="xml_dual_font", message=f"Run '{txt[:15]}' missing explicit {expected_latin} + {expected_ea} XML binding."))
 
     def _audit_chart_fonts(s_idx: int, shp) -> None:
-        nonlocal min_any_pt, missing_xml_font_runs
+        nonlocal min_any_pt, missing_xml_font_runs, unicode_sub_sup_count
         cs = shp.chart._chartSpace
+        for t_el in cs.findall(f".//{qn('a:t')}"):
+            txt = t_el.text or ""
+            bad_u = sum(1 for c in txt if c in UNICODE_FORBIDDEN)
+            if bad_u > 0:
+                unicode_sub_sup_count += bad_u
+                violations.append(AuditViolation(slide_no=s_idx, rule="native_xml_sub_sup", message=f"Chart text contains raw Unicode sub/sup glyph in '{txt[:20]}'."))
         txprs = cs.findall(f".//{qn('c:txPr')}")
         if not txprs:
             missing_xml_font_runs += 1
@@ -284,6 +339,8 @@ def audit_pptx(pptx_path: Union[Path, str, io.BytesIO], deck_spec: Optional[Deck
                                 violations.append(AuditViolation(slide_no=s_idx, rule="min_title_pt", message=f"v5.0 title below 18.0pt ({run.font.size.pt:.1f}pt)."))
 
             if shp.has_table:
+                if name.startswith("L1_") or (spec_slide and spec_slide.layout_id.value == "three_line_table"):
+                    fig_count += 1
                 for row in shp.table.rows:
                     for cell in row.cells:
                         _audit_text_runs(s_idx, name or "table", cell.text_frame.paragraphs, check_body_18=False, min_floor=14.0)
@@ -334,6 +391,9 @@ def audit_pptx(pptx_path: Union[Path, str, io.BytesIO], deck_spec: Optional[Deck
         and oob_count == 0
     )
 
+    src_unicode_count = _count_source_unicode_sub_sup(deck_spec)
+    auto_fixed_sub_sup_count = max(0, src_unicode_count - unicode_sub_sup_count)
+
     return AuditReport(
         passed=passed,
         pptx_path=pptx_path_str,
@@ -343,6 +403,7 @@ def audit_pptx(pptx_path: Union[Path, str, io.BytesIO], deck_spec: Optional[Deck
         min_body_pt_observed=round(min_body_pt, 2),
         min_any_pt_observed=round(min_any_pt, 2),
         unicode_sub_sup_count=unicode_sub_sup_count,
+        auto_fixed_sub_sup_count=auto_fixed_sub_sup_count,
         missing_xml_font_runs=missing_xml_font_runs,
         slides_missing_figure=slides_missing_figure,
         slides_below_qa_score=slides_below_qa,

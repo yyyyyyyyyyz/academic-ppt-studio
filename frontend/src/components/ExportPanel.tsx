@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Coffee, Download, CheckCircle2, AlertTriangle, FileJson, FileText, Loader2, X } from "lucide-react";
+import { Coffee, Download, CheckCircle2, AlertTriangle, FileJson, FileText, Loader2, Upload, X } from "lucide-react";
+import { exportDeckWordOutline } from "../api/client";
 import { fetchV6BillingPlans, trackFunnelEvent } from "../api/v6Client";
 import type { V6IndiePricingConfig } from "../api/v6Client";
 import type { AuditReport, DeckSpec } from "../types/deckSpec";
@@ -25,6 +26,7 @@ interface ExportPanelProps {
   onSyncWord: (file: File) => Promise<void>;
   onSaveProjectFile?: () => void;
   onExportDownloaded?: () => void;
+  onJumpToSlide?: (slideNo: number) => void;
 }
 
 export const ExportPanel: React.FC<ExportPanelProps> = ({
@@ -41,10 +43,14 @@ export const ExportPanel: React.FC<ExportPanelProps> = ({
   onSyncWord,
   onSaveProjectFile,
   onExportDownloaded,
+  onJumpToSlide,
 }) => {
   const docxRef = useRef<HTMLInputElement | null>(null);
   const [tipCfg, setTipCfg] = useState<V6IndiePricingConfig | null>(null);
   const [showTipQr, setShowTipQr] = useState(false);
+  const [wordModalOpen, setWordModalOpen] = useState(false);
+  const [wordBusy, setWordBusy] = useState(false);
+  const [wordMsg, setWordMsg] = useState<string | null>(null);
   const [compileSlideStep, setCompileSlideStep] = useState(0);
 
   useEffect(() => {
@@ -164,7 +170,132 @@ export const ExportPanel: React.FC<ExportPanelProps> = ({
             <button type="button" className="btn-editorial-ghost" onClick={onSaveProjectFile || downloadDeckJson}>
               <FileJson size={14} /> 保存工程
             </button>
+            <button
+              type="button"
+              className="btn-editorial-ghost"
+              disabled={busy || wordBusy}
+              onClick={() => {
+                setWordMsg(null);
+                setWordModalOpen((v) => !v);
+              }}
+            >
+              <FileText size={14} /> Word 同步
+            </button>
           </div>
+
+          {/* 2-Choice Lightweight Word Sync Panel */}
+          {wordModalOpen && (
+            <div
+              style={{
+                padding: 13,
+                borderRadius: 10,
+                background: "var(--paper-bg)",
+                border: `1px solid ${accentColor}55`,
+                display: "flex",
+                flexDirection: "column",
+                gap: 10,
+              }}
+            >
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <span style={{ fontSize: 12.5, fontWeight: 700, color: "var(--ink-primary)" }}>
+                  Word 同步
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setWordModalOpen(false)}
+                  style={{ border: "none", background: "transparent", color: "var(--ink-muted)", cursor: "pointer", padding: 2 }}
+                  aria-label="关闭 Word 同步面板"
+                >
+                  <X size={14} />
+                </button>
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 9 }}>
+                <button
+                  type="button"
+                  disabled={busy || wordBusy}
+                  onClick={() => docxRef.current?.click()}
+                  className="studio-card"
+                  style={{
+                    padding: "11px 12px",
+                    textAlign: "left",
+                    cursor: "pointer",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 4,
+                    background: "#FFFFFF",
+                  }}
+                >
+                  <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12.5, fontWeight: 700, color: accentColor }}>
+                    <Upload size={13} /> 回写原稿
+                  </div>
+                  <div style={{ fontSize: 11, color: "var(--ink-muted)", lineHeight: 1.45 }}>
+                    上传原 .docx，保留 Run 级样式同步更新 PPTX
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  disabled={wordBusy}
+                  onClick={async () => {
+                    setWordBusy(true);
+                    setWordMsg(null);
+                    try {
+                      await exportDeckWordOutline(deck);
+                      setWordMsg("已导出规范 Word 大纲（含三线表与引文汇总）");
+                    } catch (ex) {
+                      setWordMsg(String(ex));
+                    } finally {
+                      setWordBusy(false);
+                    }
+                  }}
+                  className="studio-card"
+                  style={{
+                    padding: "11px 12px",
+                    textAlign: "left",
+                    cursor: "pointer",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 4,
+                    background: "#FFFFFF",
+                  }}
+                >
+                  <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12.5, fontWeight: 700, color: "var(--ink-primary)" }}>
+                    <Download size={13} /> {wordBusy ? "导出中..." : "导出大纲"}
+                  </div>
+                  <div style={{ fontSize: 11, color: "var(--ink-muted)", lineHeight: 1.45 }}>
+                    汇总章节、核心结论与数据表导出 .docx
+                  </div>
+                </button>
+              </div>
+              {wordMsg && (
+                <div style={{ fontSize: 11.5, color: wordMsg.startsWith("已导出") ? "var(--audit-sage)" : "var(--nature-crimson)", fontWeight: 600 }}>
+                  {wordMsg}
+                </div>
+              )}
+              {syncedUrl && (
+                <a
+                  href={syncedUrl}
+                  download={`${deck.meta.deck_id}_synced.pptx`}
+                  style={{ fontSize: 12, color: accentColor, fontWeight: 700, textDecoration: "none" }}
+                >
+                  下载回写同步后的 .pptx →
+                </a>
+              )}
+            </div>
+          )}
+          <input
+            ref={docxRef}
+            type="file"
+            accept=".docx"
+            hidden
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              e.currentTarget.value = "";
+              if (f) {
+                setWordMsg(null);
+                void onSyncWord(f);
+              }
+            }}
+          />
 
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8, fontSize: 11.5, color: "var(--ink-muted)" }}>
             <span>100% 原生可编辑矢量、三线表与双字体</span>
@@ -258,7 +389,25 @@ export const ExportPanel: React.FC<ExportPanelProps> = ({
                 </span>
               </div>
 
-              {/* Swiss 2-Column Metric Grid */}
+              {/* Auto-Fixed Sub/Superscript Notice */}
+              {(buildResult.audit_report.auto_fixed_sub_sup_count || 0) > 0 && (
+                <div
+                  style={{
+                    marginBottom: 10,
+                    padding: "6px 10px",
+                    borderRadius: 6,
+                    background: "#ECFDF5",
+                    border: "1px solid #A7F3D0",
+                    color: "#065F46",
+                    fontSize: 11.5,
+                    fontWeight: 600,
+                  }}
+                >
+                  已自动修正 {buildResult.audit_report.auto_fixed_sub_sup_count} 处上下标为 PowerPoint 原生 XML 上下标
+                </div>
+              )}
+
+              {/* Swiss 2-Column Metric Grid (highlights offending metrics in crimson) */}
               <div
                 style={{
                   display: "grid",
@@ -268,31 +417,91 @@ export const ExportPanel: React.FC<ExportPanelProps> = ({
                   fontSize: 12,
                 }}
               >
-                {[
-                  ["总页数 / 正文页", `${buildResult.audit_report.total_slides} / ${buildResult.audit_report.content_slides} 页`],
-                  ["填色正文文本框", `${buildResult.audit_report.filled_body_boxes}`],
-                  ["最小正文字号", `${buildResult.audit_report.min_body_pt_observed} pt`],
-                  ["最小元素字号", `${buildResult.audit_report.min_any_pt_observed} pt`],
-                  ["Unicode 假上下标", `${buildResult.audit_report.unicode_sub_sup_count}`],
-                  ["XML 双字体缺失", `${buildResult.audit_report.missing_xml_font_runs}`],
-                ].map(([label, val], idx) => (
+                {([
+                  ["总页数 / 正文页", `${buildResult.audit_report.total_slides} / ${buildResult.audit_report.content_slides} 页`, false],
+                  ["填色正文文本框", `${buildResult.audit_report.filled_body_boxes}`, buildResult.audit_report.filled_body_boxes > 0],
+                  ["最小正文字号", `${buildResult.audit_report.min_body_pt_observed} pt`, buildResult.audit_report.min_body_pt_observed < 17.95],
+                  ["最小元素字号", `${buildResult.audit_report.min_any_pt_observed} pt`, buildResult.audit_report.min_any_pt_observed < 13.95],
+                  [
+                    "Unicode 假上下标",
+                    buildResult.audit_report.unicode_sub_sup_count > 0
+                      ? `${buildResult.audit_report.unicode_sub_sup_count}`
+                      : (buildResult.audit_report.auto_fixed_sub_sup_count || 0) > 0
+                        ? `0（已自动修正 ${buildResult.audit_report.auto_fixed_sub_sup_count} 处）`
+                        : "0",
+                    buildResult.audit_report.unicode_sub_sup_count > 0,
+                  ],
+                  ["XML 双字体缺失", `${buildResult.audit_report.missing_xml_font_runs}`, buildResult.audit_report.missing_xml_font_runs > 0],
+                  ["重叠 / 越界元素", `${buildResult.audit_report.overlap_count} / ${buildResult.audit_report.out_of_bounds_count}`, buildResult.audit_report.overlap_count > 0 || buildResult.audit_report.out_of_bounds_count > 0],
+                  ["缺失配图页", `${buildResult.audit_report.slides_missing_figure.length}`, buildResult.audit_report.slides_missing_figure.length > 0],
+                ] as Array<[string, string, boolean]>).map(([label, val, isBad], idx) => (
                   <div
                     key={label}
                     style={{
                       display: "flex",
                       justifyContent: "space-between",
                       padding: "7px 12px",
-                      borderBottom: idx < 4 ? "1px solid var(--rule-hairline)" : "none",
+                      background: isBad ? "#FEF2F2" : "transparent",
+                      borderBottom: idx < 6 ? "1px solid var(--rule-hairline)" : "none",
                       borderRight: idx % 2 === 0 ? "1px solid var(--rule-hairline)" : "none",
                     }}
                   >
-                    <span style={{ color: "var(--ink-secondary)" }}>{label}</span>
-                    <span className="font-mono" style={{ fontWeight: 600, color: "var(--ink-primary)" }}>
+                    <span style={{ color: isBad ? "#991B1B" : "var(--ink-secondary)", fontWeight: isBad ? 600 : 400 }}>{label}</span>
+                    <span className="font-mono" style={{ fontWeight: 700, color: isBad ? "#B91C1C" : "var(--ink-primary)" }}>
                       {val}
                     </span>
                   </div>
                 ))}
               </div>
+
+              {/* Clickable Slide Violation List */}
+              {buildResult.audit_report.violations && buildResult.audit_report.violations.length > 0 && (
+                <div
+                  style={{
+                    marginTop: 10,
+                    maxHeight: 132,
+                    overflowY: "auto",
+                    background: "#FFFFFF",
+                    border: "1px solid #FECACA",
+                    borderRadius: 6,
+                    padding: "6px 8px",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 4,
+                  }}
+                >
+                  {buildResult.audit_report.violations.slice(0, 20).map((v, vi) => (
+                    <div
+                      key={`${v.slide_no}_${v.rule}_${vi}`}
+                      style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, fontSize: 11, color: "#7F1D1D" }}
+                    >
+                      <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                        {v.message}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onJumpToSlide?.(v.slide_no);
+                          onClose();
+                        }}
+                        style={{
+                          flexShrink: 0,
+                          border: "1px solid #FCA5A5",
+                          background: "#FEF2F2",
+                          color: "#991B1B",
+                          borderRadius: 4,
+                          padding: "1px 6px",
+                          fontSize: 10.5,
+                          fontWeight: 700,
+                          cursor: onJumpToSlide ? "pointer" : "default",
+                        }}
+                      >
+                        第 {v.slide_no} 页 →
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
 
               <div style={{ marginTop: 14, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10 }}>
                 <a
@@ -305,31 +514,24 @@ export const ExportPanel: React.FC<ExportPanelProps> = ({
                   <Download size={14} /> 下载 PPTX
                 </a>
 
-                {!buildResult.is_memory_blob ? (
-                  <button
-                    type="button"
-                    className="btn-editorial-ghost"
-                    disabled={busy}
-                    onClick={() => docxRef.current?.click()}
-                    style={{ borderColor: "var(--ink-primary)" }}
-                  >
-                    <FileText size={14} /> Word 同步
-                  </button>
-                ) : (
+                <button
+                  type="button"
+                  className="btn-editorial-ghost"
+                  disabled={busy || wordBusy}
+                  onClick={() => {
+                    setWordMsg(null);
+                    setWordModalOpen(true);
+                  }}
+                  style={{ borderColor: "var(--ink-primary)" }}
+                >
+                  <FileText size={14} /> Word 同步
+                </button>
+
+                {buildResult.is_memory_blob && (
                   <span style={{ fontSize: 11.5, color: "var(--audit-sage)", fontWeight: 600 }}>
                     含校徽 · 纯内存编译未落盘
                   </span>
                 )}
-                <input
-                  ref={docxRef}
-                  type="file"
-                  accept=".docx"
-                  hidden
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    if (f) onSyncWord(f);
-                  }}
-                />
               </div>
 
               {syncedUrl && (

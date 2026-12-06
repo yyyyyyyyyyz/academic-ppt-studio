@@ -37,6 +37,16 @@ from ..schemas.deck_spec import (
     SlideSpec,
     SlideType,
 )
+from .academic_extras import (
+    apply_post_build_body_font_override,
+    apply_safe_figure_scale,
+    attach_complex_latex_equations_pptx,
+    populate_three_line_table_shape,
+    render_citation_footer_pptx,
+    resolve_body_font_pt,
+    resolve_column_split,
+    sync_reference_slide_citations,
+)
 from .branding import apply_logo_to_slide, merge_branding_text_into_deck, prepare_branding
 from .native_visuals import (
     add_native_chemdraw_group,
@@ -52,7 +62,7 @@ from .xml_utils import (
     populate_paragraph,
 )
 from .v5_covers import build_v5_closing_slide, build_v5_cover_slide, build_v5_part_divider_slide
-from .v5_layouts import build_v5_content_slide, build_v5_toc_slide
+from .v5_layouts import add_v5_header, build_v5_content_slide, build_v5_toc_slide, get_content_region
 
 
 def _rgb(hex_str: str) -> RGBColor:
@@ -189,9 +199,10 @@ def _render_figure_layer(
     override_box: Optional[FigureBoxIn] = None,
     ea_font: str = "微软雅黑",
     latin_font: str = "Arial",
+    figure_scale: float = 1.0,
 ) -> None:
     src_box = fig_spec.box_in
-    box = override_box or src_box
+    box = apply_safe_figure_scale(override_box or src_box, figure_scale)
     scale_x = box.width / max(src_box.width, 1e-4)
     scale_y = box.height / max(src_box.height, 1e-4)
     lbl_pt = 14.0
@@ -611,14 +622,105 @@ def _build_closing_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: Scientific
 def _build_content_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificPalette, total_slides: int) -> None:
     ea_font = deck.locked_standards.fonts.get("ea", "微软雅黑")
     latin_font = deck.locked_standards.fonts.get("latin", "Arial")
-    if build_v5_content_slide(slide, spec, deck, pal, total_slides, _render_figure_layer):
+    fig_scale = float(getattr(spec, "figure_scale", 1.0) or 1.0)
+
+    def _scaled_fig_renderer(sld, fspec, palette, override_box=None, ea_font=ea_font, latin_font=latin_font):
+        _render_figure_layer(sld, fspec, palette, override_box=override_box, ea_font=ea_font, latin_font=latin_font, figure_scale=fig_scale)
+
+    if spec.layout_id == LayoutId.three_line_table:
+        use_v5_hdr = deck.meta.design_style != DesignStyle.zero_fill_frameless
+        if use_v5_hdr:
+            add_v5_header(slide, spec, deck, pal, total_slides)
+            reg = get_content_region(spec.header_variant or "nav_tabs")
+            c_left, c_top, c_w = reg.left, reg.top + 0.14, reg.width
+        else:
+            _add_content_header_and_footer(slide, spec, deck, pal, total_slides)
+            c_left, c_top, c_w = 0.56, 1.66, 12.20
+
+        body_pt = resolve_body_font_pt(spec, 14.5) if spec.body_font_pt is None else min(19.0, resolve_body_font_pt(spec, 18.0))
+        if spec.takeaway and use_v5_hdr:
+            _add_native_textbox(
+                slide, c_left, c_top, c_w, 0.44,
+                text=spec.takeaway, size_pt=resolve_body_font_pt(spec, 16.0), bold=False, color_hex="#334155",
+                line_spacing=1.18, name="L3_takeaway", ea_font=ea_font, latin_font=latin_font,
+            )
+            c_top += 0.54
+
+        td = spec.table_data
+        if not (td and td.headers):
+            from ..schemas.deck_spec import TableData as _TD
+            td = _TD(
+                headers=["Method / Group", "Metric A (%)", "Metric B (%)", "Latency (ms)"],
+                rows=[
+                    ["Baseline", "78.4 ± 1.8", "74.2 ± 2.1", "42.6"],
+                    ["Variant A", "86.1 ± 1.4", "83.5 ± 1.6", "28.4"],
+                    ["Proposed", "94.6 ± 0.9", "92.8 ± 1.1", "18.2"],
+                ],
+                caption="Table 1  Quantitative comparison (paste Excel/CSV in right inspector).",
+                highlight_best=True,
+            )
+
+        rows_count = len(td.rows) + 1
+        cols_count = len(td.headers)
+        max_tbl_h = 4.35 if not spec.insights else 3.55
+        row_h = min(0.56, max(0.38, max_tbl_h / max(1, rows_count)))
+        tbl_h = row_h * rows_count
+
+        if spec.figure_spec and spec.figure_spec.assets and any(a.png_path for a in spec.figure_spec.assets):
+            lx, lw, rx, rw = resolve_column_split(c_left, c_w, spec.column_ratio, default_left_frac=0.58, gap_in=0.30)
+            t_shape = slide.shapes.add_table(rows_count, cols_count, Inches(lx), Inches(c_top), Inches(lw), Inches(tbl_h))
+            t_shape.name = "L1_three_line_table"
+            populate_three_line_table_shape(t_shape.table, td, pal, ea_font=ea_font, latin_font=latin_font, body_pt=max(14.0, body_pt - 1.0), header_pt=max(14.5, body_pt - 0.5))
+            if td.caption:
+                _add_native_textbox(slide, lx, c_top + tbl_h + 0.10, lw, 0.34, text=td.caption, size_pt=14.0, color_hex=pal.muted, name="L3_caption", ea_font=ea_font, latin_font=latin_font)
+            fig_slot = FigureBoxIn(left=rx, top=c_top, width=rw, height=min(4.50, 6.50 - c_top))
+            _scaled_fig_renderer(slide, spec.figure_spec, pal, override_box=fig_slot, ea_font=ea_font, latin_font=latin_font)
+        else:
+            t_shape = slide.shapes.add_table(rows_count, cols_count, Inches(c_left), Inches(c_top), Inches(c_w), Inches(tbl_h))
+            t_shape.name = "L1_three_line_table"
+            populate_three_line_table_shape(t_shape.table, td, pal, ea_font=ea_font, latin_font=latin_font, body_pt=max(14.5, body_pt), header_pt=max(15.0, body_pt + 0.5))
+            if td.caption:
+                _add_native_textbox(slide, c_left, c_top + tbl_h + 0.10, c_w, 0.34, text=td.caption, size_pt=14.0, color_hex=pal.muted, name="L3_caption", ea_font=ea_font, latin_font=latin_font)
+            if spec.insights and (c_top + tbl_h + 0.56) < 6.20:
+                ins_y = c_top + tbl_h + 0.52
+                n_ins = min(3, len(spec.insights))
+                cw = (c_w - 0.24 * (n_ins - 1)) / n_ins
+                for i, ins in enumerate(spec.insights[:3]):
+                    ix = c_left + i * (cw + 0.24)
+                    _add_native_textbox(slide, ix, ins_y, cw, 0.30, text=f"{ins.index}  {ins.heading}", size_pt=15.0, bold=True, color_hex=pal.s1, name=f"L3_tbl_ih_{i}", ea_font=ea_font, latin_font=latin_font)
+                    _add_native_textbox(slide, ix, ins_y + 0.32, cw, 0.58, text=ins.body[:52], size_pt=resolve_body_font_pt(spec, 14.0) if use_v5_hdr else resolve_body_font_pt(spec, 18.0), color_hex=pal.ink, line_spacing=1.18, name=f"L3_tbl_ib_{i}", ea_font=ea_font, latin_font=latin_font)
+
+        attach_complex_latex_equations_pptx(slide, spec, pal)
+        render_citation_footer_pptx(slide, spec, pal, ea_font=ea_font, latin_font=latin_font)
+        return
+
+    if build_v5_content_slide(slide, spec, deck, pal, total_slides, _scaled_fig_renderer):
+        apply_post_build_body_font_override(slide, spec)
+        attach_complex_latex_equations_pptx(slide, spec, pal)
+        render_citation_footer_pptx(slide, spec, pal, ea_font=ea_font, latin_font=latin_font)
         return
     _add_content_header_and_footer(slide, spec, deck, pal, total_slides)
 
+    # Compute dynamic two-column coordinates honoring safe column_ratio knob
+    lx, lw, rx, rw = resolve_column_split(
+        0.46,
+        12.40,
+        spec.column_ratio,
+        default_left_frac=0.50 if spec.layout_id == LayoutId.split_50_50 else 0.63,
+        gap_in=0.46,
+    )
+    div_x = lx + lw + 0.23
+    is_two_col = spec.layout_id in (LayoutId.frameless_63_37, LayoutId.split_50_50) and bool(spec.column_ratio)
+
     # Render Hero Figure (Layer 1 + Layer 2)
     if spec.figure_spec:
-        _render_figure_layer(slide, spec.figure_spec, pal, ea_font=ea_font, latin_font=latin_font)
-        box = spec.figure_spec.box_in
+        override_fb = (
+            FigureBoxIn(left=lx, top=spec.figure_spec.box_in.top, width=lw, height=spec.figure_spec.box_in.height)
+            if is_two_col
+            else None
+        )
+        _scaled_fig_renderer(slide, spec.figure_spec, pal, override_box=override_fb, ea_font=ea_font, latin_font=latin_font)
+        box = override_fb or spec.figure_spec.box_in
         cap_top = max(box.top + box.height + 0.12, 6.22 if spec.layout_id == LayoutId.frameless_63_37 else box.top + box.height + 0.10)
         cap_top = min(cap_top, 6.30)
         _add_native_textbox(
@@ -636,43 +738,34 @@ def _build_content_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: Scientific
     # Optional frameless three-line table
     if spec.table_data and spec.table_data.headers:
         td = spec.table_data
-        t_left, t_top, t_w = 8.68, 1.72, 4.18
-        if spec.layout_id == LayoutId.three_line_table and not spec.figure_spec:
-            t_left, t_top, t_w = 0.65, 1.80, 12.00
+        t_left, t_top, t_w = (rx, 1.72, rw) if is_two_col else (8.68, 1.72, 4.18)
         rows_count = len(td.rows) + 1
         cols_count = len(td.headers)
         t_shape = slide.shapes.add_table(rows_count, cols_count, Inches(t_left), Inches(t_top), Inches(t_w), Inches(0.46 * rows_count))
-        tbl = t_shape.table
-        apply_three_line_table_borders(tbl, line_hex=pal.ink)
-        for c_i, hdr in enumerate(td.headers):
-            cell = tbl.cell(0, c_i)
-            p = cell.text_frame.paragraphs[0]
-            populate_paragraph(p, hdr, size_pt=14.0, bold=True, color_hex=pal.s1, align=PP_ALIGN.CENTER if c_i > 0 else PP_ALIGN.LEFT, line_spacing=1.15, ea_font=ea_font, latin_font=latin_font)
-        for r_i, row in enumerate(td.rows):
-            for c_i, val in enumerate(row[:cols_count]):
-                cell = tbl.cell(r_i + 1, c_i)
-                p = cell.text_frame.paragraphs[0]
-                populate_paragraph(p, val, size_pt=14.0, bold=False, color_hex=pal.ink, align=PP_ALIGN.CENTER if c_i > 0 else PP_ALIGN.LEFT, line_spacing=1.15, ea_font=ea_font, latin_font=latin_font)
+        t_shape.name = "L1_three_line_table"
+        populate_three_line_table_shape(t_shape.table, td, pal, ea_font=ea_font, latin_font=latin_font, body_pt=14.0, header_pt=14.0)
 
         if spec.layout_id == LayoutId.frameless_63_37 and spec.figure_spec:
-            _add_native_line(slide, 8.42, 1.72, 8.42, 6.72, color_hex=pal.line, width_pt=0.75)
+            _add_native_line(slide, div_x if is_two_col else 8.42, 1.72, div_x if is_two_col else 8.42, 6.72, color_hex=pal.line, width_pt=0.75)
         if spec.insights:
-            _render_insights_column(slide, spec, pal, left_in=8.68, top_in=t_top + 0.46 * rows_count + 0.25, width_in=4.18, ea_font=ea_font, latin_font=latin_font)
+            _render_insights_column(slide, spec, pal, left_in=t_left, top_in=t_top + 0.46 * rows_count + 0.25, width_in=t_w, ea_font=ea_font, latin_font=latin_font)
+        apply_post_build_body_font_override(slide, spec)
+        attach_complex_latex_equations_pptx(slide, spec, pal)
+        render_citation_footer_pptx(slide, spec, pal, ea_font=ea_font, latin_font=latin_font)
         return
 
     # Layout-specific skeleton coordinates
     if spec.layout_id == LayoutId.full_roadmap:
-        # Full-width roadmap with bottom takeaway summary strip (no right axis)
         if spec.insights:
             n_ins = min(3, len(spec.insights))
             col_w = 12.2 / max(n_ins, 1)
             for idx, ins in enumerate(spec.insights[:3]):
                 x = 0.56 + idx * col_w
                 _add_native_textbox(slide, x, 5.95, col_w - 0.25, 0.34, text=f"{ins.index}  {ins.heading}", size_pt=18.0, bold=True, color_hex=pal.s1, line_spacing=1.1, ea_font=ea_font, latin_font=latin_font)
-                _add_native_textbox(slide, x, 6.32, col_w - 0.25, 0.52, text=ins.body, size_pt=18.0, bold=False, color_hex=pal.ink, highlight_phrase=ins.highlight, highlight_color_hex=pal.s1, line_spacing=1.25, ea_font=ea_font, latin_font=latin_font)
+                _add_native_textbox(slide, x, 6.32, col_w - 0.25, 0.52, text=ins.body, size_pt=resolve_body_font_pt(spec, 18.0), bold=False, color_hex=pal.ink, highlight_phrase=ins.highlight, highlight_color_hex=pal.s1, line_spacing=1.25, ea_font=ea_font, latin_font=latin_font)
     elif spec.layout_id == LayoutId.split_50_50:
-        _add_native_line(slide, 6.72, 1.72, 6.72, 6.72, color_hex=pal.line, width_pt=0.75)
-        _render_insights_column(slide, spec, pal, left_in=6.98, top_in=1.70, width_in=5.88, ea_font=ea_font, latin_font=latin_font)
+        _add_native_line(slide, div_x if is_two_col else 6.72, 1.72, div_x if is_two_col else 6.72, 6.72, color_hex=pal.line, width_pt=0.75)
+        _render_insights_column(slide, spec, pal, left_in=rx if is_two_col else 6.98, top_in=1.70, width_in=rw if is_two_col else 5.88, ea_font=ea_font, latin_font=latin_font)
     elif spec.layout_id == LayoutId.dual_wing_28_38_28:
         _add_native_line(slide, 4.10, 1.72, 4.10, 6.72, color_hex=pal.line, width_pt=0.75)
         _add_native_line(slide, 9.22, 1.72, 9.22, 6.72, color_hex=pal.line, width_pt=0.75)
@@ -680,9 +773,12 @@ def _build_content_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: Scientific
             _render_insights_column(slide, SlideSpec(**{**spec.model_dump(), "insights": spec.insights[:1], "kpis": []}), pal, left_in=0.46, top_in=1.78, width_in=3.45, ea_font=ea_font, latin_font=latin_font)
             _render_insights_column(slide, SlideSpec(**{**spec.model_dump(), "insights": spec.insights[1:3]}), pal, left_in=9.42, top_in=1.78, width_in=3.44, ea_font=ea_font, latin_font=latin_font)
     else:
-        # Default canonical 63:37 asymmetric grid (Spec Section 2.2)
-        _add_native_line(slide, 8.42, 1.72, 8.42, 6.72, color_hex=pal.line, width_pt=0.75)
-        _render_insights_column(slide, spec, pal, left_in=8.68, top_in=1.70, width_in=4.18, ea_font=ea_font, latin_font=latin_font)
+        _add_native_line(slide, div_x if is_two_col else 8.42, 1.72, div_x if is_two_col else 8.42, 6.72, color_hex=pal.line, width_pt=0.75)
+        _render_insights_column(slide, spec, pal, left_in=rx if is_two_col else 8.68, top_in=1.70, width_in=rw if is_two_col else 4.18, ea_font=ea_font, latin_font=latin_font)
+
+    apply_post_build_body_font_override(slide, spec)
+    attach_complex_latex_equations_pptx(slide, spec, pal)
+    render_citation_footer_pptx(slide, spec, pal, ea_font=ea_font, latin_font=latin_font)
 
 
 def compile_deck_to_pptx(
@@ -692,7 +788,7 @@ def compile_deck_to_pptx(
     institution_branding: Optional[InstitutionBranding] = None,
 ) -> Union[Path, io.BytesIO]:
     """Compile a validated DeckSpec JSON into a 100% native editable .pptx (file path or in-memory BytesIO)."""
-    effective_deck = merge_branding_text_into_deck(deck, institution_branding)
+    effective_deck = sync_reference_slide_citations(merge_branding_text_into_deck(deck, institution_branding))
     prepared = prepare_branding(institution_branding)
     try:
         prs = Presentation()

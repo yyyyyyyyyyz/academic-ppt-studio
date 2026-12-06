@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { extractLiterature, loadLiteratureSample, resplitLiteratureFigure } from "../api/client";
+import { downloadSingleFigureExport } from "../api/v6Client";
 import { resolvePaletteAccent } from "../types/deckSpec";
 import { addToCollageTray } from "../utils/collageTray";
 import type {
@@ -65,6 +66,7 @@ export const LiteratureSplitterModal: React.FC<LiteratureSplitterModalProps> = (
   const [selectedDisc, setSelectedDisc] = useState<DisciplineOptionId>(activeDiscipline);
   const [extracting, setExtracting] = useState(false);
   const [resplitting, setResplitting] = useState(false);
+  const [exportingKey, setExportingKey] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
   const [session, setSession] = useState<LiteratureExtractResult | null>(null);
@@ -755,7 +757,97 @@ export const LiteratureSplitterModal: React.FC<LiteratureSplitterModalProps> = (
                           </option>
                         ))}
                       </select>
+                      {onSendPanelToWasher && (
+                        <button
+                          type="button"
+                          className="btn-editorial-ghost"
+                          style={{ padding: "3px 7px", fontSize: 10.5, whiteSpace: "nowrap" }}
+                          onClick={() => onSendPanelToWasher(pan)}
+                          title="进入洗图重标"
+                        >
+                          洗图
+                        </button>
+                      )}
+                      {onSendPanelToChartReconstruct && (
+                        <button
+                          type="button"
+                          className="btn-editorial-ghost"
+                          style={{ padding: "3px 7px", fontSize: 10.5, whiteSpace: "nowrap" }}
+                          onClick={() => onSendPanelToChartReconstruct(pan)}
+                          title="提取数据重绘统计图"
+                        >
+                          重绘
+                        </button>
+                      )}
+                    </div>
 
+                    {/* 4 Standalone Lightweight Single-Panel Export Actions */}
+                    <div style={{ display: "grid", gridTemplateColumns: hasActiveSlide && onInsertPanelToSlide ? "repeat(4, minmax(0, 1fr))" : "repeat(3, minmax(0, 1fr))", gap: 4 }}>
+                      <button
+                        type="button"
+                        disabled={exportingKey !== null}
+                        className="btn-editorial-ghost"
+                        style={{ padding: "3.5px 2px", fontSize: 10.5, justifyContent: "center", whiteSpace: "nowrap" }}
+                        title="导出 600 DPI 高清 PNG"
+                        onClick={async () => {
+                          setExportingKey(`${pan.panel_id}_png`);
+                          setErr(null);
+                          try {
+                            await downloadSingleFigureExport({
+                              rel_path: pan.rel_path,
+                              format: "png_600",
+                              title: `panel_${pan.label}`,
+                            });
+                          } catch (ex) {
+                            setErr(String(ex));
+                          } finally {
+                            setExportingKey(null);
+                          }
+                        }}
+                      >
+                        {exportingKey === `${pan.panel_id}_png` ? "..." : "存 PNG"}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={exportingKey !== null}
+                        className="btn-editorial-ghost"
+                        style={{ padding: "3.5px 2px", fontSize: 10.5, justifyContent: "center", whiteSpace: "nowrap" }}
+                        title="导出单页可编辑 .pptx"
+                        onClick={async () => {
+                          setExportingKey(`${pan.panel_id}_pptx`);
+                          setErr(null);
+                          try {
+                            await downloadSingleFigureExport({
+                              rel_path: pan.rel_path,
+                              format: "pptx",
+                              title: `${tagMap[pan.panel_id] || pan.panel_tag} (${pan.label})`,
+                              caption: activeFigure?.caption || "",
+                            });
+                          } catch (ex) {
+                            setErr(String(ex));
+                          } finally {
+                            setExportingKey(null);
+                          }
+                        }}
+                      >
+                        {exportingKey === `${pan.panel_id}_pptx` ? "..." : "单页 PPTX"}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-editorial-ghost"
+                        style={{ padding: "3.5px 2px", fontSize: 10.5, justifyContent: "center", whiteSpace: "nowrap" }}
+                        onClick={() => {
+                          addToCollageTray({
+                            label: `子图 ${pan.label}`,
+                            relPath: pan.rel_path,
+                            url: pan.png_url || "",
+                            source: "literature",
+                          });
+                          onSendPanelToCollage?.(pan);
+                        }}
+                      >
+                        拼板
+                      </button>
                       {hasActiveSlide && onInsertPanelToSlide && (
                         <button
                           type="button"
@@ -767,53 +859,12 @@ export const LiteratureSplitterModal: React.FC<LiteratureSplitterModalProps> = (
                               activeFigure,
                             )
                           }
-                          style={{ padding: "4px 9px", fontSize: 11, background: accent, borderColor: accent, flexShrink: 0 }}
+                          style={{ padding: "3.5px 2px", fontSize: 10.5, background: accent, borderColor: accent, justifyContent: "center", whiteSpace: "nowrap" }}
                         >
                           插入当前页
                         </button>
                       )}
                     </div>
-
-                    {(onSendPanelToWasher || onSendPanelToChartReconstruct || onSendPanelToCollage) && (
-                      <div style={{ display: "flex", gap: 5, flexWrap: "wrap" }}>
-                        {onSendPanelToWasher && (
-                          <button
-                            type="button"
-                            className="btn-editorial-ghost"
-                            style={{ flex: 1, padding: "3px 6px", fontSize: 10.5 }}
-                            onClick={() => onSendPanelToWasher(pan)}
-                          >
-                            深度洗图重标
-                          </button>
-                        )}
-                        {onSendPanelToChartReconstruct && (
-                          <button
-                            type="button"
-                            className="btn-editorial-ghost"
-                            style={{ flex: 1, padding: "3px 6px", fontSize: 10.5 }}
-                            onClick={() => onSendPanelToChartReconstruct(pan)}
-                          >
-                            提取数据重绘图
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          className="btn-editorial-ghost"
-                          style={{ padding: "3px 7px", fontSize: 10.5, whiteSpace: "nowrap" }}
-                          onClick={() => {
-                            addToCollageTray({
-                              label: `文献子图 ${pan.label}`,
-                              relPath: pan.rel_path,
-                              url: pan.png_url || "",
-                              source: "literature",
-                            });
-                            onSendPanelToCollage?.(pan);
-                          }}
-                        >
-                          加入拼板
-                        </button>
-                      </div>
-                    )}
                   </div>
                 );
               })}
@@ -836,11 +887,11 @@ export const LiteratureSplitterModal: React.FC<LiteratureSplitterModalProps> = (
           <div style={{ fontSize: 12, color: "var(--ink-secondary)" }}>
             {session ? (
               <>
-                识别学科：<strong style={{ color: accent }}>{discInfo?.name || currentDiscId}</strong> · 已选{" "}
-                <strong>{collectedPanels.length}</strong> 张独立子图
+                <strong style={{ color: accent }}>{discInfo?.short_name || currentDiscId}</strong> · 已选{" "}
+                <strong>{collectedPanels.length}</strong> 张子图（支持单图导出）
               </>
             ) : (
-              "支持先裁切多面板文献图再一键生成 PPT，或在工作台中直接插入当前页"
+              "独立轻量拆图区，支持单图导出 600 DPI PNG / 单页 PPTX"
             )}
           </div>
           <div style={{ display: "flex", gap: 10 }}>
@@ -850,7 +901,7 @@ export const LiteratureSplitterModal: React.FC<LiteratureSplitterModalProps> = (
             {session && (
               <button
                 type="button"
-                className="btn-editorial-primary"
+                className="btn-editorial-ghost"
                 disabled={busy || collectedPanels.length === 0}
                 onClick={() =>
                   onBuildDeckFromPanels({
@@ -861,9 +912,10 @@ export const LiteratureSplitterModal: React.FC<LiteratureSplitterModalProps> = (
                     selected_panels: collectedPanels,
                   })
                 }
-                style={{ background: accent, borderColor: accent }}
+                style={{ borderColor: accent, color: accent, fontWeight: 600 }}
+                title="使用已选子图新建完整工作台 PPT 工程"
               >
-                {busy ? "生成中..." : `用已选 ${collectedPanels.length} 张子图生成 PPT`}
+                {busy ? "生成中..." : "生成整套"}
               </button>
             )}
           </div>

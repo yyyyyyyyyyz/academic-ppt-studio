@@ -630,6 +630,8 @@ def _composite_figure_assets(
 ) -> None:
     if not spec.figure_spec:
         return
+    from ..builder.academic_extras import apply_safe_figure_scale
+    box = apply_safe_figure_scale(box, getattr(spec, "figure_scale", 1.0))
     src = spec.figure_spec.box_in
     sx = box.width / max(src.width, 1e-4)
     sy = box.height / max(src.height, 1e-4)
@@ -2291,6 +2293,16 @@ def render_v5_slide_preview(
         fw_left = 7.00 if is_sb else 9.20
         _draw_text_box(draw, fx0, 6.90, fw_left, 0.32, spec.footer_left, size_pt=11.0, color_hex="#64748B", ea_font=ea_f, latin_font=lat_f)
         _draw_text_box(draw, 9.80, 6.90, 3.13, 0.32, f"{aff_foot} · {spec.slide_no:02d}/{total:02d}", size_pt=11.0, color_hex="#64748B", align="right", ea_font=ea_f, latin_font=lat_f)
+
+    if show_l3:
+        from ..builder.academic_extras import composite_complex_latex_equations_pil, render_citation_footer_pil
+        from .font_resolver import resolve_pil_font as _res_pil_font
+        composite_complex_latex_equations_pil(canvas, spec, pal, scale_px=144.0)
+        draw = ImageDraw.Draw(canvas)
+        render_citation_footer_pil(
+            draw, spec, pal, scale_px=144.0,
+            load_font_fn=lambda pt, bold=False: _res_pil_font(max(12, int(round(pt * 2.0))), is_cjk=True, bold=bold),
+        )
 
     out_p = Path(output_png)
     out_p.parent.mkdir(parents=True, exist_ok=True)

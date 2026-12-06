@@ -62,10 +62,147 @@ _MPRO_RE = re.compile(r"(?<![A-Za-z0-9_{^])M(pro)(?![A-Za-z0-9_{^])")
 _KI_RE = re.compile(r"(?<![A-Za-z0-9_{^])K(i)(?![A-Za-z0-9_{^])")
 _FAFG_RE = re.compile(r"(?<![A-Za-z0-9_{^])F(a)([×*])F(g)(?![A-Za-z0-9_{^])")
 _SPAN_TOKEN_RE = re.compile(r"(_\{[^}]+\}|\^\{[^}]+\})")
+_INLINE_MATH_RE = re.compile(r"\$\$([^$]+)\$\$|\$([^$\n]+)\$")
+_COMPLEX_LATEX_CMD_RE = re.compile(
+    r"\\(?:frac|dfrac|tfrac|int|iint|oint|sum|prod|sqrt|lim|begin|left|right|over|binom|matrix|pmatrix|bmatrix|vec|hat|bar|tilde|overline|underline)\b"
+)
+_BARE_SUB_RE = re.compile(r"(?<=[A-Za-z0-9)\]])_(\d+|[ijkmnxyz])(?![A-Za-z0-9_])")
+_BARE_SUP_RE = re.compile(r"(?<=[A-Za-z0-9)\]])\^([+-]?\d+[+-]?|[+-]|[A-Za-z*])(?![A-Za-z0-9_])")
+
+_LATEX_SYMBOLS: List[Tuple[str, str]] = [
+    (r"\alpha", "α"),
+    (r"\beta", "β"),
+    (r"\gamma", "γ"),
+    (r"\delta", "δ"),
+    (r"\epsilon", "ε"),
+    (r"\varepsilon", "ε"),
+    (r"\zeta", "ζ"),
+    (r"\eta", "η"),
+    (r"\theta", "θ"),
+    (r"\kappa", "κ"),
+    (r"\lambda", "λ"),
+    (r"\mu", "μ"),
+    (r"\nu", "ν"),
+    (r"\xi", "ξ"),
+    (r"\pi", "π"),
+    (r"\rho", "ρ"),
+    (r"\sigma", "σ"),
+    (r"\tau", "τ"),
+    (r"\phi", "φ"),
+    (r"\varphi", "φ"),
+    (r"\chi", "χ"),
+    (r"\psi", "ψ"),
+    (r"\omega", "ω"),
+    (r"\Gamma", "Γ"),
+    (r"\Delta", "Δ"),
+    (r"\Theta", "Θ"),
+    (r"\Lambda", "Λ"),
+    (r"\Xi", "Ξ"),
+    (r"\Pi", "Π"),
+    (r"\Sigma", "Σ"),
+    (r"\Phi", "Φ"),
+    (r"\Psi", "Ψ"),
+    (r"\Omega", "Ω"),
+    (r"\pm", "±"),
+    (r"\mp", "∓"),
+    (r"\times", "×"),
+    (r"\cdot", "·"),
+    (r"\div", "÷"),
+    (r"\leq", "≤"),
+    (r"\le", "≤"),
+    (r"\geq", "≥"),
+    (r"\ge", "≥"),
+    (r"\neq", "≠"),
+    (r"\ne", "≠"),
+    (r"\approx", "≈"),
+    (r"\equiv", "≡"),
+    (r"\propto", "∝"),
+    (r"\sim", "∼"),
+    (r"\infty", "∞"),
+    (r"\partial", "∂"),
+    (r"\nabla", "∇"),
+    (r"\degree", "°"),
+    (r"\circ", "°"),
+    (r"\rightarrow", "→"),
+    (r"\to", "→"),
+    (r"\leftarrow", "←"),
+    (r"\leftrightarrow", "↔"),
+    (r"\Rightarrow", "⇒"),
+    (r"\rightleftharpoons", "⇌"),
+    (r"\in", "∈"),
+    (r"\forall", "∀"),
+    (r"\exists", "∃"),
+    (r"\,", " "),
+    (r"\;", " "),
+    (r"\quad", "  "),
+]
+_LATEX_SYMBOL_RE = re.compile(
+    "|".join(
+        re.escape(cmd) + (r"(?![A-Za-z])" if cmd[-1].isalpha() else "")
+        for cmd, _ in sorted(_LATEX_SYMBOLS, key=lambda kv: -len(kv[0]))
+    )
+)
+_LATEX_SYMBOL_MAP = dict(_LATEX_SYMBOLS)
+_LATEX_TEXT_WRAP_RE = re.compile(r"\\(?:text|mathrm|mathbf|mathit|rm)\{([^}]*)\}")
+
+
+def is_complex_latex(expr: str) -> bool:
+    """Return True if a LaTeX math expression requires matplotlib.mathtext raster rendering."""
+    return bool(_COMPLEX_LATEX_CMD_RE.search(expr or ""))
+
+
+def extract_complex_latex_expressions(text: str) -> List[str]:
+    """Return list of complex LaTeX expressions ($...$ or $$...$$) contained in text."""
+    if not text or "$" not in text:
+        return []
+    out: List[str] = []
+    for m in _INLINE_MATH_RE.finditer(text):
+        expr = (m.group(1) if m.group(1) is not None else m.group(2) or "").strip()
+        if expr and is_complex_latex(expr):
+            out.append(expr)
+    return out
+
+
+def _convert_simple_latex_inline(expr: str) -> str:
+    """Convert simple inline LaTeX ($E = mc^2$, $\\Delta G = -12.4$) into clean _{...}/^{...} markup."""
+    s = (expr or "").strip()
+    s = _LATEX_TEXT_WRAP_RE.sub(r"\1", s)
+    s = _LATEX_SYMBOL_RE.sub(lambda m: _LATEX_SYMBOL_MAP.get(m.group(0), m.group(0)), s)
+    # Remove trivial grouping braces not preceded by _ or ^
+    s = _BARE_SUB_RE.sub(r"_{\1}", s)
+    s = _BARE_SUP_RE.sub(r"^{\1}", s)
+    # Strip leftover stray backslashes before single punctuation
+    s = re.sub(r"\\([%&_#{}])", r"\1", s)
+    return s
+
+
+def _expand_inline_latex_spans(text: str) -> str:
+    if not text or "$" not in text:
+        return text
+
+    def _repl(m: re.Match) -> str:
+        expr = (m.group(1) if m.group(1) is not None else m.group(2) or "").strip()
+        if not expr:
+            return m.group(0)
+        if is_complex_latex(expr):
+            # Readable inline fallback text when paired with 600 DPI mathtext PNG badge
+            compact = re.sub(r"\\(?:d|t)?frac\{([^{}]+)\}\{([^{}]+)\}", r"(\1)/(\2)", expr)
+            compact = re.sub(r"\\sqrt\{([^{}]+)\}", r"√(\1)", compact)
+            compact = re.sub(r"\\int(?![A-Za-z])", "∫", compact)
+            compact = re.sub(r"\\sum(?![A-Za-z])", "∑", compact)
+            compact = re.sub(r"\\prod(?![A-Za-z])", "∏", compact)
+            compact = re.sub(r"\\(?:left|right)(?![A-Za-z])", "", compact)
+            return _convert_simple_latex_inline(compact)
+        return _convert_simple_latex_inline(expr)
+
+    return _INLINE_MATH_RE.sub(_repl, text)
 
 
 def _normalize_plain_chunk(chunk: str) -> str:
-    s = _ION_SUP_RE.sub(lambda m: f"{m.group(1)}^{{{m.group(2)}}}", chunk)
+    # Expand explicit shorthand CO_2, R^2, Fe^3+, x_i without touching snake_case identifiers like slide_no
+    s = _BARE_SUB_RE.sub(r"_{\1}", chunk)
+    s = _BARE_SUP_RE.sub(r"^{\1}", s)
+    s = _ION_SUP_RE.sub(lambda m: f"{m.group(1)}^{{{m.group(2)}}}", s)
     s = _UNIT_SUP_RE.sub(lambda m: f"{m.group(1)}^{{-{m.group(2)}}}", s)
     s = _PK_SUB_RE.sub(lambda m: f"{m.group(1)}_{{{m.group(2)}}}", s)
     s = _THALF_RE.sub(lambda m: f"t_{{{m.group(1)}}}", s)
@@ -78,10 +215,11 @@ def _normalize_plain_chunk(chunk: str) -> str:
 
 
 def normalize_scientific_markup(text: str) -> str:
-    """Convert raw Unicode sub/sup and common formulas/units into explicit _{...} / ^{...} spans."""
+    """Convert raw Unicode sub/sup, inline LaTeX ($...$), and chemical/unit shorthand into explicit _{...} / ^{...} spans."""
     s = sanitize_unicode_sub_sup_to_markup(text)
     if not s:
         return s
+    s = _expand_inline_latex_spans(s)
     parts: List[str] = []
     pos = 0
     for m in _SPAN_TOKEN_RE.finditer(s):

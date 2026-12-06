@@ -2,8 +2,9 @@ import React, { useEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronRight, FileText, KeyRound, Layers, Lock, Plus, Sparkles, Trash2, Upload, X } from "lucide-react";
 import { formatFriendlyError, summarizeOutlineFromFile } from "../api/client";
 import type { WordOutlineResult } from "../api/client";
-import { planDeckV6Stream } from "../api/v6Client";
+import { fetchGuestTrialStatus, planDeckV6Stream } from "../api/v6Client";
 import type { V6PlanDonePayload } from "../api/v6Client";
+import type { ParadigmId } from "../utils/draftStorage";
 import {
   buildCustomHexRamp,
   COVER_TEMPLATE_OPTIONS,
@@ -28,6 +29,7 @@ interface ImportModalProps {
   palettes: PaletteInfo[];
   disciplines: DisciplineInfo[];
   aiActive?: boolean;
+  activeParadigm?: ParadigmId;
   initialDiscipline?: DisciplineOptionId;
   initialTemplatePack?: TemplatePackId;
   initialPaletteId?: string;
@@ -39,24 +41,27 @@ interface ImportModalProps {
   onOpenByok?: () => void;
   onOpenPricing?: () => void;
   onOpenCharts?: () => void;
-  onPlanText: (payload: {
-    source_text: string;
-    deck_title?: string;
-    author: string;
-    affiliation: string;
-    advisor?: string;
-    date_str?: string;
-    scenario: ScenarioType;
-    target_slide_count: number;
-    palette_id: string;
-    discipline?: string;
-    is_proposal: boolean;
-    design_style: DesignStyle;
-    cover_template: CoverTemplateId;
-    template_pack_id?: TemplatePackId;
-    include_dividers: boolean;
-  }) => Promise<void>;
-  onPlanFile: (formData: FormData) => Promise<void>;
+  onPlanText: (
+    payload: {
+      source_text: string;
+      deck_title?: string;
+      author: string;
+      affiliation: string;
+      advisor?: string;
+      date_str?: string;
+      scenario: ScenarioType;
+      target_slide_count: number;
+      palette_id: string;
+      discipline?: string;
+      is_proposal: boolean;
+      design_style: DesignStyle;
+      cover_template: CoverTemplateId;
+      template_pack_id?: TemplatePackId;
+      include_dividers: boolean;
+    },
+    signal?: AbortSignal,
+  ) => Promise<void>;
+  onPlanFile: (formData: FormData, signal?: AbortSignal) => Promise<void>;
   onV6PlanReady?: (res: V6PlanDonePayload) => void;
 }
 
@@ -189,6 +194,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
   palettes,
   disciplines,
   aiActive = false,
+  activeParadigm,
   initialDiscipline = "auto",
   initialTemplatePack = "editorial_precision",
   initialPaletteId,
@@ -235,8 +241,26 @@ export const ImportModal: React.FC<ImportModalProps> = ({
   const [expandedIdx, setExpandedIdx] = useState<number | null>(null);
   const [outlineView, setOutlineView] = useState<"cards" | "raw">("cards");
   const [outlineErr, setOutlineErr] = useState<string | null>(null);
+  const [trialRemaining, setTrialRemaining] = useState<number>(0);
+  const [genStepIdx, setGenStepIdx] = useState<number>(0); // 0=idle, 1=解析文稿, 2=规划版式, 3=渲染图表, 4=完成
+  const [genMessage, setGenMessage] = useState<string>("");
+  const abortCtrlRef = useRef<AbortController | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (!open || aiActive) return;
+    fetchGuestTrialStatus()
+      .then((res) => setTrialRemaining(Math.max(0, Number(res.remaining || 0))))
+      .catch(() => setTrialRemaining(0));
+  }, [open, aiActive]);
+
+  useEffect(() => {
+    if (!open && abortCtrlRef.current) {
+      abortCtrlRef.current.abort();
+      abortCtrlRef.current = null;
+    }
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -301,8 +325,22 @@ export const ImportModal: React.FC<ImportModalProps> = ({
   };
 
   const handleLoadDisciplineDemo = () => {
-    const discObj =
-      disciplines.find((d) => d.id === (discipline === "auto" ? "cs_engineering" : discipline)) || disciplines[0];
+    const paradigmToDisc: Record<ParadigmId, string> = {
+      life_med: "bio_life",
+      chem_mat: "chem_pharma",
+      cs_eng: "cs_engineering",
+      econ_soc: "social_econ",
+    };
+    const resolvedId =
+      discipline !== "auto"
+        ? discipline
+        : activeParadigm
+          ? paradigmToDisc[activeParadigm]
+          : "cs_engineering";
+    const discObj = disciplines.find((d) => d.id === resolvedId) || disciplines[0];
+    if (discObj && discipline === "auto") {
+      setDiscipline(discObj.id);
+    }
     const demoTitle = discObj?.sample_title || "跨学科前沿关键机制与多维度实证研究汇报";
     const demoMd =
       discObj?.sample_outline ||
@@ -317,7 +355,9 @@ export const ImportModal: React.FC<ImportModalProps> = ({
 凝练核心学术创新点，制定论文撰写、复现实验与学位答辩里程碑。`;
     setDeckTitle(demoTitle);
     setSourceText(demoMd);
-    if (discObj?.default_affiliation) setAffiliation(discObj.default_affiliation);
+    if (discObj?.default_affiliation && !defaultProfile?.universityZh && !defaultProfile?.department) {
+      setAffiliation(discObj.default_affiliation);
+    }
     setEditableCards(parseMarkdownToCards(demoMd));
     setShowOutline(true);
     setOutlineErr(null);
@@ -386,20 +426,53 @@ export const ImportModal: React.FC<ImportModalProps> = ({
     setExpandedIdx(null);
   };
 
+  const handleCancelGenerate = () => {
+    if (abortCtrlRef.current) {
+      abortCtrlRef.current.abort();
+      abortCtrlRef.current = null;
+    }
+    setV6Busy(false);
+    setV6Progress(null);
+    setGenStepIdx(0);
+    setGenMessage("");
+    setOutlineErr("已取消本次生成。");
+  };
+
+  const mapStageToStep = (stage: string, percent: number): number => {
+    const s = (stage || "").toLowerCase();
+    if (s === "done" || percent >= 100) return 4;
+    if (s.includes("plot") || s.includes("render") || s.includes("heal") || percent >= 68) return 3;
+    if (s.includes("plan") || s.includes("atom") || s.includes("route") || percent >= 32) return 2;
+    return 1;
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setOutlineErr(null);
 
-    // Free engine lock on Word/PDF or unstructured long prose
-    if (!aiActive && (selectedFile || (isRawLongProse && !showOutline))) {
-      setOutlineErr("Word 长文自主策划与结构重构需 AI 引擎支持：请点击「填写自有 API Key (免费)」或「使用 Pro 兑换码」，也可先点「先预览大纲」手动填内容套模板。");
+    const needsDocStream = Boolean(selectedFile || (isRawLongProse && !showOutline));
+    const canUseFreeTrial = !aiActive && needsDocStream && trialRemaining > 0 && Boolean(onV6PlanReady);
+
+    // Free engine lock on Word/PDF or unstructured long prose once 1-time free trial is exhausted
+    if (!aiActive && needsDocStream && !canUseFreeTrial) {
+      setOutlineErr("免费试跑额度已用完。请点击「自带 API」或「升级 Pro」解锁长文解析，也可先点「生成大纲」手动套模板。");
       return;
     }
 
-    // When AI is active and user uploaded a file or pasted raw prose without manual outline, run v6 adversarial SSE stream!
-    if (aiActive && !showOutline && onV6PlanReady && (selectedFile || isRawLongProse)) {
+    const ctrl = new AbortController();
+    abortCtrlRef.current = ctrl;
+    let timedOut = false;
+    const timeoutId = window.setTimeout(() => {
+      timedOut = true;
+      ctrl.abort();
+    }, 30000);
+
+    // Run SSE stream for AI-active OR 1-time guest free trial (<= 6 slides)
+    if ((aiActive || canUseFreeTrial) && !showOutline && onV6PlanReady && (selectedFile || isRawLongProse)) {
       setV6Busy(true);
-      setV6Progress({ stage: "start", message: "正在识别科研范式与解析文稿结构...", percent: 10 });
+      setGenStepIdx(1);
+      setGenMessage(canUseFreeTrial ? "正在免费试跑解析文稿（上限 6 页）..." : "正在解析文稿结构...");
+      setV6Progress({ stage: "extract", message: "正在解析文稿结构...", percent: 15 });
       try {
         const fd = new FormData();
         if (selectedFile) fd.append("file", selectedFile);
@@ -408,73 +481,128 @@ export const ImportModal: React.FC<ImportModalProps> = ({
         fd.append("scene", v6Scene);
         fd.append("palette_id", paletteId);
         fd.append("template_id", templatePackId);
-        const done = await planDeckV6Stream(fd, (stage, message, percent) => {
-          setV6Progress({ stage, message, percent });
-        });
+        if (activeParadigm) fd.append("paradigm_override", activeParadigm);
+        if (canUseFreeTrial) fd.append("use_free_trial", "true");
+        const done = await planDeckV6Stream(
+          fd,
+          (stage, message, percent) => {
+            setGenStepIdx(mapStageToStep(stage, percent));
+            setGenMessage(message);
+            setV6Progress({ stage, message, percent });
+          },
+          ctrl.signal,
+        );
+        if (canUseFreeTrial) setTrialRemaining(0);
+        setGenStepIdx(4);
+        setGenMessage("完成");
         setV6Progress(null);
         onV6PlanReady(done);
         return;
       } catch (ex) {
-        setOutlineErr(formatFriendlyError(ex));
+        if (timedOut) {
+          setOutlineErr("生成超过 30 秒，已自动中断，建议精简页数或重试。");
+        } else if (ctrl.signal.aborted) {
+          setOutlineErr("已取消本次生成。");
+        } else {
+          setOutlineErr(formatFriendlyError(ex));
+        }
         setV6Progress(null);
+        setGenStepIdx(0);
         return;
       } finally {
+        window.clearTimeout(timeoutId);
+        abortCtrlRef.current = null;
         setV6Busy(false);
       }
     }
 
-    if (selectedFile && !showOutline) {
-      const fd = new FormData();
-      fd.append("file", selectedFile);
-      fd.append("deck_title", deckTitle.trim() || selectedFile.name.replace(/\.[^.]+$/, ""));
-      fd.append("author", author);
-      fd.append("affiliation", affiliation);
-      fd.append("advisor", advisor);
-      fd.append("date_str", dateStr);
-      fd.append("scenario", scenario);
-      fd.append("target_slide_count", String(slideCount));
-      fd.append("palette_id", paletteId);
-      fd.append("discipline", discipline);
-      fd.append("is_proposal", String(isProposal));
-      fd.append("design_style", designStyle);
-      fd.append("cover_template", coverTemplate);
-      fd.append("template_pack_id", templatePackId);
-      fd.append("include_dividers", String(includeDividers));
-      await onPlanFile(fd);
-      return;
-    }
+    // Staged transparent progress timer for synchronous /api/plan & /api/plan/upload calls
+    setGenStepIdx(1);
+    setGenMessage("正在解析文稿与大纲...");
+    const t2 = window.setTimeout(() => {
+      setGenStepIdx((cur) => (cur > 0 && cur < 2 ? 2 : cur));
+      setGenMessage("正在规划学术版式...");
+    }, 900);
+    const t3 = window.setTimeout(() => {
+      setGenStepIdx((cur) => (cur > 0 && cur < 3 ? 3 : cur));
+      setGenMessage("正在渲染图表与页面预览...");
+    }, 2400);
 
-    if (!sourceText.trim() && !deckTitle.trim() && editableCards.length === 0) {
-      setOutlineErr("请填写汇报标题 / 大纲要点，或点击右上角「加载学科示例」。");
-      return;
-    }
+    try {
+      if (selectedFile && !showOutline) {
+        const fd = new FormData();
+        fd.append("file", selectedFile);
+        fd.append("deck_title", deckTitle.trim() || selectedFile.name.replace(/\.[^.]+$/, ""));
+        fd.append("author", author);
+        fd.append("affiliation", affiliation);
+        fd.append("advisor", advisor);
+        fd.append("date_str", dateStr);
+        fd.append("scenario", scenario);
+        fd.append("target_slide_count", String(slideCount));
+        fd.append("palette_id", paletteId);
+        fd.append("discipline", discipline);
+        fd.append("is_proposal", String(isProposal));
+        fd.append("design_style", designStyle);
+        fd.append("cover_template", coverTemplate);
+        fd.append("template_pack_id", templatePackId);
+        fd.append("include_dividers", String(includeDividers));
+        await onPlanFile(fd, ctrl.signal);
+        setGenStepIdx(4);
+        return;
+      }
 
-    const effectiveText =
-      sourceText.trim() ||
-      serializeCardsToMarkdown(
-        deckTitle.trim(),
-        editableCards.length > 0
-          ? editableCards
-          : [{ title: deckTitle.trim(), takeaway: "结构化梳理研究背景、方案设计与实验对照。", visualMode: "chart", extraLines: [] }]
+      if (!sourceText.trim() && !deckTitle.trim() && editableCards.length === 0) {
+        setOutlineErr("请填写汇报标题 / 大纲要点，或点击右上角「加载学科示例」。");
+        setGenStepIdx(0);
+        return;
+      }
+
+      const effectiveText =
+        sourceText.trim() ||
+        serializeCardsToMarkdown(
+          deckTitle.trim(),
+          editableCards.length > 0
+            ? editableCards
+            : [{ title: deckTitle.trim(), takeaway: "结构化梳理研究背景、方案设计与实验对照。", visualMode: "chart", extraLines: [] }]
+        );
+
+      await onPlanText(
+        {
+          source_text: effectiveText,
+          deck_title: deckTitle.trim() || undefined,
+          author,
+          affiliation,
+          advisor,
+          date_str: dateStr,
+          scenario,
+          target_slide_count: slideCount,
+          palette_id: paletteId,
+          discipline,
+          is_proposal: isProposal,
+          design_style: designStyle,
+          cover_template: coverTemplate,
+          template_pack_id: templatePackId,
+          include_dividers: includeDividers,
+        },
+        ctrl.signal,
       );
-
-    await onPlanText({
-      source_text: effectiveText,
-      deck_title: deckTitle.trim() || undefined,
-      author,
-      affiliation,
-      advisor,
-      date_str: dateStr,
-      scenario,
-      target_slide_count: slideCount,
-      palette_id: paletteId,
-      discipline,
-      is_proposal: isProposal,
-      design_style: designStyle,
-      cover_template: coverTemplate,
-      template_pack_id: templatePackId,
-      include_dividers: includeDividers,
-    });
+      setGenStepIdx(4);
+    } catch (ex) {
+      if (timedOut) {
+        setOutlineErr("生成超过 30 秒，已自动中断，建议精简页数或重试。");
+      } else if (ctrl.signal.aborted) {
+        setOutlineErr("已取消本次生成。");
+      } else {
+        setOutlineErr(formatFriendlyError(ex));
+      }
+      setGenStepIdx(0);
+    } finally {
+      window.clearTimeout(t2);
+      window.clearTimeout(t3);
+      window.clearTimeout(timeoutId);
+      abortCtrlRef.current = null;
+      window.setTimeout(() => setGenStepIdx(0), 600);
+    }
   };
 
   return (
@@ -1142,30 +1270,59 @@ export const ImportModal: React.FC<ImportModalProps> = ({
                 )}
               </div>
             )}
-            {v6Progress && (
+            {(loading || v6Busy || genStepIdx > 0) && (
               <div
                 style={{
-                  padding: "10px 14px",
-                  borderRadius: 8,
+                  padding: "11px 14px",
+                  borderRadius: 9,
                   background: "var(--paper-bg)",
-                  border: `1px solid ${previewPrimary}`,
+                  border: `1px solid ${previewPrimary}66`,
                   display: "flex",
                   flexDirection: "column",
-                  gap: 6,
+                  gap: 8,
                 }}
               >
-                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11.5, fontWeight: 700, color: previewPrimary }}>
-                  <span>{v6Progress.message}</span>
-                  <span className="font-mono">{v6Progress.percent}%</span>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 6 }}>
+                  {[
+                    { idx: 1, label: "① 解析文稿" },
+                    { idx: 2, label: "② 规划版式" },
+                    { idx: 3, label: "③ 渲染图表" },
+                    { idx: 4, label: "④ 完成" },
+                  ].map((st) => {
+                    const activeStep = Math.max(1, genStepIdx);
+                    const isDone = activeStep > st.idx || activeStep === 4;
+                    const isCurr = activeStep === st.idx && activeStep < 4;
+                    return (
+                      <div
+                        key={st.idx}
+                        style={{
+                          padding: "5px 6px",
+                          borderRadius: 6,
+                          fontSize: 11,
+                          fontWeight: isCurr || isDone ? 700 : 500,
+                          textAlign: "center",
+                          background: isDone ? `${previewPrimary}18` : isCurr ? previewPrimary : "#FFFFFF",
+                          color: isCurr ? "#FFFFFF" : isDone ? previewPrimary : "var(--ink-muted)",
+                          border: `1px solid ${isCurr || isDone ? previewPrimary : "var(--rule-hairline)"}`,
+                          transition: "all 180ms ease",
+                        }}
+                      >
+                        {st.label}
+                      </div>
+                    );
+                  })}
                 </div>
-                <div style={{ height: 5, borderRadius: 99, background: "#E2E8F0", overflow: "hidden" }}>
-                  <div style={{ width: `${Math.max(8, v6Progress.percent)}%`, height: "100%", background: previewPrimary, transition: "width 240ms ease" }} />
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 11, color: "var(--ink-secondary)" }}>
+                  <span>{genMessage || v6Progress?.message || "正在处理..."}（30s 超时自动熔断）</span>
+                  <span className="font-mono" style={{ fontWeight: 700, color: previewPrimary }}>
+                    {v6Progress ? `${v6Progress.percent}%` : `${Math.min(100, Math.max(1, genStepIdx) * 25)}%`}
+                  </span>
                 </div>
               </div>
             )}
           </div>
 
-          {/* Clean 2-Button Footer */}
+          {/* Clean Footer with Trial Hint, Cancel & Generate */}
           <div
             style={{
               padding: "12px 20px",
@@ -1175,27 +1332,47 @@ export const ImportModal: React.FC<ImportModalProps> = ({
               justifyContent: "space-between",
               alignItems: "center",
               gap: 10,
+              flexShrink: 0,
             }}
           >
-            <button
-              type="button"
-              className="studio-btn-ghost"
-              disabled={outlining || loading || v6Busy}
-              onClick={() => void handleGenerateOutline()}
-              style={{ fontSize: 12.5, padding: "0 14px" }}
-            >
-              <Sparkles size={13} />
-              {outlining ? "正在拆解..." : showOutline ? "刷新大纲" : "生成大纲"}
-            </button>
+            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+              <button
+                type="button"
+                className="studio-btn-ghost"
+                disabled={outlining || loading || v6Busy}
+                onClick={() => void handleGenerateOutline()}
+                style={{ fontSize: 12.5, padding: "0 14px" }}
+              >
+                <Sparkles size={13} />
+                {outlining ? "拆解中..." : showOutline ? "刷新大纲" : "生成大纲"}
+              </button>
+              {!aiActive && trialRemaining > 0 && (
+                <span style={{ fontSize: 11, color: "var(--audit-sage)", fontWeight: 600 }}>
+                  免费试跑剩余 {trialRemaining} 次（≤6 页）
+                </span>
+              )}
+            </div>
 
-            <button
-              type="submit"
-              className="studio-btn-dark"
-              disabled={loading || outlining || v6Busy}
-              style={{ background: previewPrimary, borderColor: previewPrimary, padding: "8px 20px", fontSize: 13 }}
-            >
-              {loading || v6Busy ? "生成中..." : "直接生成"}
-            </button>
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              {(loading || v6Busy) && (
+                <button
+                  type="button"
+                  className="studio-btn-ghost"
+                  onClick={handleCancelGenerate}
+                  style={{ fontSize: 12.5, padding: "0 13px", borderColor: "#CBD5E1" }}
+                >
+                  取消
+                </button>
+              )}
+              <button
+                type="submit"
+                className="studio-btn-dark"
+                disabled={loading || outlining || v6Busy}
+                style={{ background: previewPrimary, borderColor: previewPrimary, padding: "8px 20px", fontSize: 13 }}
+              >
+                {loading || v6Busy ? "生成中..." : "直接生成"}
+              </button>
+            </div>
           </div>
         </form>
       </div>

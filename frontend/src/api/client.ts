@@ -295,32 +295,38 @@ export async function fetchWordOutlineSkill(): Promise<{
   return jsonReq("/api/skills/word-outline");
 }
 
-export async function planDeck(payload: {
-  source_text: string;
-  deck_title?: string;
-  author: string;
-  affiliation: string;
-  advisor?: string;
-  date_str?: string;
-  scenario: ScenarioType;
-  target_slide_count: number;
-  palette_id: string;
-  discipline?: string;
-  is_proposal: boolean;
-  design_style?: DesignStyle;
-  cover_template?: CoverTemplateId;
-  template_pack_id?: TemplatePackId;
-  include_dividers?: boolean;
-}): Promise<{
+export async function planDeck(
+  payload: {
+    source_text: string;
+    deck_title?: string;
+    author: string;
+    affiliation: string;
+    advisor?: string;
+    date_str?: string;
+    scenario: ScenarioType;
+    target_slide_count: number;
+    palette_id: string;
+    discipline?: string;
+    is_proposal: boolean;
+    design_style?: DesignStyle;
+    cover_template?: CoverTemplateId;
+    template_pack_id?: TemplatePackId;
+    include_dividers?: boolean;
+  },
+  signal?: AbortSignal,
+): Promise<{
   deck_spec: DeckSpec;
   artifact_urls: Record<string, string>;
   asset_urls: Record<string, AssetUrlBundle>;
   billing?: BillingReceipt | null;
 }> {
-  return jsonReq("/api/plan", { method: "POST", body: JSON.stringify(payload) });
+  return jsonReq("/api/plan", { method: "POST", body: JSON.stringify(payload), signal });
 }
 
-export async function planDeckFromFile(formData: FormData): Promise<{
+export async function planDeckFromFile(
+  formData: FormData,
+  signal?: AbortSignal,
+): Promise<{
   deck_spec: DeckSpec;
   artifact_urls: Record<string, string>;
   asset_urls: Record<string, AssetUrlBundle>;
@@ -330,6 +336,7 @@ export async function planDeckFromFile(formData: FormData): Promise<{
     method: "POST",
     headers: buildAiHeaders(loadAiConfig()),
     body: formData,
+    signal,
   });
   if (!res.ok) {
     throw new Error(extractApiError(res.status, await res.text()));
@@ -564,15 +571,76 @@ export async function fetchTemplateShowcaseGrid(
 export async function syncWordToPptx(
   file: File,
   deckId: string,
-): Promise<{ updated_slides: number[]; synced_pptx_url: string }> {
+  opts?: {
+    deckSpec?: DeckSpec;
+    institutionBranding?: Record<string, unknown> | null;
+  },
+): Promise<{
+  updated_slides: number[];
+  synced_pptx_url: string;
+  pptx_filename?: string;
+  is_memory_blob?: boolean;
+}> {
   const fd = new FormData();
   fd.append("docx_file", file);
   fd.append("deck_id", deckId);
+  if (opts?.deckSpec) {
+    fd.append("deck_spec_json", JSON.stringify(opts.deckSpec));
+  }
+  if (opts?.institutionBranding) {
+    fd.append("institution_branding_json", JSON.stringify(opts.institutionBranding));
+  }
   const res = await fetch("/api/sync/word", { method: "POST", body: fd });
   if (!res.ok) {
-    throw new Error(`Word sync failed: ${await res.text()}`);
+    throw new Error(extractApiError(res.status, await res.text()));
   }
-  return res.json();
+  const raw = (await res.json()) as {
+    updated_slides: number[];
+    synced_pptx_url?: string | null;
+    synced_pptx_base64?: string | null;
+    pptx_filename?: string;
+  };
+  if (raw.synced_pptx_base64) {
+    const bin = window.atob(raw.synced_pptx_base64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const blob = new Blob([bytes], {
+      type: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    });
+    return {
+      updated_slides: raw.updated_slides || [],
+      synced_pptx_url: URL.createObjectURL(blob),
+      pptx_filename: raw.pptx_filename || `${deckId}_synced.pptx`,
+      is_memory_blob: true,
+    };
+  }
+  return {
+    updated_slides: raw.updated_slides || [],
+    synced_pptx_url: raw.synced_pptx_url || "",
+    pptx_filename: raw.pptx_filename || `${deckId}_synced.pptx`,
+    is_memory_blob: false,
+  };
+}
+
+export async function exportDeckWordOutline(deck: DeckSpec): Promise<void> {
+  const res = await fetch("/api/export/word-outline", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ deck_spec: deck }),
+  });
+  if (!res.ok) {
+    throw new Error(extractApiError(res.status, await res.text()));
+  }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  const stem = (deck.meta.deck_title || deck.meta.deck_id || "academic_outline")
+    .replace(/[\\/:*?"<>|]/g, "_")
+    .slice(0, 42);
+  a.href = url;
+  a.download = `${stem}_outline.docx`;
+  a.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1200);
 }
 
 export async function fetchTemplatePacks(): Promise<TemplatePackInfo[]> {

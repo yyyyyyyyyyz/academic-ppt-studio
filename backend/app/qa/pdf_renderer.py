@@ -28,6 +28,7 @@ from ..builder.pdf_layouts import (
     _ring_sector_pts,
     _timeline_seg_pts,
 )
+from ..builder.academic_extras import resolve_body_font_pt, resolve_column_split
 from ..builder.v5_layouts import ContentRegion, extract_visual_metric_bars, get_content_region
 from ..figure_factory.palettes import ScientificPalette, blend_with_white, hex_to_rgb
 from ..schemas.deck_spec import DeckSpec, FigureBoxIn, LayoutId, SlideSpec
@@ -126,8 +127,10 @@ def render_pdf_layout_preview(
         _draw_lead_box(draw, reg, 0.46, 1.24, 12.41, 0.76, lead_txt[:96], ea_font, latin_font, P, show_l2, show_l3)
 
         p_pale_soft = blend_with_white(P, 0.90)
+        b_left, b_lw, b_rx, b_rw = resolve_column_split(0.46, 12.41, spec.column_ratio, default_left_frac=0.466, gap_in=0.22)
+        body_pt = resolve_body_font_pt(spec, 14.0)
         for idx, by in enumerate((2.22, 4.74)):
-            lx, ty, ww, hh = reg.x(0.46), reg.y(by), reg.w(5.68), reg.h(2.34)
+            lx, ty, ww, hh = reg.x(b_left), reg.y(by), reg.w(b_lw), reg.h(2.34)
             tab_w = min(2.70, ww * 0.50)
             tab_h = 0.40
             strip_h = 0.42
@@ -143,15 +146,16 @@ def render_pdf_layout_preview(
                 _draw_rounded_box(draw, lx + ww - val_w - 0.12, sy + 0.06, val_w, strip_h - 0.12, fill_hex=p_pale_soft, border_hex=None, radius=0.18)
             if show_l3:
                 _draw_text_box(draw, lx + 0.10, ty, tab_w - 0.20, tab_h, ins[idx].heading[:12], size_pt=14.5, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_font, latin_font=latin_font)
-                _draw_structured_card_body(draw, lx + 0.15, ty + tab_h + 0.10, ww - 0.30, hh - tab_h - strip_h - 0.20, ins[idx].body, size_pt=14.0, color_hex=INK_DARK, accent_hex=P, valign="middle", line_spacing=1.34, para_space_pt=5.0, max_points=2, max_chars=74, ea_font=ea_font, latin_font=latin_font)
+                _draw_structured_card_body(draw, lx + 0.15, ty + tab_h + 0.10, ww - 0.30, hh - tab_h - strip_h - 0.20, ins[idx].body, size_pt=body_pt, color_hex=INK_DARK, accent_hex=P, valign="middle", line_spacing=1.34, para_space_pt=5.0, max_points=2, max_chars=74, ea_font=ea_font, latin_font=latin_font)
                 _draw_text_box(draw, lx + 0.18, sy, ww - val_w - 0.36, strip_h, f"▪ 核心锚点 · {hl_tag}", size_pt=14.0, color_hex=INK_MUTED, ea_font=ea_font, latin_font=latin_font)
                 _draw_text_box(draw, lx + ww - val_w - 0.12, sy + 0.04, val_w, strip_h - 0.08, str(kpis[idx].value)[:10], size_pt=14.0, bold=True, color_hex=P, align="center", ea_font=ea_font, latin_font=latin_font)
 
-        fx, fy, fw, fh = reg.x(6.36), reg.y(2.22), reg.w(6.51), reg.h(4.86)
+        fx, fy, fw, fh = reg.x(b_rx), reg.y(2.22), reg.w(b_rw), reg.h(4.86)
         if show_l2:
             _draw_elevated_box(canvas, fx, fy, fw, fh, fill_hex="#FFFFFF", border_hex=BORDER_SUBTLE, border_px=2, radius=0.03)
             draw = ImageDraw.Draw(canvas)
-        _composite_figure_assets(canvas, draw, spec, pal, fig_box, show_l1, show_l2, show_l3, ea_font=ea_font, latin_font=latin_font)
+        eff_fb = FigureBoxIn(left=fx + 0.14, top=fy + 0.12, width=max(1.0, fw - 0.28), height=max(1.0, fh - 0.48)) if spec.column_ratio else fig_box
+        _composite_figure_assets(canvas, draw, spec, pal, eff_fb, show_l1, show_l2, show_l3, ea_font=ea_font, latin_font=latin_font)
         fig_cap = (spec.figure_spec.caption if spec.figure_spec and spec.figure_spec.caption else None) or spec.figure_bottom_note or "图 1  核心机理与定量数据表征"
         if show_l3:
             _draw_text_box(draw, fx + 0.16, fy + fh - 0.32, fw - 0.32, 0.26, fig_cap[:42], size_pt=11.5, color_hex=INK_MUTED, align="center", ea_font=ea_font, latin_font=latin_font)
@@ -578,11 +582,14 @@ def render_pdf_layout_preview(
     # 11. pdf_left_hero_fig_right_3stack (PDF P27)
     elif lid == LayoutId.pdf_left_hero_fig_right_3stack:
         ins = _pad_insights(spec, 3)
-        fx, fy, fw, fh = reg.x(0.46), reg.y(1.26), reg.w(6.26), reg.h(5.78)
+        b_left, b_lw, b_rx, b_rw = resolve_column_split(0.46, 12.41, spec.column_ratio, default_left_frac=0.517, gap_in=0.30)
+        body_pt = resolve_body_font_pt(spec, 14.0)
+        fx, fy, fw, fh = reg.x(b_left), reg.y(1.26), reg.w(b_lw), reg.h(5.78)
         if show_l2:
             _draw_elevated_box(canvas, fx, fy, fw, fh, fill_hex="#FFFFFF", border_hex=BORDER_SUBTLE, border_px=2, radius=0.03)
             draw = ImageDraw.Draw(canvas)
-        _composite_figure_assets(canvas, draw, spec, pal, fig_box, show_l1, show_l2, show_l3, ea_font=ea_font, latin_font=latin_font)
+        eff_fb = FigureBoxIn(left=fx + 0.14, top=fy + 0.14, width=max(1.0, fw - 0.28), height=max(1.0, fh - 0.54)) if spec.column_ratio else fig_box
+        _composite_figure_assets(canvas, draw, spec, pal, eff_fb, show_l1, show_l2, show_l3, ea_font=ea_font, latin_font=latin_font)
         if show_l3:
             fig_cap = (spec.figure_spec.caption if spec.figure_spec and spec.figure_spec.caption else None) or spec.figure_bottom_note or "图  核心实验表征与统计显著性对比"
             _draw_text_box(draw, fx + 0.16, fy + fh - 0.34, fw - 0.32, 0.28, fig_cap[:40], size_pt=11.5, color_hex=INK_MUTED, align="center", ea_font=ea_font, latin_font=latin_font)
@@ -590,7 +597,7 @@ def render_pdf_layout_preview(
         ys = (1.26, 3.30, 5.34)
         ch_b = 1.70
         for ci, by in enumerate(ys):
-            lx, ty, ww, hh = reg.x(7.02), reg.y(by), reg.w(5.85), reg.h(ch_b)
+            lx, ty, ww, hh = reg.x(b_rx), reg.y(by), reg.w(b_rw), reg.h(ch_b)
             if show_l2:
                 _draw_elevated_box(canvas, lx, ty, ww, hh, fill_hex="#FFFFFF" if ci % 2 == 0 else "#FAFBFD", border_hex=BORDER_SUBTLE, border_px=2, radius=0.03)
                 draw = ImageDraw.Draw(canvas)
@@ -601,4 +608,4 @@ def render_pdf_layout_preview(
             if show_l3:
                 _draw_text_box(draw, lx + 0.18, ty + 0.14, 0.48, 0.34, f"0{ci + 1}", size_pt=14.0, bold=True, color_hex=P, align="center", ea_font=ea_font, latin_font=latin_font)
                 _draw_text_box(draw, lx + 0.76, ty + 0.12, ww - 0.92, 0.38, ins[ci].heading[:16], size_pt=15.0, bold=True, color_hex=P, ea_font=ea_font, latin_font=latin_font)
-                _draw_structured_card_body(draw, lx + 0.16, ty + 0.58, ww - 0.30, hh - 0.70, ins[ci].body, size_pt=14.0, color_hex=INK_DARK, accent_hex=P, valign="middle", line_spacing=1.32, para_space_pt=4.5, max_points=2, max_chars=62, ea_font=ea_font, latin_font=latin_font)
+                _draw_structured_card_body(draw, lx + 0.16, ty + 0.58, ww - 0.30, hh - 0.70, ins[ci].body, size_pt=body_pt, color_hex=INK_DARK, accent_hex=P, valign="middle", line_spacing=1.32, para_space_pt=4.5, max_points=2, max_chars=62, ea_font=ea_font, latin_font=latin_font)

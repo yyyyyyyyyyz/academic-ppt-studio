@@ -20,7 +20,8 @@ from pptx.oxml.ns import qn
 from pptx.util import Inches, Pt
 
 from ..figure_factory.palettes import ScientificPalette, blend_with_white
-from ..schemas.deck_spec import DeckSpec, InsightItem, KpiItem, LayoutId, SlideSpec
+from ..schemas.deck_spec import DeckSpec, FigureBoxIn, InsightItem, KpiItem, LayoutId, SlideSpec
+from .academic_extras import resolve_body_font_pt, resolve_column_split
 from .native_visuals import _set_group_bounds
 from .v5_layouts import (
     ContentRegion,
@@ -312,8 +313,10 @@ def _build_pdf_summary_left2_rightfig(slide, spec: SlideSpec, deck: DeckSpec, pa
     # Left 2 dashed white cards with flush top-left half-width solid P tabs + bottom editorial anchor strip
     kpis = _pad_kpis(spec, 2)
     P_PALE = blend_with_white(P, 0.90)
+    b_left, b_lw, b_rx, b_rw = resolve_column_split(0.46, 12.41, spec.column_ratio, default_left_frac=0.466, gap_in=0.22)
+    body_pt = resolve_body_font_pt(spec, 14.0)
     for idx, by in enumerate((2.22, 4.74)):
-        lx, ty, ww, hh = reg.x(0.46), reg.y(by), reg.w(5.68), reg.h(2.34)
+        lx, ty, ww, hh = reg.x(b_left), reg.y(by), reg.w(b_lw), reg.h(2.34)
         add_rounded_box(
             slide, lx, ty, ww, hh,
             fill_hex="#FFFFFF", border_hex=BORDER_SUBTLE, border_pt=0.85, radius=0.03,
@@ -331,7 +334,7 @@ def _build_pdf_summary_left2_rightfig(slide, spec: SlideSpec, deck: DeckSpec, pa
         strip_h = 0.42
         add_structured_card_body(
             slide, lx + 0.15, ty + tab_h + 0.10, ww - 0.30, hh - tab_h - strip_h - 0.20,
-            ins[idx].body, size_pt=14.0, color_hex=INK_DARK, accent_hex=P,
+            ins[idx].body, size_pt=body_pt, color_hex=INK_DARK, accent_hex=P,
             anchor=MSO_ANCHOR.MIDDLE, line_spacing=1.34, para_space_pt=5.0, max_points=2, max_chars=74,
             name=f"L3_p5_body_{idx}", ea_font=ea_f, latin_font=lat_f,
         )
@@ -356,16 +359,21 @@ def _build_pdf_summary_left2_rightfig(slide, spec: SlideSpec, deck: DeckSpec, pa
         )
 
     # Right pure-white clean architectural figure stage (solid hairline frame!)
-    fx, fy, fw, fh = reg.x(6.36), reg.y(2.22), reg.w(6.51), reg.h(4.86)
+    fx, fy, fw, fh = reg.x(b_rx), reg.y(2.22), reg.w(b_rw), reg.h(4.86)
     add_rounded_box(
         slide, fx, fy, fw, fh,
         fill_hex="#FFFFFF", border_hex=BORDER_SUBTLE, border_pt=0.85, dashed=False, radius=0.03,
         shadow=True, name="L2_p5_fig_frame",
     )
     if spec.figure_spec:
+        ov_box = (
+            FigureBoxIn(left=fx + 0.14, top=fy + 0.12, width=max(1.0, fw - 0.28), height=max(1.0, fh - 0.48))
+            if spec.column_ratio
+            else get_v5_figure_box(LayoutId.pdf_summary_left2_rightfig, spec.header_variant or "nav_tabs")
+        )
         figure_renderer(
             slide, spec.figure_spec, pal,
-            override_box=get_v5_figure_box(LayoutId.pdf_summary_left2_rightfig, spec.header_variant or "nav_tabs"),
+            override_box=ov_box,
             ea_font=ea_f, latin_font=lat_f,
         )
     fig_cap = (spec.figure_spec.caption if spec.figure_spec and spec.figure_spec.caption else None) or spec.figure_bottom_note or "图 1  核心机理与定量数据表征"
@@ -1261,16 +1269,23 @@ def _build_pdf_left_hero_fig_right_3stack(slide, spec: SlideSpec, deck: DeckSpec
     ins = _pad_insights(spec, 3)
 
     # Left large pure-white crisp architectural hero figure frame
-    fx, fy, fw, fh = reg.x(0.46), reg.y(1.26), reg.w(6.26), reg.h(5.78)
+    b_left, b_lw, b_rx, b_rw = resolve_column_split(0.46, 12.41, spec.column_ratio, default_left_frac=0.517, gap_in=0.30)
+    body_pt = resolve_body_font_pt(spec, 14.0)
+    fx, fy, fw, fh = reg.x(b_left), reg.y(1.26), reg.w(b_lw), reg.h(5.78)
     add_rounded_box(
         slide, fx, fy, fw, fh,
         fill_hex="#FFFFFF", border_hex=BORDER_SUBTLE, border_pt=0.85, dashed=False, radius=0.03,
         shadow=True, name="L2_p27_fig_frame",
     )
     if spec.figure_spec:
+        ov_box = (
+            FigureBoxIn(left=fx + 0.14, top=fy + 0.14, width=max(1.0, fw - 0.28), height=max(1.0, fh - 0.54))
+            if spec.column_ratio
+            else get_v5_figure_box(LayoutId.pdf_left_hero_fig_right_3stack, spec.header_variant or "nav_tabs")
+        )
         figure_renderer(
             slide, spec.figure_spec, pal,
-            override_box=get_v5_figure_box(LayoutId.pdf_left_hero_fig_right_3stack, spec.header_variant or "nav_tabs"),
+            override_box=ov_box,
             ea_font=ea_f, latin_font=lat_f,
         )
     fig_cap = (spec.figure_spec.caption if spec.figure_spec and spec.figure_spec.caption else None) or spec.figure_bottom_note or "图  核心实验表征与统计显著性对比"
@@ -1285,7 +1300,7 @@ def _build_pdf_left_hero_fig_right_3stack(slide, spec: SlideSpec, deck: DeckSpec
     ys = (1.26, 3.30, 5.34)
     ch_b = 1.70
     for ci, by in enumerate(ys):
-        lx, ty, ww, hh = reg.x(7.02), reg.y(by), reg.w(5.85), reg.h(ch_b)
+        lx, ty, ww, hh = reg.x(b_rx), reg.y(by), reg.w(b_rw), reg.h(ch_b)
         add_rounded_box(
             slide, lx, ty, ww, hh,
             fill_hex="#FFFFFF" if ci % 2 == 0 else "#FAFBFD",
@@ -1308,7 +1323,7 @@ def _build_pdf_left_hero_fig_right_3stack(slide, spec: SlideSpec, deck: DeckSpec
         )
         add_structured_card_body(
             slide, lx + 0.16, ty + 0.58, ww - 0.30, hh - 0.70,
-            ins[ci].body, size_pt=14.0, color_hex=INK_DARK, accent_hex=P,
+            ins[ci].body, size_pt=body_pt, color_hex=INK_DARK, accent_hex=P,
             anchor=MSO_ANCHOR.MIDDLE, line_spacing=1.32, para_space_pt=4.5, max_points=2, max_chars=62,
             name=f"L3_p27_cb_{ci}", ea_font=ea_f, latin_font=lat_f,
         )

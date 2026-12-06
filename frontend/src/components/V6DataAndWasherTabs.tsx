@@ -6,6 +6,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Download, Loader2, RefreshCw, RotateCcw, ShieldCheck, Sparkles, Table, Upload, Wand2 } from "lucide-react";
 import {
+  downloadSingleFigureExport,
   parseTableV6,
   reconstructChartV6,
   renderChartV6,
@@ -1064,15 +1065,58 @@ export const V6DataAndWasherTabs: React.FC<V6DataAndWasherTabsProps> = ({
                 </div>
               )}
 
-              <div style={{ display: "flex", gap: 6 }}>
-                <a
-                  href={washRes.after_url}
-                  download={`washed_${washRes.run_id}.png`}
+              <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                <button
+                  type="button"
                   className="studio-btn-ghost"
-                  style={{ height: 30, fontSize: 11.5, textDecoration: "none" }}
+                  style={{ height: 30, fontSize: 11.5, padding: "0 10px" }}
+                  onClick={() =>
+                    void downloadSingleFigureExport({
+                      rel_path: washRes.washed_rel_path,
+                      format: "png_600",
+                      title: `washed_${washRes.run_id}`,
+                    })
+                  }
                 >
-                  <Download size={12} /> 下载高清图
-                </a>
+                  <Download size={12} /> 存 PNG
+                </button>
+                <button
+                  type="button"
+                  className="studio-btn-ghost"
+                  style={{ height: 30, fontSize: 11.5, padding: "0 10px" }}
+                  onClick={() =>
+                    void downloadSingleFigureExport({
+                      rel_path: washRes.washed_rel_path,
+                      format: "pptx",
+                      title: "高清重标文献图",
+                      overlays: overlays.map((ov) => ({
+                        text_zh: ov.text_zh,
+                        text_en: ov.text_en,
+                        font_pt: ov.font_pt,
+                        x_norm: ov.x_rel,
+                        y_norm: ov.y_rel,
+                      })),
+                    })
+                  }
+                >
+                  单页 PPTX
+                </button>
+                <button
+                  type="button"
+                  className="studio-btn-ghost"
+                  style={{ height: 30, fontSize: 11.5, padding: "0 10px" }}
+                  onClick={() => {
+                    addToCollageTray({
+                      label: washFile ? `洗图·${washFile.name.slice(0, 12)}` : "洗图结果",
+                      relPath: washRes.washed_rel_path,
+                      url: washRes.after_url,
+                      source: "washer",
+                    });
+                    setTab("collage");
+                  }}
+                >
+                  拼板
+                </button>
                 {hasActiveSlide && onApplyWashedToSlide && (
                   <button
                     type="button"
@@ -1087,7 +1131,7 @@ export const V6DataAndWasherTabs: React.FC<V6DataAndWasherTabsProps> = ({
                       })
                     }
                   >
-                    插入当前幻灯片（文字层可改）
+                    插入当前页
                   </button>
                 )}
               </div>

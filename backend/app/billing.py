@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import os
 import secrets
 import sqlite3
@@ -73,6 +74,19 @@ class BillingStore:
                 )
                 """
             )
+            self._conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS guest_trials (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    ip_hash TEXT NOT NULL,
+                    fp_hash TEXT NOT NULL DEFAULT '',
+                    used_at REAL NOT NULL,
+                    detail TEXT NOT NULL DEFAULT ''
+                )
+                """
+            )
+            self._conn.execute("CREATE INDEX IF NOT EXISTS idx_guest_trials_ip ON guest_trials(ip_hash);")
+            self._conn.execute("CREATE INDEX IF NOT EXISTS idx_guest_trials_fp ON guest_trials(fp_hash);")
             self._conn.commit()
 
     def _generate_unique_code(self, prefix: str = "PRO") -> str:
@@ -274,3 +288,54 @@ class BillingStore:
                 (lim,),
             ).fetchall()
             return [self._row_to_dict(r) for r in rows]
+
+    @staticmethod
+    def _hash_token(prefix: str, raw: str) -> str:
+        clean = (raw or "").strip().lower()
+        if not clean:
+            return ""
+        return hashlib.sha256(f"astudio_v64:{prefix}:{clean}".encode("utf-8")).hexdigest()[:32]
+
+    def get_guest_trial_remaining(self, ip_raw: str, fp_raw: str = "", limit: int = 1) -> int:
+        """Check remaining lightweight free-trial runs for an IP / device fingerprint (hashed only)."""
+        ip_h = self._hash_token("ip", ip_raw or "unknown")
+        fp_h = self._hash_token("fp", fp_raw)
+        with self._lock:
+            if fp_h:
+                row = self._conn.execute(
+                    "SELECT COUNT(*) AS cnt FROM guest_trials WHERE ip_hash = ? OR fp_hash = ?",
+                    (ip_h, fp_h),
+                ).fetchone()
+            else:
+                row = self._conn.execute(
+                    "SELECT COUNT(*) AS cnt FROM guest_trials WHERE ip_hash = ?",
+                    (ip_h,),
+                ).fetchone()
+            used = int(row["cnt"]) if row else 0
+            return max(0, int(limit) - used)
+
+    def consume_guest_trial(self, ip_raw: str, fp_raw: str = "", detail: str = "", limit: int = 1) -> bool:
+        """Atomically consume 1 guest free trial run if available. Returns True if consumed."""
+        ip_h = self._hash_token("ip", ip_raw or "unknown")
+        fp_h = self._hash_token("fp", fp_raw)
+        now = time.time()
+        with self._lock:
+            if fp_h:
+                row = self._conn.execute(
+                    "SELECT COUNT(*) AS cnt FROM guest_trials WHERE ip_hash = ? OR fp_hash = ?",
+                    (ip_h, fp_h),
+                ).fetchone()
+            else:
+                row = self._conn.execute(
+                    "SELECT COUNT(*) AS cnt FROM guest_trials WHERE ip_hash = ?",
+                    (ip_h,),
+                ).fetchone()
+            used = int(row["cnt"]) if row else 0
+            if used >= int(limit):
+                return False
+            self._conn.execute(
+                "INSERT INTO guest_trials (ip_hash, fp_hash, used_at, detail) VALUES (?, ?, ?, ?)",
+                (ip_h, fp_h, now, (detail or "")[:160]),
+            )
+            self._conn.commit()
+            return True

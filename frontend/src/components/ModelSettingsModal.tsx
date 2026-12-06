@@ -218,7 +218,9 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
           width: "100%",
           maxWidth: 720,
           maxHeight: "90vh",
-          overflowY: "auto",
+          display: "flex",
+          flexDirection: "column",
+          overflow: "hidden",
           background: "#FFFFFF",
           isolation: "isolate",
           borderRadius: 14,
@@ -234,6 +236,8 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
             justifyContent: "space-between",
             padding: "14px 20px",
             borderBottom: "1px solid var(--rule-hairline)",
+            flexShrink: 0,
+            background: "#FFFFFF",
           }}
         >
           <div className="font-serif" style={{ fontSize: 17.5, fontWeight: 700, color: "var(--ink-primary)", letterSpacing: "-0.01em" }}>
@@ -249,7 +253,8 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
           </button>
         </div>
 
-        <form onSubmit={handleSave} style={{ padding: 20, display: "flex", flexDirection: "column", gap: 15 }}>
+        <form onSubmit={handleSave} style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0 }}>
+          <div style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: 20, display: "flex", flexDirection: "column", gap: 15 }}>
           <div
             style={{
               display: "grid",
@@ -724,7 +729,19 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
             </div>
           )}
 
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", paddingTop: 12, borderTop: "1px solid var(--rule-hairline)" }}>
+          </div>
+
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              padding: "12px 20px",
+              borderTop: "1px solid var(--rule-hairline)",
+              background: "#FFFFFF",
+              flexShrink: 0,
+            }}
+          >
             <button
               type="button"
               className="btn-editorial-ghost"

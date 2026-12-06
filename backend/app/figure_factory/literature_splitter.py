@@ -116,21 +116,174 @@ def _tight_fg_box(fg: np.ndarray, box: Tuple[int, int, int, int], pad: int = 6) 
     return (nx0, ny0, max(nx0 + 1, nx1), max(ny0 + 1, ny1))
 
 
+def _crosses_continuous_spine(
+    sub_fg: np.ndarray,
+    axis: str,
+    r0: int,
+    r1: int,
+) -> bool:
+    """Return True if a candidate blank gutter slices right across a solid axis spine or frame border."""
+    h, w = sub_fg.shape
+    pad = 8
+    if axis == "v":
+        c0 = max(0, r0 - pad)
+        c1 = min(w, r1 + pad)
+        if c1 - c0 < 4:
+            return False
+        strip = sub_fg[:, c0:c1]
+        # Dilate vertically by 1px to survive slight anti-aliasing / 1px horizontal jitter
+        if h >= 3:
+            dil = strip.copy()
+            dil[1:, :] |= strip[:-1, :]
+            dil[:-1, :] |= strip[1:, :]
+        else:
+            dil = strip
+        return float(dil.mean(axis=1).max()) >= 0.72
+    else:
+        y0 = max(0, r0 - pad)
+        y1 = min(h, r1 + pad)
+        if y1 - y0 < 4:
+            return False
+        strip = sub_fg[y0:y1, :]
+        if w >= 3:
+            dil = strip.copy()
+            dil[:, 1:] |= strip[:, :-1]
+            dil[:, :-1] |= strip[:, 1:]
+        else:
+            dil = strip
+        return float(dil.mean(axis=0).max()) >= 0.72
+
+
+def _has_left_vertical_spine(fg: np.ndarray, box: Tuple[int, int, int, int]) -> bool:
+    """Detect whether a candidate panel possesses a left Y-axis spine or left rectangular border."""
+    x0, y0, x1, y1 = box
+    bw = x1 - x0
+    bh = y1 - y0
+    if bw < 20 or bh < 30:
+        return False
+    # Look inside the left 35% of the panel (allows room for Y-axis tick labels / title on the far left)
+    search_x1 = min(x1, x0 + max(18, int(round(bw * 0.35))))
+    sub = fg[y0:y1, x0:search_x1]
+    if sub.size == 0:
+        return False
+    # Check longest near-continuous vertical ink run in any column (1px horizontal dilation)
+    if sub.shape[1] >= 3:
+        dil = sub.copy()
+        dil[:, 1:] |= sub[:, :-1]
+        dil[:, :-1] |= sub[:, 1:]
+    else:
+        dil = sub
+    col_cov = dil.mean(axis=0)
+    return float(col_cov.max()) >= 0.36
+
+
+def _shares_horizontal_spine(
+    fg: np.ndarray,
+    left_box: Tuple[int, int, int, int],
+    right_box: Tuple[int, int, int, int],
+) -> bool:
+    """Return True if a horizontal axis line or frame bridges the gap between two adjacent boxes."""
+    lx0, ly0, lx1, ly1 = left_box
+    rx0, ry0, rx1, ry1 = right_box
+    y0 = max(ly0, ry0)
+    y1 = min(ly1, ry1)
+    if y1 - y0 < 16 or rx0 <= lx1:
+        return False
+    c0 = max(lx0, lx1 - 12)
+    c1 = min(rx1, rx0 + 12)
+    strip = fg[y0:y1, c0:c1]
+    if strip.size == 0:
+        return False
+    if strip.shape[0] >= 3:
+        dil = strip.copy()
+        dil[1:, :] |= strip[:-1, :]
+        dil[:-1, :] |= strip[1:, :]
+    else:
+        dil = strip
+    return float(dil.mean(axis=1).max()) >= 0.65
+
+
+def _merge_axis_fragments(
+    fg: np.ndarray,
+    boxes: List[Tuple[int, int, int, int]],
+    full_w: int,
+    full_h: int,
+) -> List[Tuple[int, int, int, int]]:
+    """Merge horizontally split intra-panel fragments (e.g., bar/raincloud plots missing a Y-axis spine)."""
+    if len(boxes) <= 1:
+        return boxes
+
+    cur = _sort_reading_order(list(boxes), full_h)
+    max_gap_px = max(24, int(round(full_w * 0.055)))
+
+    changed = True
+    while changed and len(cur) > 1:
+        changed = False
+        # Group current boxes into approximate horizontal rows to inspect sibling widths
+        widths = [b[2] - b[0] for b in cur]
+        max_w = max(widths)
+        for i in range(len(cur)):
+            if changed:
+                break
+            a = cur[i]
+            aw = a[2] - a[0]
+            ah = a[3] - a[1]
+            for j in range(i + 1, len(cur)):
+                b = cur[j]
+                if b[0] < a[0]:
+                    continue
+                gap = b[0] - a[2]
+                if gap < -8 or gap > max_gap_px:
+                    continue
+                ov_y = min(a[3], b[3]) - max(a[1], b[1])
+                min_h = max(1, min(ah, b[3] - b[1]))
+                if (ov_y / float(min_h)) < 0.72:
+                    continue
+
+                bw = b[2] - b[0]
+                merged_w = max(a[2], b[2]) - min(a[0], b[0])
+                right_has_yaxis = _has_left_vertical_spine(fg, b)
+                bridges_xaxis = _shares_horizontal_spine(fg, a, b)
+                matches_sibling_panel = (
+                    max_w >= int(round(full_w * 0.34))
+                    and aw < max_w * 0.66
+                    and bw < max_w * 0.72
+                    and merged_w <= max_w * 1.18
+                )
+                top_offset_orphan = (
+                    (b[1] - a[1]) >= max(18, int(round(ah * 0.06)))
+                    and not right_has_yaxis
+                    and merged_w <= full_w * 0.56
+                )
+                if bridges_xaxis or (not right_has_yaxis and (matches_sibling_panel or top_offset_orphan)):
+                    merged = (min(a[0], b[0]), min(a[1], b[1]), max(a[2], b[2]), max(a[3], b[3]))
+                    cur = [box for k, box in enumerate(cur) if k not in (i, j)] + [merged]
+                    cur = _sort_reading_order(cur, full_h)
+                    changed = True
+                    break
+    return cur
+
+
 def _find_best_gutter_split(
     sub_fg: np.ndarray,
     full_w: int,
     full_h: int,
     sensitivity: float,
+    depth: int = 0,
 ) -> Optional[Tuple[str, int, int, float]]:
     """Find strongest interior horizontal or vertical blank gutter separating non-trivial sub-panels."""
     h, w = sub_fg.shape
-    min_dim_w = max(72, int(round(0.14 * full_w)))
-    min_dim_h = max(72, int(round(0.14 * full_h)))
+    min_dim_w = max(84, int(round(0.18 * full_w)))
+    min_dim_h = max(84, int(round(0.18 * full_h)))
     if w < min_dim_w * 2 and h < min_dim_h * 2:
         return None
 
-    dens_thresh = max(0.010, 0.026 * (1.0 - float(np.clip(sensitivity, 0.1, 0.95))))
-    min_gap_px = max(6, int(round(min(full_w, full_h) * 0.012)))
+    sens = float(np.clip(sensitivity, 0.1, 0.95))
+    # Require genuinely clean blank gutters (even stricter after first split so bar-chart gaps don't over-cut)
+    base_dens = 0.014 if depth == 0 else 0.008
+    dens_thresh = max(0.0025, base_dens * (1.0 - 0.72 * sens))
+    min_gap_frac = 0.018 if depth == 0 else 0.028
+    min_gap_px = max(12, int(round(min(full_w, full_h) * min_gap_frac)))
     best: Optional[Tuple[str, int, int, float]] = None
 
     def _scan_axis(dens: np.ndarray, length: int, min_child: int, axis: str) -> Optional[Tuple[str, int, int, float]]:
@@ -157,6 +310,9 @@ def _find_best_gutter_split(
             mid = (r0 + r1) // 2
             if mid < min_child or (length - mid) < min_child:
                 continue
+            # Never slice across a continuous horizontal/vertical axis spine or panel border
+            if _crosses_continuous_spine(sub_fg, axis, r0, r1):
+                continue
             # Validate both sides contain meaningful ink
             if axis == "v":
                 left_ratio = float(sub_fg[:, :r0].mean())
@@ -166,7 +322,10 @@ def _find_best_gutter_split(
                 right_ratio = float(sub_fg[r1:, :].mean())
             if left_ratio < 0.015 or right_ratio < 0.015:
                 continue
-            score = rlen * (1.0 - float(dens[r0:r1].mean()))
+            # Strongly reward truly empty gutters (dens == 0) over noisy intra-plot white spaces
+            mean_d = float(dens[r0:r1].mean())
+            purity_bonus = 1.35 if mean_d <= 0.0005 else (1.0 - mean_d * 20.0)
+            score = rlen * max(0.25, purity_bonus)
             if best_run is None or score > best_run[3]:
                 best_run = (axis, r0, r1, score)
         return best_run
@@ -195,7 +354,7 @@ def _recursive_split(
     if depth >= max_depth:
         return [tight]
     sub = fg[y0:y1, x0:x1]
-    cut = _find_best_gutter_split(sub, full_w, full_h, sensitivity)
+    cut = _find_best_gutter_split(sub, full_w, full_h, sensitivity, depth=depth)
     if cut is None:
         return [tight]
 
@@ -344,6 +503,7 @@ def segment_composite_figure(
     else:
         outer = _tight_fg_box(fg, (0, 0, full_w, full_h), pad=6)
         split_boxes = _recursive_split(fg, outer, full_w, full_h, sensitivity=sensitivity, depth=0, max_depth=3)
+        split_boxes = _merge_axis_fragments(fg, split_boxes, full_w, full_h)
         pad = 6
         padded: List[Tuple[int, int, int, int]] = []
         for x0, y0, x1, y1 in split_boxes[:12]:

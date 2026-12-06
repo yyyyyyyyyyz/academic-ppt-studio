@@ -9,9 +9,18 @@ from typing import List, Optional, Sequence, Tuple
 
 from PIL import Image, ImageDraw, ImageFont
 
+from ..builder.academic_extras import (
+    apply_safe_figure_scale,
+    composite_complex_latex_equations_pil,
+    render_citation_footer_pil,
+    render_three_line_table_pil,
+    resolve_body_font_pt,
+    resolve_column_split,
+)
+from ..builder.xml_utils import normalize_scientific_markup, parse_markup_segments
 from ..figure_factory.palettes import ScientificPalette, get_palette, hex_to_rgb
 from ..figure_factory.vector_mech import compute_external_bitangents
-from ..schemas.deck_spec import DeckSpec, DesignStyle, LayoutId, SlideSpec, SlideType, V5_LAYOUT_IDS
+from ..schemas.deck_spec import DeckSpec, DesignStyle, FigureBoxIn, LayoutId, SlideSpec, SlideType, TableData, V5_LAYOUT_IDS
 from .font_resolver import resolve_pil_font
 from .v5_cover_renderer import (
     render_v5_closing_preview,
@@ -48,43 +57,69 @@ def _draw_wrapped_text(
     line_spacing: float = 1.4,
     align: str = "left",
 ) -> None:
-    clean = text.replace("_{", "").replace("^{", "").replace("}", "")
+    norm_raw = normalize_scientific_markup(text or "")
+    has_markup = ("_{" in norm_raw) or ("^{" in norm_raw)
+    clean = norm_raw.replace("_{", "").replace("^{", "").replace("}", "")
+    font_sz = font.size if hasattr(font, "size") else 18
+    bold_guess = "bd" in str(getattr(font, "path", "")).lower() or "bold" in str(getattr(font, "path", "")).lower()
     if _has_cjk(clean):
-        # Switch cleanly to Microsoft YaHei if caller requested Latin font on mixed CJK string
-        font_sz = font.size if hasattr(font, "size") else 18
-        bold_guess = "bd" in str(getattr(font, "path", "")).lower()
         font = _load_font(font_sz / (SCALE_PX_PER_IN / 72.0), bold=bold_guess, is_latin=False)
+
+    def _draw_markup_line(raw_line: str, tx: int, cy: int) -> None:
+        if not has_markup or (("_{" not in raw_line) and ("^{" not in raw_line)):
+            draw.text((tx, cy), raw_line.replace("_{", "").replace("^{", "").replace("}", ""), font=font, fill=color)
+            return
+        sub_pt = max(9.0, (font_sz / (SCALE_PX_PER_IN / 72.0)) * 0.68)
+        sub_font = _load_font(sub_pt, bold=bold_guess, is_latin=not _has_cjk(raw_line))
+        cx = tx
+        for seg, kind in parse_markup_segments(raw_line):
+            if not seg:
+                continue
+            f_use = sub_font if kind in ("sub", "sup") else font
+            dy = int(round(font_sz * 0.28)) if kind == "sub" else (int(round(-font_sz * 0.14)) if kind == "sup" else 0)
+            draw.text((cx, cy + dy), seg, font=f_use, fill=color)
+            bb = draw.textbbox((0, 0), seg, font=f_use)
+            cx += max(0, bb[2] - bb[0])
+
     lines: List[str] = []
-    for raw_ln in clean.split("\n"):
+    for raw_ln in (norm_raw if has_markup else clean).split("\n"):
         if not raw_ln:
             lines.append("")
             continue
         cur = ""
-        # Tokenize by spaces for Latin word-preserving wrap, or character-by-character for CJK
-        tokens = raw_ln.split(" ") if not _has_cjk(raw_ln) else list(raw_ln)
-        sep = " " if not _has_cjk(raw_ln) else ""
+        plain_ln = raw_ln.replace("_{", "").replace("^{", "").replace("}", "")
+        if not has_markup:
+            tokens = raw_ln.split(" ") if not _has_cjk(raw_ln) else list(raw_ln)
+            sep = " " if not _has_cjk(raw_ln) else ""
+        else:
+            # Keep _{...} / ^{...} atomic during wrap
+            import re as _re
+            tokens = _re.findall(r"[_^]\{[^}]+\}|[^\s_^]+|\s+", raw_ln) if not _has_cjk(plain_ln) else _re.findall(r"[_^]\{[^}]+\}|.", raw_ln)
+            sep = ""
         for tok in tokens:
             test = f"{cur}{sep}{tok}" if cur else tok
-            bbox = draw.textbbox((0, 0), test, font=font)
-            if (bbox[2] - bbox[0]) > max_w and cur:
+            test_plain = test.replace("_{", "").replace("^{", "").replace("}", "")
+            bbox = draw.textbbox((0, 0), test_plain, font=font)
+            if (bbox[2] - bbox[0]) > max_w and cur.strip():
                 lines.append(cur)
-                cur = tok
+                cur = tok.lstrip() if sep == "" and not _has_cjk(plain_ln) else tok
             else:
                 cur = test
         if cur:
             lines.append(cur)
 
-    line_h = int(round((font.size if hasattr(font, "size") else 18) * line_spacing))
+    line_h = int(round(font_sz * line_spacing))
     cy = y
     for ln in lines:
-        bbox = draw.textbbox((0, 0), ln, font=font)
+        ln_plain = ln.replace("_{", "").replace("^{", "").replace("}", "")
+        bbox = draw.textbbox((0, 0), ln_plain, font=font)
         lw = bbox[2] - bbox[0]
         tx = x
         if align == "center":
             tx = x + (max_w - lw) // 2
         elif align == "right":
             tx = x + max_w - lw
-        draw.text((tx, cy), ln, font=font, fill=color)
+        _draw_markup_line(ln, tx, cy)
         cy += line_h
 
 
@@ -131,9 +166,28 @@ def render_slide_preview_png(
     line_c = hex_to_rgb(pal.line)
     alert_c = hex_to_rgb(pal.alert)
 
+    lx, lw, rx, rw = resolve_column_split(
+        0.46,
+        12.40,
+        spec.column_ratio,
+        default_left_frac=0.50 if spec.layout_id == LayoutId.split_50_50 else 0.63,
+        gap_in=0.46,
+    )
+    div_x = lx + lw + 0.23
+    is_two_col = spec.layout_id in (LayoutId.frameless_63_37, LayoutId.split_50_50) and bool(spec.column_ratio)
+    is_tlt = spec.layout_id == LayoutId.three_line_table
+    body_pt = resolve_body_font_pt(spec, 18.0)
+
     # Layer 1: Scientific figure PNGs
     if show_l1 and spec.figure_spec:
-        box = spec.figure_spec.box_in
+        if is_tlt and spec.figure_spec.assets and any(a.png_path for a in spec.figure_spec.assets):
+            _, _, trx, trw = resolve_column_split(0.56, 12.20, spec.column_ratio, default_left_frac=0.58, gap_in=0.30)
+            raw_box = FigureBoxIn(left=trx, top=1.68, width=trw, height=4.45)
+        elif is_two_col:
+            raw_box = FigureBoxIn(left=lx, top=spec.figure_spec.box_in.top, width=lw, height=spec.figure_spec.box_in.height)
+        else:
+            raw_box = spec.figure_spec.box_in
+        box = apply_safe_figure_scale(raw_box, getattr(spec, "figure_scale", 1.0))
         for asset in spec.figure_spec.assets:
             if not asset.png_path or not Path(asset.png_path).exists():
                 continue
@@ -173,12 +227,17 @@ def render_slide_preview_png(
             draw.line([_in_to_px(0.46), _in_to_px(6.94), _in_to_px(12.86), _in_to_px(6.94)], fill=line_c, width=1)
 
             if spec.layout_id == LayoutId.frameless_63_37:
-                draw.line([_in_to_px(8.42), _in_to_px(1.72), _in_to_px(8.42), _in_to_px(6.72)], fill=line_c, width=1)
+                dx = div_x if is_two_col else 8.42
+                bx_bar = rx if is_two_col else 8.68
+                draw.line([_in_to_px(dx), _in_to_px(1.72), _in_to_px(dx), _in_to_px(6.72)], fill=line_c, width=1)
                 if not (spec.table_data and spec.table_data.headers):
                     cur_y = 1.70 + (1.18 if spec.kpis else 0.0)
                     for _ in spec.insights[:3]:
-                        draw.rectangle([_in_to_px(8.68), _in_to_px(cur_y + 0.06), _in_to_px(8.722), _in_to_px(cur_y + 0.38)], fill=s1)
+                        draw.rectangle([_in_to_px(bx_bar), _in_to_px(cur_y + 0.06), _in_to_px(bx_bar + 0.042), _in_to_px(cur_y + 0.38)], fill=s1)
                         cur_y += 1.32
+            elif spec.layout_id == LayoutId.split_50_50:
+                dx = div_x if is_two_col else 6.72
+                draw.line([_in_to_px(dx), _in_to_px(1.72), _in_to_px(dx), _in_to_px(6.72)], fill=line_c, width=1)
         elif spec.slide_type == SlideType.cover:
             draw.line([_in_to_px(0.65), _in_to_px(1.35), _in_to_px(2.25), _in_to_px(1.35)], fill=s1, width=5)
             draw.line([_in_to_px(0.65), _in_to_px(5.10), _in_to_px(6.80), _in_to_px(5.10)], fill=line_c, width=1)
@@ -253,53 +312,70 @@ def render_slide_preview_png(
                 for idx, item in enumerate((spec.toc_items or [])[:6]):
                     y = 2.05 + idx * 0.78
                     _draw_wrapped_text(draw, f"0{idx+1}   {item}", _in_to_px(0.85), _in_to_px(y), _in_to_px(11.2), _load_font(20.0, True), ink)
-            elif spec.table_data and spec.table_data.headers:
-                td = spec.table_data
-                t_left, t_top, t_w = 8.68, 1.72, 4.18
-                row_h = 0.46
-                rows_count = len(td.rows) + 1
-                cols_count = len(td.headers)
-                col_w = t_w / max(cols_count, 1)
-                # 3-line academic borders (top 1.5pt, header bottom 0.75pt, bottom 1.5pt)
-                draw.line([_in_to_px(t_left), _in_to_px(t_top), _in_to_px(t_left + t_w), _in_to_px(t_top)], fill=ink, width=2)
-                draw.line([_in_to_px(t_left), _in_to_px(t_top + row_h), _in_to_px(t_left + t_w), _in_to_px(t_top + row_h)], fill=ink, width=1)
-                draw.line([_in_to_px(t_left), _in_to_px(t_top + row_h * rows_count), _in_to_px(t_left + t_w), _in_to_px(t_top + row_h * rows_count)], fill=ink, width=2)
-                for c_i, hdr in enumerate(td.headers):
-                    _draw_wrapped_text(
-                        draw, hdr,
-                        _in_to_px(t_left + c_i * col_w + 0.04), _in_to_px(t_top + 0.11),
-                        _in_to_px(col_w - 0.08), _load_font(14.0, True, True), s1, 1.1,
-                        align="center" if c_i > 0 else "left",
-                    )
-                for r_i, row in enumerate(td.rows):
-                    ry = t_top + (r_i + 1) * row_h + 0.11
-                    for c_i, val in enumerate(row[:cols_count]):
-                        _draw_wrapped_text(
-                            draw, val,
-                            _in_to_px(t_left + c_i * col_w + 0.04), _in_to_px(ry),
-                            _in_to_px(col_w - 0.08), _load_font(14.0, False, True), ink, 1.1,
-                            align="center" if c_i > 0 else "left",
-                        )
-                cur_y = t_top + row_h * rows_count + 0.25
-                for ins in spec.insights[:2]:
-                    if show_l2:
-                        draw.rectangle([_in_to_px(8.68), _in_to_px(cur_y + 0.06), _in_to_px(8.722), _in_to_px(cur_y + 0.38)], fill=s1)
-                    _draw_wrapped_text(draw, f"{ins.index}  {ins.heading}", _in_to_px(8.82), _in_to_px(cur_y), _in_to_px(4.04), _load_font(18.0, True), ink, 1.15)
-                    _draw_wrapped_text(draw, ins.body, _in_to_px(8.82), _in_to_px(cur_y + 0.38), _in_to_px(4.04), _load_font(18.0), ink, 1.38)
-                    cur_y += 1.32
+            elif is_tlt or (spec.table_data and spec.table_data.headers):
+                td = spec.table_data or TableData(
+                    headers=["Method / Group", "Metric A (%)", "Metric B (%)", "Latency (ms)"],
+                    rows=[
+                        ["Baseline", "78.4 ± 1.8", "74.2 ± 2.1", "42.6"],
+                        ["Variant A", "86.1 ± 1.4", "83.5 ± 1.6", "28.4"],
+                        ["Proposed", "94.6 ± 0.9", "92.8 ± 1.1", "18.2"],
+                    ],
+                    caption="Table 1  Quantitative comparison",
+                    highlight_best=True,
+                )
+                has_fig_img = bool(spec.figure_spec and spec.figure_spec.assets and any(a.png_path for a in spec.figure_spec.assets))
+                if is_tlt and not has_fig_img:
+                    t_left, t_top, t_w = 0.56, 1.76, 12.20
+                    max_h = 3.55 if spec.insights else 4.55
+                elif is_tlt and has_fig_img:
+                    tlx, tlw, _, _ = resolve_column_split(0.56, 12.20, spec.column_ratio, default_left_frac=0.58, gap_in=0.30)
+                    t_left, t_top, t_w, max_h = tlx, 1.72, tlw, 4.45
+                else:
+                    t_left, t_top, t_w, max_h = (rx, 1.72, rw, 3.0) if is_two_col else (8.68, 1.72, 4.18, 3.0)
+                t_bot = render_three_line_table_pil(
+                    draw, td, pal,
+                    left_in=t_left, top_in=t_top, width_in=t_w, max_height_in=max_h,
+                    scale_px=SCALE_PX_PER_IN,
+                    load_font_fn=lambda pt, bold=False: _load_font(pt, bold=bold, is_latin=False),
+                    body_pt=max(14.0, min(18.0, spec.body_font_pt or 14.5)),
+                )
+                if is_tlt and not has_fig_img and spec.insights and t_bot + 0.40 < 6.30:
+                    ins_y = t_bot + 0.25
+                    n_ins = min(3, len(spec.insights))
+                    cw = (t_w - 0.24 * (n_ins - 1)) / n_ins
+                    for i, ins in enumerate(spec.insights[:3]):
+                        ix = t_left + i * (cw + 0.24)
+                        _draw_wrapped_text(draw, f"{ins.index}  {ins.heading}", _in_to_px(ix), _in_to_px(ins_y), _in_to_px(cw), _load_font(15.0, True), s1, 1.15)
+                        _draw_wrapped_text(draw, ins.body[:52], _in_to_px(ix), _in_to_px(ins_y + 0.34), _in_to_px(cw), _load_font(body_pt if spec.body_font_pt else 14.5), ink, 1.25)
+                elif not is_tlt:
+                    cur_y = t_bot + 0.20
+                    for ins in spec.insights[:2]:
+                        if show_l2:
+                            draw.rectangle([_in_to_px(t_left), _in_to_px(cur_y + 0.06), _in_to_px(t_left + 0.042), _in_to_px(cur_y + 0.38)], fill=s1)
+                        _draw_wrapped_text(draw, f"{ins.index}  {ins.heading}", _in_to_px(t_left + 0.14), _in_to_px(cur_y), _in_to_px(t_w - 0.14), _load_font(18.0, True), ink, 1.15)
+                        _draw_wrapped_text(draw, ins.body, _in_to_px(t_left + 0.14), _in_to_px(cur_y + 0.38), _in_to_px(t_w - 0.14), _load_font(body_pt), ink, 1.38)
+                        cur_y += 1.32
             elif spec.layout_id != LayoutId.full_roadmap:
+                col_l = (rx if is_two_col else (6.98 if spec.layout_id == LayoutId.split_50_50 else 8.68))
+                col_w = (rw if is_two_col else (5.88 if spec.layout_id == LayoutId.split_50_50 else 4.18))
                 cur_y = 1.70
                 if spec.kpis:
-                    slot_w = 4.18 / len(spec.kpis[:2])
+                    slot_w = col_w / len(spec.kpis[:2])
                     for idx, kp in enumerate(spec.kpis[:2]):
-                        kx = 8.68 + idx * slot_w
+                        kx = col_l + idx * slot_w
                         _draw_wrapped_text(draw, kp.value, _in_to_px(kx), _in_to_px(cur_y), _in_to_px(slot_w - 0.1), _load_font(34.0, True, True), hex_to_rgb(pal.token(kp.color_token)))
                         _draw_wrapped_text(draw, kp.label, _in_to_px(kx), _in_to_px(cur_y + 0.58), _in_to_px(slot_w - 0.1), _load_font(14.0), muted)
                     cur_y += 1.18
                 for ins in spec.insights[:3]:
-                    _draw_wrapped_text(draw, f"{ins.index}  {ins.heading}", _in_to_px(8.82), _in_to_px(cur_y), _in_to_px(4.04), _load_font(18.0, True), ink, 1.15)
-                    _draw_wrapped_text(draw, ins.body, _in_to_px(8.82), _in_to_px(cur_y + 0.38), _in_to_px(4.04), _load_font(18.0), ink, 1.38)
+                    _draw_wrapped_text(draw, f"{ins.index}  {ins.heading}", _in_to_px(col_l + 0.14), _in_to_px(cur_y), _in_to_px(col_w - 0.14), _load_font(18.0, True), ink, 1.15)
+                    _draw_wrapped_text(draw, ins.body, _in_to_px(col_l + 0.14), _in_to_px(cur_y + 0.38), _in_to_px(col_w - 0.14), _load_font(body_pt), ink, 1.38)
                     cur_y += 1.32
+
+            composite_complex_latex_equations_pil(canvas, spec, pal, scale_px=SCALE_PX_PER_IN)
+            render_citation_footer_pil(
+                draw, spec, pal, scale_px=SCALE_PX_PER_IN,
+                load_font_fn=lambda pt, bold=False: _load_font(pt, bold=bold, is_latin=False),
+            )
 
     out_p = Path(output_png)
     out_p.parent.mkdir(parents=True, exist_ok=True)

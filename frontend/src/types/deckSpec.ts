@@ -383,6 +383,17 @@ export interface InsightItem {
   highlight?: string | null;
 }
 
+export interface TableDataSpec {
+  headers: string[];
+  rows: string[][];
+  caption?: string;
+  highlight_best?: boolean;
+  best_mode?: "auto" | "max" | "min";
+  align_significance?: boolean;
+}
+
+export type ColumnRatioPreset = "50:50" | "60:40" | "65:35";
+
 export interface SlideSpec {
   slide_no: number;
   slide_type: SlideType;
@@ -394,10 +405,14 @@ export interface SlideSpec {
   figure_spec?: FigureSpec | null;
   kpis: KpiItem[];
   insights: InsightItem[];
-  table_data?: { headers: string[]; rows: string[][]; caption?: string } | null;
+  table_data?: TableDataSpec | null;
   toc_items: string[];
   footer_left: string;
   speaker_notes: string;
+  citation?: string | null;
+  column_ratio?: ColumnRatioPreset | null;
+  figure_scale?: number;
+  body_font_pt?: number | null;
   header_variant?:
     | "nav_tabs"
     | "diamond_minimal"
@@ -461,6 +476,7 @@ export interface AuditReport {
   min_body_pt_observed: number;
   min_any_pt_observed: number;
   unicode_sub_sup_count: number;
+  auto_fixed_sub_sup_count?: number;
   missing_xml_font_runs: number;
   slides_missing_figure: number[];
   slides_below_qa_score: number[];

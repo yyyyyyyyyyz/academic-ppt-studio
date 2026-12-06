@@ -47,7 +47,7 @@ from .agents.qa_agent import SlideVisualQAAgent
 from .analytics import FunnelTracker
 from .billing import BillingError, BillingStore, default_billing_db_path
 from .builder.ppt_core import compile_deck_to_pptx
-from .builder.word_sync import sync_word_into_pptx
+from .builder.word_sync import export_deck_to_word_outline, sync_word_into_pptx
 from .config import Settings, get_settings
 from .disciplines import DISCIPLINES, get_discipline, list_disciplines
 from .entitlements import CODE_PREFIX_PRESETS, FEATURE_TIERS
@@ -1061,22 +1061,73 @@ def api_download_free_sample_pptx():
 @app.post("/api/sync/word")
 async def api_sync_word(
     docx_file: UploadFile = File(...),
-    deck_id: str = Form(...),
+    deck_id: str = Form(default="deck"),
+    deck_spec_json: Optional[str] = Form(default=None),
+    institution_branding_json: Optional[str] = Form(default=None),
 ) -> Dict[str, object]:
+    """Run-level Word sync into PPTX. Supports both disk deck_id and zero-disk pure-memory branded decks."""
+    raw_docx = await docx_file.read()
+    if len(raw_docx) > 20 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="Word 文档超过 20 MB 上限")
+
+    branding_obj: Optional[InstitutionBranding] = None
+    if institution_branding_json and institution_branding_json.strip():
+        try:
+            branding_obj = InstitutionBranding.model_validate_json(institution_branding_json)
+        except Exception:
+            branding_obj = None
+
+    has_mem_logo = bool(branding_obj and branding_obj.has_logo_data())
+    if has_mem_logo or (deck_spec_json and deck_spec_json.strip() and not (_deck_dir(deck_id) / f"{deck_id}.pptx").exists()):
+        if not deck_spec_json or not deck_spec_json.strip():
+            raise HTTPException(status_code=400, detail="请先编译导出或传入 deck_spec_json。")
+        spec_obj = DeckSpec.model_validate_json(deck_spec_json)
+        base_buf = io.BytesIO()
+        compile_deck_to_pptx(spec_obj, base_buf, institution_branding=branding_obj)
+        out_buf = io.BytesIO()
+        res = sync_word_into_pptx(io.BytesIO(raw_docx), base_buf, out_buf)
+        b64 = base64.b64encode(out_buf.getvalue()).decode("ascii")
+        base_buf.close()
+        out_buf.close()
+        return {
+            **res,
+            "synced_pptx_url": None,
+            "synced_pptx_base64": b64,
+            "pptx_filename": f"{spec_obj.meta.deck_id}_synced.pptx",
+        }
+
     d_dir = _deck_dir(deck_id)
     input_pptx = d_dir / f"{deck_id}.pptx"
     if not input_pptx.exists():
         raise HTTPException(status_code=404, detail=f"Built PPTX not found for deck_id={deck_id}. Run /api/build/pptx first.")
 
-    docx_p = d_dir / f"sync_{Path(docx_file.filename or 'updated.docx').name}"
-    _save_upload_limited(docx_file, docx_p)
-
     out_pptx = d_dir / f"{deck_id}_synced.pptx"
-    res = sync_word_into_pptx(docx_p, input_pptx, out_pptx)
+    res = sync_word_into_pptx(io.BytesIO(raw_docx), input_pptx, out_pptx)
     return {
         **res,
         "synced_pptx_url": _to_artifact_url(str(out_pptx)),
+        "synced_pptx_base64": None,
     }
+
+
+class ExportWordOutlineRequest(BaseModel):
+    deck_spec: DeckSpec
+
+
+@app.post("/api/export/word-outline")
+def api_export_word_outline(req: ExportWordOutlineRequest):
+    """Export current DeckSpec chapters, takeaways, three-line tables & unique citations as a clean .docx (in-memory)."""
+    from fastapi.responses import StreamingResponse
+    buf = export_deck_to_word_outline(req.deck_spec)
+    safe_id = re.sub(r"[^A-Za-z0-9_-]+", "_", req.deck_spec.meta.deck_id or "academic_outline")[:48] or "academic_outline"
+    return StreamingResponse(
+        buf,
+        media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        headers={
+            "Content-Disposition": f'attachment; filename="{safe_id}_outline.docx"',
+            "Cache-Control": "no-store",
+        },
+    )
 
 
 def _resolve_artifact_path(rel_or_url: str) -> Path:

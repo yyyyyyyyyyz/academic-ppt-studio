@@ -252,18 +252,90 @@ export function trackFunnelEvent(
   }
 }
 
+export function getAnonymousDeviceFingerprint(): string {
+  const key = "academic_studio_device_fp_v1";
+  try {
+    const existing = window.localStorage.getItem(key);
+    if (existing && existing.length >= 12) return existing;
+    const raw = [
+      navigator.userAgent.slice(0, 64),
+      `${window.screen?.width || 0}x${window.screen?.height || 0}`,
+      Intl.DateTimeFormat().resolvedOptions().timeZone || "",
+      Math.random().toString(36).slice(2, 10),
+    ].join("|");
+    let h = 2166136261;
+    for (let i = 0; i < raw.length; i++) {
+      h ^= raw.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    const fp = `fp_${(h >>> 0).toString(36)}_${Date.now().toString(36).slice(-4)}`;
+    window.localStorage.setItem(key, fp);
+    return fp;
+  } catch {
+    return "fp_ephemeral";
+  }
+}
+
+export async function fetchGuestTrialStatus(): Promise<{
+  remaining: number;
+  limit: number;
+  max_slides: number;
+}> {
+  return v6Json("/api/v6/trial/status", {
+    headers: { "X-Device-Fingerprint": getAnonymousDeviceFingerprint() },
+  });
+}
+
+export async function downloadSingleFigureExport(params: {
+  rel_path: string;
+  format: "png_600" | "pptx";
+  title?: string;
+  caption?: string;
+  overlays?: Array<{ text_zh?: string; text_en?: string; font_pt?: number; x_norm?: number; y_norm?: number }>;
+}): Promise<void> {
+  const res = await fetch("/api/v6/figures/export-single", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(params),
+  });
+  if (!res.ok) {
+    const txt = await res.text();
+    throw new Error(txt || `导出失败 (${res.status})`);
+  }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  const stem = (params.title || "figure").replace(/[\\/:*?"<>|]/g, "_").slice(0, 42) || "figure";
+  a.href = url;
+  a.download = params.format === "png_600" ? `${stem}_600dpi.png` : `${stem}_slide.pptx`;
+  a.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1200);
+}
+
 export async function planDeckV6Stream(
   formData: FormData,
   onProgress: (stage: string, message: string, percent: number) => void,
+  signal?: AbortSignal,
 ): Promise<V6PlanDonePayload> {
   const res = await fetch("/api/v6/plan/stream", {
     method: "POST",
-    headers: buildAiHeaders(loadAiConfig()),
+    headers: {
+      ...buildAiHeaders(loadAiConfig()),
+      "X-Device-Fingerprint": getAnonymousDeviceFingerprint(),
+    },
     body: formData,
+    signal,
   });
   if (!res.ok || !res.body) {
     const txt = await res.text();
-    throw new Error(txt || `规划接口异常 (${res.status})`);
+    let detail = "";
+    try {
+      const parsed = JSON.parse(txt) as { detail?: string };
+      detail = parsed.detail || "";
+    } catch {
+      detail = "";
+    }
+    throw new Error(detail || txt || `规划接口异常 (${res.status})`);
   }
 
   const reader = res.body.getReader();

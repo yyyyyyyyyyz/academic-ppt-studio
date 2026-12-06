@@ -40,6 +40,7 @@ import {
   saveDraftAuto,
 } from "./utils/draftStorage";
 import type { ParadigmId, StudioDraftPayload } from "./utils/draftStorage";
+import { collectUniqueCitations, syncDeckReferenceSlide } from "./utils/citationFormatter";
 import { recolorProcessedLogo } from "./utils/logoProcessor";
 import {
   buildInstitutionBrandingPayload,
@@ -189,6 +190,11 @@ export function App() {
   const [aiConfig, setAiConfig] = useState<AiConfig>(() => loadAiConfig());
   const [hostedCredits, setHostedCredits] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
+  const [importBusy, setImportBusy] = useState(false);
+  const [demoBusy, setDemoBusy] = useState(false);
+  const [splitterBusy, setSplitterBusy] = useState(false);
+  const [exportBusy, setExportBusy] = useState(false);
+  const slidePreviewTimerRef = useRef<number | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [plateLoadFailed, setPlateLoadFailed] = useState<boolean>(false);
   const [landingZoomOpen, setLandingZoomOpen] = useState<boolean>(false);
@@ -396,27 +402,30 @@ export function App() {
     setPreviewUrls((prev) => ({ ...prev, [key]: appendCacheBust(res.preview_url, Date.now()) }));
   };
 
-  const handlePlanText = async (payload: {
-    source_text: string;
-    deck_title?: string;
-    author: string;
-    affiliation: string;
-    advisor?: string;
-    date_str?: string;
-    scenario: ScenarioType;
-    target_slide_count: number;
-    palette_id: string;
-    discipline?: string;
-    is_proposal: boolean;
-    design_style: DesignStyle;
-    cover_template?: CoverTemplateId;
-    template_pack_id?: TemplatePackId;
-    include_dividers?: boolean;
-  }) => {
-    setBusy(true);
+  const handlePlanText = async (
+    payload: {
+      source_text: string;
+      deck_title?: string;
+      author: string;
+      affiliation: string;
+      advisor?: string;
+      date_str?: string;
+      scenario: ScenarioType;
+      target_slide_count: number;
+      palette_id: string;
+      discipline?: string;
+      is_proposal: boolean;
+      design_style: DesignStyle;
+      cover_template?: CoverTemplateId;
+      template_pack_id?: TemplatePackId;
+      include_dividers?: boolean;
+    },
+    signal?: AbortSignal,
+  ) => {
+    setImportBusy(true);
     setErrorMsg(null);
     try {
-      const res = await planDeck(payload);
+      const res = await planDeck(payload, signal);
       setDeck(res.deck_spec);
       setPreviewUrls(res.artifact_urls);
       setAssetUrls(res.asset_urls);
@@ -427,9 +436,12 @@ export function App() {
         setHostedCredits(res.billing.credits_left);
       }
     } catch (err) {
-      setErrorMsg(String(err));
+      if (!(err instanceof DOMException && err.name === "AbortError")) {
+        setErrorMsg(formatFriendlyError(err));
+      }
+      throw err;
     } finally {
-      setBusy(false);
+      setImportBusy(false);
     }
   };
 
@@ -439,7 +451,7 @@ export function App() {
       paletteId: "custom_2E475D_7D96A8",
     };
     const chosenPalette = explicitPaletteId || landingPaletteOverride || cfg.paletteId;
-    setBusy(true);
+    setDemoBusy(true);
     setErrorMsg(null);
     try {
       const res = await loadTemplateSkeleton(cfg.packId, chosenPalette, discId);
@@ -447,15 +459,15 @@ export function App() {
     } catch (err) {
       setErrorMsg(formatFriendlyError(err));
     } finally {
-      setBusy(false);
+      setDemoBusy(false);
     }
   };
 
-  const handlePlanFile = async (fd: FormData) => {
-    setBusy(true);
+  const handlePlanFile = async (fd: FormData, signal?: AbortSignal) => {
+    setImportBusy(true);
     setErrorMsg(null);
     try {
-      const res = await planDeckFromFile(fd);
+      const res = await planDeckFromFile(fd, signal);
       setDeck(res.deck_spec);
       setPreviewUrls(res.artifact_urls);
       setAssetUrls(res.asset_urls);
@@ -466,9 +478,12 @@ export function App() {
         setHostedCredits(res.billing.credits_left);
       }
     } catch (err) {
-      setErrorMsg(String(err));
+      if (!(err instanceof DOMException && err.name === "AbortError")) {
+        setErrorMsg(formatFriendlyError(err));
+      }
+      throw err;
     } finally {
-      setBusy(false);
+      setImportBusy(false);
     }
   };
 
@@ -484,14 +499,68 @@ export function App() {
     await refreshSlidePreview(deck, currentSlide.slide_no, safeNext);
   };
 
-  const handleUpdateSlide = async (updatedSlide: SlideSpec) => {
+  const handleUpdateSlide = (updatedSlide: SlideSpec) => {
     if (!deck) return;
-    const nextDeck: DeckSpec = {
+    const rawNext: DeckSpec = {
       ...deck,
       slides: deck.slides.map((s) => (s.slide_no === updatedSlide.slide_no ? updatedSlide : s)),
     };
+    const { deck: syncedDeck, refSlideNo } = syncDeckReferenceSlide(rawNext);
+    setDeck(syncedDeck);
+    if (slidePreviewTimerRef.current !== null) {
+      window.clearTimeout(slidePreviewTimerRef.current);
+    }
+    slidePreviewTimerRef.current = window.setTimeout(() => {
+      void refreshSlidePreview(syncedDeck, updatedSlide.slide_no, activeLayers);
+      if (refSlideNo && refSlideNo !== updatedSlide.slide_no) {
+        void refreshSlidePreview(syncedDeck, refSlideNo, activeLayers);
+      }
+    }, 180);
+  };
+
+  const handleAddReferenceSlide = async () => {
+    if (!deck) return;
+    const cits = collectUniqueCitations(deck);
+    const insertAt = Math.max(1, deck.slides.length - 1);
+    const refSlide: SlideSpec = {
+      slide_no: insertAt + 1,
+      slide_type: "content",
+      layout_id: "three_line_table",
+      header_variant: deck.slides.find((s) => s.slide_type === "content")?.header_variant || "nav_tabs",
+      section_name: "参考文献",
+      eyebrow: "REFERENCES",
+      title: "参考文献",
+      takeaway: `共汇总本汇报引用文献 ${cits.length} 篇（自动去重同步）`,
+      figure_spec: null,
+      kpis: [],
+      insights: cits.slice(0, 12).map((c, idx) => ({
+        index: String(idx + 1).padStart(2, "0"),
+        heading: `[${idx + 1}]`,
+        body: c,
+      })),
+      table_data: {
+        headers: ["编号", "引用文献"],
+        rows: cits.slice(0, 16).map((c, idx) => [`[${idx + 1}]`, c]),
+        caption: "自动汇总自各页页底引文角标",
+      },
+      toc_items: [],
+      footer_left: deck.meta.deck_title,
+      speaker_notes: "",
+    };
+    const merged = [
+      ...deck.slides.slice(0, insertAt),
+      refSlide,
+      ...deck.slides.slice(insertAt),
+    ].map((s, idx) => ({ ...s, slide_no: idx + 1 }));
+    const nextDeck: DeckSpec = {
+      ...deck,
+      meta: { ...deck.meta, target_slide_count: merged.length },
+      slides: merged,
+    };
     setDeck(nextDeck);
-    await refreshSlidePreview(nextDeck, updatedSlide.slide_no, activeLayers);
+    const newNo = insertAt + 1;
+    setSelectedSlideNo(newNo);
+    await refreshSlidePreview(nextDeck, newNo, activeLayers);
   };
 
   const handleUpdateFonts = async (ea: string, latin: string) => {
@@ -723,6 +792,7 @@ export function App() {
   const handleSaveInstitutionProfile = async (
     nextProfile: InstitutionProfile,
     paletteAction?: { type: "apply"; paletteId: string } | { type: "restore"; paletteId: string } | null,
+    fontsOverride?: { ea: string; latin: string } | null,
   ) => {
     await saveInstitutionProfile(nextProfile);
     setInstitutionProfile(nextProfile);
@@ -736,7 +806,16 @@ export function App() {
       return;
     }
 
-    const updatedDeck = mergeProfileIntoDeckMeta(deck, nextProfile, true);
+    let updatedDeck = mergeProfileIntoDeckMeta(deck, nextProfile, true);
+    if (fontsOverride?.ea && fontsOverride?.latin) {
+      updatedDeck = {
+        ...updatedDeck,
+        locked_standards: {
+          ...updatedDeck.locked_standards,
+          fonts: { ea: fontsOverride.ea, latin: fontsOverride.latin },
+        },
+      };
+    }
     setBusy(true);
     setErrorMsg(null);
     try {
@@ -818,7 +897,7 @@ export function App() {
 
   const handleBuildPptx = async (runQaLoop = false) => {
     if (!deck) return;
-    setBusy(true);
+    setExportBusy(true);
     setExportError(null);
     try {
       const brandingPayload = buildInstitutionBrandingPayload(institutionProfile);
@@ -833,20 +912,27 @@ export function App() {
       setExportError(msg);
       setErrorMsg(msg);
     } finally {
-      setBusy(false);
+      setExportBusy(false);
     }
   };
 
   const handleSyncWord = async (file: File) => {
     if (!deck) return;
-    setBusy(true);
+    setExportBusy(true);
+    setExportError(null);
     try {
-      const res = await syncWordToPptx(file, deck.meta.deck_id);
+      const brandingPayload = buildInstitutionBrandingPayload(institutionProfile);
+      const res = await syncWordToPptx(file, deck.meta.deck_id, {
+        deckSpec: deck,
+        institutionBranding: brandingPayload as unknown as Record<string, unknown> | null,
+      });
       setSyncedUrl(res.synced_pptx_url);
     } catch (err) {
-      setErrorMsg(String(err));
+      const msg = formatFriendlyError(err);
+      setExportError(msg);
+      setErrorMsg(msg);
     } finally {
-      setBusy(false);
+      setExportBusy(false);
     }
   };
 
@@ -1163,7 +1249,7 @@ export function App() {
     palette_id: string;
     selected_panels: Array<{ panel_rel_path: string; caption: string; tag: string }>;
   }) => {
-    setBusy(true);
+    setSplitterBusy(true);
     setErrorMsg(null);
     try {
       const res = await buildDeckFromLiterature({
@@ -1188,9 +1274,9 @@ export function App() {
         setHostedCredits(res.billing.credits_left);
       }
     } catch (err) {
-      setErrorMsg(String(err));
+      setErrorMsg(formatFriendlyError(err));
     } finally {
-      setBusy(false);
+      setSplitterBusy(false);
     }
   };
 
@@ -1626,7 +1712,7 @@ export function App() {
             style={!deck ? { background: activeAccent } : undefined}
             onClick={() => {
               trackFunnelEvent("open_studio_or_import");
-              setLandingDiscipline(deck?.meta.discipline || "auto");
+              setLandingDiscipline(deck?.meta.discipline || activeLandingDisc);
               setImportOpen(true);
             }}
           >
@@ -1758,6 +1844,7 @@ export function App() {
             onUpdateCoverTemplate={handleUpdateCoverTemplate}
             onPrevSlide={() => setSelectedSlideNo((n) => Math.max(1, n - 1))}
             onNextSlide={() => setSelectedSlideNo((n) => Math.min(deck.slides.length, n + 1))}
+            onAddReferenceSlide={() => void handleAddReferenceSlide()}
           />
           <FigureWorkbench
             deckId={deck.meta.deck_id}
@@ -1783,6 +1870,7 @@ export function App() {
             onApplyV6CollageToSlide={handleApplyV6CollageToSlide}
             onRefineOrSwitch={handleRefineOrSwitch}
             onUploadReplacement={handleUploadReplacement}
+            onUpdateSlide={handleUpdateSlide}
           />
 
           {/* First-Time 3-Step Skippable Onboarding Bubbles */}
@@ -1929,7 +2017,7 @@ export function App() {
                     }}
                     onClick={() => {
                       trackFunnelEvent("open_studio_or_import");
-                      setLandingDiscipline("auto");
+                      setLandingDiscipline(activeLandingDisc);
                       setImportOpen(true);
                     }}
                   >
@@ -1941,7 +2029,7 @@ export function App() {
                     <button
                       type="button"
                       className="btn-editorial-ghost"
-                      disabled={busy}
+                      disabled={demoBusy}
                       style={{
                         flex: 1,
                         padding: "9px 14px",
@@ -1953,7 +2041,7 @@ export function App() {
                       onClick={() => void handleLoadDisciplineDemo(activeLandingDisc, landingPaletteId)}
                     >
                       <Sparkles size={13} style={{ color: landingAccent }} />
-                      {busy ? "载入中..." : "示例"}
+                      {demoBusy ? "载入中..." : "示例"}
                     </button>
                     <button
                       type="button"
@@ -2202,7 +2290,7 @@ export function App() {
             >
               <span>本地优先 · 原生可编辑 PPTX</span>
               <span style={{ fontSize: 11.5 }}>
-                Academic Studio v6.3 · 文稿不用于模型训练
+                Academic Studio v6.4 · 文稿不用于模型训练
               </span>
             </footer>
           </div>
@@ -2253,11 +2341,12 @@ export function App() {
         palettes={palettes}
         disciplines={disciplines}
         aiActive={isCloudAiActive(aiConfig)}
+        activeParadigm={activeParadigm}
         initialDiscipline={landingDiscipline}
         initialTemplatePack={deck?.meta.template_pack_id || selectedTemplatePackId}
         initialPaletteId={deck ? deck.meta.palette_id : selectedPaletteId || landingPaletteId}
         defaultProfile={institutionProfile}
-        loading={busy}
+        loading={importBusy}
         onClose={() => setImportOpen(false)}
         onTemplateChoiceChanged={(packId, palId) => persistTemplateChoice(packId, palId)}
         onOpenSplitter={() => setSplitterOpen(true)}
@@ -2286,7 +2375,7 @@ export function App() {
         activeDiscipline={deck?.meta.discipline || activeLandingDisc}
         activePaletteId={deck ? deck.meta.palette_id : landingPaletteId}
         hasActiveSlide={Boolean(deck && currentSlide?.figure_spec)}
-        busy={busy}
+        busy={splitterBusy}
         onClose={() => setSplitterOpen(false)}
         onInsertPanelToSlide={handleInsertSplitPanel}
         onSendPanelToWasher={(pan) => {
@@ -2403,6 +2492,7 @@ export function App() {
         open={brandingOpen}
         profile={institutionProfile}
         currentPaletteId={deck ? deck.meta.palette_id : selectedPaletteId || landingPaletteId}
+        currentFonts={deck?.locked_standards?.fonts}
         accentColor={activeAccent}
         busy={busy}
         onClose={() => setBrandingOpen(false)}
@@ -2416,13 +2506,14 @@ export function App() {
           accentColor={activeAccent}
           buildResult={buildResult}
           syncedUrl={syncedUrl}
-          busy={busy}
+          busy={exportBusy}
           exportError={exportError}
           isFreeUser={!isHostedAiActive(aiConfig)}
           onClose={() => setExportOpen(false)}
           onBuildPptx={handleBuildPptx}
           onSyncWord={handleSyncWord}
           onSaveProjectFile={handleSaveProjectFile}
+          onJumpToSlide={(slideNo) => setSelectedSlideNo(slideNo)}
           onExportDownloaded={() => {
             void markDraftExported();
             setShowRecoveryBanner(false);

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { FlaskConical, RefreshCw, Scissors, Upload } from "lucide-react";
+import { ThreeLineTableEditor } from "./ThreeLineTableEditor";
 import { V6DataAndWasherTabs } from "./V6DataAndWasherTabs";
 import type { V6CollageApplyPayload, V6DataSyncPayload, V6WasherApplyPayload } from "./V6DataAndWasherTabs";
 import type { ParadigmId } from "../utils/draftStorage";
@@ -7,6 +8,7 @@ import type {
   ArchetypeId,
   ArchetypeInfo,
   AssetUrlBundle,
+  ColumnRatioPreset,
   DisciplineId,
   FigureSpec,
   MechModeInfo,
@@ -51,6 +53,7 @@ interface FigureWorkbenchProps {
     mech_data_override?: Record<string, unknown>;
   }) => Promise<void>;
   onUploadReplacement: (file: File, assetId: string) => Promise<void>;
+  onUpdateSlide?: (updated: SlideSpec) => void;
 }
 
 interface StyleCardOption {
@@ -394,6 +397,7 @@ export const FigureWorkbench: React.FC<FigureWorkbenchProps> = ({
   onApplyV6CollageToSlide,
   onRefineOrSwitch,
   onUploadReplacement,
+  onUpdateSlide,
 }) => {
   const fig: FigureSpec | null | undefined = slide.figure_spec;
   const [activeTab, setActiveTab] = useState<InspectorTab>("v6studio");
@@ -614,6 +618,15 @@ export const FigureWorkbench: React.FC<FigureWorkbenchProps> = ({
 
       {/* Tab Body */}
       <div style={{ flex: 1, overflowY: "auto", padding: 12, display: "flex", flexDirection: "column", gap: 12 }}>
+        {/* Academic Three-Line Table Direct Paste Editor (auto-visible on three_line_table layout) */}
+        {slide.layout_id === "three_line_table" && onUpdateSlide && activeTab !== "params" && (
+          <ThreeLineTableEditor
+            tableData={slide.table_data}
+            accentColor={accentColor}
+            onChange={(nextTd) => onUpdateSlide({ ...slide, table_data: nextTd })}
+          />
+        )}
+
         {activeTab === "v6studio" ? (() => {
           const derived = deriveSlideChartContext(slide, discipline, paradigm);
           return (
@@ -633,7 +646,261 @@ export const FigureWorkbench: React.FC<FigureWorkbenchProps> = ({
               onApplyCollageToSlide={onApplyV6CollageToSlide}
             />
           );
-        })() : !fig ? (
+        })() : activeTab === "params" ? (
+          <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+            {/* Universal Safe Layout Tuning Knobs (Unlocked for ALL content slides incl. split figures & vector slides) */}
+            {slide.slide_type === "content" && onUpdateSlide && (
+              <div
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 11,
+                  padding: 11,
+                  borderRadius: 10,
+                  background: "var(--paper-bg)",
+                  border: "1px solid var(--rule-hairline)",
+                }}
+              >
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                  <span style={{ fontSize: 12, fontWeight: 700, color: "var(--ink-primary)" }}>
+                    安全微调
+                  </span>
+                  {(slide.column_ratio || (slide.figure_scale && Math.abs(slide.figure_scale - 1.0) > 0.005) || slide.body_font_pt) && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onUpdateSlide({
+                          ...slide,
+                          column_ratio: null,
+                          figure_scale: 1.0,
+                          body_font_pt: null,
+                        })
+                      }
+                      style={{
+                        border: "none",
+                        background: "transparent",
+                        color: accentColor,
+                        fontSize: 11,
+                        fontWeight: 600,
+                        cursor: "pointer",
+                        padding: 0,
+                      }}
+                    >
+                      重置默认
+                    </button>
+                  )}
+                </div>
+
+                {/* 1. Column Width Ratio (50:50 / 60:40 / 65:35) */}
+                <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11.5, fontWeight: 600, color: "var(--ink-secondary)" }}>
+                    <span>栏宽比例</span>
+                    <span className="font-mono" style={{ fontSize: 10.5, color: "var(--ink-muted)" }}>
+                      {slide.column_ratio || "默认"}
+                    </span>
+                  </div>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 5 }}>
+                    {(["50:50", "60:40", "65:35"] as ColumnRatioPreset[]).map((ratio) => {
+                      const selected = slide.column_ratio === ratio;
+                      return (
+                        <button
+                          key={ratio}
+                          type="button"
+                          onClick={() =>
+                            onUpdateSlide({
+                              ...slide,
+                              column_ratio: selected ? null : ratio,
+                            })
+                          }
+                          className="font-mono"
+                          style={{
+                            height: 29,
+                            borderRadius: 6,
+                            border: selected ? `1px solid ${accentColor}` : "1px solid var(--rule-hairline)",
+                            background: selected ? accentColor : "#FFFFFF",
+                            color: selected ? "#FFFFFF" : "var(--ink-primary)",
+                            fontSize: 11.5,
+                            fontWeight: 600,
+                            cursor: "pointer",
+                          }}
+                        >
+                          {ratio}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* 2. Hero Figure Scale (85% - 115%) */}
+                <label style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11.5, fontWeight: 600, color: "var(--ink-secondary)" }}>
+                    <span>主图缩放</span>
+                    <span className="font-mono" style={{ color: accentColor }}>
+                      {Math.round((slide.figure_scale ?? 1.0) * 100)}%
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={85}
+                    max={115}
+                    step={5}
+                    value={Math.round((slide.figure_scale ?? 1.0) * 100)}
+                    onChange={(e) => {
+                      const pct = Math.max(85, Math.min(115, Number(e.target.value)));
+                      onUpdateSlide({ ...slide, figure_scale: Number((pct / 100).toFixed(2)) });
+                    }}
+                    style={{ width: "100%", accentColor }}
+                  />
+                </label>
+
+                {/* 3. Body Font Size (18 - 22 pt, hard floor 18 pt for audit_pptx gate) */}
+                <label style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11.5, fontWeight: 600, color: "var(--ink-secondary)" }}>
+                    <span>正文字号</span>
+                    <span className="font-mono" style={{ color: accentColor }}>
+                      {slide.body_font_pt ? `${slide.body_font_pt} pt` : "默认"}
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={18}
+                    max={22}
+                    step={0.5}
+                    value={slide.body_font_pt ?? 18}
+                    onChange={(e) => {
+                      const pt = Math.max(18, Math.min(22, Number(e.target.value)));
+                      onUpdateSlide({ ...slide, body_font_pt: pt });
+                    }}
+                    style={{ width: "100%", accentColor }}
+                  />
+                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: 10, color: "var(--ink-muted)" }}>
+                    <span>18 pt（门禁下限）</span>
+                    <span>22 pt</span>
+                  </div>
+                </label>
+              </div>
+            )}
+
+            {slide.layout_id === "three_line_table" && onUpdateSlide && (
+              <ThreeLineTableEditor
+                tableData={slide.table_data}
+                accentColor={accentColor}
+                onChange={(nextTd) => onUpdateSlide({ ...slide, table_data: nextTd })}
+              />
+            )}
+
+            {fig && (is2D || is3D) && (
+              <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                <div style={{ fontSize: 11.5, fontWeight: 700, color: "#475569" }}>化合物名称或 SMILES</div>
+                <div style={{ display: "flex", gap: 6 }}>
+                  <input
+                    type="text"
+                    placeholder="如 阿司匹林 / 奈玛特韦 / SMILES"
+                    value={smilesInput}
+                    onChange={(e) => setSmilesInput(e.target.value)}
+                    style={{ flex: 1, height: 32, padding: "0 10px", borderRadius: 8, border: "1px solid #CBD5E1", fontSize: 12 }}
+                  />
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() =>
+                      onRefineOrSwitch({
+                        asset_id: primaryAsset?.asset_id,
+                        smiles_override: smilesInput || primaryAsset?.smiles || undefined,
+                        fixed_bond_length_px: is2D ? bondLen : undefined,
+                      })
+                    }
+                    className="studio-btn-dark"
+                  >
+                    生成
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {fig && primaryAsset && is2D && (
+              <label style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11.5, fontWeight: 700, color: "#475569" }}>
+                  <span>化学键长</span>
+                  <span className="font-mono">{bondLen} px</span>
+                </div>
+                <input
+                  type="range"
+                  min={20}
+                  max={42}
+                  value={bondLen}
+                  onChange={(e) => setBondLen(Number(e.target.value))}
+                  onMouseUp={() => onRefineOrSwitch({ asset_id: primaryAsset.asset_id, fixed_bond_length_px: bondLen })}
+                  style={{ width: "100%", accentColor }}
+                />
+              </label>
+            )}
+
+            {fig && primaryAsset && is3D && (
+              <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                <div style={{ fontSize: 11.5, fontWeight: 700, color: "#475569" }}>3D 构象视角预设</div>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 6 }}>
+                  {VIEW_PRESETS_3D.map((vp) => {
+                    const activeView = curRot[0] === vp.deg[0] && curRot[1] === vp.deg[1];
+                    return (
+                      <button
+                        key={vp.label}
+                        type="button"
+                        disabled={busy}
+                        onClick={() => onRefineOrSwitch({ asset_id: primaryAsset.asset_id, rotation_deg_override: vp.deg })}
+                        style={{
+                          height: 30,
+                          borderRadius: 7,
+                          border: activeView ? "1px solid #0F172A" : "1px solid #CBD5E1",
+                          background: activeView ? "#0F172A" : "#FFFFFF",
+                          color: activeView ? "#FFFFFF" : "#334155",
+                          fontSize: 11.5,
+                          fontWeight: 600,
+                          cursor: "pointer",
+                        }}
+                      >
+                        {vp.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {fig && paramFields.length > 0 && (
+              <div style={{ display: "flex", flexDirection: "column", gap: 10, paddingTop: 10, borderTop: "1px solid #F1F5F9" }}>
+                <div style={{ fontSize: 11.5, fontWeight: 700, color: "#475569" }}>图表 / 节点文本参数</div>
+                {paramFields.map((pf) => (
+                  <label key={pf.key} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                    <span style={{ fontSize: 11, color: "#64748B" }}>{pf.label}</span>
+                    <input
+                      type="text"
+                      value={paramDraft[pf.key] ?? ""}
+                      onChange={(e) => setParamDraft((prev) => ({ ...prev, [pf.key]: e.target.value }))}
+                      placeholder={pf.placeholder}
+                      style={{ width: "100%", height: 30, padding: "0 10px", borderRadius: 8, border: "1px solid #CBD5E1", fontSize: 12 }}
+                    />
+                  </label>
+                ))}
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={applyParamDraft}
+                  className="studio-btn-dark"
+                  style={{ width: "100%", backgroundColor: accentColor }}
+                >
+                  更新参数并重绘
+                </button>
+              </div>
+            )}
+
+            {slide.slide_type !== "content" && (
+              <div style={{ fontSize: 12, color: "var(--ink-muted)", textAlign: "center", padding: "18px 8px" }}>
+                安全微调适用于正文页；封面与章节页请在画布顶部切换版式。
+              </div>
+            )}
+          </div>
+        ) : !fig ? (
           <div
             style={{
               padding: "16px 14px",
@@ -646,9 +913,9 @@ export const FigureWorkbench: React.FC<FigureWorkbenchProps> = ({
             }}
           >
             <div style={{ fontWeight: 700, color: "var(--ink-primary)", marginBottom: 6 }}>
-              当前为纯矢量正文信息图页（{slide.layout_id}）
+              当前为{slide.layout_id === "three_line_table" ? "原生学术三线表页" : `矢量正文页（${slide.layout_id}）`}
             </div>
-            本页采用原生矢量几何排版（如对比双翼、三环扇区、甘特矩阵等），无位图插槽。你可以在左侧「图表/洗图」标签页自由绘制 24 种顶刊图表并导出，或在中间画布顶部切换为含配图版式。
+            可切换至「微调」调节栏宽与字号，或在「图表/洗图」中绘制并导出图表。
           </div>
         ) : (
         <>
@@ -882,122 +1149,6 @@ export const FigureWorkbench: React.FC<FigureWorkbenchProps> = ({
                     </div>
                   </details>
                 )}
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* TAB 2: Parameter Fine-Tuning */}
-        {activeTab === "params" && (
-          <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-            {(is2D || is3D) && (
-              <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                <div style={{ fontSize: 11.5, fontWeight: 700, color: "#475569" }}>化合物名称或 SMILES</div>
-                <div style={{ display: "flex", gap: 6 }}>
-                  <input
-                    type="text"
-                    placeholder="如 阿司匹林 / 奈玛特韦 / SMILES"
-                    value={smilesInput}
-                    onChange={(e) => setSmilesInput(e.target.value)}
-                    style={{ flex: 1, height: 32, padding: "0 10px", borderRadius: 8, border: "1px solid #CBD5E1", fontSize: 12 }}
-                  />
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() =>
-                      onRefineOrSwitch({
-                        asset_id: primaryAsset?.asset_id,
-                        smiles_override: smilesInput || primaryAsset?.smiles || undefined,
-                        fixed_bond_length_px: is2D ? bondLen : undefined,
-                      })
-                    }
-                    className="studio-btn-dark"
-                  >
-                    生成
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {primaryAsset && is2D && (
-              <label style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11.5, fontWeight: 700, color: "#475569" }}>
-                  <span>化学键长</span>
-                  <span className="font-mono">{bondLen} px</span>
-                </div>
-                <input
-                  type="range"
-                  min={20}
-                  max={42}
-                  value={bondLen}
-                  onChange={(e) => setBondLen(Number(e.target.value))}
-                  onMouseUp={() => onRefineOrSwitch({ asset_id: primaryAsset.asset_id, fixed_bond_length_px: bondLen })}
-                  style={{ width: "100%", accentColor }}
-                />
-              </label>
-            )}
-
-            {primaryAsset && is3D && (
-              <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                <div style={{ fontSize: 11.5, fontWeight: 700, color: "#475569" }}>3D 构象视角预设</div>
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 6 }}>
-                  {VIEW_PRESETS_3D.map((vp) => {
-                    const activeView = curRot[0] === vp.deg[0] && curRot[1] === vp.deg[1];
-                    return (
-                      <button
-                        key={vp.label}
-                        type="button"
-                        disabled={busy}
-                        onClick={() => onRefineOrSwitch({ asset_id: primaryAsset.asset_id, rotation_deg_override: vp.deg })}
-                        style={{
-                          height: 30,
-                          borderRadius: 7,
-                          border: activeView ? "1px solid #0F172A" : "1px solid #CBD5E1",
-                          background: activeView ? "#0F172A" : "#FFFFFF",
-                          color: activeView ? "#FFFFFF" : "#334155",
-                          fontSize: 11.5,
-                          fontWeight: 600,
-                          cursor: "pointer",
-                        }}
-                      >
-                        {vp.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
-            {paramFields.length > 0 && (
-              <div style={{ display: "flex", flexDirection: "column", gap: 10, paddingTop: 10, borderTop: "1px solid #F1F5F9" }}>
-                <div style={{ fontSize: 11.5, fontWeight: 700, color: "#475569" }}>图表 / 节点文本参数</div>
-                {paramFields.map((pf) => (
-                  <label key={pf.key} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                    <span style={{ fontSize: 11, color: "#64748B" }}>{pf.label}</span>
-                    <input
-                      type="text"
-                      value={paramDraft[pf.key] ?? ""}
-                      onChange={(e) => setParamDraft((prev) => ({ ...prev, [pf.key]: e.target.value }))}
-                      placeholder={pf.placeholder}
-                      style={{ width: "100%", height: 30, padding: "0 10px", borderRadius: 8, border: "1px solid #CBD5E1", fontSize: 12 }}
-                    />
-                  </label>
-                ))}
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={applyParamDraft}
-                  className="studio-btn-dark"
-                  style={{ width: "100%", backgroundColor: accentColor }}
-                >
-                  更新参数并重绘
-                </button>
-              </div>
-            )}
-
-            {paramFields.length === 0 && !is2D && !is3D && (
-              <div style={{ fontSize: 12, color: "#94A3B8", textAlign: "center", padding: "18px 0" }}>
-                当前图谱已锁定学科最优默认参数
               </div>
             )}
           </div>
