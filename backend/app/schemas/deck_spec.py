@@ -43,6 +43,9 @@ class TemplatePackId(str, Enum):
     executive_minimal = "executive_minimal"
     journal_2026_tabs = "journal_2026_tabs"
     sidebar_arch_curve = "sidebar_arch_curve"
+    glassmorphism_lumen = "glassmorphism_lumen"
+    morandi_atelier = "morandi_atelier"
+    bento_grid_pro = "bento_grid_pro"
 
 
 class CoverTemplateId(str, Enum):
@@ -51,6 +54,9 @@ class CoverTemplateId(str, Enum):
     floating_rounded_hero_card = "floating_rounded_hero_card"
     left_aligned_rounded_panel = "left_aligned_rounded_panel"
     chevron_v_cut_banner = "chevron_v_cut_banner"
+    cover_glass_aurora = "cover_glass_aurora"
+    cover_morandi_editorial = "cover_morandi_editorial"
+    cover_bento_mosaic = "cover_bento_mosaic"
 
 
 class LayoutId(str, Enum):
@@ -167,7 +173,7 @@ class LockedStandards(BaseModel):
     background: str = "#FFFFFF"
     zero_fill_frameless: bool = True
     every_content_slide_requires_figure: bool = True
-    fonts: Dict[str, str] = Field(default_factory=lambda: {"ea": "微软雅黑", "latin": "Arial"})
+    fonts: Dict[str, str] = Field(default_factory=lambda: {"ea": "Noto Sans SC", "latin": "Inter"})
     min_pt: Dict[str, float] = Field(default_factory=lambda: {"body": 18.0, "chart_caption": 14.0})
     body_line_spacing: float = 1.5
     native_xml_sub_superscript: bool = True
@@ -196,6 +202,10 @@ class DeckMeta(BaseModel):
     template_pack_id: TemplatePackId = TemplatePackId.editorial_precision
     monogram: Optional[str] = None
     major_label: Optional[str] = None
+    content_source: Literal["template_demo", "user_input", "curated_example"] = "user_input"
+    is_synthetic_demo: bool = False
+    demo_doc_id: Optional[str] = None
+    visual_theme: str = "classic_white"
 
 
 class FigureBoxIn(BaseModel):
@@ -389,7 +399,12 @@ class SlideSpec(BaseModel):
         "left_sidebar",
         "solid_bar",
         "editorial",
+        "glass_capsule",
+        "morandi_journal",
+        "bento_pills",
     ] = "nav_tabs"
+    mermaid_code: Optional[str] = None
+    icon_tokens: List[str] = Field(default_factory=list)
 
 
 class DeckSpec(BaseModel):

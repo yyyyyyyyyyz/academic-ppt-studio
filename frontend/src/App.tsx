@@ -224,7 +224,16 @@ export function App() {
       const raw = window.localStorage.getItem("academic_studio_selected_template");
       if (
         raw &&
-        ["editorial_precision", "modular_defense", "executive_minimal", "journal_2026_tabs", "sidebar_arch_curve"].includes(raw)
+        [
+          "editorial_precision",
+          "modular_defense",
+          "executive_minimal",
+          "journal_2026_tabs",
+          "sidebar_arch_curve",
+          "glassmorphism_lumen",
+          "morandi_atelier",
+          "bento_grid_pro",
+        ].includes(raw)
       ) {
         return raw as TemplatePackId;
       }
@@ -233,6 +242,7 @@ export function App() {
     }
     return "editorial_precision";
   });
+  const [hasUserEditedDeck, setHasUserEditedDeck] = useState(false);
   const [selectedPaletteId, setSelectedPaletteId] = useState<string>(() => {
     try {
       return window.localStorage.getItem("academic_studio_selected_palette") || "";
@@ -554,6 +564,7 @@ export function App() {
     setErrorMsg(null);
     try {
       const res = await planDeck(payload, signal);
+      setHasUserEditedDeck(true);
       setDeck(res.deck_spec);
       setPreviewUrls(res.artifact_urls);
       setAssetUrls(res.asset_urls);
@@ -599,6 +610,7 @@ export function App() {
         template_pack_id: ex.templatePackId,
         include_dividers: false,
       });
+      setHasUserEditedDeck(false);
       setDeck(res.deck_spec);
       setPreviewUrls(res.artifact_urls);
       setAssetUrls(res.asset_urls);
@@ -619,6 +631,7 @@ export function App() {
     setErrorMsg(null);
     try {
       const res = await planDeckFromFile(fd, signal);
+      setHasUserEditedDeck(true);
       setDeck(res.deck_spec);
       setPreviewUrls(res.artifact_urls);
       setAssetUrls(res.asset_urls);
@@ -654,6 +667,7 @@ export function App() {
 
   const handleUpdateSlide = (updatedSlide: SlideSpec, immediate = false) => {
     if (!deck) return;
+    setHasUserEditedDeck(true);
     const isCoverSlide = updatedSlide.slide_type === "cover";
     // Atomically sync deck.meta title/subtitle for cover edits so stale closures never wipe meta!
     const rawNext: DeckSpec = {
@@ -688,6 +702,7 @@ export function App() {
 
   const handleUpdateCoverMeta = (patch: { deck_title?: string; deck_subtitle?: string }) => {
     if (!deck) return;
+    setHasUserEditedDeck(true);
     const nextDeck: DeckSpec = {
       ...deck,
       meta: {
@@ -859,12 +874,22 @@ export function App() {
       : deck.meta.design_style === "zero_fill_frameless"
         ? (deck.meta.template_pack_id === "executive_minimal" ? "consulting_editorial" : "defense_modular")
         : deck.meta.design_style;
+    const nextVisualTheme = isSwiss
+      ? "classic_white"
+      : nextCoverTpl === "cover_glass_aurora"
+        ? "glassmorphism"
+        : nextCoverTpl === "cover_morandi_editorial"
+          ? "morandi_editorial"
+          : nextCoverTpl === "cover_bento_mosaic"
+            ? "bento_grid"
+            : "classic_white";
     const nextDeck: DeckSpec = {
       ...deck,
       meta: {
         ...deck.meta,
         cover_template: nextCoverTpl,
         design_style: nextDesignStyle,
+        visual_theme: nextVisualTheme,
       },
     };
     setDeck(nextDeck);
@@ -1162,12 +1187,18 @@ export function App() {
   ) => {
     abortPendingPreviews();
     setActiveTemplateVariant(tpl?.templateVariant || "");
+    setHasUserEditedDeck(false);
     const ts = Date.now();
     const bustedPreviews: Record<string, string> = {};
     for (const [k, u] of Object.entries(res.artifact_urls || {})) {
       bustedPreviews[k] = appendCacheBust(u, ts);
     }
-    const hydrated = mergeProfileIntoDeckMeta(res.deck_spec, institutionProfile, false);
+    const skipProfileInject =
+      Boolean(res.deck_spec.meta?.is_synthetic_demo) ||
+      res.deck_spec.meta?.content_source === "template_demo";
+    const hydrated = skipProfileInject
+      ? res.deck_spec
+      : mergeProfileIntoDeckMeta(res.deck_spec, institutionProfile, false);
     const metaChanged =
       hydrated.meta.affiliation !== res.deck_spec.meta.affiliation ||
       hydrated.meta.author !== res.deck_spec.meta.author ||
@@ -3437,6 +3468,7 @@ export function App() {
         activeDeck={deck}
         activeSlideNo={currentSlide?.slide_no || 1}
         activeTemplateVariant={activeTemplateVariant}
+        hasUserEditedDeck={hasUserEditedDeck}
         currentPaletteId={deck?.meta.palette_id || selectedPaletteId || landingPaletteId}
         discipline={deck?.meta.discipline || "general"}
         onTemplateSelected={(packId, palId, tpl) => {

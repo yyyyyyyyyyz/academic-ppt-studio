@@ -611,9 +611,9 @@ export type TemplateThumbVariant =
   | "classic_executive"
   | "classic_journal_2026"
   | "classic_sidebar_arch"
-  | "nature_mono"
-  | "npg_data"
-  | "project_brief"
+  | "glassmorphism_lumen"
+  | "morandi_atelier"
+  | "bento_grid_pro"
   | "tech_paper"
   | "three_line_focus";
 
@@ -626,9 +626,10 @@ export interface NatureTemplateItem {
   categoryLabel: string;
   pageCount: number;
   isClassicPack: boolean;
+  isSyntheticDemo?: boolean;
   desc: string;
   backendPackId: TemplatePackId;
-  /** Non-empty for incremental templates 06–10 so backend loads their own distinct blueprint */
+  /** Non-empty for incremental templates 09–10 so backend loads their own blueprint */
   templateVariant?: string;
   coverTemplate: CoverTemplateId;
   designStyle: DesignStyle;
@@ -641,8 +642,9 @@ export interface NatureTemplateItem {
 
 /**
  * 10 Complete Templates:
- * - 01–05: Losslessly restored original 5 complete 20-page classic templates (pure white #FFFFFF canvas).
- * - 06–10: 5 incremental pure-white frameless Nature / business / analytics templates with distinct blueprints.
+ * - 01–05: 5 classic 20-page academic templates paired 1:1 with dedicated synthetic demo docs.
+ * - 06–08: Batch 1 bespoke 20-page visual styles (Glassmorphism, Morandi, Bento) paired 1:1 with original demos.
+ * - 09–10: Frameless technical/table templates (scheduled for Batch 2 upgrade).
  */
 export const NATURE_TEMPLATES_10: NatureTemplateItem[] = [
   // ---- 01–05: Original 5 Complete 20-Page Classic Packs (Restored Intact) ----
@@ -655,7 +657,8 @@ export const NATURE_TEMPLATES_10: NatureTemplateItem[] = [
     categoryLabel: "学术答辩",
     pageCount: 20,
     isClassicPack: true,
-    desc: "雾岚深蓝 · 白框底栏封面 · 顶部 4 章标尺导航",
+    isSyntheticDemo: true,
+    desc: "雾岚深蓝 · 边缘端多模态推理框架答辩 · 顶部 4 章标尺导航",
     backendPackId: "editorial_precision",
     coverTemplate: "hero_band_bottom_bar",
     designStyle: "defense_modular",
@@ -674,7 +677,8 @@ export const NATURE_TEMPLATES_10: NatureTemplateItem[] = [
     categoryLabel: "学术答辩",
     pageCount: 20,
     isClassicPack: true,
-    desc: "暮紫灰岚 · 菱徽圆角白卡封面 · 节点导轨顶栏",
+    isSyntheticDemo: true,
+    desc: "暮紫灰岚 · 小分子抑制剂构效关系开题 · 节点导轨顶栏",
     backendPackId: "modular_defense",
     coverTemplate: "floating_rounded_hero_card",
     designStyle: "defense_modular",
@@ -693,7 +697,8 @@ export const NATURE_TEMPLATES_10: NatureTemplateItem[] = [
     categoryLabel: "学术答辩",
     pageCount: 20,
     isClassicPack: true,
-    desc: "檀棕绛灰 · 双框主屏封面 · 斜切徽章进度顶栏",
+    isSyntheticDemo: true,
+    desc: "檀棕绛灰 · 单原子催化剂合成与表征进展 · 斜切徽章顶栏",
     backendPackId: "executive_minimal",
     coverTemplate: "top_bottom_bands_framed",
     designStyle: "consulting_editorial",
@@ -712,7 +717,8 @@ export const NATURE_TEMPLATES_10: NatureTemplateItem[] = [
     categoryLabel: "学术答辩",
     pageCount: 20,
     isClassicPack: true,
-    desc: "苍松雾绿 · 刊印年份色带封面 · 胶囊页签顶栏",
+    isSyntheticDemo: true,
+    desc: "苍松雾绿 · 区域中小微企业全要素生产率实证 · 胶囊页签",
     backendPackId: "journal_2026_tabs",
     coverTemplate: "left_aligned_rounded_panel",
     designStyle: "defense_modular",
@@ -731,7 +737,8 @@ export const NATURE_TEMPLATES_10: NatureTemplateItem[] = [
     categoryLabel: "学术答辩",
     pageCount: 20,
     isClassicPack: true,
-    desc: "暖岩砂金 · 圆弧穹顶封面 · 左侧全高目录导航",
+    isSyntheticDemo: true,
+    desc: "暖岩砂金 · 固态储能热失控预警系统结题 · 左侧全高导航",
     backendPackId: "sidebar_arch_curve",
     coverTemplate: "chevron_v_cut_banner",
     designStyle: "defense_modular",
@@ -742,76 +749,77 @@ export const NATURE_TEMPLATES_10: NatureTemplateItem[] = [
     thumbVariant: "classic_sidebar_arch",
   },
 
-  // ---- 06–10: 5 Incremental Pure-White Frameless Nature / General / Analytics Templates ----
+  // ---- 06–08: Batch 1 High-Craft 20-Page Bespoke Suites + 09–10 Technical/Table Variants ----
   {
-    id: "nature_mono",
+    id: "glassmorphism_lumen",
     code: "06",
-    name: "Nature 极简黑白",
-    shortTag: "新增 · 12 页",
+    name: "玻璃拟态光感风",
+    shortTag: "高定 · 20 页",
     category: "general",
-    categoryLabel: "通用汇报",
-    pageCount: 12,
-    isClassicPack: false,
-    desc: "纯白无框骨架 · 锋利墨黑 · 0.75pt 细线标尺",
-    backendPackId: "editorial_precision",
-    templateVariant: "nature_mono",
-    coverTemplate: "hero_band_bottom_bar",
-    designStyle: "zero_fill_frameless",
-    paletteId: "custom_0F0F0F_E64B35",
-    primary: "#0F0F0F",
-    secondary: "#E64B35",
-    tertiary: "#9CA3AF",
-    thumbVariant: "nature_mono",
+    categoryLabel: "科技发布",
+    pageCount: 20,
+    isClassicPack: true,
+    isSyntheticDemo: true,
+    desc: "弥散柔光极光渐变 · 84% 磨砂透叠卡片 · Lumina OS 3.0 演示",
+    backendPackId: "glassmorphism_lumen",
+    coverTemplate: "cover_glass_aurora",
+    designStyle: "defense_modular",
+    paletteId: "custom_4F6BED_7C5CFF",
+    primary: "#4F6BED",
+    secondary: "#7C5CFF",
+    tertiary: "#38BDF8",
+    thumbVariant: "glassmorphism_lumen",
   },
   {
-    id: "npg_data",
+    id: "morandi_atelier",
     code: "07",
-    name: "NPG 经典数据",
-    shortTag: "新增 · 12 页",
-    category: "analytics",
-    categoryLabel: "数据分析",
-    pageCount: 12,
-    isClassicPack: false,
-    desc: "深海蓝 × 珊瑚红 × 翡翠青 · 多维数据对比",
-    backendPackId: "modular_defense",
-    templateVariant: "npg_data",
-    coverTemplate: "floating_rounded_hero_card",
-    designStyle: "zero_fill_frameless",
-    paletteId: "custom_3C5488_E64B35",
-    primary: "#3C5488",
-    secondary: "#E64B35",
-    tertiary: "#00A087",
-    thumbVariant: "npg_data",
+    name: "高级莫兰迪风",
+    shortTag: "高定 · 20 页",
+    category: "general",
+    categoryLabel: "品牌提案",
+    pageCount: 20,
+    isClassicPack: true,
+    isSyntheticDemo: true,
+    desc: "燕麦鼠尾草灰粉 · 原生 Noto Serif SC 衬线 · 素屿品牌策略",
+    backendPackId: "morandi_atelier",
+    coverTemplate: "cover_morandi_editorial",
+    designStyle: "consulting_editorial",
+    paletteId: "custom_5F7062_C2A69C",
+    primary: "#5F7062",
+    secondary: "#C2A69C",
+    tertiary: "#9E8C7A",
+    thumbVariant: "morandi_atelier",
   },
   {
-    id: "project_brief",
+    id: "bento_grid_pro",
     code: "08",
-    name: "项目复盘简报",
-    shortTag: "新增 · 12 页",
-    category: "general",
-    categoryLabel: "通用汇报",
-    pageCount: 12,
-    isClassicPack: false,
-    desc: "KPI 锚点 · 季度甘特 · 风险复盘与下季计划",
-    backendPackId: "journal_2026_tabs",
-    templateVariant: "project_brief",
-    coverTemplate: "left_aligned_rounded_panel",
-    designStyle: "zero_fill_frameless",
-    paletteId: "custom_00A087_3C5488",
-    primary: "#00A087",
-    secondary: "#3C5488",
-    tertiary: "#4DBBD5",
-    thumbVariant: "project_brief",
+    name: "Bento 便当格风",
+    shortTag: "高定 · 20 页",
+    category: "analytics",
+    categoryLabel: "经营复盘",
+    pageCount: 20,
+    isClassicPack: true,
+    isSyntheticDemo: true,
+    desc: "精密圆角模块拼装 · 深墨指标锚点 · 云帆 SaaS Q4 经营复盘",
+    backendPackId: "bento_grid_pro",
+    coverTemplate: "cover_bento_mosaic",
+    designStyle: "defense_modular",
+    paletteId: "custom_2563EB_059669",
+    primary: "#2563EB",
+    secondary: "#059669",
+    tertiary: "#141923",
+    thumbVariant: "bento_grid_pro",
   },
   {
     id: "tech_paper",
     code: "09",
     name: "技术白皮书",
-    shortTag: "新增 · 11 页",
+    shortTag: "技术 · 11 页",
     category: "general",
     categoryLabel: "通用汇报",
     pageCount: 11,
     isClassicPack: false,
+    isSyntheticDemo: true,
     desc: "架构流水线 · 压测基准对照 · 灰度回滚预案",
     backendPackId: "sidebar_arch_curve",
     templateVariant: "tech_paper",
@@ -827,11 +835,12 @@ export const NATURE_TEMPLATES_10: NatureTemplateItem[] = [
     id: "three_line_focus",
     code: "10",
     name: "极简三线表专题",
-    shortTag: "新增 · 10 页",
+    shortTag: "表格 · 10 页",
     category: "analytics",
     categoryLabel: "数据分析",
     pageCount: 10,
     isClassicPack: false,
+    isSyntheticDemo: true,
     desc: "无竖线出版级三线表 · 最优值高亮 · 留存分析",
     backendPackId: "executive_minimal",
     templateVariant: "three_line_focus",

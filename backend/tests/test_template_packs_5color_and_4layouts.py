@@ -171,7 +171,7 @@ def test_six_complex_xiaohongshu_layouts_compile_render_and_audit(tmp_path: Path
 
 def test_five_differentiated_20page_template_packs_compile_and_audit(tmp_path: Path) -> None:
     packs = list_template_packs()
-    assert len(packs) == 5
+    assert len(packs) == 8
     names = [p.name for p in packs]
     assert any("典藏蓝" in n for n in names)
     assert any("菱徽极简白" in n for n in names)
@@ -219,10 +219,10 @@ def test_five_differentiated_20page_template_packs_compile_and_audit(tmp_path: P
         div_hashes.add(hashlib.md5(div_png.read_bytes()).hexdigest())
         hdr_hashes.add(hashlib.md5(c1_png.read_bytes()).hexdigest())
 
-    assert len(cov_hashes) == 5, "Each template suite must produce a distinct Cover architecture"
-    assert len(toc_hashes) == 5, "Each template suite must produce a distinct TOC architecture"
-    assert len(div_hashes) == 5, "Each template suite must produce a distinct Part Divider architecture"
-    assert len(hdr_hashes) == 5, "Each template suite must produce distinct Content Header & layout visuals"
+    assert len(cov_hashes) == 8, "Each template suite must produce a distinct Cover architecture"
+    assert len(toc_hashes) == 8, "Each template suite must produce a distinct TOC architecture"
+    assert len(div_hashes) == 8, "Each template suite must produce a distinct Part Divider architecture"
+    assert len(hdr_hashes) == 8, "Each template suite must produce distinct Content Header & layout visuals"
 
 
 def test_template_gallery_and_apply_endpoints(tmp_path: Path, monkeypatch) -> None:
@@ -238,7 +238,7 @@ def test_template_gallery_and_apply_endpoints(tmp_path: Path, monkeypatch) -> No
     res_list = client.get("/api/templates")
     assert res_list.status_code == 200
     tpls = res_list.json()["templates"]
-    assert len(tpls) == 5
+    assert len(tpls) == 8
     assert all(t["page_count"] == 20 for t in tpls)
 
     res_poster = client.post(

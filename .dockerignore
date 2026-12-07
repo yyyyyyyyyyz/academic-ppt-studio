@@ -9,6 +9,7 @@ frontend/.vite
 artifacts/decks
 artifacts/tmp
 backend/artifacts
+backend/app/data/template_cache
 **/__pycache__
 *.pyc
 *.pyo

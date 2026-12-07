@@ -265,8 +265,8 @@ def parse_markup_segments(text: str) -> List[Tuple[str, Optional[str]]]:
 
 def bind_xml_dual_font(
     run,
-    ea_font: str = "微软雅黑",
-    latin_font: str = "Arial",
+    ea_font: str = "Noto Sans SC",
+    latin_font: str = "Inter",
     size_pt: float = 18.0,
     bold: bool = False,
     italic: bool = False,
@@ -315,8 +315,8 @@ def populate_paragraph(
     highlight_color_hex: Optional[str] = None,
     align: PP_ALIGN = PP_ALIGN.LEFT,
     line_spacing: float = 1.5,
-    ea_font: str = "微软雅黑",
-    latin_font: str = "Arial",
+    ea_font: str = "Noto Sans SC",
+    latin_font: str = "Inter",
 ) -> None:
     """Populate a python-pptx paragraph with dual XML fonts, native sub/superscript, and optional single keyword highlight."""
     paragraph.clear()
@@ -447,8 +447,8 @@ def populate_structured_card_textbox(
     para_space_pt: float = 5.5,
     max_points: int = 2,
     max_chars: int = 76,
-    ea_font: str = "微软雅黑",
-    latin_font: str = "Arial",
+    ea_font: str = "Noto Sans SC",
+    latin_font: str = "Inter",
 ) -> None:
     """Populate a PowerPoint card textbox with structured multi-paragraph editorial hierarchy."""
     points = split_editorial_points(text, max_points=max_points, max_chars=max_chars)
@@ -536,8 +536,8 @@ def insert_chart_child_ordered(parent_el, new_el, follower_localnames: set[str])
 
 def bind_chart_txpr(
     parent_el,
-    latin_font: str = "Arial",
-    ea_font: str = "微软雅黑",
+    latin_font: str = "Inter",
+    ea_font: str = "Noto Sans SC",
     size_pt: float = 14.0,
     bold: bool = False,
     color_hex: str = "#162032",

@@ -79,6 +79,7 @@ from .schemas.deck_spec import (
 from .templates import (
     apply_template_pack_to_deck,
     build_template_skeleton_deck,
+    ensure_slide_visual_ready,
     get_template_pack,
     list_template_packs,
 )
@@ -933,6 +934,13 @@ def api_preview_slide(payload: Dict[str, object]) -> Dict[str, object]:
     sl = next((s for s in deck.slides if s.slide_no == slide_no), None)
     if sl is None:
         raise HTTPException(status_code=404, detail=f"Slide {slide_no} not found")
+    ensure_slide_visual_ready(
+        sl,
+        deck,
+        _deck_dir("template_gallery") / "slot_cache_v670",
+        allow_synthetic=bool(deck.meta.is_synthetic_demo),
+        slot_idx=slide_no,
+    )
     d_dir = _deck_dir(deck.meta.deck_id)
     tag = "_".join(str(x) for x in layers)
     out_p = d_dir / "previews" / f"slide_{slide_no:02d}_{tag}.png"
@@ -950,10 +958,12 @@ def api_build_pptx(req: BuildPptxRequest) -> Dict[str, object]:
     def _ensure_missing_figures() -> None:
         factory = ScientificFigureFactory(settings=settings)
         figs_dir = d_dir / "figures"
-        for sl in deck.slides:
+        shared_cache = _deck_dir("template_gallery") / "slot_cache_v670"
+        for idx, sl in enumerate(deck.slides):
+            if sl.slide_type != SlideType.content:
+                continue
             if (
-                sl.slide_type == SlideType.content
-                and sl.figure_spec
+                sl.figure_spec
                 and any(not a.png_path or not Path(a.png_path).exists() for a in sl.figure_spec.assets)
             ):
                 factory.render_figure_spec(
@@ -964,6 +974,13 @@ def api_build_pptx(req: BuildPptxRequest) -> Dict[str, object]:
                     best_of_n=1 if not req.run_qa_loop else 2,
                     fonts=deck.locked_standards.fonts,
                 )
+            ensure_slide_visual_ready(
+                sl,
+                deck,
+                shared_cache,
+                allow_synthetic=bool(deck.meta.is_synthetic_demo),
+                slot_idx=idx,
+            )
 
     safe_title = re.sub(r'[\\/:*?"<>|]+', "_", (deck.meta.deck_title or deck.meta.deck_id).strip())[:48] or deck.meta.deck_id
     pptx_filename = f"{safe_title}.pptx"
@@ -1418,6 +1435,10 @@ def api_list_templates() -> Dict[str, object]:
                 "recommended_palette_id": p.recommended_palette_id,
                 "signature_colors": get_palette(p.recommended_palette_id).slide_roles()["accents"],
                 "theme_tags": p.theme_tags,
+                "visual_theme": p.visual_theme,
+                "fonts": p.fonts,
+                "domain_tag": p.domain_tag,
+                "is_synthetic_demo": True,
                 "page_count": len(p.blueprint),
                 "content_layouts": [lid.value for lid in p.content_layouts],
                 "pages": pages_meta,
@@ -1437,7 +1458,7 @@ def _load_or_build_gallery_deck(req: TemplatePreviewRequest, *, only_mosaic: boo
     )
     safe_pal = re.sub(r"[^A-Za-z0-9_-]", "_", pal_id)[:40]
     cache_tag = f"var_{variant_key}" if is_variant else pack.id.value
-    cache_dir = _deck_dir("template_gallery") / f"v662_{cache_tag}__{safe_pal}__{req.discipline}"
+    cache_dir = _deck_dir("template_gallery") / f"v670_{cache_tag}__{safe_pal}__{req.discipline}"
     cache_dir.mkdir(parents=True, exist_ok=True)
     deck_json = cache_dir / "deck_spec.json"
     mosaic_json = cache_dir / "mosaic_spec.json"
@@ -1460,7 +1481,7 @@ def _load_or_build_gallery_deck(req: TemplatePreviewRequest, *, only_mosaic: boo
             palette_id=pal_id,
             discipline=req.discipline,
             deck_id="template_gallery",
-            render_placeholders_dir=_deck_dir("template_gallery") / "slot_cache_v662",
+            render_placeholders_dir=_deck_dir("template_gallery") / "slot_cache_v670",
             render_slide_nos={1, 2, 3, 4},
         )
         mosaic_json.write_text(deck.model_dump_json(by_alias=True), encoding="utf-8")
@@ -1470,13 +1491,13 @@ def _load_or_build_gallery_deck(req: TemplatePreviewRequest, *, only_mosaic: boo
             palette_id=pal_id,
             discipline=req.discipline,
             deck_id="template_gallery",
-            render_placeholders_dir=_deck_dir("template_gallery") / "slot_cache_v662",
+            render_placeholders_dir=_deck_dir("template_gallery") / "slot_cache_v670",
         )
         deck_json.write_text(deck.model_dump_json(by_alias=True, indent=2), encoding="utf-8")
     return pack, pal_id, cache_dir, deck
 
 
-GALLERY_THUMB_VERSION = "v662_tpl"
+GALLERY_THUMB_VERSION = "v670_tpl"
 
 
 def _ensure_gallery_thumbnail(preview_p: Path) -> Path:
@@ -1500,6 +1521,13 @@ def _render_gallery_page_entry(sl, deck: DeckSpec, cache_dir: Path) -> Dict[str,
     previews_dir.mkdir(parents=True, exist_ok=True)
     preview_p = previews_dir / f"slide_{sl.slide_no:02d}.png"
     if not preview_p.is_file() or preview_p.stat().st_size < 4000:
+        ensure_slide_visual_ready(
+            sl,
+            deck,
+            _deck_dir("template_gallery") / "slot_cache_v670",
+            allow_synthetic=bool(deck.meta.is_synthetic_demo),
+            slot_idx=sl.slide_no,
+        )
         tmp_png = previews_dir / f".slide_{sl.slide_no:02d}.{uuid.uuid4().hex[:6]}.png"
         render_slide_preview_png(sl, deck, tmp_png)
         os.replace(tmp_png, preview_p)
@@ -1610,8 +1638,8 @@ def api_templates_skeleton(req: TemplatePreviewRequest) -> Dict[str, object]:
     d_dir = _deck_dir(deck_id)
     safe_pal = re.sub(r"[^A-Za-z0-9_-]", "_", pal_id)[:40]
     cache_tag = f"var_{variant_key}" if is_variant else pack.id.value
-    gallery_cache = _deck_dir("template_gallery") / f"v662_{cache_tag}__{safe_pal}__{req.discipline}"
-    shared_slots = _deck_dir("template_gallery") / "slot_cache_v662"
+    gallery_cache = _deck_dir("template_gallery") / f"v670_{cache_tag}__{safe_pal}__{req.discipline}"
+    shared_slots = _deck_dir("template_gallery") / "slot_cache_v670"
 
     if is_variant:
         deck = build_incremental_template_deck(
@@ -1682,6 +1710,9 @@ def api_templates_apply(req: TemplateApplyRequest) -> Dict[str, object]:
     bust = f"{deck.meta.template_pack_id.value if deck.meta.template_pack_id else 'tpl'}_{uuid.uuid4().hex[:6]}"
     safe_pid = re.sub(r"[^A-Za-z0-9_-]", "_", deck.meta.palette_id)
 
+    shared_slots = _deck_dir("template_gallery") / "slot_cache_v670"
+    allow_syn = bool(deck.meta.is_synthetic_demo)
+
     if req.fast_preview and not req.rerender_figures:
         priority_set = {1, int(req.active_slide_no or 1)}
         sync_slides = [sl for sl in deck.slides if sl.slide_no in priority_set]
@@ -1691,6 +1722,7 @@ def api_templates_apply(req: TemplateApplyRequest) -> Dict[str, object]:
         bg_slides_nos = [sl.slide_no for sl in deck.slides if sl.slide_no not in sync_nos]
 
         for sl in sync_slides:
+            ensure_slide_visual_ready(sl, deck, shared_slots, allow_synthetic=allow_syn, slot_idx=sl.slide_no)
             render_slide_preview_png(sl, deck, prev_dir / f"slide_{sl.slide_no:02d}.png")
 
         (d_dir / "deck_spec.json").write_text(deck.model_dump_json(by_alias=True, indent=2), encoding="utf-8")
@@ -1704,6 +1736,7 @@ def api_templates_apply(req: TemplateApplyRequest) -> Dict[str, object]:
                         target_png = prev_dir / f"slide_{bsl.slide_no:02d}.png"
                         tmp_png = prev_dir / f".tmp_slide_{bsl.slide_no:02d}_{uuid.uuid4().hex[:6]}.png"
                         try:
+                            ensure_slide_visual_ready(bsl, deck_copy, shared_slots, allow_synthetic=allow_syn, slot_idx=bsl.slide_no)
                             render_slide_preview_png(bsl, deck_copy, tmp_png)
                             if tmp_png.is_file():
                                 os.replace(tmp_png, target_png)
@@ -1734,6 +1767,7 @@ def api_templates_apply(req: TemplateApplyRequest) -> Dict[str, object]:
                 palette_id=deck.meta.palette_id,
                 is_proposal=deck.meta.is_proposal,
             )
+        ensure_slide_visual_ready(sl, deck, shared_slots, allow_synthetic=allow_syn, slot_idx=sl.slide_no)
         render_slide_preview_png(sl, deck, prev_dir / f"slide_{sl.slide_no:02d}.png")
 
     (d_dir / "deck_spec.json").write_text(deck.model_dump_json(by_alias=True, indent=2), encoding="utf-8")

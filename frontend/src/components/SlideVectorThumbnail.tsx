@@ -1,7 +1,7 @@
 import React from "react";
 import type { CuratedExampleItem, NatureTemplateItem } from "../data/curatedExamples";
 
-const FONT = '"Inter", "PingFang SC", "Microsoft YaHei", sans-serif';
+const FONT = '"Inter", "Noto Sans SC", sans-serif';
 
 /**
  * Crisp, pure-white (#FFFFFF) 16:9 Nature / NPG-grade inline SVG static vector thumbnails.
@@ -437,46 +437,6 @@ export const TemplateVectorThumbnail: React.FC<{
     <svg viewBox="0 0 240 135" width="100%" height="100%" style={{ display: "block", background: "#FFFFFF" }} aria-hidden="true">
       <rect width="240" height="135" fill="#FFFFFF" />
 
-      {v === "nature_mono" && (
-        <>
-          <line x1="18" y1="18" x2="54" y2="18" stroke={c1} strokeWidth="2.5" />
-          <line x1="54" y1="18" x2="222" y2="18" stroke={line} strokeWidth="0.7" />
-          <text x="18" y="54" fontSize="11" fontWeight="700" fill={ink} fontFamily={FONT}>Nature Minimal</text>
-          <text x="18" y="66" fontSize="5.5" fill="#6B7280" fontFamily={FONT}>纯白无框 · 0.75pt 极细标尺</text>
-          <line x1="18" y1="80" x2="128" y2="80" stroke={line} strokeWidth="0.7" />
-          <line x1="18" y1="112" x2="222" y2="112" stroke={ink} strokeWidth="0.7" />
-          {/* Tiny right sparkline */}
-          <line x1="146" y1="98" x2="218" y2="98" stroke={ink} strokeWidth="0.6" />
-          <rect x="154" y="82" width="10" height="16" fill="#E5E7EB" />
-          <rect x="170" y="72" width="10" height="26" fill="#9CA3AF" />
-          <rect x="186" y="62" width="10" height="36" fill={c1} />
-          <rect x="202" y="52" width="10" height="46" fill={c2} />
-        </>
-      )}
-
-      {v === "npg_data" && (
-        <>
-          <rect x="16" y="13" width="20" height="1.8" fill={c1} />
-          <line x1="36" y1="14" x2="224" y2="14" stroke={line} strokeWidth="0.7" />
-          <rect x="16" y="21" width="96" height="5" rx="1" fill={ink} />
-          <rect x="16" y="29" width="68" height="2.8" rx="1" fill={muted} />
-          <line x1="24" y1="45" x2="24" y2="108" stroke={ink} strokeWidth="0.7" />
-          <line x1="24" y1="108" x2="142" y2="108" stroke={ink} strokeWidth="0.7" />
-          {[36, 62, 88, 114].map((x, i) => (
-            <g key={i}>
-              <rect x={x} y={108 - 20 - i * 8} width="6.5" height={20 + i * 8} fill="#D1D5DB" />
-              <rect x={x + 8} y={108 - 28 - i * 9} width="6.5" height={28 + i * 9} fill={i === 3 ? c1 : i === 2 ? c2 : c3} />
-            </g>
-          ))}
-          <line x1="156" y1="46" x2="156" y2="112" stroke={line} strokeWidth="0.7" />
-          <text x="166" y="64" fontSize="14" fontWeight="700" fill={c1} fontFamily={FONT}>94.6%</text>
-          <rect x="166" y="72" width="48" height="3" rx="1" fill={muted} />
-          <rect x="166" y="84" width="52" height="2.6" rx="1" fill={line} />
-          <rect x="166" y="92" width="44" height="2.6" rx="1" fill={line} />
-          <rect x="166" y="100" width="49" height="2.6" rx="1" fill={line} />
-        </>
-      )}
-
       {/* 01 Classic: 典藏蓝 · 白框底栏 */}
       {v === "classic_editorial" && (
         <>
@@ -593,28 +553,60 @@ export const TemplateVectorThumbnail: React.FC<{
         </>
       )}
 
-      {v === "project_brief" && (
+      {/* 06 Bespoke: 玻璃拟态光感风 */}
+      {v === "glassmorphism_lumen" && (
         <>
-          <rect x="16" y="14" width="28" height="2" fill={c1} />
-          <line x1="44" y1="15" x2="224" y2="15" stroke={line} strokeWidth="0.7" />
-          {[
-            { x: 16, v: "90%", col: c1 },
-            { x: 88, v: "240ms", col: c2 },
-            { x: 160, v: "+42%", col: c3 },
-          ].map((k, i) => (
-            <g key={i}>
-              <text x={k.x} y="44" fontSize="13" fontWeight="700" fill={k.col} fontFamily={FONT}>{k.v}</text>
-              <rect x={k.x} y="49" width="38" height="2.4" fill={muted} />
-            </g>
-          ))}
-          <line x1="16" y1="62" x2="224" y2="62" stroke={line} strokeWidth="0.7" />
-          {[74, 90, 106].map((y, i) => (
-            <g key={i}>
-              <rect x="16" y={y} width="32" height="3.2" fill={muted} />
-              <rect x="58" y={y - 1.5} width="166" height="6" rx="3" fill="#F3F4F6" />
-              <rect x={62 + i * 38} y={y - 1.5} width={64 - i * 6} height="6" rx="3" fill={i === 2 ? c2 : c1} />
-            </g>
-          ))}
+          <defs>
+            <linearGradient id="auroraBgThumb" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#DCE6FF" />
+              <stop offset="55%" stopColor="#ECE2FF" />
+              <stop offset="100%" stopColor="#D7F3FC" />
+            </linearGradient>
+          </defs>
+          <rect x="0" y="0" width="240" height="135" fill="url(#auroraBgThumb)" />
+          <rect x="14" y="16" width="144" height="103" rx="7" fill="rgba(255,255,255,0.84)" stroke="#FFFFFF" strokeWidth="1.2" />
+          <rect x="24" y="27" width="46" height="8" rx="4" fill={c1} />
+          <rect x="24" y="44" width="112" height="7" rx="1.5" fill={ink} />
+          <rect x="24" y="56" width="88" height="4" rx="1" fill={muted} />
+          <rect x="24" y="96" width="96" height="3" rx="1" fill={c1} />
+          <rect x="166" y="16" width="60" height="31" rx="6" fill="rgba(255,255,255,0.84)" stroke="#FFFFFF" strokeWidth="1.1" />
+          <text x="174" y="34" fontSize="9.5" fontWeight="700" fill={c1} fontFamily={FONT}>42 ms</text>
+          <rect x="166" y="52" width="60" height="31" rx="6" fill="rgba(255,255,255,0.84)" stroke="#FFFFFF" strokeWidth="1.1" />
+          <text x="174" y="70" fontSize="9.5" fontWeight="700" fill={c2} fontFamily={FONT}>99.94%</text>
+          <rect x="166" y="88" width="60" height="31" rx="6" fill="rgba(238,242,255,0.88)" stroke="#FFFFFF" strokeWidth="1.1" />
+          <rect x="174" y="102" width="38" height="3" rx="1" fill={c1} />
+        </>
+      )}
+
+      {/* 07 Bespoke: 高级莫兰迪风 */}
+      {v === "morandi_atelier" && (
+        <>
+          <rect x="0" y="0" width="240" height="135" fill="#F4F1EC" />
+          <rect x="0" y="0" width="76" height="135" fill="#7C8C7E" />
+          <rect x="61" y="82" width="28" height="37" fill="#C2A69C" />
+          <circle cx="38" cy="42" r="19" fill="none" stroke="#F4F1EC" strokeWidth="1.2" />
+          <line x1="98" y1="24" x2="224" y2="24" stroke="#D6CFC5" strokeWidth="0.9" />
+          <text x="98" y="46" fontSize="10" fontWeight="700" fill="#2B2D2F" fontFamily='"Noto Serif SC", serif'>素屿 · 东方植物</text>
+          <rect x="98" y="56" width="108" height="4" fill="#6E6A64" />
+          <rect x="98" y="65" width="84" height="3" fill="#9E8C7A" />
+          <line x1="98" y1="102" x2="224" y2="102" stroke="#D6CFC5" strokeWidth="0.9" />
+          <rect x="98" y="110" width="72" height="3" fill="#7C8C7E" />
+        </>
+      )}
+
+      {/* 08 Bespoke: Bento 便当格风 */}
+      {v === "bento_grid_pro" && (
+        <>
+          <rect x="0" y="0" width="240" height="135" fill="#F2F4F8" />
+          <rect x="12" y="12" width="138" height="86" rx="7" fill="#FFFFFF" stroke="#DCE2EC" strokeWidth="0.9" />
+          <rect x="20" y="21" width="44" height="7" rx="3.5" fill="#DBEAFE" />
+          <rect x="20" y="37" width="108" height="7" rx="1.5" fill="#0F172A" />
+          <rect x="20" y="49" width="82" height="4" rx="1" fill="#64748B" />
+          <rect x="12" y="103" width="138" height="20" rx="5" fill="#FFFFFF" stroke="#DCE2EC" strokeWidth="0.9" />
+          <rect x="156" y="12" width="72" height="53" rx="7" fill="#141923" />
+          <text x="165" y="41" fontSize="13" fontWeight="700" fill="#FFFFFF" fontFamily='"IBM Plex Mono", monospace'>+34.2%</text>
+          <rect x="156" y="70" width="34" height="53" rx="6" fill={c1} />
+          <rect x="194" y="70" width="34" height="53" rx="6" fill="#FFFFFF" stroke="#DCE2EC" strokeWidth="0.9" />
         </>
       )}
 
@@ -664,7 +656,7 @@ export const TemplateVectorThumbnail: React.FC<{
         </>
       )}
 
-      {!tpl.isClassicPack && (
+      {tpl.designStyle === "zero_fill_frameless" && (
         <>
           <line x1="16" y1="124" x2="224" y2="124" stroke="#F3F4F6" strokeWidth="0.6" />
           <text x="16" y="130" fontSize="3.8" fill="#85857F" fontFamily={FONT}>PURE WHITE · 16:9</text>

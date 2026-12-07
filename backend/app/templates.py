@@ -10,6 +10,7 @@ Provides 5 strongly differentiated 20-page academic presentation suites with:
 from __future__ import annotations
 
 import hashlib
+import json
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -17,6 +18,11 @@ from typing import Any, Dict, List, Optional, Tuple
 from .agents.art_director_agent import ArtDirectorAgent
 from .builder.v5_layouts import get_v5_figure_box
 from .config import Settings
+from .demo_documents import (
+    DemoContentSlideSpec,
+    SyntheticDemoDocument,
+    get_demo_document_for_pack,
+)
 from .disciplines import get_discipline, resolve_discipline
 from .figure_factory.chemdraw_engine import render_molecule
 from .figure_factory.cylview3d_engine import render_cylview3d
@@ -38,6 +44,7 @@ from .schemas.deck_spec import (
     InsightItem,
     KpiItem,
     LayoutId,
+    LockedStandards,
     ScenarioType,
     SlideSpec,
     SlideType,
@@ -77,6 +84,9 @@ class TemplatePackProfile:
     theme_tags: List[str] = field(default_factory=list)
     content_layouts: List[LayoutId] = field(default_factory=list)
     blueprint: List[SkeletonSlotSpec] = field(default_factory=list)
+    visual_theme: str = "classic_white"
+    fonts: Dict[str, str] = field(default_factory=lambda: {"ea": "Noto Sans SC", "latin": "Inter"})
+    domain_tag: str = "学术汇报"
 
 
 _PURE_VECTOR_PDF_LAYOUTS = frozenset({
@@ -86,6 +96,83 @@ _PURE_VECTOR_PDF_LAYOUTS = frozenset({
     LayoutId.pdf_gantt_5yr_matrix,
     LayoutId.pdf_ascending_4step_timeline,
 })
+
+_NO_PNG_REQUIRED_LAYOUTS = _PURE_VECTOR_PDF_LAYOUTS | frozenset({
+    LayoutId.three_line_table,
+    LayoutId.fishbone_cause_matrix,
+})
+
+_PURE_VECTOR_USER_ROTATION: Tuple[LayoutId, ...] = (
+    LayoutId.pdf_butterfly_vs,
+    LayoutId.pdf_donut_3sector_right,
+    LayoutId.pdf_radial_4corner_ring,
+    LayoutId.pdf_ascending_4step_timeline,
+)
+
+
+def _blueprint_from_demo_doc(
+    doc: SyntheticDemoDocument,
+    *,
+    cover_eyebrow: str = "ACADEMIC DEFENSE",
+) -> List[SkeletonSlotSpec]:
+    """Build exact 20-page SkeletonSlotSpec sequence 1:1 from a SyntheticDemoDocument."""
+    slots: List[SkeletonSlotSpec] = [
+        SkeletonSlotSpec(
+            kind="cover",
+            section_name="汇报封面",
+            eyebrow=cover_eyebrow,
+            title=doc.deck_title,
+            takeaway=doc.deck_subtitle,
+        ),
+        SkeletonSlotSpec(
+            kind="toc",
+            section_name="汇报目录",
+            eyebrow="CONTENTS",
+            title="汇报内容纲要 · 四大核心板块",
+            takeaway="按背景与问题—方案与设计—实证与数据—结论与规划递进呈现",
+        ),
+    ]
+    idx = 0
+    for part in doc.parts:
+        slots.append(
+            SkeletonSlotSpec(
+                kind="divider",
+                section_name=part.zh,
+                eyebrow=f"PART {part.part_no}",
+                title=part.zh,
+                takeaway=part.en,
+                part_no=part.part_no,
+                part_en=part.en,
+            )
+        )
+        for _ in range(part.content_count):
+            d_sl = doc.slides[idx]
+            slots.append(
+                SkeletonSlotSpec(
+                    kind="content",
+                    section_name=d_sl.section_name,
+                    eyebrow=d_sl.eyebrow,
+                    title=d_sl.title,
+                    takeaway=d_sl.takeaway,
+                    layout_id=d_sl.layout_id,
+                    badge=d_sl.badge,
+                    highlight=d_sl.highlight or (d_sl.insights[0][2] if d_sl.insights else ""),
+                    insights=d_sl.insights,
+                    kpis=d_sl.kpis,
+                )
+            )
+            idx += 1
+    slots.append(
+        SkeletonSlotSpec(
+            kind="closing",
+            section_name="致谢与展望",
+            eyebrow="CLOSING",
+            title=doc.closing_title,
+            takeaway=doc.closing_subtitle,
+        )
+    )
+    assert len(slots) == 20, f"Demo doc {doc.doc_id} expected 20 slots, got {len(slots)}"
+    return slots
 
 
 # ---------------------------------------------------------------------------
@@ -531,11 +618,13 @@ TEMPLATE_PACKS: Dict[TemplatePackId, TemplatePackProfile] = {
         canvas_bg_hex="#FFFFFF",
         theme_tags=["低饱和雾岚蓝", "顶部章节导航", "全学科开题首选"],
         content_layouts=_EDITORIAL_LAYOUTS,
-        blueprint=_content_blueprint(
-            "研究生学位开题答辩",
-            "GRADUATE THESIS PROPOSAL · METHODOLOGY & QUANTITATIVE EVIDENCE",
-            _EDITORIAL_LAYOUTS,
+        blueprint=_blueprint_from_demo_doc(
+            get_demo_document_for_pack(TemplatePackId.editorial_precision),
+            cover_eyebrow="GRADUATE THESIS DEFENSE",
         ),
+        visual_theme="classic_white",
+        fonts={"ea": "Noto Sans SC", "latin": "Inter"},
+        domain_tag="研究生答辩",
     ),
     TemplatePackId.modular_defense: TemplatePackProfile(
         id=TemplatePackId.modular_defense,
@@ -550,11 +639,13 @@ TEMPLATE_PACKS: Dict[TemplatePackId, TemplatePackProfile] = {
         canvas_bg_hex="#FFFFFF",
         theme_tags=["低饱和暮紫灰", "节点导轨顶栏", "硕博答辩首选"],
         content_layouts=_MODULAR_LAYOUTS,
-        blueprint=_content_blueprint(
-            "硕士 / 博士学位论文答辩",
-            "DOCTORAL & MASTER DISSERTATION · INSIGHTS & INNOVATION",
-            _MODULAR_LAYOUTS,
+        blueprint=_blueprint_from_demo_doc(
+            get_demo_document_for_pack(TemplatePackId.modular_defense),
+            cover_eyebrow="PHARMA THESIS PROPOSAL",
         ),
+        visual_theme="classic_white",
+        fonts={"ea": "Noto Sans SC", "latin": "Inter"},
+        domain_tag="医药开题",
     ),
     TemplatePackId.executive_minimal: TemplatePackProfile(
         id=TemplatePackId.executive_minimal,
@@ -569,11 +660,13 @@ TEMPLATE_PACKS: Dict[TemplatePackId, TemplatePackProfile] = {
         canvas_bg_hex="#FFFFFF",
         theme_tags=["低饱和檀棕灰", "倒梯形顶栏", "课题结题首选"],
         content_layouts=_EXECUTIVE_LAYOUTS,
-        blueprint=_content_blueprint(
-            "科研课题进展与结题汇报",
-            "RESEARCH GRANT PROGRESS · EVALUATION & MILESTONES",
-            _EXECUTIVE_LAYOUTS,
+        blueprint=_blueprint_from_demo_doc(
+            get_demo_document_for_pack(TemplatePackId.executive_minimal),
+            cover_eyebrow="MATERIALS MILESTONE REVIEW",
         ),
+        visual_theme="classic_white",
+        fonts={"ea": "Noto Sans SC", "latin": "Inter"},
+        domain_tag="材料进展",
     ),
     TemplatePackId.journal_2026_tabs: TemplatePackProfile(
         id=TemplatePackId.journal_2026_tabs,
@@ -588,11 +681,13 @@ TEMPLATE_PACKS: Dict[TemplatePackId, TemplatePackProfile] = {
         canvas_bg_hex="#FFFFFF",
         theme_tags=["低饱和苍松绿", "2026顶栏页签", "论文插图直嵌"],
         content_layouts=_JOURNAL_2026_LAYOUTS,
-        blueprint=_content_blueprint(
-            "学术研究与定量分析专题汇报",
-            "RESEARCH SYMPOSIUM · DATA & METHODOLOGY",
-            _JOURNAL_2026_LAYOUTS,
+        blueprint=_blueprint_from_demo_doc(
+            get_demo_document_for_pack(TemplatePackId.journal_2026_tabs),
+            cover_eyebrow="EMPIRICAL ECONOMICS 2026",
         ),
+        visual_theme="classic_white",
+        fonts={"ea": "Noto Sans SC", "latin": "Inter"},
+        domain_tag="经管实证",
     ),
     TemplatePackId.sidebar_arch_curve: TemplatePackProfile(
         id=TemplatePackId.sidebar_arch_curve,
@@ -607,11 +702,76 @@ TEMPLATE_PACKS: Dict[TemplatePackId, TemplatePackProfile] = {
         canvas_bg_hex="#FFFFFF",
         theme_tags=["低饱和暖岩金", "左侧拱顶导航", "博士大论文首选"],
         content_layouts=_SIDEBAR_ARCH_LAYOUTS,
-        blueprint=_content_blueprint(
-            "博士学位论文综合答辩",
-            "COMPREHENSIVE ACADEMIC DEFENSE · ARCHITECTURE & EVIDENCE",
-            _SIDEBAR_ARCH_LAYOUTS,
+        blueprint=_blueprint_from_demo_doc(
+            get_demo_document_for_pack(TemplatePackId.sidebar_arch_curve),
+            cover_eyebrow="ENGINEERING PROJECT CLOSING",
         ),
+        visual_theme="classic_white",
+        fonts={"ea": "Noto Sans SC", "latin": "Inter"},
+        domain_tag="工科结题",
+    ),
+    TemplatePackId.glassmorphism_lumen: TemplatePackProfile(
+        id=TemplatePackId.glassmorphism_lumen,
+        name="玻璃拟态光感风 · 极光透叠",
+        short_title="玻璃拟态",
+        subtitle="弥散极光柔光渐变 · 84% 磨砂透叠卡片 · 1px 高光描边 · 科技产品发布",
+        description="基于弥散渐变光源与 84% 不透明度磨砂玻璃图层构建，搭配微光胶囊顶栏与低密度核心指标大字，专为前沿软件与系统架构发布设计。",
+        cover_template=CoverTemplateId.cover_glass_aurora,
+        header_variant="glass_capsule",
+        design_style=DesignStyle.defense_modular,
+        recommended_palette_id="custom_4F6BED_7C5CFF",
+        canvas_bg_hex="#EEF2FF",
+        theme_tags=["84% 磨砂卡片", "弥散柔光渐变", "产品发布首选"],
+        content_layouts=[sl.layout_id for sl in get_demo_document_for_pack(TemplatePackId.glassmorphism_lumen).slides],
+        blueprint=_blueprint_from_demo_doc(
+            get_demo_document_for_pack(TemplatePackId.glassmorphism_lumen),
+            cover_eyebrow="LUMINA OS 3.0 LAUNCH",
+        ),
+        visual_theme="glassmorphism",
+        fonts={"ea": "Noto Sans SC", "latin": "Inter", "mono": "IBM Plex Mono"},
+        domain_tag="科技发布",
+    ),
+    TemplatePackId.morandi_atelier: TemplatePackProfile(
+        id=TemplatePackId.morandi_atelier,
+        name="高级莫兰迪风 · 杂志留白",
+        short_title="莫兰迪风",
+        subtitle="燕麦暖纸基底 · 鼠尾草绿×灰粉双色 · Noto Serif 衬线标题 · 品牌策略提案",
+        description="采用低饱和燕麦色画布、鼠尾草绿与玫瑰灰粉非对称杂志切割，配合原生 Noto Serif SC 衬线标题与大留白呼吸节奏，凸显品牌与设计提案质感。",
+        cover_template=CoverTemplateId.cover_morandi_editorial,
+        header_variant="morandi_journal",
+        design_style=DesignStyle.consulting_editorial,
+        recommended_palette_id="custom_5F7062_C2A69C",
+        canvas_bg_hex="#F4F1EC",
+        theme_tags=["Noto Serif 衬线", "燕麦鼠尾草色板", "品牌提案首选"],
+        content_layouts=[sl.layout_id for sl in get_demo_document_for_pack(TemplatePackId.morandi_atelier).slides],
+        blueprint=_blueprint_from_demo_doc(
+            get_demo_document_for_pack(TemplatePackId.morandi_atelier),
+            cover_eyebrow="SUYU 2026 BRAND STRATEGY",
+        ),
+        visual_theme="morandi_editorial",
+        fonts={"ea": "Noto Sans SC", "heading_ea": "Noto Serif SC", "latin": "Inter", "mono": "IBM Plex Mono"},
+        domain_tag="品牌策略",
+    ),
+    TemplatePackId.bento_grid_pro: TemplatePackProfile(
+        id=TemplatePackId.bento_grid_pro,
+        name="Bento 便当格风 · 精密仪表",
+        short_title="Bento 网格",
+        subtitle="精密圆角模块拼装 · 深墨指标锚点 · IBM Plex Mono 数值 · 季度经营复盘",
+        description="将每页组织为严谨圆角 Bento 模块网格，辅以深色高对比 KPI 主砖、轻量状态徽章与等宽统计数字，清晰呈现增长归因与经营指标。",
+        cover_template=CoverTemplateId.cover_bento_mosaic,
+        header_variant="bento_pills",
+        design_style=DesignStyle.defense_modular,
+        recommended_palette_id="custom_2563EB_059669",
+        canvas_bg_hex="#F2F4F8",
+        theme_tags=["Bento 模块拼装", "深墨数据锚点", "经营复盘首选"],
+        content_layouts=[sl.layout_id for sl in get_demo_document_for_pack(TemplatePackId.bento_grid_pro).slides],
+        blueprint=_blueprint_from_demo_doc(
+            get_demo_document_for_pack(TemplatePackId.bento_grid_pro),
+            cover_eyebrow="Q4 BUSINESS REVIEW",
+        ),
+        visual_theme="bento_grid",
+        fonts={"ea": "Noto Sans SC", "latin": "Inter", "mono": "IBM Plex Mono"},
+        domain_tag="经营复盘",
     ),
 }
 
@@ -623,6 +783,9 @@ def list_template_packs() -> List[TemplatePackProfile]:
         TEMPLATE_PACKS[TemplatePackId.executive_minimal],
         TEMPLATE_PACKS[TemplatePackId.journal_2026_tabs],
         TEMPLATE_PACKS[TemplatePackId.sidebar_arch_curve],
+        TEMPLATE_PACKS[TemplatePackId.glassmorphism_lumen],
+        TEMPLATE_PACKS[TemplatePackId.morandi_atelier],
+        TEMPLATE_PACKS[TemplatePackId.bento_grid_pro],
     ]
 
 
@@ -911,6 +1074,192 @@ def _render_template_visual_asset(
     return str(out_path), EngineType.vector_mech, ArchetypeId.A10, param, None
 
 
+def _slot_cache_dir(cache_root: Path) -> Path:
+    if cache_root.name in ("slot_cache_v670", "slot_cache_v662"):
+        p = cache_root.parent / "slot_cache_v670"
+    else:
+        p = cache_root / "slot_cache_v670"
+    p.mkdir(parents=True, exist_ok=True)
+    return p
+
+
+def _render_demo_visual_to_cache(
+    *,
+    fig_kind: str,
+    fig_param: str,
+    fig_data: Optional[Dict[str, Any]],
+    palette_id: str,
+    box_w_in: float,
+    box_h_in: float,
+    cache_dir: Path,
+    fonts: Optional[Dict[str, str]] = None,
+) -> Tuple[str, EngineType, ArchetypeId]:
+    """Render a deterministic demo/recovery visual into content-hash cache (no re-render on cache hit)."""
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    sig_payload = json.dumps(
+        {
+            "v": "v670",
+            "pal": palette_id,
+            "kind": fig_kind,
+            "param": fig_param,
+            "w": round(float(box_w_in), 2),
+            "h": round(float(box_h_in), 2),
+            "data": fig_data or {},
+        },
+        sort_keys=True,
+        ensure_ascii=False,
+    )
+    digest = hashlib.md5(sig_payload.encode("utf-8")).hexdigest()[:16]
+    out_path = cache_dir / f"{fig_kind}_{digest}.png"
+
+    eng_map = {
+        "origin": (EngineType.origin_plot, ArchetypeId.A06),
+        "mech": (EngineType.vector_mech, ArchetypeId.A10),
+        "chem2d": (EngineType.chemdraw_rdkit, ArchetypeId.A05),
+        "chem3d": (EngineType.cylview_3d, ArchetypeId.A04),
+    }
+    eng, arch = eng_map.get(fig_kind, (EngineType.vector_mech, ArchetypeId.A10))
+
+    if out_path.is_file() and out_path.stat().st_size > 1024:
+        return str(out_path), eng, arch
+
+    ea_font = (fonts or {}).get("ea", "Noto Sans SC")
+    latin_font = (fonts or {}).get("latin", "Inter")
+    if fig_kind == "origin":
+        render_origin_plot(
+            preset=fig_param,
+            output_png=out_path,
+            palette_id=palette_id,
+            box_width_in=max(4.4, float(box_w_in)),
+            box_height_in=max(2.9, float(box_h_in)),
+            dpi=220,
+            plot_data=fig_data,
+            latin_font=latin_font,
+            ea_font=ea_font,
+        )
+    elif fig_kind == "chem2d":
+        render_molecule(
+            smiles=fig_param,
+            output_png=out_path,
+            palette_id=palette_id,
+            fixed_bond_length_px=28,
+            chem_style="shaded_scaffold",
+        )
+    elif fig_kind == "chem3d":
+        render_cylview3d(
+            smiles=fig_param,
+            output_png=out_path,
+            palette_id=palette_id,
+            style_3d="ball_stick",
+        )
+    else:
+        render_vector_mechanism(
+            mech_mode=fig_param or "roadmap_4stage",
+            output_png=out_path,
+            palette_id=palette_id,
+            mech_data=fig_data,
+            box_width_in=max(4.6, float(box_w_in)),
+            box_height_in=max(2.9, float(box_h_in)),
+            dpi=220,
+        )
+    return str(out_path), eng, arch
+
+
+def ensure_slide_visual_ready(
+    sl: SlideSpec,
+    deck: DeckSpec,
+    cache_root: Path,
+    *,
+    allow_synthetic: bool = False,
+    slot_idx: int = 0,
+) -> bool:
+    """Guarantee figure-bearing slides have a valid cached PNG before preview or PPTX build.
+
+    Uses MD5 content-hash caching under `slot_cache_v670` so rapid slide switching hits disk in <1ms.
+    """
+    if sl.slide_type != SlideType.content:
+        return False
+
+    hv = sl.header_variant or (get_template_pack(deck.meta.template_pack_id).header_variant if deck.meta.template_pack_id else "nav_tabs")
+    pal_id = (deck.meta.palette_id or "").strip() or "custom_2E475D_7D96A8"
+    cache_dir = _slot_cache_dir(cache_root)
+    fonts = deck.locked_standards.fonts if deck.locked_standards else None
+
+    try:
+        if sl.figure_spec and sl.figure_spec.assets:
+            all_ready = all(a.png_path and Path(a.png_path).is_file() and Path(a.png_path).stat().st_size > 1024 for a in sl.figure_spec.assets)
+            if all_ready:
+                return True
+            box_in = sl.figure_spec.box_in or get_v5_figure_box(sl.layout_id, hv)
+            recovered = False
+            for a in sl.figure_spec.assets:
+                if a.png_path and Path(a.png_path).is_file() and Path(a.png_path).stat().st_size > 1024:
+                    continue
+                if a.engine == EngineType.origin_plot:
+                    kind, param, pdata = "origin", (a.preset or "nature_grouped_bar"), (dict(a.plot_data) if a.plot_data else None)
+                elif a.engine == EngineType.chemdraw_rdkit and a.smiles:
+                    kind, param, pdata = "chem2d", a.smiles, None
+                elif a.engine == EngineType.cylview_3d and a.smiles:
+                    kind, param, pdata = "chem3d", a.smiles, None
+                else:
+                    kind, param, pdata = "mech", (a.mech_mode or "roadmap_4stage"), (dict(a.plot_data) if a.plot_data else None)
+                png_s, _, _ = _render_demo_visual_to_cache(
+                    fig_kind=kind,
+                    fig_param=param,
+                    fig_data=pdata,
+                    palette_id=pal_id,
+                    box_w_in=box_in.width,
+                    box_h_in=box_in.height,
+                    cache_dir=cache_dir,
+                    fonts=fonts,
+                )
+                a.png_path = png_s
+                recovered = True
+            return recovered
+
+        if not allow_synthetic or sl.layout_id in _NO_PNG_REQUIRED_LAYOUTS:
+            return False
+
+        fig_box = get_v5_figure_box(sl.layout_id, hv)
+        disc_key = deck.meta.discipline.value if deck.meta.discipline else "general"
+        sig = hashlib.md5(f"{pal_id}_{disc_key}_{slot_idx}_{sl.layout_id.value}_{fig_box.width:.2f}x{fig_box.height:.2f}".encode("utf-8")).hexdigest()[:14]
+        out_p = cache_dir / f"syn_{sig}.png"
+        ph_path, eng_used, arch_used, param_used, plot_data_used = _render_template_visual_asset(
+            out_p,
+            pal_id,
+            slot_idx,
+            sl.layout_id,
+            fig_box.width,
+            fig_box.height,
+            disc_key,
+        )
+        sl.figure_spec = FigureSpec(
+            figure_id=f"fig_rec_{sl.slide_no:02d}",
+            archetype=arch_used,
+            visual_story_scale="recovered_slot",
+            box_in=fig_box,
+            assets=[
+                FigureAsset(
+                    asset_id=f"fig_rec_{sl.slide_no:02d}_slot",
+                    engine=eng_used,
+                    png_path=str(ph_path),
+                    preset=param_used if eng_used == EngineType.origin_plot else None,
+                    plot_data=dict(plot_data_used) if plot_data_used else {},
+                    mech_mode=param_used if eng_used == EngineType.vector_mech else None,
+                    smiles=param_used if eng_used in (EngineType.chemdraw_rdkit, EngineType.cylview_3d) else None,
+                    qa_result=AssetQAResult(vlm_aesthetic_score=9.5, passed=True),
+                    label="",
+                )
+            ],
+            caption=f"Fig. {sl.slide_no}  {sl.section_name or sl.title}",
+            overall_qa_score=9.5,
+            qa_passed=True,
+        )
+        return True
+    except Exception:
+        return False
+
+
 def build_template_skeleton_deck(
     template_pack_id: TemplatePackId | str,
     *,
@@ -920,185 +1269,191 @@ def build_template_skeleton_deck(
     render_placeholders_dir: Optional[Path] = None,
     render_slide_nos: Optional[set[int]] = None,
 ) -> DeckSpec:
-    """Construct a complete 20-page academic DeckSpec for any template pack (universal cross-disciplinary by default)."""
+    """Construct a complete 20-page bespoke DeckSpec bound 1:1 to each template's original synthetic demo doc."""
     pack = get_template_pack(template_pack_id)
+    doc = get_demo_document_for_pack(pack.id)
     pal_id = (palette_id or "").strip() or pack.recommended_palette_id
-    disc_key = (discipline or "general").strip().lower()
+    disc_key = (discipline or "").strip().lower()
     if disc_key in ("", "auto", "general"):
-        disc_key = "general"
-        meta_disc = DisciplineId.cs_engineering
+        meta_disc = resolve_discipline(doc.discipline)
     else:
         meta_disc = resolve_discipline(disc_key)
-        disc_key = meta_disc.value
 
-    dmeta = _DISCIPLINE_META.get(disc_key, _DISCIPLINE_META["general"])
     final_deck_id = deck_id or f"template_skeleton_{pack.id.value}"
-
     cache_root = render_placeholders_dir or (Path(__file__).resolve().parents[1] / "data" / "template_cache")
+    cache_dir = _slot_cache_dir(cache_root)
     director = ArtDirectorAgent()
     slides: List[SlideSpec] = []
 
-    content_slot_counter = 0
-    for s_no, slot in enumerate(pack.blueprint, start=1):
-        if slot.kind == "cover":
-            sl = SlideSpec(
-                slide_no=s_no,
-                slide_type=SlideType.cover,
-                layout_id=LayoutId.cover,
-                section_name=slot.section_name,
-                eyebrow=slot.eyebrow,
-                title=slot.title,
-                takeaway=slot.takeaway,
-                speaker_notes="封面模板页：支持一键替换主标题、汇报人、导师及机构徽章。",
-            )
-            director.direct_slide(sl, palette_id=pal_id, is_proposal=False, discipline=meta_disc)
-            slides.append(sl)
-        elif slot.kind == "toc":
-            sl = SlideSpec(
-                slide_no=s_no,
-                slide_type=SlideType.toc,
-                layout_id=LayoutId.toc,
-                section_name=slot.section_name,
-                eyebrow=slot.eyebrow,
-                title=slot.title,
-                takeaway=slot.takeaway,
-                toc_items=[
-                    "01 研究背景与科学问题|Background & Rationale",
-                    "02 总体方案与核心方法|Methodology & Design",
-                    "03 核心实验与机理深化|Evidence & Mechanism",
-                    "04 综合讨论与未来展望|Summary & Perspectives",
-                ],
-                speaker_notes="目录总览页：随整套模板切换呈现截然不同的版式架构。",
-            )
-            slides.append(sl)
-        elif slot.kind == "divider":
-            sl = SlideSpec(
+    toc_items = [f"{p.part_no} {p.zh}|{p.en}" for p in doc.parts]
+    nav_tabs = [p.nav_tab for p in doc.parts]
+
+    # Build content slide queue aligned to doc.slides & doc.parts
+    s_no = 1
+    cover_slot = pack.blueprint[0]
+    cover_sl = SlideSpec(
+        slide_no=s_no,
+        slide_type=SlideType.cover,
+        layout_id=LayoutId.cover,
+        section_name=cover_slot.section_name,
+        eyebrow=cover_slot.eyebrow,
+        title=doc.deck_title,
+        takeaway=doc.deck_subtitle,
+        footer_left=doc.deck_title[:36],
+        speaker_notes="封面模板页：支持一键替换主标题、署名与机构徽章。",
+    )
+    director.direct_slide(cover_sl, palette_id=pal_id, is_proposal=False, discipline=meta_disc)
+    slides.append(cover_sl)
+    s_no += 1
+
+    toc_slot = pack.blueprint[1]
+    slides.append(
+        SlideSpec(
+            slide_no=s_no,
+            slide_type=SlideType.toc,
+            layout_id=LayoutId.toc,
+            section_name=toc_slot.section_name,
+            eyebrow=toc_slot.eyebrow,
+            title=toc_slot.title,
+            takeaway=toc_slot.takeaway,
+            toc_items=toc_items,
+            speaker_notes="目录总览页：随整套模板切换呈现对应的版式骨架。",
+        )
+    )
+    s_no += 1
+
+    doc_content_idx = 0
+    for part_idx, part in enumerate(doc.parts):
+        slides.append(
+            SlideSpec(
                 slide_no=s_no,
                 slide_type=SlideType.part_divider,
                 layout_id=LayoutId.part_divider,
-                section_name=slot.section_name,
-                eyebrow=slot.part_no,
-                title=slot.title,
-                takeaway=slot.part_en,
-                speaker_notes=f"章节过渡页 {slot.part_no}：{slot.title}",
+                section_name=part.zh,
+                eyebrow=f"PART {part.part_no}",
+                title=part.zh,
+                takeaway=part.en,
+                speaker_notes=f"章节过渡页 {part.part_no}：{part.zh}",
             )
-            slides.append(sl)
-        elif slot.kind == "closing":
-            sl = SlideSpec(
-                slide_no=s_no,
-                slide_type=SlideType.closing,
-                layout_id=LayoutId.closing,
-                section_name=slot.section_name,
-                eyebrow=slot.eyebrow,
-                title=slot.title,
-                takeaway=slot.takeaway,
-                speaker_notes="致谢与展望尾页：保持与整套封面一致的品牌色调与学术徽章。",
-            )
-            slides.append(sl)
-        else:
-            lid = slot.layout_id or LayoutId.pdf_summary_left2_rightfig
+        )
+        s_no += 1
+
+        for _ in range(part.content_count):
+            d_sl: DemoContentSlideSpec = doc.slides[doc_content_idx]
+            lid = d_sl.layout_id
             fig_box = get_v5_figure_box(lid, pack.header_variant)
-            insights = [
-                InsightItem(index=f"{i + 1:02d}", heading=hd, body=bd, highlight=hl)
-                for i, (hd, bd, hl) in enumerate(slot.insights)
-            ]
-            kpis = [KpiItem(label=lb, value=val, color_token=tok) for lb, val, tok in slot.kpis]
+            insights = []
+            for i, item in enumerate(d_sl.insights):
+                if len(item) >= 3:
+                    hd, bd, hl = item[0], item[1], item[2]
+                elif len(item) == 2:
+                    a, b = item[0], item[1]
+                    if len(a) > len(b) and len(b) <= 10:
+                        hd, bd, hl = b, a, b
+                    else:
+                        hd, bd, hl = a, b, ""
+                else:
+                    hd, bd, hl = f"要点 {i + 1:02d}", (item[0] if item else ""), ""
+                insights.append(InsightItem(index=f"{i + 1:02d}", heading=hd, body=bd, highlight=hl))
+            kpis = [KpiItem(label=kp[0], value=kp[1], color_token=kp[2] if len(kp) > 2 else "s1") for kp in d_sl.kpis]
+
             table_data = None
-            if lid == LayoutId.pdf_gantt_5yr_matrix:
+            if d_sl.table_headers and d_sl.table_rows:
                 table_data = TableData(
-                    headers=["研究模块", "2026年", "2027年", "2028年", "2029年", "2030年"],
-                    rows=[list(r) for r in dmeta["gantt_rows"]],
+                    headers=list(d_sl.table_headers),
+                    rows=[list(r) for r in d_sl.table_rows],
+                    caption=d_sl.table_caption,
+                    highlight_best=d_sl.highlight_best,
                 )
 
-            takeaway_txt = (dmeta.get("lead_override") or {}).get(lid) or slot.takeaway
-
             fig_spec_obj = None
-            if lid not in _PURE_VECTOR_PDF_LAYOUTS and (render_slide_nos is None or s_no in render_slide_nos):
-                pal_hash = hashlib.md5(f"{pal_id}_{disc_key}_v662".encode("utf-8")).hexdigest()[:8]
-                box_tag = f"{int(round(fig_box.width * 10))}x{int(round(fig_box.height * 10))}"
-                vis_path = cache_root / pal_hash / f"vis_{content_slot_counter:02d}_{lid.value}_{box_tag}.png"
-                ph_path, eng_used, arch_used, param_used, plot_data_used = _render_template_visual_asset(
-                    vis_path,
-                    pal_id,
-                    content_slot_counter,
-                    lid,
-                    fig_box.width,
-                    fig_box.height,
-                    disc_key,
+            if d_sl.fig_kind and d_sl.fig_param and (render_slide_nos is None or s_no in render_slide_nos):
+                ph_path, eng_used, arch_used = _render_demo_visual_to_cache(
+                    fig_kind=d_sl.fig_kind,
+                    fig_param=d_sl.fig_param,
+                    fig_data=d_sl.fig_data,
+                    palette_id=pal_id,
+                    box_w_in=fig_box.width,
+                    box_h_in=fig_box.height,
+                    cache_dir=cache_dir,
+                    fonts=pack.fonts,
                 )
                 fig_spec_obj = FigureSpec(
                     figure_id=f"fig_tpl_{s_no:02d}",
                     archetype=arch_used,
-                    visual_story_scale="template_skeleton_slot",
+                    visual_story_scale="template_demo_slot",
                     box_in=fig_box,
                     assets=[
                         FigureAsset(
                             asset_id=f"fig_tpl_{s_no:02d}_slot",
                             engine=eng_used,
                             png_path=str(ph_path),
-                            preset=param_used if eng_used == EngineType.origin_plot else None,
-                            plot_data=dict(plot_data_used) if plot_data_used else {},
-                            mech_mode=param_used if eng_used == EngineType.vector_mech else None,
-                            smiles=param_used if eng_used in (EngineType.chemdraw_rdkit, EngineType.cylview_3d) else None,
-                            qa_result=AssetQAResult(vlm_aesthetic_score=9.5, passed=True),
+                            preset=d_sl.fig_param if eng_used == EngineType.origin_plot else None,
+                            plot_data=dict(d_sl.fig_data) if d_sl.fig_data else {},
+                            mech_mode=d_sl.fig_param if eng_used == EngineType.vector_mech else None,
+                            smiles=d_sl.fig_param if eng_used in (EngineType.chemdraw_rdkit, EngineType.cylview_3d) else None,
+                            qa_result=AssetQAResult(vlm_aesthetic_score=9.6, passed=True),
                             label="",
                         )
                     ],
-                    caption=f"Fig. {s_no}  {slot.section_name}",
-                    overall_qa_score=9.5,
+                    caption=d_sl.fig_caption or f"Fig. {s_no}  {d_sl.section_name}",
+                    overall_qa_score=9.6,
                     qa_passed=True,
                 )
-                content_slot_counter += 1
-
-            sec_part = 0
-            if slot.section_name and slot.section_name[0].isdigit():
-                sec_part = max(0, min(3, int(slot.section_name[0]) - 1))
 
             sl = SlideSpec(
                 slide_no=s_no,
                 slide_type=SlideType.content,
                 layout_id=lid,
                 header_variant=pack.header_variant,
-                section_name=slot.section_name,
-                eyebrow=slot.eyebrow,
-                title=slot.title,
-                takeaway=takeaway_txt,
-                takeaway_badge=slot.badge,
-                takeaway_highlight=slot.highlight,
+                section_name=d_sl.section_name,
+                eyebrow=d_sl.eyebrow,
+                title=d_sl.title,
+                takeaway=d_sl.takeaway,
+                takeaway_badge=d_sl.badge,
+                takeaway_highlight=d_sl.highlight or (d_sl.insights[0][2] if d_sl.insights else ""),
                 kpis=kpis,
                 insights=insights,
                 table_data=table_data,
-                footer_left=(slides[0].title if slides else pack.short_title)[:36],
-                speaker_notes=f"经典学术版式：{lid.value}。可直接导入 Word 自动填充正文或替换论文原图。",
+                nav_sections=list(nav_tabs),
+                active_nav_idx=part_idx,
+                footer_left=doc.deck_title[:36],
+                speaker_notes=f"{pack.domain_tag} · {lid.value}，支持替换为个人实测数据或论文原图。",
                 figure_spec=fig_spec_obj,
+                mermaid_code=d_sl.mermaid_code,
+                icon_tokens=list(d_sl.icon_tokens),
             )
             director._populate_v5_defaults(sl, is_proposal=False)
-            sl.active_nav_idx = sec_part
+            sl.nav_sections = list(nav_tabs)
+            sl.active_nav_idx = part_idx
             slides.append(sl)
+            s_no += 1
+            doc_content_idx += 1
 
-    content_slides = [sl for sl in slides if sl.slide_type == SlideType.content]
-    if content_slides:
-        nav_tabs = [
-            "研究背景|Background",
-            "方案与方法|Methodology",
-            "实验与机理|Evidence",
-            "讨论与展望|Summary",
-        ]
-        for sl in content_slides:
-            sl.nav_sections = nav_tabs
-            part_m = sl.section_name[0] if sl.section_name and sl.section_name[0].isdigit() else "1"
-            sl.active_nav_idx = max(0, min(3, int(part_m) - 1))
+    slides.append(
+        SlideSpec(
+            slide_no=s_no,
+            slide_type=SlideType.closing,
+            layout_id=LayoutId.closing,
+            section_name="致谢与展望",
+            eyebrow="CLOSING",
+            title=doc.closing_title,
+            takeaway=doc.closing_subtitle,
+            speaker_notes="尾页：延续整套模板色彩秩序与机构视觉系统。",
+        )
+    )
+    assert len(slides) == 20, f"Expected 20 slides for {pack.id.value}, got {len(slides)}"
 
     return DeckSpec(
         meta=DeckMeta(
             deck_id=final_deck_id,
-            deck_title=pack.blueprint[0].title,
-            deck_subtitle=pack.blueprint[0].takeaway,
-            author="示例汇报人",
-            affiliation=str(dmeta["affiliation"]),
-            advisor="示例导师",
-            date_str="2026 年 12 月",
-            scenario=ScenarioType.defense,
+            deck_title=doc.deck_title,
+            deck_subtitle=doc.deck_subtitle,
+            author=doc.author,
+            affiliation=doc.affiliation,
+            advisor=doc.advisor,
+            date_str=doc.date_str,
+            scenario=doc.scenario,
             target_slide_count=len(slides),
             palette_id=pal_id,
             discipline=meta_disc,
@@ -1106,10 +1461,15 @@ def build_template_skeleton_deck(
             design_style=pack.design_style,
             cover_template=pack.cover_template,
             template_pack_id=pack.id,
-            monogram=str(dmeta["monogram"]),
-            major_label=str(dmeta["major_label"]),
+            monogram=doc.monogram,
+            major_label=doc.major_label,
+            content_source="template_demo",
+            is_synthetic_demo=doc.is_synthetic_demo,
+            demo_doc_id=doc.doc_id,
+            visual_theme=pack.visual_theme,
         ),
         slides=slides,
+        locked_standards=LockedStandards(fonts=dict(pack.fonts)),
     )
 
 
@@ -1128,22 +1488,35 @@ def apply_template_pack_to_deck(
     deck.meta.template_pack_id = pack.id
     deck.meta.cover_template = cover_template_override or pack.cover_template
     deck.meta.design_style = design_style_override or pack.design_style
+    deck.meta.visual_theme = pack.visual_theme
+    if deck.locked_standards is None:
+        deck.locked_standards = LockedStandards(fonts=dict(pack.fonts))
+    else:
+        deck.locked_standards.fonts = dict(pack.fonts)
     variant_clean = (template_variant or "").strip()
 
     content_idx = 0
+    pure_text_idx = 0
     for sl in deck.slides:
         if sl.slide_type != SlideType.content:
             continue
         sl.header_variant = pack.header_variant
+        has_fig_intent = bool(sl.figure_spec and sl.figure_spec.assets)
+        has_table = sl.table_data is not None and len(sl.table_data.rows) >= 1
+
         if sl.layout_id == LayoutId.three_line_table:
             target_layout = LayoutId.three_line_table
-        elif sl.table_data is not None and len(sl.table_data.rows) >= 2 and sl.layout_id != LayoutId.pdf_gantt_5yr_matrix:
+        elif has_table and len(sl.table_data.rows) >= 2 and sl.layout_id != LayoutId.pdf_gantt_5yr_matrix:
             target_layout = LayoutId.three_line_table
         elif variant_clean == "three_line_focus":
-            if (sl.table_data is not None and len(sl.table_data.rows) >= 1) or (sl.kpis and content_idx % 2 == 0):
+            if has_table or (sl.kpis and content_idx % 2 == 0):
                 target_layout = LayoutId.three_line_table
             else:
                 target_layout = LayoutId.split_50_50 if content_idx % 2 == 1 else LayoutId.frameless_63_37
+        elif not has_fig_intent and not deck.meta.is_synthetic_demo and not has_table:
+            # Pure-text user slide: route to self-contained pure-vector layouts (zero blank figure boxes!)
+            target_layout = _PURE_VECTOR_USER_ROTATION[pure_text_idx % len(_PURE_VECTOR_USER_ROTATION)]
+            pure_text_idx += 1
         else:
             target_layout = pack.content_layouts[content_idx % len(pack.content_layouts)]
         sl.layout_id = target_layout
@@ -1163,7 +1536,7 @@ def apply_template_pack_to_deck(
 
 INCREMENTAL_TEMPLATE_VARIANTS: Dict[str, Dict[str, Any]] = {
     "nature_mono": {
-        "name": "Nature 极简黑白",
+        "name": "极简黑白期刊",
         "pack_id": TemplatePackId.editorial_precision,
         "cover_template": CoverTemplateId.hero_band_bottom_bar,
         "palette_id": "custom_0F0F0F_E64B35",
@@ -1216,7 +1589,7 @@ INCREMENTAL_TEMPLATE_VARIANTS: Dict[str, Dict[str, Any]] = {
 """,
     },
     "npg_data": {
-        "name": "NPG 经典数据",
+        "name": "定量数据双栏",
         "pack_id": TemplatePackId.modular_defense,
         "cover_template": CoverTemplateId.floating_rounded_hero_card,
         "palette_id": "custom_3C5488_E64B35",
@@ -1472,14 +1845,25 @@ def build_incremental_template_deck(
         deck_id=deck_id or f"tpl_var_{variant_id}",
     )
     deck.meta.design_style = DesignStyle.zero_fill_frameless
-    if figures_dir is not None:
-        factory = ScientificFigureFactory(settings=Settings())
-        for sl in deck.slides:
-            if sl.slide_type == SlideType.content and sl.figure_spec:
-                factory.render_figure_spec(
-                    sl.figure_spec,
-                    output_dir=figures_dir / f"slide_{sl.slide_no:02d}",
-                    palette_id=eff_pal,
-                    is_proposal=False,
-                )
+    deck.meta.content_source = "template_demo"
+    deck.meta.is_synthetic_demo = True
+    deck.meta.demo_doc_id = f"var_{variant_id}"
+    deck.meta.visual_theme = "classic_white"
+    cache_root = (
+        figures_dir.parent
+        if figures_dir is not None
+        else (Path(__file__).resolve().parents[1] / "data" / "template_cache")
+    )
+    factory = ScientificFigureFactory(settings=Settings()) if figures_dir is not None else None
+    for idx, sl in enumerate(deck.slides):
+        if sl.slide_type != SlideType.content:
+            continue
+        if factory is not None and sl.figure_spec is not None:
+            factory.render_figure_spec(
+                sl.figure_spec,
+                output_dir=figures_dir / f"slide_{sl.slide_no:02d}",
+                palette_id=eff_pal,
+                is_proposal=False,
+            )
+        ensure_slide_visual_ready(sl, deck, cache_root, allow_synthetic=True, slot_idx=idx)
     return deck

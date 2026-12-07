@@ -17,6 +17,7 @@ frontend/.vite/
 backend/artifacts/
 /data/
 backend/data/
+backend/app/data/template_cache/
 *.tmp
 .DS_Store
 Thumbs.db

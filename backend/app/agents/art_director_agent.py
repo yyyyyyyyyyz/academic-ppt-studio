@@ -670,7 +670,7 @@ class ArtDirectorAgent:
             return slide
 
         # Pure-text or standalone real-table slide: DO NOT attach fabricated mock plots/chemistry figures!
-        if has_real_table and slide.layout_id == LayoutId.three_line_table and not has_real_llm_chart and not has_real_smiles:
+        if has_real_table and slide.layout_id == LayoutId.three_line_table and not has_real_llm_chart and not has_real_smiles and not (explicit_visual_tag and table_chart_data):
             slide.figure_spec = None
             return slide
         if not has_real_visual_evidence and not (has_real_table and table_chart_data):

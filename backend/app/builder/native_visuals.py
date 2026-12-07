@@ -113,8 +113,8 @@ def _add_group_textbox(
     align: PP_ALIGN = PP_ALIGN.CENTER,
     anchor: MSO_ANCHOR = MSO_ANCHOR.MIDDLE,
     line_spacing: float = 1.05,
-    ea_font: str = "微软雅黑",
-    latin_font: str = "Arial",
+    ea_font: str = "Noto Sans SC",
+    latin_font: str = "Inter",
 ):
     tb = grp_shapes.add_textbox(Inches(left_in), Inches(top_in), Inches(width_in), Inches(height_in))
     configure_zero_fill_textbox(tb, word_wrap=False, anchor=anchor)
@@ -194,8 +194,8 @@ def _apply_series_hatch(series, fg_hex: str, bg_hex: str, border_hex: str, borde
 def _style_chart_origin_xml(
     chart,
     pal: ScientificPalette,
-    latin_font: str = "Arial",
-    ea_font: str = "微软雅黑",
+    latin_font: str = "Inter",
+    ea_font: str = "Noto Sans SC",
     has_legend: bool = True,
     ylabel: Optional[str] = None,
     xlabel: Optional[str] = None,
@@ -288,8 +288,8 @@ def add_native_origin_chart(
     width_in: float,
     height_in: float,
     pal: ScientificPalette,
-    latin_font: str = "Arial",
-    ea_font: str = "微软雅黑",
+    latin_font: str = "Inter",
+    ea_font: str = "Noto Sans SC",
 ) -> None:
     """Render an OriginPro-styled figure as a 100% natively editable Excel-backed PowerPoint Chart."""
     preset = (asset.preset or "kinetics_spline").strip().lower()
@@ -762,8 +762,8 @@ def add_native_chemdraw_group(
     width_in: float,
     height_in: float,
     pal: ScientificPalette,
-    latin_font: str = "Arial",
-    ea_font: str = "微软雅黑",
+    latin_font: str = "Inter",
+    ea_font: str = "Noto Sans SC",
     scale_in_per_unit: Optional[float] = None,
 ) -> None:
     """Build a 100% natively editable 2D chemical structure inside a single PowerPoint GroupShape."""
@@ -1263,8 +1263,8 @@ def add_native_vector_mech_group(
     width_in: float,
     height_in: float,
     pal: ScientificPalette,
-    latin_font: str = "Arial",
-    ea_font: str = "微软雅黑",
+    latin_font: str = "Inter",
+    ea_font: str = "Noto Sans SC",
 ) -> None:
     """Compile VectorMechanismEngine modes into 100% natively editable GroupShapes."""
     mode = (asset.mech_mode or "dual_cycle").strip().lower()

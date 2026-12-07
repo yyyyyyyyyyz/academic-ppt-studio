@@ -4,7 +4,7 @@ Implements:
 - Dedicated split-panel 目录 (TOC) slide (deep-navy left block with subtle geometric rings + elevated white chapter cards)
 - Deep-navy bilingual cutout-trapezoid header bar with hairline divider & double-chevron Row 2 heading
 - Elevated pure-white (#FFFFFF) cards/containers with soft OOXML drop shadows, thin #D6E0EC borders & chamfered header tabs
-- Strictly微软雅黑 + Arial XML dual-font binding (>= 14pt body/charts/tables, refined 9.5–12pt micro-chrome)
+- Strictly Noto Sans SC / Noto Serif SC + Inter XML dual-font binding (>= 14pt body/charts/tables, refined 9.5–12pt micro-chrome)
 """
 
 from __future__ import annotations
@@ -116,7 +116,7 @@ def _rgb(hex_str: str) -> RGBColor:
 
 def _fonts(deck: DeckSpec) -> Tuple[str, str]:
     fonts = deck.locked_standards.fonts or {}
-    return fonts.get("ea", "微软雅黑"), fonts.get("latin", "Arial")
+    return fonts.get("ea", "Noto Sans SC"), fonts.get("latin", "Inter")
 
 
 def _split_bilingual(raw: str, idx: int, en_subs: Optional[Sequence[str]] = None) -> Tuple[str, str]:
@@ -421,8 +421,8 @@ def add_box_text(
     anchor: MSO_ANCHOR = MSO_ANCHOR.MIDDLE,
     line_spacing: float = 1.15,
     name: Optional[str] = None,
-    ea_font: str = "微软雅黑",
-    latin_font: str = "Arial",
+    ea_font: str = "Noto Sans SC",
+    latin_font: str = "Inter",
 ):
     tb = slide.shapes.add_textbox(Inches(left_in), Inches(top_in), Inches(width_in), Inches(height_in))
     if name:
@@ -464,8 +464,8 @@ def add_structured_card_body(
     max_points: int = 2,
     max_chars: int = 76,
     name: Optional[str] = None,
-    ea_font: str = "微软雅黑",
-    latin_font: str = "Arial",
+    ea_font: str = "Noto Sans SC",
+    latin_font: str = "Inter",
 ):
     """Add an airy, scannable multi-paragraph editorial card body (bold lead-ins + metric highlights)."""
     tb = slide.shapes.add_textbox(Inches(left_in), Inches(top_in), Inches(width_in), Inches(height_in))
@@ -501,8 +501,8 @@ def add_chamfered_header_tab(
     text_color: str = "#FFFFFF",
     radius: float = 0.18,
     size_pt: float = 14.0,
-    ea_font: str = "微软雅黑",
-    latin_font: str = "Arial",
+    ea_font: str = "Noto Sans SC",
+    latin_font: str = "Inter",
     name: Optional[str] = None,
 ) -> None:
     """Render a sleek compact chamfered-feel capsule tab with crisp top hairline highlight."""
@@ -597,7 +597,10 @@ def add_polygon(
 # ---------------------------------------------------------------------------
 
 def build_v5_toc_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificPalette) -> None:
-    """Build 5 differentiated TOC suites matching the 5 reference academic defense PDFs."""
+    """Build differentiated TOC suites matching academic defense PDFs + Atelier 06/07/08."""
+    from .theme_atelier import build_atelier_toc_slide
+    if build_atelier_toc_slide(slide, spec, deck, pal):
+        return
     _apply_slide_canvas_bg(slide, _pack_canvas_hex(deck))
     ea_f, lat_f = _fonts(deck)
     roles = pal.slide_roles()
@@ -782,7 +785,11 @@ def add_v5_header(
     pal: ScientificPalette,
     total_slides: int,
 ) -> float:
-    """Render Reference PDF flush-white top navigation header bar + clean hairline Row 2 title & open takeaway."""
+    """Render flush-white top navigation header bar or Atelier 06/07/08 header."""
+    from .theme_atelier import add_atelier_header
+    atelier_y = add_atelier_header(slide, spec, deck, pal, total_slides)
+    if atelier_y is not None:
+        return atelier_y
     ea_f, lat_f = _fonts(deck)
     disc = get_discipline(getattr(deck.meta, "discipline", None))
     from .v5_covers import _deck_monogram
@@ -2413,5 +2420,22 @@ def build_v5_content_slide(
     _apply_slide_canvas_bg(slide, _pack_canvas_hex(deck))
     add_v5_header(slide, spec, deck, pal, total_slides)
     builder(slide, spec, deck, pal, figure_renderer)
+    if spec.layout_id not in (
+        LayoutId.pdf_butterfly_vs,
+        LayoutId.pdf_donut_3sector_right,
+        LayoutId.pdf_radial_4corner_ring,
+        LayoutId.pdf_gantt_5yr_matrix,
+        LayoutId.pdf_ascending_4step_timeline,
+        LayoutId.fishbone_cause_matrix,
+        LayoutId.three_line_table,
+    ):
+        has_l1 = any((getattr(shp, "name", "") or "").startswith("L1_") for shp in slide.shapes)
+        if not has_l1:
+            from .pdf_layouts import _build_pdf_figure_fallback_pptx
+            ea_f, lat_f = _fonts(deck)
+            fb_box = get_v5_figure_box(spec.layout_id, spec.header_variant or "nav_tabs")
+            _build_pdf_figure_fallback_pptx(slide, spec, pal, fb_box, ea_f, lat_f)
     add_v5_bottom_banner(slide, spec, deck, pal)
+    from .theme_atelier import apply_atelier_slide_theme_pptx
+    apply_atelier_slide_theme_pptx(slide, spec, deck, pal)
     return True

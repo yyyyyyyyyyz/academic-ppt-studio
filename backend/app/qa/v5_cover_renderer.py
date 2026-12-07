@@ -80,15 +80,19 @@ def render_v5_cover_preview(
     output_png: Path | str,
     layers: Sequence[str] = ("L1", "L2", "L3"),
 ) -> Optional[Path]:
-    """Render any of the 5 theme-adaptive cover templates at 1920x1080 matching v5_covers.py 1-to-1."""
+    """Render any of the 5 theme-adaptive cover templates or Atelier 06/07/08 at 1920x1080."""
+    from .theme_atelier_renderer import render_atelier_cover_preview
+    atelier_out = render_atelier_cover_preview(spec, deck, output_png, layers=layers)
+    if atelier_out is not None:
+        return atelier_out
     from ..builder.v5_covers import _hex_luma, _resolve_scenario_label, _should_use_swiss_pure_white_cover
 
     pal: ScientificPalette = get_palette(deck.meta.palette_id)
     disc = get_discipline(getattr(deck.meta, "discipline", None))
     mono = _deck_monogram(deck, disc)
     fonts = deck.locked_standards.fonts or {}
-    ea_f = fonts.get("ea", "微软雅黑")
-    lat_f = fonts.get("latin", "Arial")
+    ea_f = fonts.get("ea", "Noto Sans SC")
+    lat_f = fonts.get("latin", "Inter")
     show_l2, show_l3 = "L2" in layers, "L3" in layers
 
     title, subtitle, author, affiliation, advisor, date_str = _cover_meta_fields(spec, deck)
@@ -289,7 +293,11 @@ def render_v5_part_divider_preview(
     output_png: Path | str,
     layers: Sequence[str] = ("L1", "L2", "L3"),
 ) -> Optional[Path]:
-    """Render all 5 pack-differentiated Part Dividers at 1920x1080 matching v5_covers.py 1-to-1."""
+    """Render all 5 pack-differentiated Part Dividers or Atelier 06/07/08 at 1920x1080."""
+    from .theme_atelier_renderer import render_atelier_divider_preview
+    atelier_out = render_atelier_divider_preview(spec, deck, output_png, layers=layers)
+    if atelier_out is not None:
+        return atelier_out
     if deck.meta.cover_template is None and deck.meta.design_style == DesignStyle.zero_fill_frameless:
         return None
 
@@ -299,8 +307,8 @@ def render_v5_part_divider_preview(
     aff_div = _resolve_affiliation(deck)
     clean_div_t = _clean_div_title(spec.title)
     fonts = deck.locked_standards.fonts or {}
-    ea_f = fonts.get("ea", "微软雅黑")
-    lat_f = fonts.get("latin", "Arial")
+    ea_f = fonts.get("ea", "Noto Sans SC")
+    lat_f = fonts.get("latin", "Inter")
     show_l2, show_l3 = "L2" in layers, "L3" in layers
 
     p_num = _parse_part_number(spec)
@@ -431,7 +439,11 @@ def render_v5_closing_preview(
     output_png: Path | str,
     layers: Sequence[str] = ("L1", "L2", "L3"),
 ) -> Optional[Path]:
-    """Render any of the 5 cover-matched Closing slides at 1920x1080 matching v5_covers.py 1-to-1."""
+    """Render any of the 5 cover-matched Closing slides or Atelier 06/07/08 at 1920x1080."""
+    from .theme_atelier_renderer import render_atelier_closing_preview
+    atelier_out = render_atelier_closing_preview(spec, deck, output_png, layers=layers)
+    if atelier_out is not None:
+        return atelier_out
     tpl = deck.meta.cover_template
     if tpl is None:
         if deck.meta.design_style == DesignStyle.zero_fill_frameless:
@@ -441,8 +453,8 @@ def render_v5_closing_preview(
     pal: ScientificPalette = get_palette(deck.meta.palette_id)
     disc = get_discipline(getattr(deck.meta, "discipline", None))
     fonts = deck.locked_standards.fonts or {}
-    ea_f = fonts.get("ea", "微软雅黑")
-    lat_f = fonts.get("latin", "Arial")
+    ea_f = fonts.get("ea", "Noto Sans SC")
+    lat_f = fonts.get("latin", "Inter")
     show_l2, show_l3 = "L2" in layers, "L3" in layers
 
     c_title, c_sub, author, affiliation, advisor, date_str = _closing_fields(spec, deck)

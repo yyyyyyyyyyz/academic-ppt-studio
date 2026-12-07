@@ -17,8 +17,9 @@ from ..builder.academic_extras import (
     resolve_body_font_pt,
     resolve_column_split,
 )
+from ..builder.v5_layouts import extract_visual_metric_bars
 from ..builder.xml_utils import normalize_scientific_markup, parse_markup_segments
-from ..figure_factory.palettes import ScientificPalette, get_palette, hex_to_rgb
+from ..figure_factory.palettes import ScientificPalette, blend_with_white, get_palette, hex_to_rgb
 from ..figure_factory.vector_mech import compute_external_bitangents
 from ..schemas.deck_spec import DeckSpec, DesignStyle, FigureBoxIn, LayoutId, SlideSpec, SlideType, TableData, V5_LAYOUT_IDS
 from .font_resolver import resolve_pil_font
@@ -33,9 +34,15 @@ from .v5_renderer import render_v5_slide_preview, render_v5_toc_preview
 SCALE_PX_PER_IN = 144.0  # 13.333 * 144 = 1920 x 1080 Full-HD crisp preview
 
 
-def _load_font(size_pt: float, bold: bool = False, is_latin: bool = False) -> ImageFont.FreeTypeFont:
+def _load_font(
+    size_pt: float,
+    bold: bool = False,
+    is_latin: bool = False,
+    ea_font: str = "Noto Sans SC",
+    latin_font: str = "Inter",
+) -> ImageFont.FreeTypeFont:
     px = max(12, int(round(size_pt * (SCALE_PX_PER_IN / 72.0))))
-    return resolve_pil_font(px, is_cjk=not is_latin, bold=bold)
+    return resolve_pil_font(px, is_cjk=not is_latin, bold=bold, ea_font=ea_font, latin_font=latin_font)
 
 
 def _in_to_px(val: float) -> int:
@@ -56,21 +63,25 @@ def _draw_wrapped_text(
     color: Tuple[int, int, int],
     line_spacing: float = 1.4,
     align: str = "left",
+    bold: bool = False,
+    ea_font: str = "Noto Sans SC",
+    latin_font: str = "Inter",
 ) -> None:
     norm_raw = normalize_scientific_markup(text or "")
     has_markup = ("_{" in norm_raw) or ("^{" in norm_raw)
     clean = norm_raw.replace("_{", "").replace("^{", "").replace("}", "")
     font_sz = font.size if hasattr(font, "size") else 18
-    bold_guess = "bd" in str(getattr(font, "path", "")).lower() or "bold" in str(getattr(font, "path", "")).lower()
+    path_low = str(getattr(font, "path", "")).lower()
+    bold_guess = bold or ("bd" in path_low) or ("bold" in path_low)
     if _has_cjk(clean):
-        font = _load_font(font_sz / (SCALE_PX_PER_IN / 72.0), bold=bold_guess, is_latin=False)
+        font = _load_font(font_sz / (SCALE_PX_PER_IN / 72.0), bold=bold_guess, is_latin=False, ea_font=ea_font, latin_font=latin_font)
 
     def _draw_markup_line(raw_line: str, tx: int, cy: int) -> None:
         if not has_markup or (("_{" not in raw_line) and ("^{" not in raw_line)):
             draw.text((tx, cy), raw_line.replace("_{", "").replace("^{", "").replace("}", ""), font=font, fill=color)
             return
         sub_pt = max(9.0, (font_sz / (SCALE_PX_PER_IN / 72.0)) * 0.68)
-        sub_font = _load_font(sub_pt, bold=bold_guess, is_latin=not _has_cjk(raw_line))
+        sub_font = _load_font(sub_pt, bold=bold_guess, is_latin=not _has_cjk(raw_line), ea_font=ea_font, latin_font=latin_font)
         cx = tx
         for seg, kind in parse_markup_segments(raw_line):
             if not seg:
@@ -149,9 +160,20 @@ def render_slide_preview_png(
         if v5_out is not None:
             return v5_out
     w, h = 1920, 1080
-    canvas = Image.new("RGBA", (w, h), (255, 255, 255, 255))
-    draw = ImageDraw.Draw(canvas)
     pal = get_palette(deck.meta.palette_id)
+    v_theme = (getattr(deck.meta, "visual_theme", "") or "classic_white").strip()
+    fonts_cfg = deck.locked_standards.fonts or {}
+    ea_f = fonts_cfg.get("ea", "Noto Sans SC")
+    heading_ea = fonts_cfg.get("heading_ea") or ea_f
+    lat_f = fonts_cfg.get("latin", "Inter")
+    mono_f = fonts_cfg.get("mono") or lat_f
+
+    if v_theme in ("glassmorphism", "morandi_editorial", "bento_grid"):
+        from .theme_atelier_renderer import create_themed_content_canvas
+        canvas = create_themed_content_canvas(deck, pal, spec.slide_no)
+    else:
+        canvas = Image.new("RGBA", (w, h), (255, 255, 255, 255))
+    draw = ImageDraw.Draw(canvas)
     total = len(deck.slides)
 
     show_l1 = "L1" in layers
@@ -177,18 +199,38 @@ def render_slide_preview_png(
     is_two_col = spec.layout_id in (LayoutId.frameless_63_37, LayoutId.split_50_50) and bool(spec.column_ratio)
     is_tlt = spec.layout_id == LayoutId.three_line_table
     body_pt = resolve_body_font_pt(spec, 18.0)
+    has_valid_fig_png = bool(
+        spec.figure_spec
+        and any(a.png_path and Path(a.png_path).is_file() for a in spec.figure_spec.assets)
+    )
 
     # Resolve shared figure box once so Layer 1 image and Layer 3 caption always match (fixes #12 orphan caption)
     resolved_fig_box: Optional[FigureBoxIn] = None
     if spec.figure_spec:
-        if is_tlt and spec.figure_spec.assets and any(a.png_path for a in spec.figure_spec.assets):
+        if is_tlt and has_valid_fig_png:
             _, _, trx, trw = resolve_column_split(0.56, 12.20, spec.column_ratio, default_left_frac=0.54, gap_in=0.30)
             raw_box = FigureBoxIn(left=trx, top=1.64, width=trw, height=4.60)
         elif is_two_col:
             raw_box = FigureBoxIn(left=lx, top=spec.figure_spec.box_in.top, width=lw, height=spec.figure_spec.box_in.height)
+        elif spec.layout_id == LayoutId.full_roadmap and has_valid_fig_png and spec.insights:
+            fb = spec.figure_spec.box_in
+            cap_reserve = 0.44 if spec.figure_spec.caption else 0.16
+            max_bot = 5.88 - cap_reserve
+            safe_top = min(fb.top, 1.72)
+            safe_h = min(fb.height, max(2.60, max_bot - safe_top))
+            raw_box = FigureBoxIn(left=fb.left, top=safe_top, width=fb.width, height=safe_h)
         else:
             raw_box = spec.figure_spec.box_in
         resolved_fig_box = apply_safe_figure_scale(raw_box, getattr(spec, "figure_scale", 1.0))
+        if spec.layout_id == LayoutId.full_roadmap and has_valid_fig_png and spec.insights:
+            max_bot = 5.44 if spec.figure_spec.caption else 5.72
+            if resolved_fig_box.top + resolved_fig_box.height > max_bot:
+                resolved_fig_box = FigureBoxIn(
+                    left=resolved_fig_box.left,
+                    top=resolved_fig_box.top,
+                    width=resolved_fig_box.width,
+                    height=max(2.40, max_bot - resolved_fig_box.top),
+                )
 
     # Layer 1: Scientific figure PNGs
     if show_l1 and spec.figure_spec and resolved_fig_box is not None:
@@ -221,15 +263,20 @@ def render_slide_preview_png(
     # Layer 2: Vector skeletons & overlays
     if show_l2:
         if spec.slide_type == SlideType.content:
-            if total >= 11:
-                seg_w = 12.40 / total
-                for i in range(total):
-                    col = s1 if i + 1 == spec.slide_no else (hex_to_rgb(pal.s4) if i + 1 < spec.slide_no else line_c)
-                    draw.rectangle([_in_to_px(0.46 + i * seg_w), _in_to_px(0.08), _in_to_px(0.46 + (i + 1) * seg_w - 0.03), _in_to_px(0.125)], fill=col)
+            if v_theme in ("glassmorphism", "morandi_editorial", "bento_grid"):
+                from .theme_atelier_renderer import render_themed_slide_chrome_l2
+                render_themed_slide_chrome_l2(canvas, draw, spec, deck, pal, is_tlt=is_tlt)
+                draw = ImageDraw.Draw(canvas)
+            else:
+                if total >= 11:
+                    seg_w = 12.40 / total
+                    for i in range(total):
+                        col = s1 if i + 1 == spec.slide_no else (hex_to_rgb(pal.s4) if i + 1 < spec.slide_no else line_c)
+                        draw.rectangle([_in_to_px(0.46 + i * seg_w), _in_to_px(0.08), _in_to_px(0.46 + (i + 1) * seg_w - 0.03), _in_to_px(0.125)], fill=col)
 
-            draw.line([_in_to_px(0.46), _in_to_px(1.48), _in_to_px(1.71), _in_to_px(1.48)], fill=s1, width=3)
-            draw.line([_in_to_px(1.71), _in_to_px(1.48), _in_to_px(12.86), _in_to_px(1.48)], fill=line_c, width=1)
-            draw.line([_in_to_px(0.46), _in_to_px(6.94), _in_to_px(12.86), _in_to_px(6.94)], fill=line_c, width=1)
+                draw.line([_in_to_px(0.46), _in_to_px(1.48), _in_to_px(1.71), _in_to_px(1.48)], fill=s1, width=3)
+                draw.line([_in_to_px(1.71), _in_to_px(1.48), _in_to_px(12.86), _in_to_px(1.48)], fill=line_c, width=1)
+                draw.line([_in_to_px(0.46), _in_to_px(6.94), _in_to_px(12.86), _in_to_px(6.94)], fill=line_c, width=1)
 
             if spec.layout_id == LayoutId.frameless_63_37:
                 dx = div_x if is_two_col else 8.42
@@ -287,14 +334,14 @@ def render_slide_preview_png(
             _draw_wrapped_text(draw, spec.eyebrow, _in_to_px(1.1), _in_to_px(2.45), _in_to_px(11.0), _load_font(15.0, True, True), s3)
             _draw_wrapped_text(draw, spec.title, _in_to_px(1.1), _in_to_px(3.05), _in_to_px(11.0), _load_font(30.0, True), s1)
         else:
-            _draw_wrapped_text(draw, spec.eyebrow, _in_to_px(0.46), _in_to_px(0.23), _in_to_px(8.50), _load_font(14.25, True, True), s3)
-            _draw_wrapped_text(draw, f"{spec.slide_no:02d} / {total:02d}", _in_to_px(11.60), _in_to_px(0.23), _in_to_px(1.27), _load_font(14.25, True, True), muted, align="right")
-            _draw_wrapped_text(draw, spec.title, _in_to_px(0.46), _in_to_px(0.52), _in_to_px(12.40), _load_font(24.0, True), s1, 1.1)
+            _draw_wrapped_text(draw, spec.eyebrow, _in_to_px(0.46), _in_to_px(0.23), _in_to_px(8.50), _load_font(14.25, True, True, ea_font=ea_f, latin_font=mono_f), s3, bold=True, ea_font=ea_f, latin_font=mono_f)
+            _draw_wrapped_text(draw, f"{spec.slide_no:02d} / {total:02d}", _in_to_px(11.60), _in_to_px(0.23), _in_to_px(1.27), _load_font(14.25, True, True, ea_font=ea_f, latin_font=mono_f), muted, align="right", bold=True, ea_font=ea_f, latin_font=mono_f)
+            _draw_wrapped_text(draw, spec.title, _in_to_px(0.46), _in_to_px(0.52), _in_to_px(12.40), _load_font(24.0, True, ea_font=heading_ea, latin_font=lat_f), s1, 1.1, bold=True, ea_font=heading_ea, latin_font=lat_f)
             if spec.takeaway:
-                _draw_wrapped_text(draw, spec.takeaway, _in_to_px(0.46), _in_to_px(1.03), _in_to_px(12.40), _load_font(18.0), (51, 65, 85), 1.2)
+                _draw_wrapped_text(draw, spec.takeaway, _in_to_px(0.46), _in_to_px(1.03), _in_to_px(12.40), _load_font(18.0, ea_font=ea_f, latin_font=lat_f), (51, 65, 85), 1.2, ea_font=ea_f, latin_font=lat_f)
             if spec.figure_spec and resolved_fig_box is not None:
                 box = resolved_fig_box
-                has_any_png = any(a.png_path for a in spec.figure_spec.assets)
+                has_any_png = has_valid_fig_png
                 if show_l3 and has_any_png:
                     for asset in spec.figure_spec.assets:
                         if asset.label:
@@ -307,15 +354,18 @@ def render_slide_preview_png(
                             _draw_wrapped_text(
                                 draw, asset.label,
                                 _in_to_px(a_left), _in_to_px(lbl_top),
-                                _in_to_px(a_w), _load_font(14.0, True, True), ink, 1.15, align="center",
+                                _in_to_px(a_w), _load_font(14.0, True, True, ea_font=ea_f, latin_font=lat_f), ink, 1.15, align="center", bold=True, ea_font=ea_f, latin_font=lat_f,
                             )
                 if has_any_png and spec.figure_spec.caption:
-                    cap_top = min(max(box.top + box.height + 0.08, 6.22 if spec.layout_id == LayoutId.frameless_63_37 else box.top + box.height + 0.08), 6.34)
-                    _draw_wrapped_text(draw, spec.figure_spec.caption, _in_to_px(box.left), _in_to_px(cap_top), _in_to_px(box.width), _load_font(13.5, False, True), muted, 1.15)
-            _draw_wrapped_text(draw, spec.footer_left, _in_to_px(0.46), _in_to_px(7.02), _in_to_px(8.2), _load_font(14.0, False, True), muted)
+                    if spec.layout_id == LayoutId.full_roadmap and spec.insights:
+                        cap_top = min(box.top + box.height + 0.06, 5.52)
+                    else:
+                        cap_top = min(max(box.top + box.height + 0.08, 6.22 if spec.layout_id == LayoutId.frameless_63_37 else box.top + box.height + 0.08), 6.34)
+                    _draw_wrapped_text(draw, spec.figure_spec.caption, _in_to_px(box.left), _in_to_px(cap_top), _in_to_px(box.width), _load_font(13.5, False, True, ea_font=ea_f, latin_font=mono_f), muted, 1.15, ea_font=ea_f, latin_font=mono_f)
+            _draw_wrapped_text(draw, spec.footer_left, _in_to_px(0.46), _in_to_px(7.02), _in_to_px(8.2), _load_font(14.0, False, True, ea_font=ea_f, latin_font=lat_f), muted, ea_font=ea_f, latin_font=lat_f)
             footer_right_txt = (deck.meta.affiliation or "").strip()
             if footer_right_txt:
-                _draw_wrapped_text(draw, footer_right_txt, _in_to_px(9.10), _in_to_px(7.02), _in_to_px(3.76), _load_font(14.0, False, True), muted, align="right")
+                _draw_wrapped_text(draw, footer_right_txt, _in_to_px(9.10), _in_to_px(7.02), _in_to_px(3.76), _load_font(14.0, False, True, ea_font=ea_f, latin_font=lat_f), muted, align="right", ea_font=ea_f, latin_font=lat_f)
 
             if spec.slide_type == SlideType.toc:
                 for idx, item in enumerate((spec.toc_items or [])[:6]):
@@ -364,7 +414,7 @@ def render_slide_preview_png(
                             caption="",
                             highlight_best=False,
                         )
-                has_fig_img = bool(spec.figure_spec and spec.figure_spec.assets and any(a.png_path for a in spec.figure_spec.assets))
+                has_fig_img = has_valid_fig_png
                 if is_tlt and not has_fig_img:
                     t_left, t_top, t_w = 0.56, 1.76, 12.20
                     max_h = 3.55 if spec.insights else 4.55
@@ -377,7 +427,7 @@ def render_slide_preview_png(
                     draw, td, pal,
                     left_in=t_left, top_in=t_top, width_in=t_w, max_height_in=max_h,
                     scale_px=SCALE_PX_PER_IN,
-                    load_font_fn=lambda pt, bold=False: _load_font(pt, bold=bold, is_latin=False),
+                    load_font_fn=lambda pt, bold=False: _load_font(pt, bold=bold, is_latin=False, ea_font=ea_f, latin_font=lat_f),
                     body_pt=max(14.0, min(18.0, spec.body_font_pt or 14.5)),
                 )
                 if is_tlt and not has_fig_img and spec.insights and t_bot + 0.40 < 6.30:
@@ -386,17 +436,105 @@ def render_slide_preview_png(
                     cw = (t_w - 0.24 * (n_ins - 1)) / n_ins
                     for i, ins in enumerate(spec.insights[:3]):
                         ix = t_left + i * (cw + 0.24)
-                        _draw_wrapped_text(draw, f"{ins.index}  {ins.heading}", _in_to_px(ix), _in_to_px(ins_y), _in_to_px(cw), _load_font(15.0, True), s1, 1.15)
-                        _draw_wrapped_text(draw, ins.body[:52], _in_to_px(ix), _in_to_px(ins_y + 0.34), _in_to_px(cw), _load_font(body_pt if spec.body_font_pt else 14.5), ink, 1.25)
+                        _draw_wrapped_text(draw, f"{ins.index}  {ins.heading}", _in_to_px(ix), _in_to_px(ins_y), _in_to_px(cw), _load_font(15.0, True, ea_font=heading_ea, latin_font=lat_f), s1, 1.15, bold=True, ea_font=heading_ea, latin_font=lat_f)
+                        _draw_wrapped_text(draw, ins.body[:52], _in_to_px(ix), _in_to_px(ins_y + 0.34), _in_to_px(cw), _load_font(body_pt if spec.body_font_pt else 14.5, ea_font=ea_f, latin_font=lat_f), ink, 1.25, ea_font=ea_f, latin_font=lat_f)
                 elif not is_tlt:
                     cur_y = t_bot + 0.20
                     for ins in spec.insights[:2]:
                         if show_l2:
                             draw.rectangle([_in_to_px(t_left), _in_to_px(cur_y + 0.06), _in_to_px(t_left + 0.042), _in_to_px(cur_y + 0.38)], fill=s1)
-                        _draw_wrapped_text(draw, f"{ins.index}  {ins.heading}", _in_to_px(t_left + 0.14), _in_to_px(cur_y), _in_to_px(t_w - 0.14), _load_font(18.0, True), ink, 1.15)
-                        _draw_wrapped_text(draw, ins.body, _in_to_px(t_left + 0.14), _in_to_px(cur_y + 0.38), _in_to_px(t_w - 0.14), _load_font(body_pt), ink, 1.38)
+                        _draw_wrapped_text(draw, f"{ins.index}  {ins.heading}", _in_to_px(t_left + 0.14), _in_to_px(cur_y), _in_to_px(t_w - 0.14), _load_font(18.0, True, ea_font=heading_ea, latin_font=lat_f), ink, 1.15, bold=True, ea_font=heading_ea, latin_font=lat_f)
+                        _draw_wrapped_text(draw, ins.body, _in_to_px(t_left + 0.14), _in_to_px(cur_y + 0.38), _in_to_px(t_w - 0.14), _load_font(body_pt, ea_font=ea_f, latin_font=lat_f), ink, 1.38, ea_font=ea_f, latin_font=lat_f)
                         cur_y += 1.32
-            elif spec.layout_id != LayoutId.full_roadmap:
+            elif spec.layout_id == LayoutId.full_roadmap:
+                ins_list = list(spec.insights or [])
+                if has_valid_fig_png:
+                    if ins_list:
+                        n_ins = min(3, len(ins_list))
+                        col_w = 12.2 / max(n_ins, 1)
+                        for idx, ins in enumerate(ins_list[:3]):
+                            ix = 0.56 + idx * col_w
+                            _draw_wrapped_text(draw, f"{ins.index}  {ins.heading}", _in_to_px(ix), _in_to_px(5.95), _in_to_px(col_w - 0.25), _load_font(17.5, True, ea_font=heading_ea, latin_font=lat_f), s1, 1.1, bold=True, ea_font=heading_ea, latin_font=lat_f)
+                            _draw_wrapped_text(draw, ins.body[:54], _in_to_px(ix), _in_to_px(6.30), _in_to_px(col_w - 0.25), _load_font(14.5, ea_font=ea_f, latin_font=lat_f), ink, 1.24, ea_font=ea_f, latin_font=lat_f)
+                else:
+                    # Native structured horizontal milestone roadmap when no external PNG exists (fixes empty #05/#09)
+                    stages = ins_list[:4]
+                    if not stages:
+                        stages = []
+                    n_st = max(3, min(4, len(stages))) if stages else 3
+                    gap_x = 0.28
+                    tot_w = 12.20
+                    card_w = (tot_w - gap_x * (n_st - 1)) / n_st
+                    track_y = 2.26
+                    if show_l1 or show_l2:
+                        draw.line([_in_to_px(0.56 + card_w * 0.5), _in_to_px(track_y), _in_to_px(0.56 + tot_w - card_w * 0.5), _in_to_px(track_y)], fill=line_c, width=3)
+                    pale_s1 = hex_to_rgb(blend_with_white(pal.s1, 0.90))
+                    soft_bg = (246, 247, 250)
+                    for si in range(n_st):
+                        cx_card = 0.56 + si * (card_w + gap_x)
+                        mid_x = cx_card + card_w * 0.5
+                        st_item = stages[si] if si < len(stages) else None
+                        st_idx = st_item.index if st_item else f"0{si + 1}"
+                        st_head = (st_item.heading if st_item else f"阶段 {si + 1}")[:14]
+                        st_body = (st_item.body if st_item else (spec.takeaway or "按计划推进阶段目标"))[:74]
+                        st_hl = (st_item.highlight if st_item and st_item.highlight else f"STAGE {si + 1:02d}")[:12]
+                        r_nd = 0.24
+                        if show_l1 or show_l2:
+                            draw.ellipse([_in_to_px(mid_x - r_nd), _in_to_px(track_y - r_nd), _in_to_px(mid_x + r_nd), _in_to_px(track_y + r_nd)], fill=s1 if si == n_st - 1 else (255, 255, 255), outline=s1, width=3)
+                            draw.rounded_rectangle([_in_to_px(cx_card), _in_to_px(2.74), _in_to_px(cx_card + card_w), _in_to_px(5.78)], radius=10, fill=pale_s1 if si == n_st - 1 else soft_bg, outline=line_c, width=2)
+                            draw.rectangle([_in_to_px(cx_card + 0.16), _in_to_px(2.86), _in_to_px(cx_card + 0.56), _in_to_px(2.91)], fill=s1)
+                            if si < n_st - 1:
+                                ax0 = cx_card + card_w + 0.05
+                                ax1 = ax0 + gap_x - 0.10
+                                ay_m = 4.26
+                                draw.line([_in_to_px(ax0), _in_to_px(ay_m), _in_to_px(ax1), _in_to_px(ay_m)], fill=s1, width=2)
+                        if show_l3:
+                            _draw_wrapped_text(draw, st_idx, _in_to_px(mid_x - r_nd), _in_to_px(track_y - 0.13), _in_to_px(r_nd * 2), _load_font(13.0, True, True, ea_font=ea_f, latin_font=mono_f), (255, 255, 255) if si == n_st - 1 else s1, 1.0, align="center", bold=True, ea_font=ea_f, latin_font=mono_f)
+                            _draw_wrapped_text(draw, st_head, _in_to_px(cx_card + 0.16), _in_to_px(3.04), _in_to_px(card_w - 0.32), _load_font(16.5, True, ea_font=heading_ea, latin_font=lat_f), s1, 1.18, bold=True, ea_font=heading_ea, latin_font=lat_f)
+                            _draw_wrapped_text(draw, st_body, _in_to_px(cx_card + 0.16), _in_to_px(3.56), _in_to_px(card_w - 0.32), _load_font(14.5, ea_font=ea_f, latin_font=lat_f), ink, 1.32, ea_font=ea_f, latin_font=lat_f)
+                            _draw_wrapped_text(draw, f"▪ {st_hl}", _in_to_px(cx_card + 0.16), _in_to_px(5.26), _in_to_px(card_w - 0.32), _load_font(13.5, True, ea_font=ea_f, latin_font=mono_f), s2, 1.1, bold=True, ea_font=ea_f, latin_font=mono_f)
+                    if show_l2:
+                        draw.rounded_rectangle([_in_to_px(0.56), _in_to_px(5.98), _in_to_px(12.76), _in_to_px(6.66)], radius=8, fill=soft_bg, outline=line_c, width=1)
+                    if show_l3:
+                        bot_txt = (spec.takeaway or (ins_list[0].body if ins_list else "分阶段推进与闭环验证")).strip()[:76]
+                        _draw_wrapped_text(draw, f"核心路线目标：{bot_txt}", _in_to_px(0.78), _in_to_px(6.14), _in_to_px(11.76), _load_font(15.0, True, ea_font=ea_f, latin_font=lat_f), ink, 1.2, bold=True, ea_font=ea_f, latin_font=lat_f)
+            else:
+                if not has_valid_fig_png and spec.layout_id in (LayoutId.frameless_63_37, LayoutId.split_50_50):
+                    # Structured left-hand visual executive dashboard when figure_spec PNG is absent (eliminates empty 63% left canvas)
+                    fl_x = lx
+                    fl_w = lw if is_two_col else (6.00 if spec.layout_id == LayoutId.split_50_50 else 7.70)
+                    pale_s1 = hex_to_rgb(blend_with_white(pal.s1, 0.90))
+                    soft_bg = (246, 247, 250)
+                    lead_quote = (spec.takeaway or (spec.insights[0].body if spec.insights else spec.title)).strip()[:84]
+                    if show_l1 or show_l2:
+                        draw.rounded_rectangle([_in_to_px(fl_x), _in_to_px(1.74), _in_to_px(fl_x + fl_w), _in_to_px(2.86)], radius=10, fill=pale_s1, outline=line_c, width=1)
+                        draw.rectangle([_in_to_px(fl_x), _in_to_px(1.86), _in_to_px(fl_x + 0.08), _in_to_px(2.74)], fill=s1)
+                    if show_l3:
+                        _draw_wrapped_text(draw, lead_quote, _in_to_px(fl_x + 0.24), _in_to_px(1.90), _in_to_px(fl_w - 0.42), _load_font(16.0, True, ea_font=heading_ea, latin_font=lat_f), ink, 1.28, bold=True, ea_font=heading_ea, latin_font=lat_f)
+                    bars = extract_visual_metric_bars(spec, max_bars=3)
+                    if len(bars) < 2:
+                        bars = [
+                            ((ins_i.highlight or ins_i.heading)[:10], ins_i.heading[:12], 0.90 - idx_i * 0.14)
+                            for idx_i, ins_i in enumerate((spec.insights or [])[:3])
+                        ]
+                    for bi, (blbl, bval, bfrac) in enumerate(bars[:3]):
+                        by_row = 3.12 + bi * 0.88
+                        if show_l1 or show_l2:
+                            draw.rounded_rectangle([_in_to_px(fl_x), _in_to_px(by_row + 0.42), _in_to_px(fl_x + fl_w), _in_to_px(by_row + 0.64)], radius=8, fill=(234, 236, 240))
+                            draw.rounded_rectangle([_in_to_px(fl_x), _in_to_px(by_row + 0.42), _in_to_px(fl_x + max(0.36, fl_w * bfrac)), _in_to_px(by_row + 0.64)], radius=8, fill=s1 if bi == 0 else (s2 if bi == 1 else s3))
+                        if show_l3:
+                            _draw_wrapped_text(draw, f"0{bi + 1} · {blbl}", _in_to_px(fl_x), _in_to_px(by_row), _in_to_px(fl_w * 0.62), _load_font(15.0, True, ea_font=ea_f, latin_font=lat_f), ink, 1.1, bold=True, ea_font=ea_f, latin_font=lat_f)
+                            _draw_wrapped_text(draw, str(bval)[:16], _in_to_px(fl_x + fl_w * 0.62), _in_to_px(by_row), _in_to_px(fl_w * 0.38), _load_font(15.0, True, True, ea_font=ea_f, latin_font=mono_f), s1, 1.1, align="right", bold=True, ea_font=ea_f, latin_font=mono_f)
+                    if spec.insights:
+                        step_y = 5.86
+                        n_c = min(3, len(spec.insights))
+                        sw = (fl_w - 0.18 * (n_c - 1)) / n_c
+                        for ci, ins_c in enumerate(spec.insights[:n_c]):
+                            sx_c = fl_x + ci * (sw + 0.18)
+                            if show_l1 or show_l2:
+                                draw.rounded_rectangle([_in_to_px(sx_c), _in_to_px(step_y), _in_to_px(sx_c + sw), _in_to_px(step_y + 0.72)], radius=8, fill=soft_bg, outline=line_c, width=1)
+                            if show_l3:
+                                _draw_wrapped_text(draw, f"{ins_c.index} {ins_c.heading[:10]}", _in_to_px(sx_c + 0.12), _in_to_px(step_y + 0.18), _in_to_px(sw - 0.24), _load_font(14.0, True, ea_font=ea_f, latin_font=lat_f), s1, 1.1, bold=True, ea_font=ea_f, latin_font=lat_f)
                 col_l = (rx if is_two_col else (6.98 if spec.layout_id == LayoutId.split_50_50 else 8.68))
                 col_w = (rw if is_two_col else (5.88 if spec.layout_id == LayoutId.split_50_50 else 4.18))
                 cur_y = 1.70
@@ -404,12 +542,12 @@ def render_slide_preview_png(
                     slot_w = col_w / len(spec.kpis[:2])
                     for idx, kp in enumerate(spec.kpis[:2]):
                         kx = col_l + idx * slot_w
-                        _draw_wrapped_text(draw, kp.value, _in_to_px(kx), _in_to_px(cur_y), _in_to_px(slot_w - 0.1), _load_font(34.0, True, True), hex_to_rgb(pal.token(kp.color_token)))
-                        _draw_wrapped_text(draw, kp.label, _in_to_px(kx), _in_to_px(cur_y + 0.58), _in_to_px(slot_w - 0.1), _load_font(14.0), muted)
+                        _draw_wrapped_text(draw, kp.value, _in_to_px(kx), _in_to_px(cur_y), _in_to_px(slot_w - 0.1), _load_font(34.0, True, True, ea_font=ea_f, latin_font=mono_f), hex_to_rgb(pal.token(kp.color_token)), bold=True, ea_font=ea_f, latin_font=mono_f)
+                        _draw_wrapped_text(draw, kp.label, _in_to_px(kx), _in_to_px(cur_y + 0.58), _in_to_px(slot_w - 0.1), _load_font(14.0, ea_font=ea_f, latin_font=lat_f), muted, ea_font=ea_f, latin_font=lat_f)
                     cur_y += 1.18
                 for ins in spec.insights[:3]:
-                    _draw_wrapped_text(draw, f"{ins.index}  {ins.heading}", _in_to_px(col_l + 0.14), _in_to_px(cur_y), _in_to_px(col_w - 0.14), _load_font(18.0, True), ink, 1.15)
-                    _draw_wrapped_text(draw, ins.body, _in_to_px(col_l + 0.14), _in_to_px(cur_y + 0.38), _in_to_px(col_w - 0.14), _load_font(body_pt), ink, 1.38)
+                    _draw_wrapped_text(draw, f"{ins.index}  {ins.heading}", _in_to_px(col_l + 0.14), _in_to_px(cur_y), _in_to_px(col_w - 0.14), _load_font(18.0, True, ea_font=heading_ea, latin_font=lat_f), ink, 1.15, bold=True, ea_font=heading_ea, latin_font=lat_f)
+                    _draw_wrapped_text(draw, ins.body, _in_to_px(col_l + 0.14), _in_to_px(cur_y + 0.38), _in_to_px(col_w - 0.14), _load_font(body_pt, ea_font=ea_f, latin_font=lat_f), ink, 1.38, ea_font=ea_f, latin_font=lat_f)
                     cur_y += 1.32
 
             composite_complex_latex_equations_pil(canvas, spec, pal, scale_px=SCALE_PX_PER_IN)

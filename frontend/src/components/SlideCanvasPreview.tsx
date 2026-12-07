@@ -47,9 +47,9 @@ const LAYOUT_OPTIONS: Array<{ id: LayoutId; label: string }> = [
 ];
 
 const FONT_PRESETS = [
-  { id: "arial_msyh", label: "Arial + 微软雅黑", latin: "Arial", ea: "微软雅黑" },
-  { id: "times_simsun", label: "Times + 宋体", latin: "Times New Roman", ea: "宋体" },
-  { id: "times_msyh", label: "Times + 微软雅黑", latin: "Times New Roman", ea: "微软雅黑" },
+  { id: "inter_noto_sans", label: "Inter + Noto Sans SC", latin: "Inter", ea: "Noto Sans SC" },
+  { id: "inter_noto_serif", label: "Inter + Noto Serif SC", latin: "Inter", ea: "Noto Serif SC" },
+  { id: "mono_noto_sans", label: "IBM Plex Mono + Noto Sans SC", latin: "IBM Plex Mono", ea: "Noto Sans SC" },
 ];
 
 interface SlideCanvasPreviewProps {
@@ -254,9 +254,9 @@ export const SlideCanvasPreview: React.FC<SlideCanvasPreviewProps> = ({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [zoomOpen, onPrevSlide, onNextSlide]);
-  const curLatin = deck.locked_standards?.fonts?.latin || "Arial";
-  const curEa = deck.locked_standards?.fonts?.ea || "微软雅黑";
-  const curFontId = FONT_PRESETS.find((f) => f.latin === curLatin && f.ea === curEa)?.id || "arial_msyh";
+  const curLatin = deck.locked_standards?.fonts?.latin || "Inter";
+  const curEa = deck.locked_standards?.fonts?.ea || "Noto Sans SC";
+  const curFontId = FONT_PRESETS.find((f) => f.latin === curLatin && f.ea === curEa)?.id || "inter_noto_sans";
 
   return (
     <main

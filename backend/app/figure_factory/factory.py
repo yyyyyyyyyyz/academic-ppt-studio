@@ -148,8 +148,8 @@ class ScientificFigureFactory:
                 box_height_in=phys_h,
                 plot_data=asset.plot_data,
                 dpi=600,
-                latin_font=(fonts or {}).get("latin", "Arial"),
-                ea_font=(fonts or {}).get("ea", "微软雅黑"),
+                latin_font=(fonts or {}).get("latin", "Inter"),
+                ea_font=(fonts or {}).get("ea", "Noto Sans SC"),
             )
             asset.png_path = str(png_p)
             csv_p = export_plot_data_csv(asset.plot_data, png_p.with_suffix(".csv"))

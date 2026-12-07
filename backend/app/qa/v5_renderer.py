@@ -75,8 +75,8 @@ def _font(
     size_pt: float,
     bold: bool = False,
     text_hint: str = "",
-    ea_font: str = "微软雅黑",
-    latin_font: str = "Arial",
+    ea_font: str = "Noto Sans SC",
+    latin_font: str = "Inter",
 ) -> ImageFont.FreeTypeFont:
     px = max(10, int(round(max(7.5, size_pt) * (SCALE / 72.0))))
     return resolve_pil_font(
@@ -151,7 +151,44 @@ def _draw_elevated_box(
     shadow_alpha: int = 6,
     blur_px: int = 3,
 ) -> None:
-    """Draw a pure-white card with a soft Gaussian drop shadow beneath it."""
+    """Draw a pure-white card (or 84% frosted glass / theme-matched card) with soft drop shadow."""
+    from .theme_atelier_renderer import (
+        ATELIER_THEMES,
+        BENTO_BORDER,
+        GLASS_CARD_ALPHA,
+        MORANDI_CARD,
+        MORANDI_RULE,
+        draw_glass_rounded_rect,
+        get_current_atelier_theme,
+    )
+
+    v_theme = get_current_atelier_theme()
+    if v_theme in ATELIER_THEMES:
+        f_up = (fill_hex or "").upper()
+        if v_theme == "glassmorphism" and f_up in ("#FFFFFF", "#F8FAFC", "#F9FAFB", "#F2F4F7"):
+            draw_glass_rounded_rect(
+                canvas,
+                l_in,
+                t_in,
+                w_in,
+                h_in,
+                radius=radius,
+                alpha=GLASS_CARD_ALPHA,
+                tint_hex="#FFFFFF",
+                border_hex="#FFFFFF",
+                border_alpha=240,
+                border_px=max(1, border_px),
+                shadow_alpha=max(12, shadow_alpha),
+                blur_px=max(6, blur_px),
+            )
+            return
+        if v_theme == "morandi_editorial" and f_up == "#FFFFFF":
+            fill_hex = MORANDI_CARD
+            if (border_hex or "").upper() in ("#D6E0EC", "#CBD5E1"):
+                border_hex = MORANDI_RULE
+        elif v_theme == "bento_grid" and (border_hex or "").upper() == "#D6E0EC":
+            border_hex = BENTO_BORDER
+
     x0, y0 = _px(l_in), _px(t_in)
     x1, y1 = _px(l_in + w_in), _px(t_in + h_in)
     rad = max(4, int(round(min(x1 - x0, y1 - y0) * radius)))
@@ -181,8 +218,8 @@ def _draw_chamfered_header_tab(
     text_color: str = "#FFFFFF",
     radius: float = 0.18,
     size_pt: float = 14.0,
-    ea_font: str = "微软雅黑",
-    latin_font: str = "Arial",
+    ea_font: str = "Noto Sans SC",
+    latin_font: str = "Inter",
     show_l2: bool = True,
     show_l3: bool = True,
 ) -> None:
@@ -315,8 +352,8 @@ def _wrap_styled_spans(
     spans: List[Tuple[str, Optional[str], bool, str]],
     max_w: int,
     eff_pt: float,
-    ea_font: str = "微软雅黑",
-    latin_font: str = "Arial",
+    ea_font: str = "Noto Sans SC",
+    latin_font: str = "Inter",
 ) -> List[List[Tuple[str, ImageFont.FreeTypeFont, Optional[str], str]]]:
     """Wrap rich inline spans `(text, base_kind, bold_flag, color_hex)` with CJK kinsoku protection."""
     wrapped_lines: List[List[Tuple[str, ImageFont.FreeTypeFont, Optional[str], str]]] = []
@@ -480,8 +517,8 @@ def _draw_structured_card_body(
     para_space_pt: float = 5.5,
     max_points: int = 2,
     max_chars: int = 76,
-    ea_font: str = "微软雅黑",
-    latin_font: str = "Arial",
+    ea_font: str = "Noto Sans SC",
+    latin_font: str = "Inter",
 ) -> None:
     """1:1 Pillow counterpart of `add_structured_card_body` — crisp multi-point editorial typography."""
     points = split_editorial_points(text, max_points=max_points, max_chars=max_chars)
@@ -573,8 +610,8 @@ def _draw_text_box(
     align: str = "left",
     valign: str = "middle",
     line_spacing: float = 1.15,
-    ea_font: str = "微软雅黑",
-    latin_font: str = "Arial",
+    ea_font: str = "Noto Sans SC",
+    latin_font: str = "Inter",
 ) -> None:
     if not text:
         return
@@ -625,10 +662,15 @@ def _composite_figure_assets(
     show_l1: bool,
     show_l2: bool,
     show_l3: bool,
-    ea_font: str = "微软雅黑",
-    latin_font: str = "Arial",
+    ea_font: str = "Noto Sans SC",
+    latin_font: str = "Inter",
 ) -> None:
-    if not spec.figure_spec:
+    if not spec.figure_spec or not any(a.png_path and Path(a.png_path).exists() for a in spec.figure_spec.assets):
+        from .pdf_renderer import _draw_pdf_figure_fallback_pil
+        _draw_pdf_figure_fallback_pil(
+            canvas, draw, spec, pal, box, show_l1, show_l2, show_l3,
+            ea_font=ea_font, latin_font=latin_font,
+        )
         return
     from ..builder.academic_extras import apply_safe_figure_scale
     box = apply_safe_figure_scale(box, getattr(spec, "figure_scale", 1.0))
@@ -741,12 +783,16 @@ def render_v5_toc_preview(
     output_png: Path | str,
     layers: Sequence[str] = ("L1", "L2", "L3"),
 ) -> Path:
-    """Render 3 pack-differentiated TOC layouts at 1920x1080 matching v5_layouts.py 1-to-1."""
+    """Render differentiated TOC layouts at 1920x1080 matching v5_layouts.py / theme_atelier.py 1-to-1."""
+    from .theme_atelier_renderer import render_atelier_toc_preview
+    atelier_out = render_atelier_toc_preview(spec, deck, output_png, layers=layers)
+    if atelier_out is not None:
+        return atelier_out
     pal = get_palette(deck.meta.palette_id)
     roles = pal.slide_roles()
     accents, tints, borders = roles["accents"], roles["tints"], roles["borders"]
     fonts = deck.locked_standards.fonts or {}
-    ea_f, lat_f = fonts.get("ea", "微软雅黑"), fonts.get("latin", "Arial")
+    ea_f, lat_f = fonts.get("ea", "Noto Sans SC"), fonts.get("latin", "Inter")
     show_l2, show_l3 = "L2" in layers, "L3" in layers
 
     bg_rgb = hex_to_rgb(_pack_canvas_hex(deck))
@@ -793,6 +839,7 @@ def render_v5_toc_preview(
             if show_l3:
                 _draw_text_box(draw, 5.36, ry, 0.88, pill_h, f"{idx + 1:02d}", size_pt=24.0, bold=True, color_hex=pal.s1, align="center", ea_font=ea_f, latin_font=lat_f)
                 _draw_text_box(draw, 6.32, ry, 3.68, pill_h, cn_clean, size_pt=21.0, bold=True, color_hex=pal.ink, ea_font=ea_f, latin_font=lat_f)
+
         out_p = Path(output_png)
         out_p.parent.mkdir(parents=True, exist_ok=True)
         canvas.convert("RGB").save(str(out_p), format="PNG")
@@ -829,6 +876,7 @@ def render_v5_toc_preview(
             if show_l3:
                 _draw_text_box(draw, 5.40, ry, sq, sq, f"{idx + 1:02d}", size_pt=24.0, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
                 _draw_text_box(draw, 6.56, ry + 0.04, 5.88, sq - 0.10, cn_clean, size_pt=21.0, bold=True, color_hex=pal.ink, ea_font=ea_f, latin_font=lat_f)
+
         out_p = Path(output_png)
         out_p.parent.mkdir(parents=True, exist_ok=True)
         canvas.convert("RGB").save(str(out_p), format="PNG")
@@ -860,6 +908,7 @@ def render_v5_toc_preview(
             if show_l3:
                 _draw_text_box(draw, 5.42, ry, 0.86, pill_h, f"{idx + 1:02d}", size_pt=24.0, bold=True, color_hex=pal.s1, align="center", ea_font=ea_f, latin_font=lat_f)
                 _draw_text_box(draw, 6.36, ry, 3.64, pill_h, cn_clean, size_pt=21.0, bold=True, color_hex=pal.ink, ea_font=ea_f, latin_font=lat_f)
+
         out_p = Path(output_png)
         out_p.parent.mkdir(parents=True, exist_ok=True)
         canvas.convert("RGB").save(str(out_p), format="PNG")
@@ -892,6 +941,7 @@ def render_v5_toc_preview(
             if show_l3:
                 _draw_text_box(draw, 5.14, ry, 0.80, bar_h, f"{idx + 1:02d}", size_pt=22.0, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
                 _draw_text_box(draw, 6.46, ry, 4.40, bar_h, cn_clean, size_pt=21.0, bold=True, color_hex=pal.s1, ea_font=ea_f, latin_font=lat_f)
+
         out_p = Path(output_png)
         out_p.parent.mkdir(parents=True, exist_ok=True)
         canvas.convert("RGB").save(str(out_p), format="PNG")
@@ -962,7 +1012,25 @@ def render_v5_slide_preview(
     output_png: Path | str,
     layers: Sequence[str] = ("L1", "L2", "L3"),
 ) -> Optional[Path]:
-    """Render any v5.0 pure-white elevated slide at 1920x1080 matching v5_layouts.py 1-to-1."""
+    """Render any v5.0 / pdf_* / Atelier content slide at 1920x1080 with theme context cleanup."""
+    from .theme_atelier_renderer import reset_current_atelier_theme, resolve_atelier_theme, set_current_atelier_theme
+
+    v_theme = resolve_atelier_theme(deck, spec)
+    tok = set_current_atelier_theme(v_theme)
+    try:
+        return _render_v5_slide_preview_impl(spec, deck, output_png, layers=layers, v_theme=v_theme)
+    finally:
+        reset_current_atelier_theme(tok)
+
+
+def _render_v5_slide_preview_impl(
+    spec: SlideSpec,
+    deck: DeckSpec,
+    output_png: Path | str,
+    layers: Sequence[str] = ("L1", "L2", "L3"),
+    v_theme: str = "classic_white",
+) -> Optional[Path]:
+    """Internal implementation for v5.0 / pdf_* / Atelier content slide rendering."""
     if spec.layout_id not in V5_LAYOUT_IDS:
         return None
 
@@ -974,8 +1042,8 @@ def render_v5_slide_preview(
     accents, tints, borders = roles["accents"], roles["tints"], roles["borders"]
     c1, c2, c3, alert_c = roles["c1"], roles["c2"], roles["c3"], roles["alert"]
     fonts = deck.locked_standards.fonts or {}
-    ea_f = fonts.get("ea", "微软雅黑")
-    lat_f = fonts.get("latin", "Arial")
+    ea_f = fonts.get("ea", "Noto Sans SC")
+    lat_f = fonts.get("latin", "Inter")
     total = len(deck.slides)
     show_l1, show_l2, show_l3 = "L1" in layers, "L2" in layers, "L3" in layers
 
@@ -1001,7 +1069,10 @@ def render_v5_slide_preview(
     if aff_hdr in ("School of Pharmaceutical Sciences", "药学院计算与合成实验室"):
         aff_hdr = ""
 
-    if variant == "diamond_minimal":
+    if variant in ("glass_capsule", "morandi_journal", "bento_pills"):
+        from .theme_atelier_renderer import render_atelier_header_l2
+        draw = render_atelier_header_l2(canvas, draw, spec, deck, pal, show_l2=show_l2, show_l3=show_l3)
+    elif variant == "diamond_minimal":
         # Suite 02 (菱徽极简白 · 节点导轨): 0.75 pt horizontal progress rail + solid diamond active node + hollow circles
         n_tabs = max(len(tabs_raw), 1)
         x_first = 1.05
@@ -2337,6 +2408,10 @@ def render_v5_slide_preview(
             draw, spec, pal, scale_px=144.0,
             load_font_fn=lambda pt, bold=False: _res_pil_font(max(12, int(round(pt * 2.0))), is_cjk=True, bold=bold),
         )
+
+    if v_theme in ("glassmorphism", "morandi_editorial", "bento_grid") and show_l2:
+        from .theme_atelier_renderer import render_themed_slide_chrome_l2
+        render_themed_slide_chrome_l2(canvas, draw, spec, deck, pal, is_tlt=False)
 
     out_p = Path(output_png)
     out_p.parent.mkdir(parents=True, exist_ok=True)

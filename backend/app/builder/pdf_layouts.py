@@ -11,6 +11,7 @@ Directly reproduces the clean visual grammar of the 4 ZJU-style academic defense
 from __future__ import annotations
 
 import math
+from pathlib import Path
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 from lxml import etree
@@ -186,6 +187,70 @@ def _timeline_seg_pts(
     return pts
 
 
+def _has_valid_figure_png(spec: SlideSpec) -> bool:
+    from ..schemas.deck_spec import EngineType
+
+    return bool(
+        spec.figure_spec
+        and any(
+            a.engine in (EngineType.origin_plot, EngineType.chemdraw_rdkit, EngineType.cylview_3d, EngineType.vector_mech)
+            or (a.png_path and Path(a.png_path).is_file())
+            for a in spec.figure_spec.assets
+        )
+    )
+
+
+def _build_pdf_figure_fallback_pptx(
+    slide,
+    spec: SlideSpec,
+    pal: ScientificPalette,
+    box: FigureBoxIn,
+    ea_f: str,
+    lat_f: str,
+) -> None:
+    """Native editable fallback diagram inside empty pdf_* figure stages."""
+    P = pal.s1
+    P_PALE = blend_with_white(P, 0.88)
+    P_MID = blend_with_white(P, 0.45)
+    ins = _pad_insights(spec, 3)
+    kpis = _pad_kpis(spec, 3)
+    bars = extract_visual_metric_bars(spec, max_bars=3)
+    if len(bars) < 2:
+        bars = [
+            ((kpis[i].label or ins[i].heading)[:10], str(kpis[i].value or ins[i].highlight or "已验证")[:12], 0.90 - i * 0.14)
+            for i in range(3)
+        ]
+
+    bx, by, bw, bh = box.left + 0.12, box.top + 0.10, max(1.6, box.width - 0.24), max(1.4, box.height - 0.20)
+    grp = _make_l1_group(slide, bx, by, bw, bh, f"L1_pdf_fallback_{spec.slide_no:02d}")
+    bar_colors = (P, P_MID, blend_with_white(P, 0.65))
+    if bw >= bh * 1.9:
+        n_c = min(3, max(2, len(bars)))
+        cw = (bw - 0.18 * (n_c - 1)) / n_c
+        for ci, (blbl, bval, bfrac) in enumerate(bars[:n_c]):
+            cx = bx + ci * (cw + 0.18)
+            _grp_rect(grp, cx, by + 0.06, cw, bh - 0.12, GRAY_BG, border_hex=BORDER_SUBTLE, border_pt=0.75, rounded=True, radius=0.05)
+            _grp_rect(grp, cx + 0.16, by + 0.18, 0.28, 0.05, bar_colors[ci % 3])
+            bar_y = by + bh - 0.44
+            _grp_rect(grp, cx + 0.16, bar_y, cw - 0.32, 0.16, GRAY_MID, rounded=True, radius=0.35)
+            _grp_rect(grp, cx + 0.16, bar_y, max(0.28, (cw - 0.32) * bfrac), 0.16, bar_colors[ci % 3], rounded=True, radius=0.35)
+            add_box_text(slide, cx + 0.16, by + 0.30, cw - 0.32, 0.34, blbl, size_pt=14.0, bold=True, color_hex=INK_DARK, ea_font=ea_f, latin_font=lat_f, name=f"L3_fb_h_{ci}")
+            add_box_text(slide, cx + 0.16, by + 0.66, cw - 0.32, 0.44, bval, size_pt=18.0, bold=True, color_hex=P, ea_font=ea_f, latin_font=lat_f, name=f"L3_fb_v_{ci}")
+            add_box_text(slide, cx + 0.16, by + 1.14, cw - 0.32, max(0.42, bh - 1.72), ins[ci % len(ins)].body[:38], size_pt=14.0, color_hex=INK_MUTED, line_spacing=1.2, ea_font=ea_f, latin_font=lat_f, name=f"L3_fb_b_{ci}")
+        return
+
+    n_b = min(3, len(bars))
+    step = bh / max(n_b, 1)
+    for bi, (blbl, bval, bfrac) in enumerate(bars[:n_b]):
+        ry = by + bi * step + 0.06
+        rh = max(0.68, step - 0.12)
+        _grp_rect(grp, bx, ry, bw, rh, GRAY_BG if bi % 2 == 0 else P_PALE, border_hex=BORDER_SUBTLE, border_pt=0.75, rounded=True, radius=0.05)
+        _grp_rect(grp, bx + 0.16, ry + rh - 0.32, bw - 0.32, 0.16, GRAY_MID, rounded=True, radius=0.35)
+        _grp_rect(grp, bx + 0.16, ry + rh - 0.32, max(0.28, (bw - 0.32) * bfrac), 0.16, bar_colors[bi % 3], rounded=True, radius=0.35)
+        add_box_text(slide, bx + 0.16, ry + 0.08, bw * 0.60, 0.36, f"0{bi + 1} · {blbl}", size_pt=14.0, bold=True, color_hex=INK_DARK, ea_font=ea_f, latin_font=lat_f, name=f"L3_fb_h_{bi}")
+        add_box_text(slide, bx + bw * 0.62, ry + 0.08, bw * 0.38 - 0.16, 0.36, bval, size_pt=14.5, bold=True, color_hex=P, align=PP_ALIGN.RIGHT, ea_font=ea_f, latin_font=lat_f, name=f"L3_fb_v_{bi}")
+
+
 def _make_l1_group(slide, lx: float, ty: float, ww: float, hh: float, name: str):
     """Create a slide-aligned L1_ GroupShape so native vector diagrams register as Layer 1 visuals."""
     grp = slide.shapes.add_group_shape()
@@ -341,17 +406,19 @@ def _build_pdf_summary_left2_rightfig(slide, spec: SlideSpec, deck: DeckSpec, pa
         fill_hex="#FFFFFF", border_hex=BORDER_SUBTLE, border_pt=0.85, dashed=False, radius=0.03,
         shadow=True, name="L2_p5_fig_frame",
     )
-    if spec.figure_spec:
-        ov_box = (
-            FigureBoxIn(left=fx + 0.14, top=fy + 0.12, width=max(1.0, fw - 0.28), height=max(1.0, fh - 0.48))
-            if spec.column_ratio
-            else get_v5_figure_box(LayoutId.pdf_summary_left2_rightfig, spec.header_variant or "nav_tabs")
-        )
+    ov_box = (
+        FigureBoxIn(left=fx + 0.14, top=fy + 0.12, width=max(1.0, fw - 0.28), height=max(1.0, fh - 0.48))
+        if spec.column_ratio
+        else get_v5_figure_box(LayoutId.pdf_summary_left2_rightfig, spec.header_variant or "nav_tabs")
+    )
+    if _has_valid_figure_png(spec) and spec.figure_spec:
         figure_renderer(
             slide, spec.figure_spec, pal,
             override_box=ov_box,
             ea_font=ea_f, latin_font=lat_f,
         )
+    else:
+        _build_pdf_figure_fallback_pptx(slide, spec, pal, ov_box, ea_f, lat_f)
     fig_cap = (spec.figure_spec.caption if spec.figure_spec and spec.figure_spec.caption else None) or spec.figure_bottom_note or "图 1  核心机理与定量数据表征"
     add_box_text(
         slide, fx + 0.16, fy + fh - 0.32, fw - 0.32, 0.26,
@@ -529,12 +596,15 @@ def _build_pdf_dual_header_fig_cards(slide, spec: SlideSpec, deck: DeckSpec, pal
         add_line(slide, lx + 0.22, reg.y(4.18), lx + ww - 0.22, reg.y(4.18), color_hex=BORDER_SUBTLE, width_pt=0.75, dashed=False)
 
     # Left Card Lower Visual: Embedded Scientific Figure
-    if spec.figure_spec:
+    fb_p7 = get_v5_figure_box(LayoutId.pdf_dual_header_fig_cards, spec.header_variant or "nav_tabs")
+    if _has_valid_figure_png(spec) and spec.figure_spec:
         figure_renderer(
             slide, spec.figure_spec, pal,
-            override_box=get_v5_figure_box(LayoutId.pdf_dual_header_fig_cards, spec.header_variant or "nav_tabs"),
+            override_box=fb_p7,
             ea_font=ea_f, latin_font=lat_f,
         )
+    else:
+        _build_pdf_figure_fallback_pptx(slide, spec, pal, fb_p7, ea_f, lat_f)
 
     # Right Card Lower Visual: Native 3-Stage Translational Pathway & Quantitative Value Diagram
     rx, ry, rw, rh = reg.x(7.01), reg.y(4.32), reg.w(5.68), reg.h(2.58)
@@ -702,12 +772,15 @@ def _build_pdf_banner_dualfig_bottom(slide, spec: SlideSpec, deck: DeckSpec, pal
         fill_hex="#FFFFFF", border_hex=BORDER_SUBTLE, border_pt=0.85, dashed=False, radius=0.03,
         shadow=True, name="L2_p10_fig_stage",
     )
-    if spec.figure_spec:
+    fb_p10 = get_v5_figure_box(LayoutId.pdf_banner_dualfig_bottom, spec.header_variant or "nav_tabs")
+    if _has_valid_figure_png(spec) and spec.figure_spec:
         figure_renderer(
             slide, spec.figure_spec, pal,
-            override_box=get_v5_figure_box(LayoutId.pdf_banner_dualfig_bottom, spec.header_variant or "nav_tabs"),
+            override_box=fb_p10,
             ea_font=ea_f, latin_font=lat_f,
         )
+    else:
+        _build_pdf_figure_fallback_pptx(slide, spec, pal, fb_p10, ea_f, lat_f)
 
     # Bottom neutral architectural box containing 2 white cards linked by a central solid P chevron
     gx, gy, gw, gh = reg.x(0.46), reg.y(5.28), reg.w(12.41), reg.h(1.78)
@@ -810,12 +883,15 @@ def _build_pdf_center_fig_dual_wings(slide, spec: SlideSpec, deck: DeckSpec, pal
         fill_hex="#FFFFFF", border_hex=BORDER_SUBTLE, border_pt=0.75, dashed=False, radius=0.03,
         name="L2_p13_fig_inner",
     )
-    if spec.figure_spec:
+    fb_p13 = get_v5_figure_box(LayoutId.pdf_center_fig_dual_wings, spec.header_variant or "nav_tabs")
+    if _has_valid_figure_png(spec) and spec.figure_spec:
         figure_renderer(
             slide, spec.figure_spec, pal,
-            override_box=get_v5_figure_box(LayoutId.pdf_center_fig_dual_wings, spec.header_variant or "nav_tabs"),
+            override_box=fb_p13,
             ea_font=ea_f, latin_font=lat_f,
         )
+    else:
+        _build_pdf_figure_fallback_pptx(slide, spec, pal, fb_p13, ea_f, lat_f)
 
 
 # ---------------------------------------------------------------------------
@@ -951,12 +1027,15 @@ def _build_pdf_tri_column_fig_cards(slide, spec: SlideSpec, deck: DeckSpec, pal:
         add_line(slide, lx + 0.20, reg.y(3.94), lx + ww - 0.20, reg.y(3.94), color_hex=BORDER_SUBTLE, width_pt=0.75, dashed=False)
 
     # Col 1 Lower Visual: Embedded FigureSpec
-    if spec.figure_spec:
+    fb_p19 = get_v5_figure_box(LayoutId.pdf_tri_column_fig_cards, spec.header_variant or "nav_tabs")
+    if _has_valid_figure_png(spec) and spec.figure_spec:
         figure_renderer(
             slide, spec.figure_spec, pal,
-            override_box=get_v5_figure_box(LayoutId.pdf_tri_column_fig_cards, spec.header_variant or "nav_tabs"),
+            override_box=fb_p19,
             ea_font=ea_f, latin_font=lat_f,
         )
+    else:
+        _build_pdf_figure_fallback_pptx(slide, spec, pal, fb_p19, ea_f, lat_f)
 
     # Col 2 Lower Visual: Crisp Native Horizontal Metric Comparison Bars
     c2x, c2y, c2w, c2h = reg.x(4.85), reg.y(4.10), reg.w(3.63), reg.h(2.78)
@@ -1251,17 +1330,19 @@ def _build_pdf_left_hero_fig_right_3stack(slide, spec: SlideSpec, deck: DeckSpec
         fill_hex="#FFFFFF", border_hex=BORDER_SUBTLE, border_pt=0.85, dashed=False, radius=0.03,
         shadow=True, name="L2_p27_fig_frame",
     )
-    if spec.figure_spec:
-        ov_box = (
-            FigureBoxIn(left=fx + 0.14, top=fy + 0.14, width=max(1.0, fw - 0.28), height=max(1.0, fh - 0.54))
-            if spec.column_ratio
-            else get_v5_figure_box(LayoutId.pdf_left_hero_fig_right_3stack, spec.header_variant or "nav_tabs")
-        )
+    ov_box = (
+        FigureBoxIn(left=fx + 0.14, top=fy + 0.14, width=max(1.0, fw - 0.28), height=max(1.0, fh - 0.54))
+        if spec.column_ratio
+        else get_v5_figure_box(LayoutId.pdf_left_hero_fig_right_3stack, spec.header_variant or "nav_tabs")
+    )
+    if _has_valid_figure_png(spec) and spec.figure_spec:
         figure_renderer(
             slide, spec.figure_spec, pal,
             override_box=ov_box,
             ea_font=ea_f, latin_font=lat_f,
         )
+    else:
+        _build_pdf_figure_fallback_pptx(slide, spec, pal, ov_box, ea_f, lat_f)
     fig_cap = (spec.figure_spec.caption if spec.figure_spec and spec.figure_spec.caption else None) or spec.figure_bottom_note or "图  核心实验表征与统计显著性对比"
     add_box_text(
         slide, fx + 0.16, fy + fh - 0.34, fw - 0.32, 0.28,

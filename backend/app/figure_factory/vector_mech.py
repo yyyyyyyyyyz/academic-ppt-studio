@@ -64,7 +64,7 @@ def _render_sunburst_preview(
     dpi: int = 300,
 ) -> Path:
     """A09: Concentric Sunburst or auto-switched 4-branch Pathway Hub when labels are long."""
-    plt.rcParams.update({"font.sans-serif": ["Arial", "Liberation Sans", "Microsoft YaHei", "Noto Sans CJK SC", "WenQuanYi Zen Hei", "DejaVu Sans"], "axes.unicode_minus": False})
+    plt.rcParams.update({"font.sans-serif": ["Inter", "Noto Sans SC", "Noto Sans CJK SC", "WenQuanYi Zen Hei", "Liberation Sans", "DejaVu Sans"], "axes.unicode_minus": False})
     categories = data.get("categories", [
         {"title": "目标设定", "sub": "核心指标", "icon": "light_wave"},
         {"title": "方案设计", "sub": "模块协同", "icon": "gear"},
@@ -148,7 +148,7 @@ def _render_dual_cycle_preview(
     dpi: int = 300,
 ) -> Path:
     """A10 dual_cycle: Coupled Dual Catalytic Loops with HOMO/LUMO & intermediate hub."""
-    plt.rcParams.update({"font.sans-serif": ["Arial", "Liberation Sans", "Microsoft YaHei", "Noto Sans CJK SC", "WenQuanYi Zen Hei", "DejaVu Sans"], "axes.unicode_minus": False})
+    plt.rcParams.update({"font.sans-serif": ["Inter", "Noto Sans SC", "Noto Sans CJK SC", "WenQuanYi Zen Hei", "Liberation Sans", "DejaVu Sans"], "axes.unicode_minus": False})
     fig, ax = plt.subplots(figsize=(box_w_in, box_h_in), dpi=dpi)
     fig.patch.set_alpha(0.0)
     ax.set_facecolor("#FFFFFF")
@@ -204,7 +204,7 @@ def _render_roadmap_4stage_preview(
     dpi: int = 300,
 ) -> Path:
     """A10 roadmap_4stage: 4-Stage Closed-Loop Technical Roadmap with unified icons."""
-    plt.rcParams.update({"font.sans-serif": ["Arial", "Liberation Sans", "Microsoft YaHei", "Noto Sans CJK SC", "WenQuanYi Zen Hei", "DejaVu Sans"], "axes.unicode_minus": False})
+    plt.rcParams.update({"font.sans-serif": ["Inter", "Noto Sans SC", "Noto Sans CJK SC", "WenQuanYi Zen Hei", "Liberation Sans", "DejaVu Sans"], "axes.unicode_minus": False})
     stages = data.get("stages", [
         {"num": "01", "title": "背景定义", "sub": "明确核心目标", "icon": "target"},
         {"num": "02", "title": "方案设计", "sub": "拆解关键模块", "icon": "gear"},
@@ -277,7 +277,7 @@ def _render_gap_quadrant_preview(
     dpi: int = 300,
 ) -> Path:
     """A10 gap_quadrant: 2D Research Gap Quadrant + Target Innovation Bullseye."""
-    plt.rcParams.update({"font.sans-serif": ["Arial", "Liberation Sans", "Microsoft YaHei", "Noto Sans CJK SC", "WenQuanYi Zen Hei", "DejaVu Sans"], "axes.unicode_minus": False})
+    plt.rcParams.update({"font.sans-serif": ["Inter", "Noto Sans SC", "Noto Sans CJK SC", "WenQuanYi Zen Hei", "Liberation Sans", "DejaVu Sans"], "axes.unicode_minus": False})
     fig, ax = plt.subplots(figsize=(box_w_in, box_h_in), dpi=dpi)
     fig.patch.set_alpha(0.0)
     ax.set_facecolor("#FFFFFF")
@@ -326,7 +326,7 @@ def _render_delta_g_concept_preview(
     dpi: int = 300,
 ) -> Path:
     """A10 delta_g_concept: Conceptual Free-Energy Barrier Reduction (Unassisted vs Tri-synergy)."""
-    plt.rcParams.update({"font.sans-serif": ["Arial", "Liberation Sans", "Microsoft YaHei", "Noto Sans CJK SC", "WenQuanYi Zen Hei", "DejaVu Sans"], "axes.unicode_minus": False})
+    plt.rcParams.update({"font.sans-serif": ["Inter", "Noto Sans SC", "Noto Sans CJK SC", "WenQuanYi Zen Hei", "Liberation Sans", "DejaVu Sans"], "axes.unicode_minus": False})
     fig, ax = plt.subplots(figsize=(box_w_in, box_h_in), dpi=dpi)
     fig.patch.set_alpha(0.0)
     ax.set_facecolor("#FFFFFF")
@@ -372,7 +372,7 @@ def _render_pd_coupling_cycle_preview(
     dpi: int = 300,
 ) -> Path:
     """Publication-grade Pd(0)/Pd(II) Buchwald-Hartwig C-N Catalytic Coupling Cycle."""
-    plt.rcParams.update({"font.sans-serif": ["Microsoft YaHei", "Noto Sans CJK SC", "WenQuanYi Zen Hei", "SimHei", "Arial", "Liberation Sans", "DejaVu Sans"], "axes.unicode_minus": False})
+    plt.rcParams.update({"font.sans-serif": ["Noto Sans CJK SC", "Noto Sans SC", "WenQuanYi Zen Hei", "Inter", "Liberation Sans", "DejaVu Sans"], "axes.unicode_minus": False})
     fig, ax = plt.subplots(figsize=(box_w_in, box_h_in), dpi=dpi)
     fig.subplots_adjust(left=0.01, right=0.99, top=0.99, bottom=0.01)
     fig.patch.set_alpha(0.0)
@@ -451,7 +451,7 @@ def _render_molecular_3d_pathway_preview(
     from .cylview3d_engine import render_cylview3d
     from .chem_grounding import resolve_compound_smiles
 
-    plt.rcParams.update({"font.sans-serif": ["Microsoft YaHei", "Noto Sans CJK SC", "WenQuanYi Zen Hei", "SimHei", "Arial", "Liberation Sans", "DejaVu Sans"], "axes.unicode_minus": False})
+    plt.rcParams.update({"font.sans-serif": ["Noto Sans CJK SC", "Noto Sans SC", "WenQuanYi Zen Hei", "Inter", "Liberation Sans", "DejaVu Sans"], "axes.unicode_minus": False})
     fig = plt.figure(figsize=(max(w_in, 7.2), max(h_in, 4.4)), dpi=dpi)
     fig.patch.set_alpha(0.0)
     ax = fig.add_axes([0.02, 0.02, 0.96, 0.96])
@@ -592,7 +592,7 @@ def _render_bio_signaling_pathway(
     c1, c2, c3, alert_c = roles["c1"], roles["c2"], roles["c3"], roles["alert"]
     tints = roles["tints"]
 
-    plt.rcParams.update({"font.sans-serif": ["Microsoft YaHei", "Noto Sans CJK SC", "Arial", "DejaVu Sans"], "axes.unicode_minus": False})
+    plt.rcParams.update({"font.sans-serif": ["Inter", "Noto Sans SC", "Noto Sans CJK SC", "WenQuanYi Zen Hei", "Liberation Sans", "DejaVu Sans"], "axes.unicode_minus": False})
     fig, ax = plt.subplots(figsize=(max(box_w_in, 7.8), max(box_h_in, 4.6)), dpi=dpi)
     fig.patch.set_alpha(0.0)
     ax.set_facecolor("#FFFFFF")
@@ -667,7 +667,7 @@ def _render_clinical_consort_flow(
     c1, c2, c3, alert_c = roles["c1"], roles["c2"], roles["c3"], roles["alert"]
     tints = roles["tints"]
 
-    plt.rcParams.update({"font.sans-serif": ["Microsoft YaHei", "Noto Sans CJK SC", "Arial", "DejaVu Sans"], "axes.unicode_minus": False})
+    plt.rcParams.update({"font.sans-serif": ["Inter", "Noto Sans SC", "Noto Sans CJK SC", "WenQuanYi Zen Hei", "Liberation Sans", "DejaVu Sans"], "axes.unicode_minus": False})
     fig, ax = plt.subplots(figsize=(max(box_w_in, 7.8), max(box_h_in, 4.6)), dpi=dpi)
     fig.patch.set_alpha(0.0)
     ax.set_facecolor("#FFFFFF")
@@ -719,7 +719,7 @@ def _render_cs_system_architecture(
     c1, c2, c3, alert_c = roles["c1"], roles["c2"], roles["c3"], roles["alert"]
     tints = roles["tints"]
 
-    plt.rcParams.update({"font.sans-serif": ["Microsoft YaHei", "Noto Sans CJK SC", "Arial", "DejaVu Sans"], "axes.unicode_minus": False})
+    plt.rcParams.update({"font.sans-serif": ["Inter", "Noto Sans SC", "Noto Sans CJK SC", "WenQuanYi Zen Hei", "Liberation Sans", "DejaVu Sans"], "axes.unicode_minus": False})
     fig, ax = plt.subplots(figsize=(max(box_w_in, 7.8), max(box_h_in, 4.6)), dpi=dpi)
     fig.patch.set_alpha(0.0)
     ax.set_facecolor("#FFFFFF")
@@ -787,7 +787,7 @@ def _render_social_sem_framework(
     c1, c2, c3, alert_c = roles["c1"], roles["c2"], roles["c3"], roles["alert"]
     tints = roles["tints"]
 
-    plt.rcParams.update({"font.sans-serif": ["Microsoft YaHei", "Noto Sans CJK SC", "Arial", "DejaVu Sans"], "axes.unicode_minus": False})
+    plt.rcParams.update({"font.sans-serif": ["Inter", "Noto Sans SC", "Noto Sans CJK SC", "WenQuanYi Zen Hei", "Liberation Sans", "DejaVu Sans"], "axes.unicode_minus": False})
     fig, ax = plt.subplots(figsize=(max(box_w_in, 7.8), max(box_h_in, 4.6)), dpi=dpi)
     fig.patch.set_alpha(0.0)
     ax.set_facecolor("#FFFFFF")

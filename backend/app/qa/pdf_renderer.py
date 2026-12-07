@@ -7,6 +7,7 @@ and shared polygon vertex generators.
 from __future__ import annotations
 
 import math
+from pathlib import Path
 from typing import List, Optional, Sequence, Tuple
 
 from PIL import Image, ImageDraw
@@ -69,6 +70,75 @@ def _draw_oval(
             draw.ellipse([x0, y0, x1, y1], outline=b_rgb, width=border_px)
 
 
+    return f_ok if False else None
+
+
+def _has_valid_figure_png(spec: SlideSpec) -> bool:
+    return bool(
+        spec.figure_spec
+        and any(a.png_path and Path(a.png_path).is_file() for a in spec.figure_spec.assets)
+    )
+
+
+def _draw_pdf_figure_fallback_pil(
+    canvas: Image.Image,
+    draw: ImageDraw.ImageDraw,
+    spec: SlideSpec,
+    pal: ScientificPalette,
+    box: FigureBoxIn,
+    show_l1: bool,
+    show_l2: bool,
+    show_l3: bool,
+    ea_font: str = "Noto Sans SC",
+    latin_font: str = "Inter",
+) -> None:
+    """Structured native vector visual when a figure-bearing pdf_* slide has no raster PNG asset."""
+    P = pal.s1
+    P_PALE = blend_with_white(P, 0.88)
+    P_MID = blend_with_white(P, 0.45)
+    ins = _pad_insights(spec, 3)
+    kpis = _pad_kpis(spec, 3)
+    bars = extract_visual_metric_bars(spec, max_bars=3)
+    if len(bars) < 2:
+        bars = [
+            ((kpis[i].label or ins[i].heading)[:10], str(kpis[i].value or ins[i].highlight or "已验证")[:12], 0.90 - i * 0.14)
+            for i in range(3)
+        ]
+
+    bx, by, bw, bh = box.left + 0.12, box.top + 0.10, max(1.6, box.width - 0.24), max(1.4, box.height - 0.20)
+    bar_colors = (P, P_MID, blend_with_white(P, 0.65))
+    is_wide = bw >= bh * 1.9
+    if is_wide:
+        n_c = min(3, max(2, len(bars)))
+        cw = (bw - 0.18 * (n_c - 1)) / n_c
+        for ci, (blbl, bval, bfrac) in enumerate(bars[:n_c]):
+            cx = bx + ci * (cw + 0.18)
+            if show_l1 or show_l2:
+                _draw_rounded_box(draw, cx, by + 0.06, cw, bh - 0.12, fill_hex=GRAY_BG, border_hex=BORDER_SUBTLE, border_px=1, radius=0.05)
+                draw.rectangle([_px(cx + 0.16), _px(by + 0.18), _px(cx + 0.44), _px(by + 0.23)], fill=hex_to_rgb(bar_colors[ci % 3]))
+                bar_y = by + bh - 0.44
+                _draw_rounded_box(draw, cx + 0.16, bar_y, cw - 0.32, 0.16, fill_hex=GRAY_MID, border_hex=None, radius=0.35)
+                _draw_rounded_box(draw, cx + 0.16, bar_y, max(0.28, (cw - 0.32) * bfrac), 0.16, fill_hex=bar_colors[ci % 3], border_hex=None, radius=0.35)
+            if show_l3:
+                _draw_text_box(draw, cx + 0.16, by + 0.30, cw - 0.32, 0.34, blbl, size_pt=14.0, bold=True, color_hex=INK_DARK, ea_font=ea_font, latin_font=latin_font)
+                _draw_text_box(draw, cx + 0.16, by + 0.66, cw - 0.32, 0.44, bval, size_pt=18.0, bold=True, color_hex=P, ea_font=ea_font, latin_font=latin_font)
+                _draw_text_box(draw, cx + 0.16, by + 1.14, cw - 0.32, max(0.42, bh - 1.72), ins[ci % len(ins)].body[:38], size_pt=14.0, color_hex=INK_MUTED, line_spacing=1.2, ea_font=ea_font, latin_font=latin_font)
+        return
+
+    n_b = min(3, len(bars))
+    step = bh / max(n_b, 1)
+    for bi, (blbl, bval, bfrac) in enumerate(bars[:n_b]):
+        ry = by + bi * step + 0.06
+        rh = max(0.68, step - 0.12)
+        if show_l1 or show_l2:
+            _draw_rounded_box(draw, bx, ry, bw, rh, fill_hex=GRAY_BG if bi % 2 == 0 else P_PALE, border_hex=BORDER_SUBTLE, border_px=1, radius=0.05)
+            _draw_rounded_box(draw, bx + 0.16, ry + rh - 0.32, bw - 0.32, 0.16, fill_hex=GRAY_MID, border_hex=None, radius=0.35)
+            _draw_rounded_box(draw, bx + 0.16, ry + rh - 0.32, max(0.28, (bw - 0.32) * bfrac), 0.16, fill_hex=bar_colors[bi % 3], border_hex=None, radius=0.35)
+        if show_l3:
+            _draw_text_box(draw, bx + 0.16, ry + 0.08, bw * 0.60, 0.36, f"0{bi + 1} · {blbl}", size_pt=14.0, bold=True, color_hex=INK_DARK, ea_font=ea_font, latin_font=latin_font)
+            _draw_text_box(draw, bx + bw * 0.62, ry + 0.08, bw * 0.38 - 0.16, 0.36, bval, size_pt=14.5, bold=True, color_hex=P, align="right", ea_font=ea_font, latin_font=latin_font)
+
+
 def _draw_lead_box(
     draw: ImageDraw.ImageDraw,
     reg: ContentRegion,
@@ -107,8 +177,8 @@ def render_pdf_layout_preview(
     show_l2: bool,
     show_l3: bool,
     *,
-    ea_font: str = "微软雅黑",
-    latin_font: str = "Arial",
+    ea_font: str = "Noto Sans SC",
+    latin_font: str = "Inter",
 ) -> None:
     """Render any of the 11 pixel-faithful pdf_* layouts onto the 1920x1080 PIL canvas."""
     reg = get_content_region(spec.header_variant or "nav_tabs")
@@ -155,7 +225,10 @@ def render_pdf_layout_preview(
             _draw_elevated_box(canvas, fx, fy, fw, fh, fill_hex="#FFFFFF", border_hex=BORDER_SUBTLE, border_px=2, radius=0.03)
             draw = ImageDraw.Draw(canvas)
         eff_fb = FigureBoxIn(left=fx + 0.14, top=fy + 0.12, width=max(1.0, fw - 0.28), height=max(1.0, fh - 0.48)) if spec.column_ratio else fig_box
-        _composite_figure_assets(canvas, draw, spec, pal, eff_fb, show_l1, show_l2, show_l3, ea_font=ea_font, latin_font=latin_font)
+        if _has_valid_figure_png(spec):
+            _composite_figure_assets(canvas, draw, spec, pal, eff_fb, show_l1, show_l2, show_l3, ea_font=ea_font, latin_font=latin_font)
+        else:
+            _draw_pdf_figure_fallback_pil(canvas, draw, spec, pal, eff_fb, show_l1, show_l2, show_l3, ea_font=ea_font, latin_font=latin_font)
         fig_cap = (spec.figure_spec.caption if spec.figure_spec and spec.figure_spec.caption else None) or spec.figure_bottom_note or "图 1  核心机理与定量数据表征"
         if show_l3:
             _draw_text_box(draw, fx + 0.16, fy + fh - 0.32, fw - 0.32, 0.26, fig_cap[:42], size_pt=11.5, color_hex=INK_MUTED, align="center", ea_font=ea_font, latin_font=latin_font)
@@ -241,7 +314,10 @@ def render_pdf_layout_preview(
                 _draw_text_box(draw, lx + 0.16, cy, ww - 0.32, bar_h, bar_titles[ci][:22], size_pt=14.5, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_font, latin_font=latin_font)
                 _draw_structured_card_body(draw, lx + 0.16, cy + bar_h + 0.10, ww - 0.32, reg.h(1.16), ins[ci].body, size_pt=14.0, color_hex=INK_DARK, accent_hex=P, valign="middle", line_spacing=1.32, para_space_pt=4.5, max_points=2, max_chars=66, ea_font=ea_font, latin_font=latin_font)
 
-        _composite_figure_assets(canvas, draw, spec, pal, fig_box, show_l1, show_l2, show_l3, ea_font=ea_font, latin_font=latin_font)
+        if _has_valid_figure_png(spec):
+            _composite_figure_assets(canvas, draw, spec, pal, fig_box, show_l1, show_l2, show_l3, ea_font=ea_font, latin_font=latin_font)
+        else:
+            _draw_pdf_figure_fallback_pil(canvas, draw, spec, pal, fig_box, show_l1, show_l2, show_l3, ea_font=ea_font, latin_font=latin_font)
 
         # Right card lower 3-stage translational diagram
         rx, ry, rw, rh = reg.x(7.01), reg.y(4.32), reg.w(5.68), reg.h(2.58)
@@ -325,7 +401,10 @@ def render_pdf_layout_preview(
             banner_txt = (spec.takeaway or "").strip() or ins[0].heading
             _draw_text_box(draw, bx + 0.20, by, bw - 0.40, bh, banner_txt[:54], size_pt=15.5, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_font, latin_font=latin_font)
 
-        _composite_figure_assets(canvas, draw, spec, pal, fig_box, show_l1, show_l2, show_l3, ea_font=ea_font, latin_font=latin_font)
+        if _has_valid_figure_png(spec):
+            _composite_figure_assets(canvas, draw, spec, pal, fig_box, show_l1, show_l2, show_l3, ea_font=ea_font, latin_font=latin_font)
+        else:
+            _draw_pdf_figure_fallback_pil(canvas, draw, spec, pal, fig_box, show_l1, show_l2, show_l3, ea_font=ea_font, latin_font=latin_font)
 
         for ci, cx_b in enumerate((0.64, 7.05)):
             cx, cy, cw, ch = reg.x(cx_b), reg.y(5.44), reg.w(5.64), reg.h(1.46)
@@ -367,7 +446,10 @@ def render_pdf_layout_preview(
             _draw_rounded_box(draw, reg.x(4.60), reg.y(1.84), reg.w(4.13), reg.h(5.06), fill_hex="#FFFFFF", border_hex=BORDER_SUBTLE, border_px=1, dashed=False, radius=0.03)
         if show_l3:
             _draw_text_box(draw, cx + 0.14, cy + 0.10, cw - 0.28, 0.38, "理论与实验验证图谱", size_pt=15.0, bold=True, color_hex=P, align="center", ea_font=ea_font, latin_font=latin_font)
-        _composite_figure_assets(canvas, draw, spec, pal, fig_box, show_l1, show_l2, show_l3, ea_font=ea_font, latin_font=latin_font)
+        if _has_valid_figure_png(spec):
+            _composite_figure_assets(canvas, draw, spec, pal, fig_box, show_l1, show_l2, show_l3, ea_font=ea_font, latin_font=latin_font)
+        else:
+            _draw_pdf_figure_fallback_pil(canvas, draw, spec, pal, fig_box, show_l1, show_l2, show_l3, ea_font=ea_font, latin_font=latin_font)
 
     # 7. pdf_radial_4corner_ring (PDF P14)
     elif lid == LayoutId.pdf_radial_4corner_ring:
@@ -437,7 +519,10 @@ def render_pdf_layout_preview(
                 _draw_text_box(draw, lx + 0.12, ty, ww - 0.24, bar_h, ins[ci].heading[:10] or default_cols[ci], size_pt=15.0, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_font, latin_font=latin_font)
                 _draw_structured_card_body(draw, lx + 0.14, ty + bar_h + 0.12, ww - 0.28, reg.h(1.90), ins[ci].body, size_pt=14.0, color_hex=INK_DARK, accent_hex=P, valign="middle", line_spacing=1.34, para_space_pt=5.0, max_points=2, max_chars=58, ea_font=ea_font, latin_font=latin_font)
 
-        _composite_figure_assets(canvas, draw, spec, pal, fig_box, show_l1, show_l2, show_l3, ea_font=ea_font, latin_font=latin_font)
+        if _has_valid_figure_png(spec):
+            _composite_figure_assets(canvas, draw, spec, pal, fig_box, show_l1, show_l2, show_l3, ea_font=ea_font, latin_font=latin_font)
+        else:
+            _draw_pdf_figure_fallback_pil(canvas, draw, spec, pal, fig_box, show_l1, show_l2, show_l3, ea_font=ea_font, latin_font=latin_font)
 
         # Col 2 Lower Visual: Horizontal Metric Bars
         c2x, c2y, c2w, c2h = reg.x(4.85), reg.y(4.10), reg.w(3.63), reg.h(2.78)
@@ -594,7 +679,10 @@ def render_pdf_layout_preview(
             _draw_elevated_box(canvas, fx, fy, fw, fh, fill_hex="#FFFFFF", border_hex=BORDER_SUBTLE, border_px=2, radius=0.03)
             draw = ImageDraw.Draw(canvas)
         eff_fb = FigureBoxIn(left=fx + 0.14, top=fy + 0.14, width=max(1.0, fw - 0.28), height=max(1.0, fh - 0.54)) if spec.column_ratio else fig_box
-        _composite_figure_assets(canvas, draw, spec, pal, eff_fb, show_l1, show_l2, show_l3, ea_font=ea_font, latin_font=latin_font)
+        if _has_valid_figure_png(spec):
+            _composite_figure_assets(canvas, draw, spec, pal, eff_fb, show_l1, show_l2, show_l3, ea_font=ea_font, latin_font=latin_font)
+        else:
+            _draw_pdf_figure_fallback_pil(canvas, draw, spec, pal, eff_fb, show_l1, show_l2, show_l3, ea_font=ea_font, latin_font=latin_font)
         if show_l3:
             fig_cap = (spec.figure_spec.caption if spec.figure_spec and spec.figure_spec.caption else None) or spec.figure_bottom_note or "图  核心实验表征与统计显著性对比"
             _draw_text_box(draw, fx + 0.16, fy + fh - 0.34, fw - 0.32, 0.28, fig_cap[:40], size_pt=11.5, color_hex=INK_MUTED, align="center", ea_font=ea_font, latin_font=latin_font)

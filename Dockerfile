@@ -20,7 +20,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     fonts-liberation \
     fonts-dejavu-core \
     pymol \
+    && (apt-get install -y --no-install-recommends fonts-ibm-plex || true) \
+    && (apt-get install -y --no-install-recommends fonts-inter || true) \
     && fc-cache -fv \
+    && fc-list : family | grep -iE "Noto Serif CJK|Noto Sans CJK" | head -n 10 \
     && rm -rf /var/lib/apt/lists/*
 
 COPY backend/requirements.txt /app/backend/requirements.txt

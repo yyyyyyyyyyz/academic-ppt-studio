@@ -39,11 +39,11 @@
   --shadow-md: 0 10px 26px -10px rgba(15, 15, 15, 0.14);
   --shadow-lg: 0 24px 60px -16px rgba(15, 15, 15, 0.24);
 
-  /* Typography Roles: Serif ONLY for masthead wordmark & tiny italic accents */
-  --font-sans: "Inter", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-masthead: "Georgia", "Times New Roman", "Songti SC", "Noto Serif SC", serif;
-  --font-serif: "Inter", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-mono: "JetBrains Mono", "SFMono-Regular", Consolas, "Courier New", monospace;
+  /* Typography Roles: Open-Source Commercial-Free Font Stack */
+  --font-sans: "Inter", "Noto Sans SC", system-ui, -apple-system, sans-serif;
+  --font-masthead: "Noto Serif SC", "Inter", serif;
+  --font-serif: "Noto Serif SC", "Noto Sans SC", serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
 * {

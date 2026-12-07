@@ -29,6 +29,7 @@ interface TemplateGalleryModalProps {
   activeDeck: DeckSpec | null;
   activeSlideNo?: number;
   activeTemplateVariant?: string;
+  hasUserEditedDeck?: boolean;
   currentPaletteId: string;
   discipline: string;
   onTemplateSelected?: (packId: TemplatePackId, paletteId: string, tpl?: NatureTemplateItem) => void;
@@ -82,6 +83,7 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
   activeDeck,
   activeSlideNo = 1,
   activeTemplateVariant,
+  hasUserEditedDeck = false,
   currentPaletteId,
   discipline,
   onTemplateSelected,
@@ -125,11 +127,11 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
   );
 
   const classicTemplates = useMemo(
-    () => filteredTemplates.filter((t) => t.isClassicPack),
+    () => filteredTemplates.filter((t) => t.code <= "05"),
     [filteredTemplates],
   );
   const newTemplates = useMemo(
-    () => filteredTemplates.filter((t) => !t.isClassicPack),
+    () => filteredTemplates.filter((t) => t.code >= "06"),
     [filteredTemplates],
   );
 
@@ -172,14 +174,19 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
   const getEffectivePaletteId = (tpl: NatureTemplateItem): string =>
     followCurrentPalette && currentPaletteId ? currentPaletteId : tpl.paletteId;
 
-  const handleApplyOrLoad = async (tpl: NatureTemplateItem) => {
+  const isUserOwnedDeck = Boolean(
+    activeDeck && (activeDeck.meta?.content_source !== "template_demo" || hasUserEditedDeck),
+  );
+
+  const handleApplyOrLoad = async (tpl: NatureTemplateItem, forceSkeleton = false) => {
     if (applyingId) return;
     const palId = getEffectivePaletteId(tpl);
     setApplyingId(tpl.id);
     setErrorMsg(null);
     try {
       onTemplateSelected?.(tpl.backendPackId, palId, tpl);
-      if (activeDeck) {
+      const shouldLoadDemo = forceSkeleton || !isUserOwnedDeck;
+      if (!shouldLoadDemo && activeDeck) {
         const res = await applyTemplatePack(
           activeDeck,
           tpl.backendPackId,
@@ -348,7 +355,7 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
             </span>
           </div>
 
-          <div style={{ display: "flex", alignItems: "center", gap: 5, marginTop: "auto", paddingTop: 6 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 4, marginTop: "auto", paddingTop: 6 }}>
             <button
               type="button"
               disabled={disabled}
@@ -356,8 +363,20 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
               style={{ flex: 1, height: 25, fontSize: 11, padding: "0 6px", justifyContent: "center" }}
               onClick={() => void handleApplyOrLoad(tpl)}
             >
-              {isBusy ? <Loader2 size={11} className="spin" /> : activeDeck ? "应用" : "使用"}
+              {isBusy ? <Loader2 size={11} className="spin" /> : isUserOwnedDeck ? "应用" : "使用"}
             </button>
+            {isUserOwnedDeck && (
+              <button
+                type="button"
+                disabled={disabled}
+                className="nav-ghost-btn"
+                style={{ height: 25, padding: "0 5px", fontSize: 10.5, color: "#4A4A46" }}
+                onClick={() => void handleApplyOrLoad(tpl, true)}
+                title={`载入 ${tpl.name} 专属 ${tpl.pageCount} 页原创示范`}
+              >
+                示例
+              </button>
+            )}
             <button
               type="button"
               disabled={disabled}
@@ -402,8 +421,8 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
               </div>
               <div style={{ fontSize: 11.5, color: "#85857F", marginTop: 1 }}>
                 {carouselTpl
-                  ? "支持键盘 ← / → 翻页浏览 · 全部纯白画布原生可编辑"
-                  : "原版 5 套 20 页经典模板（无损保留）+ 新增 5 套纯白无框专题模板"}
+                  ? "支持键盘 ← / → 翻页浏览 · 原生可编辑版式与图表"
+                  : "01–05 经典学术模板 + 06–08 首批高定风格（20 页专属原创示范）+ 09–10 专题模板"}
               </div>
             </div>
           </div>
@@ -418,7 +437,7 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                 onClick={() => void handleApplyOrLoad(carouselTpl)}
               >
                 {applyingId === carouselTpl.id && <Loader2 size={12} className="spin" />}
-                {activeDeck ? "应用此模板" : "使用此模板"}
+                {isUserOwnedDeck ? "应用到当前文稿" : "载入此套示范"}
               </button>
             ) : (
               <label
@@ -574,9 +593,9 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                 <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", borderBottom: "1px solid rgba(15, 15, 15, 0.12)", paddingBottom: 5 }}>
                   <span style={{ fontSize: 12, fontWeight: 700, color: "#0F0F0F", display: "inline-flex", alignItems: "center", gap: 6 }}>
                     <span className="font-mono" style={{ fontSize: 10, color: "#C4161C" }}>06–10</span>
-                    新增纯白无框模板 · 独立非学术 / 数据结构
+                    高定视觉模板（06–08 全新 20 页）+ 专题白皮书（09–10）
                   </span>
-                  <span className="font-mono" style={{ fontSize: 10, color: "#85857F" }}>FRAMELESS SUITES</span>
+                  <span className="font-mono" style={{ fontSize: 10, color: "#85857F" }}>ATELIER & DATA SUITES</span>
                 </div>
                 <div
                   style={{

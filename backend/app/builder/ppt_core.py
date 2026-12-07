@@ -123,8 +123,8 @@ def _add_native_textbox(
     line_spacing: float = 1.5,
     anchor: MSO_ANCHOR = MSO_ANCHOR.TOP,
     name: Optional[str] = None,
-    ea_font: str = "微软雅黑",
-    latin_font: str = "Arial",
+    ea_font: str = "Noto Sans SC",
+    latin_font: str = "Inter",
 ):
     tb = slide.shapes.add_textbox(Inches(left_in), Inches(top_in), Inches(width_in), Inches(height_in))
     if name:
@@ -197,8 +197,8 @@ def _render_figure_layer(
     fig_spec: FigureSpec,
     pal: ScientificPalette,
     override_box: Optional[FigureBoxIn] = None,
-    ea_font: str = "微软雅黑",
-    latin_font: str = "Arial",
+    ea_font: str = "Noto Sans SC",
+    latin_font: str = "Inter",
     figure_scale: float = 1.0,
 ) -> None:
     src_box = fig_spec.box_in
@@ -441,8 +441,8 @@ def _add_content_header_and_footer(
     pal: ScientificPalette,
     total_slides: int,
 ) -> None:
-    ea_font = deck.locked_standards.fonts.get("ea", "微软雅黑")
-    latin_font = deck.locked_standards.fonts.get("latin", "Arial")
+    ea_font = deck.locked_standards.fonts.get("ea", "Noto Sans SC")
+    latin_font = deck.locked_standards.fonts.get("latin", "Inter")
     # Optional top progress segments for medium/long decks (>=11 slides)
     if total_slides >= 11:
         seg_w = 12.40 / total_slides
@@ -468,13 +468,13 @@ def _add_content_header_and_footer(
         align=PP_ALIGN.RIGHT, line_spacing=1.0, name="L3_page_num",
         ea_font=ea_font, latin_font=latin_font,
     )
-    # Main Title (24-26pt 微软雅黑 Bold)
+    # Main Title (24-26pt Noto Sans SC / Heading Bold)
     _add_native_textbox(
         slide, 0.46, 0.52, 12.40, 0.46,
         text=spec.title, size_pt=24.0, bold=True, color_hex=pal.s1, line_spacing=1.1, name="L3_title",
         ea_font=ea_font, latin_font=latin_font,
     )
-    # Takeaway (18pt 微软雅黑)
+    # Takeaway (18pt Noto Sans SC)
     if spec.takeaway:
         _add_native_textbox(
             slide, 0.46, 1.03, 12.40, 0.38,
@@ -507,8 +507,8 @@ def _render_insights_column(
     left_in: float = 8.68,
     top_in: float = 1.70,
     width_in: float = 4.18,
-    ea_font: str = "微软雅黑",
-    latin_font: str = "Arial",
+    ea_font: str = "Noto Sans SC",
+    latin_font: str = "Inter",
 ) -> None:
     cur_y = top_in
 
@@ -563,8 +563,8 @@ def _render_insights_column(
 def _build_cover_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificPalette) -> None:
     if build_v5_cover_slide(slide, spec, deck, pal):
         return
-    ea_font = deck.locked_standards.fonts.get("ea", "微软雅黑")
-    latin_font = deck.locked_standards.fonts.get("latin", "Arial")
+    ea_font = deck.locked_standards.fonts.get("ea", "Noto Sans SC")
+    latin_font = deck.locked_standards.fonts.get("latin", "Inter")
     # Top accent bar + left typography + right dedicated 3D hero visual (ZERO solid boxes)
     _add_native_line(slide, 0.65, 1.35, 2.25, 1.35, color_hex=pal.s1, width_pt=3.5)
     _add_native_textbox(slide, 0.65, 0.92, 6.40, 0.34, text=spec.eyebrow, size_pt=14.5, bold=True, color_hex=pal.s3, line_spacing=1.1, ea_font=ea_font, latin_font=latin_font)
@@ -583,8 +583,8 @@ def _build_toc_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificPale
     if deck.meta.design_style != DesignStyle.zero_fill_frameless:
         build_v5_toc_slide(slide, spec, deck, pal)
         return
-    ea_font = deck.locked_standards.fonts.get("ea", "微软雅黑")
-    latin_font = deck.locked_standards.fonts.get("latin", "Arial")
+    ea_font = deck.locked_standards.fonts.get("ea", "Noto Sans SC")
+    latin_font = deck.locked_standards.fonts.get("latin", "Inter")
     _add_content_header_and_footer(slide, spec, deck, pal, total_slides)
     items = spec.toc_items or [f"Part 0{i+1}" for i in range(4)]
     start_y = 2.05
@@ -599,8 +599,8 @@ def _build_toc_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificPale
 def _build_part_divider_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificPalette) -> None:
     if build_v5_part_divider_slide(slide, spec, deck, pal):
         return
-    ea_font = deck.locked_standards.fonts.get("ea", "微软雅黑")
-    latin_font = deck.locked_standards.fonts.get("latin", "Arial")
+    ea_font = deck.locked_standards.fonts.get("ea", "Noto Sans SC")
+    latin_font = deck.locked_standards.fonts.get("latin", "Inter")
     _add_native_line(slide, 1.1, 2.25, 2.8, 2.25, color_hex=pal.s1, width_pt=4.0)
     _add_native_textbox(slide, 1.1, 2.45, 11.0, 0.42, text=spec.eyebrow, size_pt=15.0, bold=True, color_hex=pal.s3, line_spacing=1.1, ea_font=ea_font, latin_font=latin_font)
     _add_native_textbox(slide, 1.1, 3.05, 11.0, 0.90, text=spec.title, size_pt=32.0, bold=True, color_hex=pal.s1, line_spacing=1.2, ea_font=ea_font, latin_font=latin_font)
@@ -611,8 +611,8 @@ def _build_part_divider_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: Scien
 def _build_closing_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificPalette) -> None:
     if build_v5_closing_slide(slide, spec, deck, pal):
         return
-    ea_font = deck.locked_standards.fonts.get("ea", "微软雅黑")
-    latin_font = deck.locked_standards.fonts.get("latin", "Arial")
+    ea_font = deck.locked_standards.fonts.get("ea", "Noto Sans SC")
+    latin_font = deck.locked_standards.fonts.get("latin", "Inter")
     _add_native_line(slide, 4.8, 2.30, 8.53, 2.30, color_hex=pal.s1, width_pt=3.0)
     _add_native_textbox(slide, 1.5, 2.60, 10.333, 0.90, text=spec.title or "敬请各位专家批评指正", size_pt=34.0, bold=True, color_hex=pal.s1, align=PP_ALIGN.CENTER, line_spacing=1.2, ea_font=ea_font, latin_font=latin_font)
     _add_native_textbox(slide, 1.8, 3.70, 9.733, 0.60, text=spec.takeaway or f"{deck.meta.author} · {deck.meta.affiliation}", size_pt=18.0, bold=False, color_hex=pal.muted, align=PP_ALIGN.CENTER, line_spacing=1.4, ea_font=ea_font, latin_font=latin_font)
@@ -620,8 +620,8 @@ def _build_closing_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: Scientific
 
 
 def _build_content_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificPalette, total_slides: int) -> None:
-    ea_font = deck.locked_standards.fonts.get("ea", "微软雅黑")
-    latin_font = deck.locked_standards.fonts.get("latin", "Arial")
+    ea_font = deck.locked_standards.fonts.get("ea", "Noto Sans SC")
+    latin_font = deck.locked_standards.fonts.get("latin", "Inter")
     fig_scale = float(getattr(spec, "figure_scale", 1.0) or 1.0)
 
     def _scaled_fig_renderer(sld, fspec, palette, override_box=None, ea_font=ea_font, latin_font=latin_font):
@@ -743,18 +743,41 @@ def _build_content_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: Scientific
 
     # Render Hero Figure (Layer 1 + Layer 2)
     if spec.figure_spec:
-        override_fb = (
-            FigureBoxIn(left=lx, top=spec.figure_spec.box_in.top, width=lw, height=spec.figure_spec.box_in.height)
-            if is_two_col
-            else None
-        )
-        _scaled_fig_renderer(slide, spec.figure_spec, pal, override_box=override_fb, ea_font=ea_font, latin_font=latin_font)
-        box = override_fb or spec.figure_spec.box_in
-        cap_top = max(box.top + box.height + 0.12, 6.22 if spec.layout_id == LayoutId.frameless_63_37 else box.top + box.height + 0.10)
-        cap_top = min(cap_top, 6.30)
+        override_fb: Optional[FigureBoxIn] = None
+        if is_two_col:
+            override_fb = FigureBoxIn(left=lx, top=spec.figure_spec.box_in.top, width=lw, height=spec.figure_spec.box_in.height)
+        elif spec.layout_id == LayoutId.full_roadmap and spec.insights:
+            fb = spec.figure_spec.box_in
+            cap_reserve = 0.44 if spec.figure_spec.caption else 0.16
+            max_bot = 5.88 - cap_reserve
+            safe_top = min(fb.top, 1.72)
+            safe_h = min(fb.height, max(2.60, max_bot - safe_top))
+            override_fb = FigureBoxIn(left=fb.left, top=safe_top, width=fb.width, height=safe_h)
+            scaled_fb = apply_safe_figure_scale(override_fb, fig_scale)
+            clamp_bot = 5.44 if spec.figure_spec.caption else 5.72
+            if scaled_fb.top + scaled_fb.height > clamp_bot:
+                override_fb = FigureBoxIn(
+                    left=scaled_fb.left,
+                    top=scaled_fb.top,
+                    width=scaled_fb.width,
+                    height=max(2.40, clamp_bot - scaled_fb.top),
+                )
+        if spec.layout_id == LayoutId.full_roadmap and spec.insights and override_fb is not None:
+            _render_figure_layer(slide, spec.figure_spec, pal, override_box=override_fb, ea_font=ea_font, latin_font=latin_font, figure_scale=1.0)
+            box = override_fb
+        else:
+            _scaled_fig_renderer(slide, spec.figure_spec, pal, override_box=override_fb, ea_font=ea_font, latin_font=latin_font)
+            box = override_fb or spec.figure_spec.box_in
+        if spec.layout_id == LayoutId.full_roadmap and spec.insights:
+            cap_top = min(box.top + box.height + 0.06, 5.52)
+            cap_h = 0.36
+        else:
+            cap_top = max(box.top + box.height + 0.12, 6.22 if spec.layout_id == LayoutId.frameless_63_37 else box.top + box.height + 0.10)
+            cap_top = min(cap_top, 6.30)
+            cap_h = 0.56
         _add_native_textbox(
             slide,
-            box.left, cap_top, box.width, 0.56,
+            box.left, cap_top, box.width, cap_h,
             text=spec.figure_spec.caption,
             size_pt=14.0, bold=False, color_hex=pal.muted,
             highlight_phrase=spec.figure_spec.caption.split("  ")[0] if "  " in spec.figure_spec.caption else None,
@@ -784,15 +807,84 @@ def _build_content_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: Scientific
         return
 
     # Layout-specific skeleton coordinates
+    has_valid_fig_png = bool(
+        spec.figure_spec
+        and any(
+            a.engine in (EngineType.origin_plot, EngineType.chemdraw_rdkit, EngineType.cylview_3d, EngineType.vector_mech)
+            or (a.png_path and Path(a.png_path).is_file())
+            for a in spec.figure_spec.assets
+        )
+    )
     if spec.layout_id == LayoutId.full_roadmap:
-        if spec.insights:
-            n_ins = min(3, len(spec.insights))
-            col_w = 12.2 / max(n_ins, 1)
-            for idx, ins in enumerate(spec.insights[:3]):
-                x = 0.56 + idx * col_w
-                _add_native_textbox(slide, x, 5.95, col_w - 0.25, 0.34, text=f"{ins.index}  {ins.heading}", size_pt=18.0, bold=True, color_hex=pal.s1, line_spacing=1.1, ea_font=ea_font, latin_font=latin_font)
-                _add_native_textbox(slide, x, 6.32, col_w - 0.25, 0.52, text=ins.body, size_pt=resolve_body_font_pt(spec, 18.0), bold=False, color_hex=pal.ink, highlight_phrase=ins.highlight, highlight_color_hex=pal.s1, line_spacing=1.25, ea_font=ea_font, latin_font=latin_font)
+        if has_valid_fig_png:
+            if spec.insights:
+                n_ins = min(3, len(spec.insights))
+                col_w = 12.2 / max(n_ins, 1)
+                for idx, ins in enumerate(spec.insights[:3]):
+                    x = 0.56 + idx * col_w
+                    _add_native_textbox(slide, x, 5.95, col_w - 0.25, 0.34, text=f"{ins.index}  {ins.heading}", size_pt=18.0, bold=True, color_hex=pal.s1, line_spacing=1.1, ea_font=ea_font, latin_font=latin_font)
+                    _add_native_textbox(slide, x, 6.32, col_w - 0.25, 0.52, text=ins.body, size_pt=resolve_body_font_pt(spec, 18.0), bold=False, color_hex=pal.ink, highlight_phrase=ins.highlight, highlight_color_hex=pal.s1, line_spacing=1.25, ea_font=ea_font, latin_font=latin_font)
+        else:
+            from ..figure_factory.palettes import blend_with_white as _bww
+            stages = list(spec.insights or [])[:4]
+            n_st = max(3, min(4, len(stages))) if stages else 3
+            gap_x = 0.28
+            tot_w = 12.20
+            card_w = (tot_w - gap_x * (n_st - 1)) / n_st
+            track_y = 2.26
+            grp = slide.shapes.add_group_shape()
+            grp.name = f"L1_roadmap_diagram_{spec.slide_no:02d}"
+            ln = grp.shapes.add_connector(1, Inches(0.56 + card_w * 0.5), Inches(track_y), Inches(0.56 + tot_w - card_w * 0.5), Inches(track_y))
+            ln.line.color.rgb = _rgb(pal.line)
+            ln.line.width = Pt(2.0)
+            pale_s1 = _bww(pal.s1, 0.90)
+            for si in range(n_st):
+                cx_card = 0.56 + si * (card_w + gap_x)
+                mid_x = cx_card + card_w * 0.5
+                st_item = stages[si] if si < len(stages) else None
+                st_idx = st_item.index if st_item else f"0{si + 1}"
+                st_head = (st_item.heading if st_item else f"阶段 {si + 1}")[:14]
+                st_body = (st_item.body if st_item else (spec.takeaway or "按计划推进阶段目标"))[:74]
+                st_hl = (st_item.highlight if st_item and st_item.highlight else f"STAGE {si + 1:02d}")[:12]
+                r_nd = 0.24
+                circ = grp.shapes.add_shape(MSO_SHAPE.OVAL, Inches(mid_x - r_nd), Inches(track_y - r_nd), Inches(r_nd * 2), Inches(r_nd * 2))
+                circ.fill.solid()
+                circ.fill.fore_color.rgb = _rgb(pal.s1 if si == n_st - 1 else "#FFFFFF")
+                circ.line.color.rgb = _rgb(pal.s1)
+                circ.line.width = Pt(2.0)
+                box_sh = grp.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(cx_card), Inches(2.74), Inches(card_w), Inches(3.04))
+                box_sh.fill.solid()
+                box_sh.fill.fore_color.rgb = _rgb(pale_s1 if si == n_st - 1 else "#F6F7FA")
+                box_sh.line.color.rgb = _rgb(pal.line)
+                box_sh.line.width = Pt(0.8)
+                _add_native_textbox(slide, mid_x - r_nd, track_y - 0.14, r_nd * 2, 0.28, text=st_idx, size_pt=14.0, bold=True, color_hex="#FFFFFF" if si == n_st - 1 else pal.s1, align=PP_ALIGN.CENTER, line_spacing=1.0, name=f"L3_rm_idx_{si}", ea_font=ea_font, latin_font=latin_font)
+                _add_native_textbox(slide, cx_card + 0.16, 3.00, card_w - 0.32, 0.44, text=st_head, size_pt=18.0, bold=True, color_hex=pal.s1, line_spacing=1.15, name=f"L3_rm_h_{si}", ea_font=ea_font, latin_font=latin_font)
+                _add_native_textbox(slide, cx_card + 0.16, 3.52, card_w - 0.32, 1.60, text=st_body, size_pt=18.0, bold=False, color_hex=pal.ink, line_spacing=1.28, name=f"L3_rm_b_{si}", ea_font=ea_font, latin_font=latin_font)
+                _add_native_textbox(slide, cx_card + 0.16, 5.24, card_w - 0.32, 0.36, text=f"▪ {st_hl}", size_pt=14.0, bold=True, color_hex=pal.s2, line_spacing=1.0, name=f"L3_rm_tag_{si}", ea_font=ea_font, latin_font=latin_font)
+            bot_txt = (spec.takeaway or (stages[0].body if stages else "分阶段推进与闭环验证")).strip()[:76]
+            _add_native_textbox(slide, 0.68, 6.08, 11.96, 0.44, text=f"核心路线目标：{bot_txt}", size_pt=18.0, bold=True, color_hex=pal.ink, line_spacing=1.2, name="L3_rm_bot", ea_font=ea_font, latin_font=latin_font)
     elif spec.layout_id == LayoutId.split_50_50:
+        if not has_valid_fig_png:
+            from .v5_layouts import extract_visual_metric_bars
+            from ..figure_factory.palettes import blend_with_white as _bww
+            fl_x, fl_w = lx, (lw if is_two_col else 6.00)
+            grp = slide.shapes.add_group_shape()
+            grp.name = f"L1_split_summary_{spec.slide_no:02d}"
+            q_sh = grp.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(fl_x), Inches(1.74), Inches(fl_w), Inches(1.12))
+            q_sh.fill.solid(); q_sh.fill.fore_color.rgb = _rgb(_bww(pal.s1, 0.90)); q_sh.line.color.rgb = _rgb(pal.line); q_sh.line.width = Pt(0.75)
+            lead_q = (spec.takeaway or (spec.insights[0].body if spec.insights else spec.title)).strip()[:84]
+            _add_native_textbox(slide, fl_x + 0.22, 1.88, fl_w - 0.40, 0.84, text=lead_q, size_pt=18.0, bold=True, color_hex=pal.ink, line_spacing=1.25, name="L3_split_q", ea_font=ea_font, latin_font=latin_font)
+            bars = extract_visual_metric_bars(spec, max_bars=3)
+            if len(bars) < 2:
+                bars = [((ins_i.highlight or ins_i.heading)[:10], ins_i.heading[:12], 0.90 - idx_i * 0.14) for idx_i, ins_i in enumerate((spec.insights or [])[:3])]
+            for bi, (blbl, bval, bfrac) in enumerate(bars[:3]):
+                by_row = 3.12 + bi * 0.88
+                bg_b = grp.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(fl_x), Inches(by_row + 0.42), Inches(fl_w), Inches(0.22))
+                bg_b.fill.solid(); bg_b.fill.fore_color.rgb = _rgb("#EAECEF"); bg_b.line.fill.background()
+                fg_b = grp.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(fl_x), Inches(by_row + 0.42), Inches(max(0.36, fl_w * bfrac)), Inches(0.22))
+                fg_b.fill.solid(); fg_b.fill.fore_color.rgb = _rgb(pal.s1 if bi == 0 else pal.s2); fg_b.line.fill.background()
+                _add_native_textbox(slide, fl_x, by_row, fl_w * 0.62, 0.36, text=f"0{bi + 1} · {blbl}", size_pt=14.5, bold=True, color_hex=pal.ink, line_spacing=1.1, name=f"L3_sp_bl_{bi}", ea_font=ea_font, latin_font=latin_font)
+                _add_native_textbox(slide, fl_x + fl_w * 0.62, by_row, fl_w * 0.38, 0.36, text=str(bval)[:16], size_pt=14.5, bold=True, color_hex=pal.s1, align=PP_ALIGN.RIGHT, line_spacing=1.1, name=f"L3_sp_bv_{bi}", ea_font=ea_font, latin_font=latin_font)
         _add_native_line(slide, div_x if is_two_col else 6.72, 1.72, div_x if is_two_col else 6.72, 6.72, color_hex=pal.line, width_pt=0.75)
         _render_insights_column(slide, spec, pal, left_in=rx if is_two_col else 6.98, top_in=1.70, width_in=rw if is_two_col else 5.88, ea_font=ea_font, latin_font=latin_font)
     elif spec.layout_id == LayoutId.dual_wing_28_38_28:
@@ -802,6 +894,27 @@ def _build_content_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: Scientific
             _render_insights_column(slide, SlideSpec(**{**spec.model_dump(), "insights": spec.insights[:1], "kpis": []}), pal, left_in=0.46, top_in=1.78, width_in=3.45, ea_font=ea_font, latin_font=latin_font)
             _render_insights_column(slide, SlideSpec(**{**spec.model_dump(), "insights": spec.insights[1:3]}), pal, left_in=9.42, top_in=1.78, width_in=3.44, ea_font=ea_font, latin_font=latin_font)
     else:
+        if not has_valid_fig_png and spec.layout_id == LayoutId.frameless_63_37:
+            from .v5_layouts import extract_visual_metric_bars
+            from ..figure_factory.palettes import blend_with_white as _bww
+            fl_x, fl_w = lx, (lw if is_two_col else 7.70)
+            grp = slide.shapes.add_group_shape()
+            grp.name = f"L1_frameless_summary_{spec.slide_no:02d}"
+            q_sh = grp.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(fl_x), Inches(1.74), Inches(fl_w), Inches(1.12))
+            q_sh.fill.solid(); q_sh.fill.fore_color.rgb = _rgb(_bww(pal.s1, 0.90)); q_sh.line.color.rgb = _rgb(pal.line); q_sh.line.width = Pt(0.75)
+            lead_q = (spec.takeaway or (spec.insights[0].body if spec.insights else spec.title)).strip()[:84]
+            _add_native_textbox(slide, fl_x + 0.22, 1.88, fl_w - 0.40, 0.84, text=lead_q, size_pt=18.0, bold=True, color_hex=pal.ink, line_spacing=1.25, name="L3_fl_q", ea_font=ea_font, latin_font=latin_font)
+            bars = extract_visual_metric_bars(spec, max_bars=3)
+            if len(bars) < 2:
+                bars = [((ins_i.highlight or ins_i.heading)[:10], ins_i.heading[:12], 0.90 - idx_i * 0.14) for idx_i, ins_i in enumerate((spec.insights or [])[:3])]
+            for bi, (blbl, bval, bfrac) in enumerate(bars[:3]):
+                by_row = 3.12 + bi * 0.88
+                bg_b = grp.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(fl_x), Inches(by_row + 0.42), Inches(fl_w), Inches(0.22))
+                bg_b.fill.solid(); bg_b.fill.fore_color.rgb = _rgb("#EAECEF"); bg_b.line.fill.background()
+                fg_b = grp.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(fl_x), Inches(by_row + 0.42), Inches(max(0.36, fl_w * bfrac)), Inches(0.22))
+                fg_b.fill.solid(); fg_b.fill.fore_color.rgb = _rgb(pal.s1 if bi == 0 else pal.s2); fg_b.line.fill.background()
+                _add_native_textbox(slide, fl_x, by_row, fl_w * 0.62, 0.36, text=f"0{bi + 1} · {blbl}", size_pt=14.5, bold=True, color_hex=pal.ink, line_spacing=1.1, name=f"L3_fl_bl_{bi}", ea_font=ea_font, latin_font=latin_font)
+                _add_native_textbox(slide, fl_x + fl_w * 0.62, by_row, fl_w * 0.38, 0.36, text=str(bval)[:16], size_pt=14.5, bold=True, color_hex=pal.s1, align=PP_ALIGN.RIGHT, line_spacing=1.1, name=f"L3_fl_bv_{bi}", ea_font=ea_font, latin_font=latin_font)
         _add_native_line(slide, div_x if is_two_col else 8.42, 1.72, div_x if is_two_col else 8.42, 6.72, color_hex=pal.line, width_pt=0.75)
         _render_insights_column(slide, spec, pal, left_in=rx if is_two_col else 8.68, top_in=1.70, width_in=rw if is_two_col else 4.18, ea_font=ea_font, latin_font=latin_font)
 
@@ -842,6 +955,14 @@ def compile_deck_to_pptx(
                 _build_closing_slide(slide, spec, effective_deck, pal)
             else:
                 _build_content_slide(slide, spec, effective_deck, pal, total_slides)
+
+            if (getattr(effective_deck.meta, "visual_theme", "") or "classic_white") in (
+                "glassmorphism",
+                "morandi_editorial",
+                "bento_grid",
+            ):
+                from .theme_atelier import apply_atelier_slide_theme_pptx
+                apply_atelier_slide_theme_pptx(slide, spec, effective_deck, pal)
 
             if prepared.has_logo:
                 apply_logo_to_slide(slide, spec, effective_deck, prepared)

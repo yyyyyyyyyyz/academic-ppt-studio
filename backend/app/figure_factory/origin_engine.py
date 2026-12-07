@@ -27,11 +27,11 @@ from .palettes import ScientificPalette, blend_with_white, get_palette
 from ..mpl_lock import MPL_LOCK
 
 
-def _configure_origin_rcparams(latin_font: str = "Arial", ea_font: str = "微软雅黑") -> None:
+def _configure_origin_rcparams(latin_font: str = "Inter", ea_font: str = "Noto Sans SC") -> None:
     plt.rcParams.update({
-        "font.family": "sans-serif" if "Times" not in latin_font else "serif",
-        "font.sans-serif": [latin_font, "Arial", "Helvetica", ea_font, "Microsoft YaHei", "Noto Sans CJK SC", "Liberation Sans", "DejaVu Sans"],
-        "font.serif": [latin_font, ea_font, "Times New Roman", "Liberation Serif", "SimSun", "Noto Serif CJK SC", "DejaVu Serif"],
+        "font.family": "sans-serif" if ("Times" not in latin_font and "Serif" not in latin_font) else "serif",
+        "font.sans-serif": [latin_font, ea_font, "Noto Sans CJK SC", "Inter", "Liberation Sans", "DejaVu Sans"],
+        "font.serif": [latin_font, ea_font, "Noto Serif CJK SC", "Liberation Serif", "DejaVu Serif"],
         "font.weight": "normal",
         "axes.labelweight": "normal",
         "axes.titleweight": "normal",
@@ -1629,8 +1629,8 @@ def render_origin_plot(
     box_height_in: float = 4.0,
     plot_data: Optional[Dict[str, Any]] = None,
     dpi: int = 600,
-    latin_font: str = "Arial",
-    ea_font: str = "微软雅黑",
+    latin_font: str = "Inter",
+    ea_font: str = "Noto Sans SC",
     output_svg: Optional[Path | str] = None,
 ) -> Path:
     """Render a publication-grade slender OriginPro/Nature chart (+ optional vector SVG) with tight zero-clip bounds."""

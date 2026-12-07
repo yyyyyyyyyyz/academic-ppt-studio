@@ -133,11 +133,16 @@ def audit_pptx(pptx_path: Union[Path, str, io.BytesIO], deck_spec: Optional[Deck
     canvas_h = prs.slide_height / EMU_PER_INCH
     slide_area = canvas_w * canvas_h
 
-    expected_latin = "Arial"
-    expected_ea = "微软雅黑"
+    expected_latin = "Inter"
+    expected_ea = "Noto Sans SC"
+    allowed_latin = {expected_latin}
+    allowed_ea = {expected_ea}
     if deck_spec and deck_spec.locked_standards and deck_spec.locked_standards.fonts:
-        expected_latin = deck_spec.locked_standards.fonts.get("latin", "Arial")
-        expected_ea = deck_spec.locked_standards.fonts.get("ea", "微软雅黑")
+        f_cfg = deck_spec.locked_standards.fonts
+        expected_latin = f_cfg.get("latin", "Inter")
+        expected_ea = f_cfg.get("ea", "Noto Sans SC")
+        allowed_latin = {expected_latin, f_cfg.get("mono") or expected_latin}
+        allowed_ea = {expected_ea, f_cfg.get("heading_ea") or expected_ea}
 
     violations: List[AuditViolation] = []
     filled_body_boxes = 0
@@ -189,7 +194,7 @@ def audit_pptx(pptx_path: Union[Path, str, io.BytesIO], deck_spec: Optional[Deck
                 else:
                     latin_el = rPr.find(qn("a:latin"))
                     ea_el = rPr.find(qn("a:ea"))
-                    if latin_el is None or latin_el.get("typeface") != expected_latin or ea_el is None or ea_el.get("typeface") != expected_ea:
+                    if latin_el is None or latin_el.get("typeface") not in allowed_latin or ea_el is None or ea_el.get("typeface") not in allowed_ea:
                         missing_xml_font_runs += 1
                         violations.append(AuditViolation(slide_no=s_idx, rule="xml_dual_font", message=f"Run '{txt[:15]}' missing explicit {expected_latin} + {expected_ea} XML binding."))
 
@@ -217,7 +222,7 @@ def audit_pptx(pptx_path: Union[Path, str, io.BytesIO], deck_spec: Optional[Deck
                         violations.append(AuditViolation(slide_no=s_idx, rule="chart_font", message=f"Chart text below 14.0pt ({pt_val:.1f}pt)."))
                 lat = def_rpr.find(qn("a:latin"))
                 ea = def_rpr.find(qn("a:ea"))
-                if lat is None or lat.get("typeface") != expected_latin or ea is None or ea.get("typeface") != expected_ea:
+                if lat is None or lat.get("typeface") not in allowed_latin or ea is None or ea.get("typeface") not in allowed_ea:
                     missing_xml_font_runs += 1
                     violations.append(AuditViolation(slide_no=s_idx, rule="chart_font", message=f"Chart <c:txPr> missing {expected_latin} + {expected_ea} binding."))
 
@@ -266,7 +271,7 @@ def audit_pptx(pptx_path: Union[Path, str, io.BytesIO], deck_spec: Optional[Deck
         if spec_slide and deck_spec:
             is_v5_slide = (spec_slide.layout_id in V5_LAYOUT_IDS) or (deck_spec.meta.design_style != DesignStyle.zero_fill_frameless)
         else:
-            is_v5_slide = any(getattr(sh, "name", "") in ("L2_nav_bg", "L2_toc_left_bg", "L2_top_solid_bar", "L2_editorial_rule") for sh in slide.shapes)
+            is_v5_slide = any(getattr(sh, "name", "") in ("L2_nav_bg", "L2_toc_left_bg", "L2_top_solid_bar", "L2_editorial_rule", "L2_hdr_pill", "L2_morandi_rule", "L2_bento_hdr_bar") for sh in slide.shapes)
 
         if not is_structural:
             content_slides += 1

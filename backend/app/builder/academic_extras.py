@@ -231,8 +231,8 @@ def populate_three_line_table_shape(
     td: TableData,
     pal: ScientificPalette,
     *,
-    ea_font: str = "微软雅黑",
-    latin_font: str = "Arial",
+    ea_font: str = "Noto Sans SC",
+    latin_font: str = "Inter",
     body_pt: float = 14.5,
     header_pt: float = 15.0,
 ) -> None:
@@ -642,8 +642,8 @@ def render_citation_footer_pptx(
     spec: SlideSpec,
     pal: ScientificPalette,
     *,
-    ea_font: str = "微软雅黑",
-    latin_font: str = "Arial",
+    ea_font: str = "Noto Sans SC",
+    latin_font: str = "Inter",
 ) -> None:
     """Place formatted bottom literature citation in the safe footer zone (>= 14pt, zero overlap)."""
     cit = (spec.citation or "").strip()

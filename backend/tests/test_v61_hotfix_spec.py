@@ -35,7 +35,7 @@ def test_v61_template_showcase_grid_1plus3_and_fast_pptx_export(tmp_path: Path, 
     assert r.status_code == 200
     data = r.json()
     packs = data["packs"]
-    assert len(packs) == 5
+    assert len(packs) == 8
     for pk in packs:
         assert pk["cover_slide"] is not None
         assert pk["cover_slide"]["slide_no"] == 1

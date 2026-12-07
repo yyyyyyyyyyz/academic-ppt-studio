@@ -114,7 +114,10 @@ export type TemplatePackId =
   | "modular_defense"
   | "executive_minimal"
   | "journal_2026_tabs"
-  | "sidebar_arch_curve";
+  | "sidebar_arch_curve"
+  | "glassmorphism_lumen"
+  | "morandi_atelier"
+  | "bento_grid_pro";
 
 export interface TemplatePackPageMeta {
   slide_no: number;
@@ -138,7 +141,10 @@ export interface TemplatePackInfo {
     | "top_tab_cards"
     | "left_sidebar"
     | "solid_bar"
-    | "editorial";
+    | "editorial"
+    | "glass_capsule"
+    | "morandi_journal"
+    | "bento_pills";
   design_style: DesignStyle;
   recommended_palette_id: string;
   signature_colors?: string[];
@@ -170,7 +176,10 @@ export type CoverTemplateId =
   | "top_bottom_bands_framed"
   | "floating_rounded_hero_card"
   | "left_aligned_rounded_panel"
-  | "chevron_v_cut_banner";
+  | "chevron_v_cut_banner"
+  | "cover_glass_aurora"
+  | "cover_morandi_editorial"
+  | "cover_bento_mosaic";
 
 export const COVER_TEMPLATE_OPTIONS: Array<{ id: CoverTemplateId; name: string; desc: string }> = [
   { id: "hero_band_bottom_bar", name: "01 · 白框底栏", desc: "白底内框 + 底部信息带" },
@@ -178,6 +187,9 @@ export const COVER_TEMPLATE_OPTIONS: Array<{ id: CoverTemplateId; name: string; 
   { id: "top_bottom_bands_framed", name: "03 · 双框主屏", desc: "上幅双线色块 + 底部白条" },
   { id: "left_aligned_rounded_panel", name: "04 · 刊印年份色带", desc: "居中色带 + 2026 水印" },
   { id: "chevron_v_cut_banner", name: "05 · 圆弧穹顶", desc: "对称拱顶弧线 + 白底排印" },
+  { id: "cover_glass_aurora", name: "06 · 玻璃拟态极光", desc: "弥散柔光底图 + 84% 磨砂主卡" },
+  { id: "cover_morandi_editorial", name: "07 · 莫兰迪杂志切割", desc: "鼠尾草与灰粉切割 + 衬线标题" },
+  { id: "cover_bento_mosaic", name: "08 · Bento 数据拼装", desc: "深墨主指标砖 + 精密圆角网格" },
 ];
 export type SlideType = "cover" | "toc" | "part_divider" | "content" | "closing";
 export type LayoutId =
@@ -420,9 +432,14 @@ export interface SlideSpec {
     | "top_tab_cards"
     | "left_sidebar"
     | "solid_bar"
-    | "editorial";
+    | "editorial"
+    | "glass_capsule"
+    | "morandi_journal"
+    | "bento_pills";
   takeaway_badge?: string | null;
   bottom_banner?: Record<string, unknown> | null;
+  mermaid_code?: string | null;
+  icon_tokens?: string[];
 }
 
 export interface DeckMeta {
@@ -446,10 +463,14 @@ export interface DeckMeta {
   design_style?: DesignStyle;
   cover_template?: CoverTemplateId;
   template_pack_id?: TemplatePackId;
+  content_source?: string;
+  is_synthetic_demo?: boolean;
+  demo_doc_id?: string | null;
+  visual_theme?: string;
 }
 
 export interface LockedStandards {
-  fonts?: { ea: string; latin: string };
+  fonts?: { ea: string; latin: string; heading_ea?: string; mono?: string };
   min_pt?: { body: number; chart_caption: number };
 }
 

@@ -101,8 +101,8 @@ export function buildLabThemePack(
     theme: {
       paletteId: paletteId || "custom_2E475D_7D96A8",
       fonts: {
-        ea: fonts?.ea || "微软雅黑",
-        latin: fonts?.latin || "Arial",
+        ea: fonts?.ea || "Noto Sans SC",
+        latin: fonts?.latin || "Inter",
       },
     },
   };
@@ -197,11 +197,11 @@ export async function readLabThemePackFile(
     profile: merged,
     paletteId: typeof raw.theme?.paletteId === "string" ? raw.theme.paletteId : "",
     fonts: {
-      ea: typeof raw.theme?.fonts?.ea === "string" && raw.theme.fonts.ea ? raw.theme.fonts.ea : "微软雅黑",
+      ea: typeof raw.theme?.fonts?.ea === "string" && raw.theme.fonts.ea ? raw.theme.fonts.ea : "Noto Sans SC",
       latin:
         typeof raw.theme?.fonts?.latin === "string" && raw.theme.fonts.latin
           ? raw.theme.fonts.latin
-          : "Arial",
+          : "Inter",
     },
     packName: typeof raw.packName === "string" && raw.packName ? raw.packName : "课题组主题包",
   };

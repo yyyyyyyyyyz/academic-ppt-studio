@@ -317,8 +317,8 @@ def _add_vector_crest(
     size_in: float,
     stroke_hex: str,
     fill_hex: str | None = None,
-    ea_f: str = "微软雅黑",
-    lat_f: str = "Arial",
+    ea_f: str = "Noto Sans SC",
+    lat_f: str = "Inter",
     monogram: str = "Rx",
     name_prefix: str = "L2_cov_crest",
 ) -> None:
@@ -774,7 +774,10 @@ def _build_cover_swiss_pure_white(slide, spec: SlideSpec, deck: DeckSpec, pal: S
 
 
 def build_v5_cover_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificPalette) -> bool:
-    """Render any of the 5 theme-adaptive cover templates, or Swiss pure-white cover for frameless/near-black themes."""
+    """Render any of the 5 theme-adaptive cover templates, or Atelier 06/07/08, or Swiss pure-white cover."""
+    from .theme_atelier import build_atelier_cover_slide
+    if build_atelier_cover_slide(slide, spec, deck, pal):
+        return True
     if _should_use_swiss_pure_white_cover(deck, pal):
         _build_cover_swiss_pure_white(slide, spec, deck, pal)
         return True
@@ -789,7 +792,10 @@ def build_v5_cover_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: Scientific
 # ---------------------------------------------------------------------------
 
 def build_v5_part_divider_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificPalette) -> bool:
-    """Render 5 pack-differentiated Part Dividers faithful to the 5 reference PDF suites."""
+    """Render 5 pack-differentiated Part Dividers faithful to the 5 reference PDF suites, plus Atelier 06/07/08."""
+    from .theme_atelier import build_atelier_divider_slide
+    if build_atelier_divider_slide(slide, spec, deck, pal):
+        return True
     if deck.meta.cover_template is None and deck.meta.design_style == DesignStyle.zero_fill_frameless:
         return False
 
@@ -941,6 +947,9 @@ def _closing_fields(spec: SlideSpec, deck: DeckSpec) -> Tuple[str, str, str, str
 
 def build_v5_closing_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificPalette) -> bool:
     """Render a Closing slide structurally echoing the active CoverTemplateId & palette."""
+    from .theme_atelier import build_atelier_closing_slide
+    if build_atelier_closing_slide(slide, spec, deck, pal):
+        return True
     tpl = deck.meta.cover_template
     if tpl is None:
         if deck.meta.design_style == DesignStyle.zero_fill_frameless:
