@@ -50,7 +50,7 @@ def get_indie_pricing_config() -> Dict[str, Any]:
                 "badge": "零门槛使用",
                 "recommended": False,
                 "features": [
-                    "10 套纯白无框模板 & NPG / 顶刊配色",
+                    "5 套经典模板 + 5 套纯白无框模板 & NPG / 顶刊配色",
                     "本地规则排版 & 原生 PPTX 导出",
                     "24 种统计图表预览与标清下载",
                     "单图基础裁切 & 自带 API Key 免费调用 AI",

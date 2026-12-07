@@ -950,11 +950,6 @@ def _build_pdf_tri_column_fig_cards(slide, spec: SlideSpec, deck: DeckSpec, pal:
         )
         add_line(slide, lx + 0.20, reg.y(3.94), lx + ww - 0.20, reg.y(3.94), color_hex=BORDER_SUBTLE, width_pt=0.75, dashed=False)
 
-        # Inter-column crisp 0.75pt hairline connector
-        if ci < 2:
-            gap_cx = reg.x(bx + col_w + 0.17)
-            add_line(slide, gap_cx - 0.09, reg.y(4.15), gap_cx + 0.09, reg.y(4.15), color_hex=P, width_pt=0.9, dashed=False)
-
     # Col 1 Lower Visual: Embedded FigureSpec
     if spec.figure_spec:
         figure_renderer(

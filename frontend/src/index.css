@@ -344,31 +344,32 @@ body {
   background-color: #ECECE8 !important;
 }
 
-/* Modals — Pure White + 1px #0F0F0F/rgba border, sharp 3px radius, ZERO top colored stripe */
+/* Modals — Solid Pure White #FFFFFF + 1px #0F0F0F border, sharp 3px radius, ZERO backdrop bleed */
 .studio-modal-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 80;
-  background: rgba(15, 15, 15, 0.36);
-  backdrop-filter: blur(3px);
+  z-index: 1000;
+  background: rgba(15, 15, 15, 0.56);
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 20px;
-  animation: modalBackdropIn 140ms ease-out;
 }
 
 .studio-modal-shell {
+  position: relative;
+  z-index: 1;
   width: 100%;
-  background: #FFFFFF;
+  background: #FFFFFF !important;
+  background-color: #FFFFFF !important;
+  opacity: 1 !important;
   isolation: isolate;
   border-radius: 3px;
   border: 1px solid #0F0F0F;
-  box-shadow: 6px 6px 0 rgba(15, 15, 15, 0.10), var(--shadow-lg);
+  box-shadow: 6px 6px 0 rgba(15, 15, 15, 0.14), var(--shadow-lg);
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  animation: modalShellIn 140ms ease-out;
 }
 
 .studio-modal-header {

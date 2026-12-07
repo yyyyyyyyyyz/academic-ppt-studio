@@ -195,26 +195,41 @@ export interface V6PlanDonePayload {
   heal_history: Array<{ round: number; passed: boolean; violation_count: number; patches: string[] }>;
 }
 
-async function v6Json<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, {
-    ...init,
-    headers: {
-      "Content-Type": "application/json",
-      ...buildAiHeaders(loadAiConfig()),
-      ...(init?.headers || {}),
-    },
-  });
-  if (!res.ok) {
-    const txt = await res.text();
-    try {
-      const parsed = JSON.parse(txt) as { detail?: string };
-      if (parsed.detail) throw new Error(parsed.detail);
-    } catch {
-      // fallback
-    }
-    throw new Error(`API ${res.status}: ${txt}`);
+async function v6Json<T>(url: string, init?: RequestInit & { timeoutMs?: number }): Promise<T> {
+  const timeoutMs = init?.timeoutMs ?? 25000;
+  const controller = new AbortController();
+  const extSig = init?.signal;
+  const onExtAbort = () => controller.abort();
+  if (extSig) {
+    if (extSig.aborted) controller.abort();
+    else extSig.addEventListener("abort", onExtAbort, { once: true });
   }
-  return res.json() as Promise<T>;
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, {
+      ...init,
+      signal: controller.signal,
+      headers: {
+        "Content-Type": "application/json",
+        ...buildAiHeaders(loadAiConfig()),
+        ...(init?.headers || {}),
+      },
+    });
+    if (!res.ok) {
+      const txt = await res.text();
+      try {
+        const parsed = JSON.parse(txt) as { detail?: string };
+        if (parsed.detail) throw new Error(parsed.detail);
+      } catch {
+        // fallback
+      }
+      throw new Error(`API ${res.status}: ${txt}`);
+    }
+    return res.json() as Promise<T>;
+  } finally {
+    window.clearTimeout(timer);
+    if (extSig) extSig.removeEventListener("abort", onExtAbort);
+  }
 }
 
 export async function fetchV6Paradigms(): Promise<{
@@ -391,24 +406,29 @@ export async function parseTableV6(formData: FormData): Promise<{
   return res.json();
 }
 
-export async function renderChartV6(payload: {
-  chart_type: string;
-  headers: string[];
-  rows: string[][];
-  palette_id: string;
-  color_preset?: string;
-  custom_colors?: string[];
-  sig_mode?: V6SigMode;
-  title?: string;
-  ylabel?: string;
-  width_in?: number;
-  height_in?: number;
-  native_chart_mode?: boolean;
-  dpi?: number;
-}): Promise<V6ChartRenderResult> {
+export async function renderChartV6(
+  payload: {
+    chart_type: string;
+    headers: string[];
+    rows: string[][];
+    palette_id: string;
+    color_preset?: string;
+    custom_colors?: string[];
+    sig_mode?: V6SigMode;
+    title?: string;
+    ylabel?: string;
+    width_in?: number;
+    height_in?: number;
+    native_chart_mode?: boolean;
+    dpi?: number;
+  },
+  signal?: AbortSignal,
+): Promise<V6ChartRenderResult> {
   return v6Json("/api/v6/charts/render", {
     method: "POST",
     body: JSON.stringify(payload),
+    signal,
+    timeoutMs: 22000,
   });
 }
 

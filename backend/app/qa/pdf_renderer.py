@@ -433,9 +433,6 @@ def render_pdf_layout_preview(
                 draw = ImageDraw.Draw(canvas)
                 draw.rectangle([_px(lx), _px(ty), _px(lx + ww), _px(ty + bar_h)], fill=hex_to_rgb(P))
                 draw.line([_px(lx + 0.20), _px(reg.y(3.94)), _px(lx + ww - 0.20), _px(reg.y(3.94))], fill=hex_to_rgb(BORDER_SUBTLE), width=2)
-                if ci < 2:
-                    gap_cx = reg.x(bx + col_w + 0.17)
-                    draw.line([_px(gap_cx - 0.09), _px(reg.y(4.15)), _px(gap_cx + 0.09), _px(reg.y(4.15))], fill=hex_to_rgb(P), width=2)
             if show_l3:
                 _draw_text_box(draw, lx + 0.12, ty, ww - 0.24, bar_h, ins[ci].heading[:10] or default_cols[ci], size_pt=15.0, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_font, latin_font=latin_font)
                 _draw_structured_card_body(draw, lx + 0.14, ty + bar_h + 0.12, ww - 0.28, reg.h(1.90), ins[ci].body, size_pt=14.0, color_hex=INK_DARK, accent_hex=P, valign="middle", line_spacing=1.34, para_space_pt=5.0, max_points=2, max_chars=58, ea_font=ea_font, latin_font=latin_font)

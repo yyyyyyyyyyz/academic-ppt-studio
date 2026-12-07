@@ -686,7 +686,7 @@ def _plot_nature_grouped_bar(fig: plt.Figure, palette: ScientificPalette, data: 
 
 
 def _plot_nature_step_drop_zoom(fig: plt.Figure, palette: ScientificPalette, data: Dict[str, Any]) -> None:
-    """Image-1 Nature waterfall step-drop chart with dashed connector steps & zoomed inset panel."""
+    """Image-1 Nature waterfall step-drop chart with crisp non-overlapping drop labels & inset zoom."""
     ax = fig.add_axes([0.13, 0.16, 0.82, 0.74])
     _style_origin_axes(ax, palette.ink)
     ax.spines["top"].set_visible(False)
@@ -702,35 +702,87 @@ def _plot_nature_step_drop_zoom(fig: plt.Figure, palette: ScientificPalette, dat
     x = np.arange(n, dtype=float)
     bar_cols = [palette.s1, palette.s2, palette.s3, palette.alert, palette.s4, palette.s5]
     colors = [bar_cols[i % len(bar_cols)] for i in range(n)]
+    max_v = max(values) if values else 50.0
+    has_inset = n >= 5 and max(values[-2:]) < max_v * 0.25
 
-    ax.bar(x, values, width=0.52, color=colors, edgecolor=palette.ink, linewidth=0.9, zorder=3)
+    ax.bar(x, values, width=0.50, color=colors, edgecolor=palette.ink, linewidth=0.9, zorder=3)
     ax.errorbar(x, values, yerr=errors, fmt="none", ecolor=palette.ink, elinewidth=1.0, capsize=3.0, zorder=4)
 
     for i in range(n - 1):
-        ax.plot([x[i], x[i + 1]], [values[i], values[i]], "--", color=palette.ink, lw=1.1, zorder=4)
+        # Last tiny pair drop (e.g. Opt A -> Opt B) is shown inside the inset zoom box to avoid colliding with low bars
+        if has_inset and i == n - 2:
+            continue
+        ax.plot([x[i], x[i + 1]], [values[i], values[i]], "--", color=palette.ink, lw=1.0, zorder=4)
         if values[i] > values[i + 1] and i < len(drops):
-            ax.annotate("", xy=(x[i + 1], values[i + 1] + errors[i + 1] + 0.5), xytext=(x[i + 1], values[i]),
-                        arrowprops=dict(arrowstyle="-|>", color=palette.ink, lw=1.2), zorder=5)
-            ax.text(x[i + 1] + 0.08, 0.5 * (values[i] + values[i + 1]), str(drops[i]), fontsize=14.0, fontweight="bold", color=palette.ink, va="center")
+            gap_top = values[i + 1] + errors[i + 1] + max_v * 0.02
+            if values[i] > gap_top + max_v * 0.03:
+                ax.annotate(
+                    "",
+                    xy=(x[i + 1], gap_top),
+                    xytext=(x[i + 1], values[i]),
+                    arrowprops=dict(arrowstyle="-|>", color=palette.ink, lw=1.1),
+                    zorder=5,
+                )
+            ax.text(
+                x[i + 1],
+                values[i] + max_v * 0.028,
+                str(drops[i]),
+                fontsize=9.0,
+                color=palette.ink,
+                ha="center",
+                va="bottom",
+                bbox=dict(facecolor="#FFFFFF", edgecolor="none", pad=0.8, alpha=0.92),
+                zorder=6,
+            )
 
     ax.set_xticks(x)
-    ax.set_xticklabels([str(c)[:12] for c in categories], fontsize=14.0, color=palette.ink)
-    ax.set_ylim(0, max(values) * 1.24 if values else 50)
-    ax.set_ylabel(str(data.get("ylabel", "Target Burden / Value")), fontsize=14.0, fontweight="bold", color=palette.ink)
+    ax.set_xticklabels([str(c)[:12] for c in categories], fontsize=10.0, color=palette.ink)
+    ax.set_xlim(-0.55, n - 0.35)
+    ax.set_ylim(0, max_v * 1.32)
+    ax.set_ylabel(str(data.get("ylabel", "Target Burden / Value")), fontsize=11.0, color=palette.ink)
     panel_lbl = str(data.get("panel_label", "")).strip()
     if panel_lbl:
         ax.text(-0.10, 1.05, panel_lbl, transform=ax.transAxes, fontsize=12.0, fontweight="bold", color=palette.ink)
 
-    # Inset zoom on last two small bars if dramatically smaller than max
-    if n >= 5 and max(values[-2:]) < max(values) * 0.25:
-        ax_in = fig.add_axes([0.56, 0.50, 0.36, 0.36])
+    # Inset zoom placed cleanly in upper-right clear quadrant (well clear of -57.8% / Opt A / Opt B)
+    if has_inset:
+        ax_in = fig.add_axes([0.62, 0.56, 0.31, 0.33], facecolor="#FFFFFF")
         _style_origin_axes(ax_in, palette.ink)
+        ax_in.spines["top"].set_visible(False)
+        ax_in.spines["right"].set_visible(False)
         sub_x = np.arange(2, dtype=float)
-        ax_in.bar(sub_x, values[-2:], width=0.45, color=colors[-2:], edgecolor=palette.ink, lw=0.85, zorder=3)
-        ax_in.errorbar(sub_x, values[-2:], yerr=errors[-2:], fmt="none", ecolor=palette.ink, elinewidth=0.9, capsize=2.5, zorder=4)
+        sub_vals = values[-2:]
+        sub_errs = errors[-2:]
+        sub_max = max(sub_vals) if sub_vals else 0.5
+        ax_in.bar(sub_x, sub_vals, width=0.44, color=colors[-2:], edgecolor=palette.ink, lw=0.85, zorder=3)
+        ax_in.errorbar(sub_x, sub_vals, yerr=sub_errs, fmt="none", ecolor=palette.ink, elinewidth=0.9, capsize=2.5, zorder=4)
+        if sub_vals[0] > sub_vals[1] and (n - 2) < len(drops):
+            ax_in.plot([0.0, 1.0], [sub_vals[0], sub_vals[0]], "--", color=palette.ink, lw=0.9, zorder=4)
+            in_top = sub_vals[1] + sub_errs[1] + sub_max * 0.05
+            if sub_vals[0] > in_top + sub_max * 0.04:
+                ax_in.annotate(
+                    "",
+                    xy=(1.0, in_top),
+                    xytext=(1.0, sub_vals[0]),
+                    arrowprops=dict(arrowstyle="-|>", color=palette.ink, lw=1.0),
+                    zorder=5,
+                )
+            ax_in.text(
+                1.0,
+                sub_vals[0] + sub_max * 0.07,
+                str(drops[n - 2]),
+                fontsize=8.5,
+                color=palette.ink,
+                ha="center",
+                va="bottom",
+                bbox=dict(facecolor="#FFFFFF", edgecolor="none", pad=0.5, alpha=0.92),
+                zorder=6,
+            )
         ax_in.set_xticks(sub_x)
-        ax_in.set_xticklabels([str(c)[:10] for c in categories[-2:]], fontsize=14.0)
-        ax_in.set_ylim(0, max(values[-2:]) * 1.6 + 0.05)
+        ax_in.set_xticklabels([str(c)[:10] for c in categories[-2:]], fontsize=8.8, color=palette.ink)
+        ax_in.set_xlim(-0.55, 1.55)
+        ax_in.set_ylim(0, sub_max * 1.68 + 0.08)
+        ax_in.set_title("Zoom", fontsize=8.8, color=palette.muted, pad=3)
 
 
 def _plot_nature_horizontal_ranked(fig: plt.Figure, palette: ScientificPalette, data: Dict[str, Any]) -> None:

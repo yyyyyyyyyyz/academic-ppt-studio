@@ -24,6 +24,7 @@ from .v5_layouts import (
     _rgb,
     add_box_text,
     add_line,
+    add_polygon,
     add_rect,
     add_rounded_box,
 )
@@ -459,10 +460,19 @@ def _build_cover_floating_rounded_hero_card(slide, spec: SlideSpec, deck: DeckSp
 
     add_rect(slide, 0.0, 5.10, 13.333, 2.40, fill_hex=pal.s1, name="L2_cov_bot_band")
     add_rect(slide, 0.0, 5.10, 13.333, 0.05, fill_hex=pal.s2, name="L2_cov_bot_trim")
-    add_rounded_box(slide, 0.0, 0.0, 13.333, 5.36, fill_hex="#FFFFFF", border_hex=None, radius=0.045, name="L2_cov_top_rounded_stage")
+    add_rounded_box(slide, 0.0, 0.0, 13.333, 5.36, fill_hex="#FFFFFF", border_hex=None, radius=0.075, name="L2_cov_top_rounded_stage")
 
-    for mi in range(3):
-        add_rect(slide, 0.42, 0.42 + mi * 0.08, 0.26, 0.028, fill_hex=pal.s1, name=f"L2_cov_menu_rule_{mi}")
+    # Signature 02 dual-diamond emblem at top-left (solid primary + hollow accent diamond)
+    add_polygon(
+        slide,
+        [(0.62, 0.42), (0.76, 0.56), (0.62, 0.70), (0.48, 0.56)],
+        fill_hex=pal.s1, border_hex=None, name="L2_cov_dia_solid",
+    )
+    add_polygon(
+        slide,
+        [(0.84, 0.45), (0.95, 0.56), (0.84, 0.67), (0.73, 0.56)],
+        fill_hex="#FFFFFF", border_hex=pal.s2, border_pt=1.5, name="L2_cov_dia_ring",
+    )
     if affiliation:
         _add_vector_crest(slide, 9.26, 0.56, 0.46, pal.s1, ea_f=ea_f, lat_f=lat_f, monogram=mono, name_prefix="L2_cov_crest")
         add_box_text(
@@ -496,7 +506,13 @@ def _build_cover_floating_rounded_hero_card(slide, spec: SlideSpec, deck: DeckSp
             subtitle, size_pt=14.0, bold=False, color_hex="#5A6577",
             align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, name="L3_cov_sub", ea_font=ea_f, latin_font=lat_f,
         )
-    add_line(slide, 3.60, 3.92, 9.73, 3.92, color_hex=blend_with_white(pal.s1, 0.62), width_pt=0.9)
+    add_line(slide, 3.60, 3.92, 6.46, 3.92, color_hex=blend_with_white(pal.s1, 0.62), width_pt=0.9)
+    add_polygon(
+        slide,
+        [(6.6665, 3.83), (6.7565, 3.92), (6.6665, 4.01), (6.5765, 3.92)],
+        fill_hex=pal.s1, border_hex=None, name="L2_cov_dia_center",
+    )
+    add_line(slide, 6.87, 3.92, 9.73, 3.92, color_hex=blend_with_white(pal.s1, 0.62), width_pt=0.9)
 
     items_s2 = _build_meta_items(author, advisor, major_lbl, date_str)
     coords_s2 = [(2.78, 5.74), (7.12, 5.74), (2.78, 6.44), (7.12, 6.44)]

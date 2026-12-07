@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Check, Copy, Download, FileText, Loader2, Maximize2, Sparkles, Upload, X } from "lucide-react";
 import { fetchPaperFigureSkill, generatePaperFigures } from "../api/client";
 import { V6DataAndWasherTabs } from "./V6DataAndWasherTabs";
@@ -140,11 +141,20 @@ export const PaperFigureModal: React.FC<PaperFigureModalProps> = ({
     setTimeout(() => setCopiedId(null), 1800);
   };
 
-  return (
-    <div className="studio-modal-backdrop" style={{ zIndex: 90 }} onClick={onClose}>
+  return createPortal(
+    <div className="studio-modal-backdrop" style={{ zIndex: 1000 }} onClick={onClose}>
       <div
         className="studio-modal-shell"
-        style={{ maxWidth: 960, height: "86vh", background: "#FFFFFF", isolation: "isolate", border: "1px solid #E5E7EB" }}
+        style={{
+          maxWidth: 960,
+          height: "86vh",
+          background: "#FFFFFF",
+          backgroundColor: "#FFFFFF",
+          opacity: 1,
+          isolation: "isolate",
+          border: "1px solid #0F0F0F",
+          borderRadius: 3,
+        }}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Modal Header */}
@@ -244,11 +254,11 @@ export const PaperFigureModal: React.FC<PaperFigureModalProps> = ({
         )}
 
         {studioMode === "v6studio" ? (
-          <div style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: 18, background: "var(--paper-bg)" }}>
-            <div style={{ maxWidth: 980, margin: "0 auto" }}>
+          <div style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: 18, background: "#FFFFFF" }}>
+            <div style={{ maxWidth: 980, margin: "0 auto", background: "#FFFFFF" }}>
               <V6DataAndWasherTabs
                 slideKey={`modal_${activeParadigm}`}
-                paletteId={paletteId}
+                paletteId={activePaletteId || paletteId}
                 accentColor={accent}
                 paradigm={activeParadigm}
                 initialTab={initialV6SubTab}
@@ -593,10 +603,10 @@ export const PaperFigureModal: React.FC<PaperFigureModalProps> = ({
 
       {/* 1:1 Zoom Lightbox */}
       {zoomFig?.png_url && (
-        <div className="studio-modal-backdrop" style={{ zIndex: 75 }} onClick={() => setZoomFig(null)}>
-          <div style={{ maxWidth: "88vw", maxHeight: "88vh", background: "#FFFFFF", borderRadius: 12, padding: 14, display: "flex", flexDirection: "column", gap: 10 }} onClick={(e) => e.stopPropagation()}>
+        <div className="studio-modal-backdrop" style={{ zIndex: 1020 }} onClick={() => setZoomFig(null)}>
+          <div style={{ maxWidth: "88vw", maxHeight: "88vh", background: "#FFFFFF", backgroundColor: "#FFFFFF", opacity: 1, border: "1px solid #0F0F0F", borderRadius: 3, padding: 14, display: "flex", flexDirection: "column", gap: 10 }} onClick={(e) => e.stopPropagation()}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <span style={{ fontSize: 13, fontWeight: 700, color: "#0F172A" }}>{zoomFig.title} ({zoomFig.width}×{zoomFig.height})</span>
+              <span style={{ fontSize: 13, fontWeight: 700, color: "#0F0F0F" }}>{zoomFig.title} ({zoomFig.width}×{zoomFig.height})</span>
               <button type="button" className="studio-icon-btn" onClick={() => setZoomFig(null)}>
                 <X size={16} />
               </button>
@@ -605,6 +615,7 @@ export const PaperFigureModal: React.FC<PaperFigureModalProps> = ({
           </div>
         </div>
       )}
-    </div>
+    </div>,
+    document.body,
   );
 };

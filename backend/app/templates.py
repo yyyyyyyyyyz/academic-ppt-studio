@@ -96,10 +96,10 @@ _UNIVERSAL_LAYOUT_COPY: Dict[LayoutId, Tuple[Tuple[Tuple[str, str, str], ...], T
     LayoutId.pdf_summary_left2_rightfig: (
         (
             ("核心研究瓶颈", "精度泛化失衡：复杂多变量场景难以兼顾高拟合与迁移稳健性\n边界表征缺失：关键系统约束条件尚未形成统一量化基准", "精度与泛化"),
-            ("本课题创新路径", "多尺度耦合框架：融合自适应正则约束，兼顾精度与运行效率\n定量协同跃升：全区间核心指标提升 3.8x，批次 RSD < 2.4%", "多尺度协同"),
-            ("定量实证图谱", "多组独立对照证实核心指标提升 3.8 倍，复现变异系数低于 2.4%", "3.8倍提升"),
+            ("本课题创新路径", "多尺度耦合框架：融合自适应正则约束，兼顾精度与运行效率\n定量协同改进：全区间核心指标提升 28%，批次 RSD < 2.4%", "多尺度协同"),
+            ("定量实证图谱", "多组独立对照证实核心指标提升 28%，复现变异系数低于 2.4%", "28% 提升"),
         ),
-        (("综合增益", "3.8x", "s1"), ("核心准确率", "94.6%", "s2"), ("统计显著性", "p < 0.001", "s3")),
+        (("综合增益", "+28.4%", "s1"), ("核心准确率", "94.6%", "s2"), ("统计显著性", "p < 0.001", "s3")),
     ),
     LayoutId.pdf_butterfly_vs: (
         (
@@ -107,7 +107,7 @@ _UNIVERSAL_LAYOUT_COPY: Dict[LayoutId, Tuple[Tuple[Tuple[str, str, str], ...], T
             ("前沿热点", "纯数据驱动局限：小样本易过拟合\n可解释性薄弱：复杂边界下泛化稳定性待提升", "泛化局限"),
             ("应用现状", "迁移成本偏高：跨场景适配困难\n一致性波动大：缺少标准化工作流", "迁移成本高"),
             ("本课题范式", "机理与数据双驱：构建统一约束模型\n动态自适应调节：复杂工况精准收敛", "双驱动框架"),
-            ("方法突破", "分层特征解耦：引入不确定性量化\n核心误差大降：较主流基线降 34.2%", "误差降幅"),
+            ("方法突破", "分层特征解耦：引入不确定性量化\n核心误差显著下降：较主流基线降低 18.5%", "误差降幅"),
             ("推广价值", "模块化可扩展：跨平台交叉复核达标\n稳健高效输出：统计显著 p < 0.001", "跨场景验证"),
         ),
         (("传统\n范式", "旧范式", "s1"), ("前沿\n突破", "新范式", "s2")),
@@ -119,7 +119,7 @@ _UNIVERSAL_LAYOUT_COPY: Dict[LayoutId, Tuple[Tuple[Tuple[str, str, str], ...], T
             ("机理验证", "多维度对照与敏感性分析锁定主导因子", "主导因子"),
             ("示范应用", "多组独立基准与真实场景完成跨批复核", "跨批复核"),
         ),
-        (("误差降幅", "-34.2%", "s1"), ("综合效能", "93.4%", "s2"), ("复现精度", "96.8%", "s3")),
+        (("误差降幅", "-18.5%", "s1"), ("综合效能", "93.4%", "s2"), ("复现精度", "96.8%", "s3")),
     ),
     LayoutId.pdf_donut_3sector_right: (
         (
@@ -133,10 +133,10 @@ _UNIVERSAL_LAYOUT_COPY: Dict[LayoutId, Tuple[Tuple[Tuple[str, str, str], ...], T
     LayoutId.pdf_banner_dualfig_bottom: (
         (
             ("结构设计与核心优化机制", "多层次协同约束：消除复杂干扰漂移\n全区间线性稳健：保持高度一致响应", "协同约束"),
-            ("多维定量表征与统计互证", "三轮独立交叉复核：效能提升 3.8 倍\n方差分析验证：组间极显著 p < 0.001", "统计互证"),
+            ("多维定量表征与统计互证", "三轮独立交叉复核：效能提升 26.4%\n方差分析验证：组间极显著 p < 0.001", "统计互证"),
             ("综合结论", "理论推演与定量实测高度吻合，证实新方法具备显著综合优势。", "闭环支撑"),
         ),
-        (("性能增益", "3.8x", "s1"), ("拟合优度", "0.992", "s2"), ("重现精度", "RSD 1.8%", "s3")),
+        (("性能增益", "+26.4%", "s1"), ("拟合优度", "0.962", "s2"), ("重现精度", "RSD 1.8%", "s3")),
     ),
     LayoutId.pdf_center_fig_dual_wings: (
         (
@@ -162,7 +162,7 @@ _UNIVERSAL_LAYOUT_COPY: Dict[LayoutId, Tuple[Tuple[Tuple[str, str, str], ...], T
             ("理论创新", "跨尺度定量映射：突破黑箱局限\n物理机制可解释：奠定理性设计基础", "定量映射"),
             ("应用示范", "真实多场景验证：综合准确率 94.2%\n优异抗干扰鲁棒：具备规模转化潜力", "真实示范"),
         ),
-        (("效率提升", "3.2x", "s1"), ("综合准确率", "94.2%", "s2"), ("误差降幅", "-34.2%", "s3")),
+        (("效率提升", "+24.8%", "s1"), ("综合准确率", "94.2%", "s2"), ("误差降幅", "-18.5%", "s3")),
     ),
     LayoutId.pdf_gantt_5yr_matrix: (
         (
@@ -184,20 +184,20 @@ _UNIVERSAL_LAYOUT_COPY: Dict[LayoutId, Tuple[Tuple[Tuple[str, str, str], ...], T
     ),
     LayoutId.pdf_left_hero_fig_right_3stack: (
         (
-            ("定量趋势与主效应解读", "全区间领先对照：核心指标综合提升 3.8 倍\n高线性拟合精度：多组实测拟合优度达 0.994", "趋势显著"),
+            ("定量趋势与主效应解读", "全区间领先对照：核心指标综合提升 28.4%\n良好线性拟合：多组实测相关系数达 0.96", "趋势显著"),
             ("机制归因与敏感性分析", "关键因素拆解：识别主导效果变化的核心变量\n高扰动稳健输出：有效抑制复杂边界衰减", "机制稳健"),
-            ("统计置信与边界结论", "三组独立重复：方差分析极显著 p < 0.001\n优异跨场景复现：满足顶刊统计严格规范", "高可重复"),
+            ("统计置信与边界结论", "三组独立重复：方差分析极显著 p < 0.001\n优异跨场景复现：满足统计检验规范", "高可重复"),
         ),
-        (("综合增益", "3.8x", "s1"), ("拟合优度", "0.994", "s2"), ("置信水平", "p < 0.001", "s3")),
+        (("综合增益", "+28.4%", "s1"), ("拟合优度", "0.96", "s2"), ("置信水平", "p < 0.001", "s3")),
     ),
 }
 
 # Domain-specific metadata & high-impact copy adaptations for all 6 explicit disciplines
 _DISCIPLINE_META: Dict[str, Dict[str, Any]] = {
     "general": {
-        "monogram": "AC",
-        "affiliation": "研究生学术研究与创新中心",
-        "major_label": "跨学科前沿研究",
+        "monogram": "AS",
+        "affiliation": "示例研究中心",
+        "major_label": "跨学科综合研究",
         "gantt_rows": [
             ["阶段模块一", "前沿文献综述、基准模型复现与评价指标体系搭建", "", "", "", ""],
             ["阶段模块二", "", "核心方法设计与多维度控制变量实验筛选", "", "", ""],
@@ -286,7 +286,7 @@ _DISCIPLINE_META: Dict[str, Dict[str, Any]] = {
         "major_label": "药物化学",
         "lead_override": {
             LayoutId.pdf_summary_left2_rightfig: "聚焦难成药靶点选择性瓶颈，提出构象预组织先导优化与绿色催化合成新路径",
-            LayoutId.pdf_left_hero_fig_right_3stack: "构效关系定量表征与动力学互证证实优选化合物活性提升 3.8 倍且脱靶风险显著降低",
+            LayoutId.pdf_left_hero_fig_right_3stack: "构效关系定量表征与动力学互证证实优选化合物活性显著提升且脱靶风险降低",
         },
         "gantt_rows": [
             ["虚拟筛选", "靶点口袋构象分析、药效团建模与候选分子库初筛", "", "", "", ""],
@@ -341,6 +341,24 @@ _LAYOUT_SECTION_META: Dict[LayoutId, List[Tuple[str, str, str]]] = {
 }
 
 
+# Part-aligned 13 content slot titles (strictly monotonic: 1.x Background -> 2.x Methods -> 3.x Evidence -> 4.x Schedule & Outlook)
+_PART_SLOT_META: List[Tuple[str, str, str]] = [
+    ("核心研究背景与痛点", "RESEARCH BACKGROUND", "聚焦领域核心科学瓶颈，阐明多尺度协同研究切入点"),
+    ("国内外研究现状对比", "LITERATURE REVIEW", "系统梳理现有主流方法局限，明确本课题对比优势"),
+    ("课题选题意义与价值", "SIGNIFICANCE", "从基础理论突破与标准化应用转化两方面阐明选题价值"),
+    ("总体研究目标体系", "RESEARCH OBJECTIVES", "围绕核心科学假说，构建理论框架—方法设计—验证闭环"),
+    ("总体技术路线与方案", "RESEARCH STRATEGY", "确立分阶段设计思路、关键控制变量与系统技术框架"),
+    ("核心方法设计与理论推导", "METHODOLOGY & THEORY", "结合理论模型推演与方案构筑细节，形成严谨论证主线"),
+    ("定量实证与基准对照", "QUANTITATIVE EVIDENCE", "通过多组独立对照与统计检验证实所提方案的核心增益"),
+    ("多维表征与机理解析", "MECHANISM ANALYSIS", "联用控制变量实验与定量拟合归因，揭示主导调控机制"),
+    ("关键消融与鲁棒性验证", "ABLATION & ROBUSTNESS", "开展模块剥离与极端边界测试，验证方法跨场景稳定性"),
+    ("核心创新点与综合优势", "KEY INNOVATIONS", "从方法、理论与实证应用三维定量汇总课题主要突破"),
+    ("综合讨论与关键发现", "DISCUSSION", "归纳核心实证结论与边界条件，回应预研核心关切"),
+    ("研究进度与里程碑安排", "SCHEDULE MATRIX", "明确 2026—2030 年四大核心研究模块的交叉推进节奏与交付节点"),
+    ("阶段成果规划与未来展望", "FUTURE OUTLOOK", "梳理专利论文成果规划与下一阶段放大验证方向"),
+]
+
+
 def _content_blueprint(
     pack_title: str,
     pack_subtitle: str,
@@ -372,7 +390,6 @@ def _content_blueprint(
         ),
     ]
     c_idx = 0
-    seen_layout_counts: Dict[LayoutId, int] = {}
     for part_i, (p_no, p_zh, p_en, count) in enumerate(parts, start=1):
         slots.append(
             SkeletonSlotSpec(
@@ -387,10 +404,7 @@ def _content_blueprint(
         )
         for sub_i in range(1, count + 1):
             lid = layouts[c_idx % len(layouts)]
-            occ = seen_layout_counts.get(lid, 0)
-            seen_layout_counts[lid] = occ + 1
-            meta_list = _LAYOUT_SECTION_META[lid]
-            base_title, label_eye, label_take = meta_list[occ % len(meta_list)]
+            base_title, label_eye, label_take = _PART_SLOT_META[c_idx % len(_PART_SLOT_META)]
             label_title = f"{part_i}.{sub_i} {base_title}"
             ins_pack, kpi_pack = _UNIVERSAL_LAYOUT_COPY[lid]
             slots.append(
@@ -427,79 +441,79 @@ _EDITORIAL_LAYOUTS = [
     LayoutId.pdf_butterfly_vs,
     LayoutId.pdf_dual_header_fig_cards,
     LayoutId.pdf_donut_3sector_right,
+    LayoutId.pdf_radial_4corner_ring,
     LayoutId.pdf_banner_dualfig_bottom,
     LayoutId.pdf_center_fig_dual_wings,
-    LayoutId.pdf_radial_4corner_ring,
+    LayoutId.pdf_left_hero_fig_right_3stack,
+    LayoutId.pdf_summary_left2_rightfig,
     LayoutId.pdf_tri_column_fig_cards,
     LayoutId.pdf_left_hero_fig_right_3stack,
     LayoutId.pdf_gantt_5yr_matrix,
     LayoutId.pdf_ascending_4step_timeline,
-    LayoutId.pdf_summary_left2_rightfig,
-    LayoutId.pdf_left_hero_fig_right_3stack,
 ]
 
 _MODULAR_LAYOUTS = [
     LayoutId.pdf_dual_header_fig_cards,
-    LayoutId.pdf_radial_4corner_ring,
-    LayoutId.pdf_left_hero_fig_right_3stack,
     LayoutId.pdf_butterfly_vs,
-    LayoutId.pdf_donut_3sector_right,
-    LayoutId.pdf_banner_dualfig_bottom,
-    LayoutId.pdf_center_fig_dual_wings,
-    LayoutId.pdf_tri_column_fig_cards,
-    LayoutId.pdf_gantt_5yr_matrix,
     LayoutId.pdf_summary_left2_rightfig,
-    LayoutId.pdf_ascending_4step_timeline,
-    LayoutId.pdf_dual_header_fig_cards,
+    LayoutId.pdf_donut_3sector_right,
+    LayoutId.pdf_radial_4corner_ring,
+    LayoutId.pdf_center_fig_dual_wings,
+    LayoutId.pdf_banner_dualfig_bottom,
     LayoutId.pdf_left_hero_fig_right_3stack,
+    LayoutId.pdf_dual_header_fig_cards,
+    LayoutId.pdf_tri_column_fig_cards,
+    LayoutId.pdf_left_hero_fig_right_3stack,
+    LayoutId.pdf_gantt_5yr_matrix,
+    LayoutId.pdf_ascending_4step_timeline,
 ]
 
 _EXECUTIVE_LAYOUTS = [
     LayoutId.pdf_left_hero_fig_right_3stack,
-    LayoutId.pdf_gantt_5yr_matrix,
-    LayoutId.pdf_tri_column_fig_cards,
-    LayoutId.pdf_summary_left2_rightfig,
     LayoutId.pdf_butterfly_vs,
+    LayoutId.pdf_dual_header_fig_cards,
     LayoutId.pdf_donut_3sector_right,
+    LayoutId.pdf_radial_4corner_ring,
+    LayoutId.pdf_summary_left2_rightfig,
     LayoutId.pdf_banner_dualfig_bottom,
     LayoutId.pdf_center_fig_dual_wings,
-    LayoutId.pdf_radial_4corner_ring,
-    LayoutId.pdf_dual_header_fig_cards,
-    LayoutId.pdf_ascending_4step_timeline,
-    LayoutId.pdf_banner_dualfig_bottom,
     LayoutId.pdf_summary_left2_rightfig,
+    LayoutId.pdf_tri_column_fig_cards,
+    LayoutId.pdf_left_hero_fig_right_3stack,
+    LayoutId.pdf_gantt_5yr_matrix,
+    LayoutId.pdf_ascending_4step_timeline,
 ]
 
 _JOURNAL_2026_LAYOUTS = [
     LayoutId.pdf_banner_dualfig_bottom,
-    LayoutId.pdf_ascending_4step_timeline,
+    LayoutId.pdf_butterfly_vs,
     LayoutId.pdf_summary_left2_rightfig,
-    LayoutId.pdf_tri_column_fig_cards,
+    LayoutId.pdf_donut_3sector_right,
     LayoutId.pdf_radial_4corner_ring,
     LayoutId.pdf_dual_header_fig_cards,
-    LayoutId.pdf_butterfly_vs,
     LayoutId.pdf_left_hero_fig_right_3stack,
-    LayoutId.pdf_gantt_5yr_matrix,
     LayoutId.pdf_center_fig_dual_wings,
-    LayoutId.pdf_donut_3sector_right,
+    LayoutId.pdf_summary_left2_rightfig,
     LayoutId.pdf_tri_column_fig_cards,
     LayoutId.pdf_left_hero_fig_right_3stack,
+    LayoutId.pdf_gantt_5yr_matrix,
+    LayoutId.pdf_ascending_4step_timeline,
 ]
 
 _SIDEBAR_ARCH_LAYOUTS = [
     LayoutId.pdf_center_fig_dual_wings,
-    LayoutId.pdf_donut_3sector_right,
-    LayoutId.pdf_summary_left2_rightfig,
     LayoutId.pdf_butterfly_vs,
-    LayoutId.pdf_ascending_4step_timeline,
+    LayoutId.pdf_dual_header_fig_cards,
+    LayoutId.pdf_donut_3sector_right,
+    LayoutId.pdf_radial_4corner_ring,
+    LayoutId.pdf_banner_dualfig_bottom,
+    LayoutId.pdf_summary_left2_rightfig,
     LayoutId.pdf_left_hero_fig_right_3stack,
     LayoutId.pdf_dual_header_fig_cards,
-    LayoutId.pdf_banner_dualfig_bottom,
-    LayoutId.pdf_radial_4corner_ring,
     LayoutId.pdf_tri_column_fig_cards,
-    LayoutId.pdf_gantt_5yr_matrix,
-    LayoutId.pdf_summary_left2_rightfig,
     LayoutId.pdf_left_hero_fig_right_3stack,
+    LayoutId.pdf_gantt_5yr_matrix,
+    LayoutId.pdf_ascending_4step_timeline,
 ]
 
 
@@ -566,7 +580,7 @@ TEMPLATE_PACKS: Dict[TemplatePackId, TemplatePackProfile] = {
         name="顶刊 2026 · 胶囊页签",
         short_title="胶囊页签",
         subtitle="苍松低饱和雾绿 · 2026 顶栏圆角页签 · 白底描边目录 · 顶刊论文风",
-        description="低饱和苍松桉叶灰绿配 6 枚独立圆顶页签、2026 杂志大字水印封面与白底细描边目录，直接适配各学科顶刊插图。",
+        description="低饱和苍松桉叶灰绿配 4 枚独立圆顶页签、2026 杂志大字水印封面与白底细描边目录，直接适配各学科插图。",
         cover_template=CoverTemplateId.left_aligned_rounded_panel,
         header_variant="top_tab_cards",
         design_style=DesignStyle.defense_modular,
@@ -1000,7 +1014,7 @@ def build_template_skeleton_deck(
 
             fig_spec_obj = None
             if lid not in _PURE_VECTOR_PDF_LAYOUTS and (render_slide_nos is None or s_no in render_slide_nos):
-                pal_hash = hashlib.md5(f"{pal_id}_{disc_key}_v641".encode("utf-8")).hexdigest()[:8]
+                pal_hash = hashlib.md5(f"{pal_id}_{disc_key}_v662".encode("utf-8")).hexdigest()[:8]
                 box_tag = f"{int(round(fig_box.width * 10))}x{int(round(fig_box.height * 10))}"
                 vis_path = cache_root / pal_hash / f"vis_{content_slot_counter:02d}_{lid.value}_{box_tag}.png"
                 ph_path, eng_used, arch_used, param_used, plot_data_used = _render_template_visual_asset(
@@ -1038,7 +1052,7 @@ def build_template_skeleton_deck(
 
             sec_part = 0
             if slot.section_name and slot.section_name[0].isdigit():
-                sec_part = max(0, min(5, int(slot.section_name[0]) - 1))
+                sec_part = max(0, min(3, int(slot.section_name[0]) - 1))
 
             sl = SlideSpec(
                 slide_no=s_no,
@@ -1065,17 +1079,15 @@ def build_template_skeleton_deck(
     content_slides = [sl for sl in slides if sl.slide_type == SlideType.content]
     if content_slides:
         nav_tabs = [
-            "背景与意义|Background & Significance",
-            "内容与目标|Content & Objectives",
-            "方法与思路|Methods & Design",
-            "难点与创新|Challenges & Novelty",
-            "进度与安排|Schedule & Plan",
-            "结果与分析|Results & Metrics",
+            "研究背景|Background",
+            "方案与方法|Methodology",
+            "实验与机理|Evidence",
+            "讨论与展望|Summary",
         ]
         for sl in content_slides:
             sl.nav_sections = nav_tabs
             part_m = sl.section_name[0] if sl.section_name and sl.section_name[0].isdigit() else "1"
-            sl.active_nav_idx = max(0, min(5, int(part_m) - 1))
+            sl.active_nav_idx = max(0, min(3, int(part_m) - 1))
 
     return DeckSpec(
         meta=DeckMeta(
@@ -1107,6 +1119,7 @@ def apply_template_pack_to_deck(
     *,
     design_style_override: Optional[DesignStyle] = None,
     cover_template_override: Optional[CoverTemplateId] = None,
+    template_variant: Optional[str] = None,
 ) -> DeckSpec:
     """Atomically apply a full-deck template pack onto an existing DeckSpec without losing user data."""
     pack = get_template_pack(template_pack_id)
@@ -1115,6 +1128,7 @@ def apply_template_pack_to_deck(
     deck.meta.template_pack_id = pack.id
     deck.meta.cover_template = cover_template_override or pack.cover_template
     deck.meta.design_style = design_style_override or pack.design_style
+    variant_clean = (template_variant or "").strip()
 
     content_idx = 0
     for sl in deck.slides:
@@ -1125,6 +1139,11 @@ def apply_template_pack_to_deck(
             target_layout = LayoutId.three_line_table
         elif sl.table_data is not None and len(sl.table_data.rows) >= 2 and sl.layout_id != LayoutId.pdf_gantt_5yr_matrix:
             target_layout = LayoutId.three_line_table
+        elif variant_clean == "three_line_focus":
+            if (sl.table_data is not None and len(sl.table_data.rows) >= 1) or (sl.kpis and content_idx % 2 == 0):
+                target_layout = LayoutId.three_line_table
+            else:
+                target_layout = LayoutId.split_50_50 if content_idx % 2 == 1 else LayoutId.frameless_63_37
         else:
             target_layout = pack.content_layouts[content_idx % len(pack.content_layouts)]
         sl.layout_id = target_layout

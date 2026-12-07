@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Check, GraduationCap, RotateCcw, Search, Trash2, Upload, X } from "lucide-react";
 import { StudioSelect } from "./StudioSelect";
 import type { DeckSpec, ScenarioType } from "../types/deckSpec";
@@ -398,10 +399,10 @@ export const UniversityBrandingModal: React.FC<UniversityBrandingModalProps> = (
   const lightPreviewSrc = getLightBgLogoUrl(draft);
   const darkPreviewSrc = draft.logoWhiteDataUrl || draft.logoOriginalDataUrl;
 
-  return (
+  return createPortal(
     <div
       className="studio-modal-backdrop"
-      style={{ zIndex: 90, padding: 18 }}
+      style={{ zIndex: 1000, padding: 18 }}
       onClick={onClose}
     >
       <div
@@ -410,8 +411,11 @@ export const UniversityBrandingModal: React.FC<UniversityBrandingModalProps> = (
           maxWidth: 920,
           maxHeight: "90vh",
           background: "#FFFFFF",
+          backgroundColor: "#FFFFFF",
+          opacity: 1,
           isolation: "isolate",
-          border: "1px solid #E5E7EB",
+          border: "1px solid #0F0F0F",
+          borderRadius: 3,
         }}
         onClick={(e) => e.stopPropagation()}
       >
@@ -442,13 +446,13 @@ export const UniversityBrandingModal: React.FC<UniversityBrandingModalProps> = (
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0 }}>
+        <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0, background: "#FFFFFF" }}>
           <div
             style={{
               flex: 1,
               overflowY: "auto",
               padding: 20,
-              background: "var(--paper-bg)",
+              background: "#F6F6F3",
               display: "grid",
               gridTemplateColumns: "minmax(300px, 0.96fr) minmax(320px, 1.04fr)",
               gap: 16,
@@ -1226,6 +1230,7 @@ export const UniversityBrandingModal: React.FC<UniversityBrandingModalProps> = (
           </div>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 };

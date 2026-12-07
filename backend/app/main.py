@@ -1386,6 +1386,9 @@ class TemplateApplyRequest(BaseModel):
     rerender_figures: bool = False
     design_style: Optional[DesignStyle] = None
     cover_template: Optional[CoverTemplateId] = None
+    active_slide_no: int = 1
+    fast_preview: bool = False
+    template_variant: Optional[str] = None
 
 
 @app.get("/api/templates")
@@ -1434,7 +1437,7 @@ def _load_or_build_gallery_deck(req: TemplatePreviewRequest, *, only_mosaic: boo
     )
     safe_pal = re.sub(r"[^A-Za-z0-9_-]", "_", pal_id)[:40]
     cache_tag = f"var_{variant_key}" if is_variant else pack.id.value
-    cache_dir = _deck_dir("template_gallery") / f"v660_{cache_tag}__{safe_pal}__{req.discipline}"
+    cache_dir = _deck_dir("template_gallery") / f"v662_{cache_tag}__{safe_pal}__{req.discipline}"
     cache_dir.mkdir(parents=True, exist_ok=True)
     deck_json = cache_dir / "deck_spec.json"
     mosaic_json = cache_dir / "mosaic_spec.json"
@@ -1457,7 +1460,7 @@ def _load_or_build_gallery_deck(req: TemplatePreviewRequest, *, only_mosaic: boo
             palette_id=pal_id,
             discipline=req.discipline,
             deck_id="template_gallery",
-            render_placeholders_dir=_deck_dir("template_gallery") / "slot_cache_v660",
+            render_placeholders_dir=_deck_dir("template_gallery") / "slot_cache_v662",
             render_slide_nos={1, 2, 3, 4},
         )
         mosaic_json.write_text(deck.model_dump_json(by_alias=True), encoding="utf-8")
@@ -1467,13 +1470,13 @@ def _load_or_build_gallery_deck(req: TemplatePreviewRequest, *, only_mosaic: boo
             palette_id=pal_id,
             discipline=req.discipline,
             deck_id="template_gallery",
-            render_placeholders_dir=_deck_dir("template_gallery") / "slot_cache_v660",
+            render_placeholders_dir=_deck_dir("template_gallery") / "slot_cache_v662",
         )
         deck_json.write_text(deck.model_dump_json(by_alias=True, indent=2), encoding="utf-8")
     return pack, pal_id, cache_dir, deck
 
 
-GALLERY_THUMB_VERSION = "v660_tpl"
+GALLERY_THUMB_VERSION = "v662_tpl"
 
 
 def _ensure_gallery_thumbnail(preview_p: Path) -> Path:
@@ -1607,8 +1610,8 @@ def api_templates_skeleton(req: TemplatePreviewRequest) -> Dict[str, object]:
     d_dir = _deck_dir(deck_id)
     safe_pal = re.sub(r"[^A-Za-z0-9_-]", "_", pal_id)[:40]
     cache_tag = f"var_{variant_key}" if is_variant else pack.id.value
-    gallery_cache = _deck_dir("template_gallery") / f"v660_{cache_tag}__{safe_pal}__{req.discipline}"
-    shared_slots = _deck_dir("template_gallery") / "slot_cache_v660"
+    gallery_cache = _deck_dir("template_gallery") / f"v662_{cache_tag}__{safe_pal}__{req.discipline}"
+    shared_slots = _deck_dir("template_gallery") / "slot_cache_v662"
 
     if is_variant:
         deck = build_incremental_template_deck(
@@ -1659,38 +1662,86 @@ def api_templates_skeleton(req: TemplatePreviewRequest) -> Dict[str, object]:
 
 @app.post("/api/templates/apply")
 def api_templates_apply(req: TemplateApplyRequest) -> Dict[str, object]:
+    import threading
+
     deck = req.deck_spec
     apply_template_pack_to_deck(
         deck,
         req.template_pack_id,
         design_style_override=req.design_style,
         cover_template_override=req.cover_template,
+        template_variant=req.template_variant,
     )
-    pal_changed = bool(req.palette_id and req.palette_id.strip() and req.palette_id.strip() != deck.meta.palette_id)
     if req.palette_id and req.palette_id.strip():
         deck.meta.palette_id = req.palette_id.strip()
 
     d_dir = _deck_dir(deck.meta.deck_id)
-    factory = ScientificFigureFactory(settings=settings)
+    prev_dir = d_dir / "previews"
+    prev_dir.mkdir(parents=True, exist_ok=True)
+    factory = ScientificFigureFactory(settings=settings) if req.rerender_figures else None
     bust = f"{deck.meta.template_pack_id.value if deck.meta.template_pack_id else 'tpl'}_{uuid.uuid4().hex[:6]}"
     safe_pid = re.sub(r"[^A-Za-z0-9_-]", "_", deck.meta.palette_id)
 
+    if req.fast_preview and not req.rerender_figures:
+        priority_set = {1, int(req.active_slide_no or 1)}
+        sync_slides = [sl for sl in deck.slides if sl.slide_no in priority_set]
+        if not sync_slides and deck.slides:
+            sync_slides = [deck.slides[0]]
+        sync_nos = {sl.slide_no for sl in sync_slides}
+        bg_slides_nos = [sl.slide_no for sl in deck.slides if sl.slide_no not in sync_nos]
+
+        for sl in sync_slides:
+            render_slide_preview_png(sl, deck, prev_dir / f"slide_{sl.slide_no:02d}.png")
+
+        (d_dir / "deck_spec.json").write_text(deck.model_dump_json(by_alias=True, indent=2), encoding="utf-8")
+
+        if bg_slides_nos:
+            deck_copy = deck.model_copy(deep=True)
+
+            def _bg_render() -> None:
+                for bsl in deck_copy.slides:
+                    if bsl.slide_no not in sync_nos:
+                        target_png = prev_dir / f"slide_{bsl.slide_no:02d}.png"
+                        tmp_png = prev_dir / f".tmp_slide_{bsl.slide_no:02d}_{uuid.uuid4().hex[:6]}.png"
+                        try:
+                            render_slide_preview_png(bsl, deck_copy, tmp_png)
+                            if tmp_png.is_file():
+                                os.replace(tmp_png, target_png)
+                        except Exception:
+                            if tmp_png.is_file():
+                                tmp_png.unlink(missing_ok=True)
+
+            threading.Thread(target=_bg_render, daemon=True).start()
+
+        return {
+            "deck_spec": deck.model_dump(by_alias=True),
+            "artifact_urls": {
+                f"slide_{sl.slide_no:02d}": _with_cache_bust(
+                    _to_artifact_url(str(prev_dir / f"slide_{sl.slide_no:02d}.png")),
+                    bust,
+                )
+                for sl in sync_slides
+            },
+            "asset_urls": _collect_asset_urls(deck, cache_tag=bust),
+            "pending_slides": bg_slides_nos,
+        }
+
     for sl in deck.slides:
-        if (req.rerender_figures or pal_changed) and sl.slide_type == SlideType.content and sl.figure_spec:
+        if factory is not None and sl.slide_type == SlideType.content and sl.figure_spec:
             factory.render_figure_spec(
                 sl.figure_spec,
                 output_dir=d_dir / "figures" / f"slide_{sl.slide_no:02d}_{safe_pid}",
                 palette_id=deck.meta.palette_id,
                 is_proposal=deck.meta.is_proposal,
             )
-        render_slide_preview_png(sl, deck, d_dir / "previews" / f"slide_{sl.slide_no:02d}.png")
+        render_slide_preview_png(sl, deck, prev_dir / f"slide_{sl.slide_no:02d}.png")
 
     (d_dir / "deck_spec.json").write_text(deck.model_dump_json(by_alias=True, indent=2), encoding="utf-8")
     return {
         "deck_spec": deck.model_dump(by_alias=True),
         "artifact_urls": {
             f"slide_{sl.slide_no:02d}": _with_cache_bust(
-                _to_artifact_url(str(d_dir / "previews" / f"slide_{sl.slide_no:02d}.png")),
+                _to_artifact_url(str(prev_dir / f"slide_{sl.slide_no:02d}.png")),
                 bust,
             )
             for sl in deck.slides

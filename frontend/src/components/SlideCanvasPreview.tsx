@@ -66,7 +66,7 @@ interface SlideCanvasPreviewProps {
   onUpdateSlide: (updated: SlideSpec, immediate?: boolean) => void;
   onUpdateCoverMeta?: (patch: { deck_title?: string; deck_subtitle?: string }) => void;
   onUpdateFonts?: (ea: string, latin: string) => void;
-  onUpdateCoverTemplate?: (tpl: CoverTemplateId) => void;
+  onUpdateCoverTemplate?: (tpl: CoverTemplateId | "swiss_frameless") => void;
   onPrevSlide?: () => void;
   onNextSlide?: () => void;
   onAddReferenceSlide?: () => void;
@@ -305,11 +305,17 @@ export const SlideCanvasPreview: React.FC<SlideCanvasPreviewProps> = ({
 
           {(slide.slide_type === "cover" || slide.slide_type === "closing") && onUpdateCoverTemplate && (
             <StudioSelect
-              value={deck.meta.cover_template || "hero_band_bottom_bar"}
-              onChange={(val) => onUpdateCoverTemplate(val as CoverTemplateId)}
-              options={COVER_TEMPLATE_OPTIONS.map((tpl) => ({ value: tpl.id, label: tpl.name }))}
+              value={deck.meta.design_style === "zero_fill_frameless" ? "swiss_frameless" : (deck.meta.cover_template || "hero_band_bottom_bar")}
+              onChange={(val) => onUpdateCoverTemplate(val as CoverTemplateId | "swiss_frameless")}
+              options={[
+                ...COVER_TEMPLATE_OPTIONS.map((tpl) => ({ value: tpl.id, label: tpl.name })),
+                ...(deck.meta.design_style === "zero_fill_frameless" ||
+                ["hero_band_bottom_bar", "floating_rounded_hero_card", "left_aligned_rounded_panel", "chevron_v_cut_banner", "top_bottom_bands_framed"].includes(deck.meta.cover_template || "")
+                  ? [{ value: "swiss_frameless", label: "纯白无框 · 瑞士双线" }]
+                  : []),
+              ]}
               title="切换封面样式"
-              style={{ minWidth: 132, height: 30, fontSize: 12 }}
+              style={{ minWidth: 148, height: 30, fontSize: 12 }}
             />
           )}
 
@@ -488,6 +494,7 @@ export const SlideCanvasPreview: React.FC<SlideCanvasPreviewProps> = ({
           {previewUrl ? (
             <>
               <SmoothSlideImage
+                slideKey={`${deck.meta.deck_id}_${slide.slide_no}`}
                 src={previewUrl}
                 alt={`Slide ${slide.slide_no}`}
                 style={{ width: "100%", height: "100%", objectFit: "contain", pointerEvents: "none" }}
@@ -520,10 +527,22 @@ export const SlideCanvasPreview: React.FC<SlideCanvasPreviewProps> = ({
                     }}
                     style={{
                       position: "absolute",
-                      left: isCover ? "10%" : "4.5%",
-                      top: isCover ? "23%" : slide.slide_type === "content" ? "8.5%" : "30%",
-                      width: isCover ? "80%" : "86%",
-                      height: isCover ? "19%" : slide.slide_type === "content" ? "10.5%" : "18%",
+                      left: isCover ? "10%" : slide.header_variant === "left_sidebar" ? "11.5%" : "3.6%",
+                      top: isCover
+                        ? "23%"
+                        : slide.slide_type === "content"
+                          ? slide.header_variant === "left_sidebar"
+                            ? "3.0%"
+                            : "8.2%"
+                          : "30%",
+                      width: isCover ? "80%" : slide.header_variant === "left_sidebar" ? "82%" : "86%",
+                      height: isCover
+                        ? "19%"
+                        : slide.slide_type === "content"
+                          ? slide.layout_id.startsWith("pdf_")
+                            ? "6.8%"
+                            : "7.4%"
+                          : "18%",
                       background: hoveredZone === "title" || editingField === "title" ? `${accentColor}12` : "transparent",
                       border: hoveredZone === "title" || editingField === "title" ? `1.5px dashed ${accentColor}` : "1.5px solid transparent",
                       borderRadius: 4,
@@ -577,12 +596,22 @@ export const SlideCanvasPreview: React.FC<SlideCanvasPreviewProps> = ({
                       }}
                       style={{
                         position: "absolute",
-                        left: isCover ? "12%" : "4.5%",
-                        top: isCover ? "44%" : slide.slide_type === "content" ? "19.5%" : "50%",
-                        width: isCover ? "76%" : "86%",
-                        height: isCover ? "12%" : slide.slide_type === "content" ? "8%" : "12%",
-                        background: hoveredZone === "takeaway" || editingField === "takeaway" ? "rgba(24,24,27,0.06)" : "transparent",
-                        border: hoveredZone === "takeaway" || editingField === "takeaway" ? "1.5px dashed #18181B" : "1.5px solid transparent",
+                        left: isCover ? "12%" : slide.header_variant === "left_sidebar" ? "11.5%" : "3.6%",
+                        top: isCover
+                          ? "44%"
+                          : slide.slide_type === "content"
+                            ? slide.header_variant === "left_sidebar"
+                              ? "11.0%"
+                              : "15.8%"
+                            : "50%",
+                        width: isCover ? "76%" : slide.header_variant === "left_sidebar" ? "82%" : "86%",
+                        height: isCover
+                          ? "12%"
+                          : slide.slide_type === "content"
+                            ? "5.6%"
+                            : "12%",
+                        background: hoveredZone === "takeaway" || editingField === "takeaway" ? "rgba(15,15,15,0.06)" : "transparent",
+                        border: hoveredZone === "takeaway" || editingField === "takeaway" ? "1.5px dashed #0F0F0F" : "1.5px solid transparent",
                         borderRadius: 4,
                         cursor: "text",
                         zIndex: 5,

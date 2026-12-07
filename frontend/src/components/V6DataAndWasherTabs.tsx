@@ -160,6 +160,8 @@ export const V6DataAndWasherTabs: React.FC<V6DataAndWasherTabsProps> = ({
   const [wideTableOpen, setWideTableOpen] = useState(false);
   const tableFileRef = useRef<HTMLInputElement | null>(null);
   const colorDebounceRef = useRef<number | null>(null);
+  const renderAbortRef = useRef<AbortController | null>(null);
+  const renderReqIdRef = useRef<number>(0);
 
   // Tab 2: Deep Washer Pro & Reconstructor
   const [washFile, setWashFile] = useState<File | null>(null);
@@ -199,6 +201,9 @@ export const V6DataAndWasherTabs: React.FC<V6DataAndWasherTabsProps> = ({
       setActivePurpose("group_compare");
     }
     void runRenderChart(nextChart, nextH, nextR, paletteId, false, false);
+    return () => {
+      renderAbortRef.current?.abort();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slideKey, paletteId, initialChartType, initialYLabel, initialDataSig]);
 
@@ -224,7 +229,7 @@ export const V6DataAndWasherTabs: React.FC<V6DataAndWasherTabsProps> = ({
     const effPreset = opts?.colorPreset ?? colorPreset;
     const effCustom = opts?.customColors ?? customColors;
     const effSig = opts?.sigMode ?? sigMode;
-    const effDpi = opts?.dpi ?? 300;
+    const effDpi = opts?.dpi ?? 180;
     const effYLabel = initialYLabel || "";
 
     const cacheKey = makeChartCacheKey(
@@ -245,6 +250,7 @@ export const V6DataAndWasherTabs: React.FC<V6DataAndWasherTabsProps> = ({
       setPurposes(cached.recommendation.purposes || []);
       setCatalog(cached.recommendation.charts || []);
       setChartErr(null);
+      setChartBusy(false);
       const cachedName =
         cached.recommendation.charts.find((c) => c.id === nextChartType)?.name || nextChartType;
       addToCollageTray({
@@ -268,24 +274,33 @@ export const V6DataAndWasherTabs: React.FC<V6DataAndWasherTabsProps> = ({
       return;
     }
 
+    renderAbortRef.current?.abort();
+    const ctrl = new AbortController();
+    renderAbortRef.current = ctrl;
+    const reqId = ++renderReqIdRef.current;
+
     setChartBusy(true);
     setChartErr(null);
     try {
-      const res = await renderChartV6({
-        chart_type: nextChartType,
-        headers: nextHeaders,
-        rows: nextRows,
-        palette_id: nextPalette,
-        color_preset: effPreset,
-        custom_colors: effCustom.length ? effCustom : undefined,
-        sig_mode: effSig,
-        title: chartTitle,
-        ylabel: effYLabel,
-        width_in: 6.4,
-        height_in: 3.8,
-        native_chart_mode: nativeChartMode,
-        dpi: effDpi,
-      });
+      const res = await renderChartV6(
+        {
+          chart_type: nextChartType,
+          headers: nextHeaders,
+          rows: nextRows,
+          palette_id: nextPalette,
+          color_preset: effPreset,
+          custom_colors: effCustom.length ? effCustom : undefined,
+          sig_mode: effSig,
+          title: chartTitle,
+          ylabel: effYLabel,
+          width_in: 6.4,
+          height_in: 3.8,
+          native_chart_mode: nativeChartMode,
+          dpi: effDpi,
+        },
+        ctrl.signal,
+      );
+      if (ctrl.signal.aborted || reqId !== renderReqIdRef.current) return;
       if (CHART_PREVIEW_CACHE.size > 60) {
         const firstKey = CHART_PREVIEW_CACHE.keys().next().value;
         if (firstKey) CHART_PREVIEW_CACHE.delete(firstKey);
@@ -315,9 +330,25 @@ export const V6DataAndWasherTabs: React.FC<V6DataAndWasherTabsProps> = ({
         });
       }
     } catch (err) {
-      setChartErr(err instanceof Error ? err.message : String(err));
+      if (err instanceof DOMException && err.name === "AbortError") {
+        if (!ctrl.signal.aborted && reqId === renderReqIdRef.current) {
+          setChartErr("绘图响应超时，请点击重试。");
+        }
+        return;
+      }
+      if (err instanceof Error && err.name === "AbortError") {
+        if (!ctrl.signal.aborted && reqId === renderReqIdRef.current) {
+          setChartErr("绘图响应超时，请点击重试。");
+        }
+        return;
+      }
+      if (reqId === renderReqIdRef.current) {
+        setChartErr(err instanceof Error ? err.message : String(err));
+      }
     } finally {
-      setChartBusy(false);
+      if (reqId === renderReqIdRef.current) {
+        setChartBusy(false);
+      }
     }
   };
 
@@ -733,11 +764,32 @@ export const V6DataAndWasherTabs: React.FC<V6DataAndWasherTabsProps> = ({
                     </div>
                   )}
                 </>
-              ) : (
-                <div style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: 12.5, color: "#6B7280" }}>
+              ) : chartBusy ? (
+                <div style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: 12.5, color: "#4A4A46" }}>
                   <Loader2 size={15} className="spin" color="#0F0F0F" />
                   <span>正在绘图…</span>
                 </div>
+              ) : chartErr ? (
+                <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 8, padding: 12, textAlign: "center" }}>
+                  <span style={{ fontSize: 12, color: "#B91C1C" }}>{chartErr}</span>
+                  <button
+                    type="button"
+                    className="studio-btn-dark"
+                    style={{ height: 28, padding: "0 12px", fontSize: 11.5 }}
+                    onClick={() => void runRenderChart(chartType, headers, rows, paletteId, false, true)}
+                  >
+                    <RefreshCw size={11} /> 重试绘图
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  className="studio-btn-ghost"
+                  style={{ height: 30, padding: "0 14px", fontSize: 12 }}
+                  onClick={() => void runRenderChart(chartType, headers, rows, paletteId, false, true)}
+                >
+                  <RefreshCw size={12} /> 点击生成图表预览
+                </button>
               )}
             </div>
 

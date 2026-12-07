@@ -606,12 +606,10 @@ def build_v5_toc_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificPa
     borders = roles["borders"]
     pack = getattr(deck.meta, "template_pack_id", TemplatePackId.editorial_precision)
     disc_toc = get_discipline(getattr(deck.meta, "discipline", None))
-    from .v5_covers import _deck_monogram
+    from .v5_covers import _deck_monogram, _resolve_affiliation
 
     mono_toc = _deck_monogram(deck, disc_toc)
-    aff_toc = (deck.meta.affiliation or "").strip()
-    if aff_toc in ("School of Pharmaceutical Sciences", "Department of Medicinal Chemistry", "药学院计算与合成实验室", "科研实验课题组"):
-        aff_toc = ""
+    aff_toc = _resolve_affiliation(deck)
 
     items = spec.toc_items or [f"{s.section_name}|Section {i+1:02d}" for i, s in enumerate(deck.slides) if s.section_name] or [
         "研究背景与科学问题|Background & Rationale",
@@ -627,8 +625,9 @@ def build_v5_toc_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificPa
         add_box_text(slide, 0.40, 2.50, 2.70, 1.05, "目录", size_pt=54.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, name="L3_toc_hero", ea_font=ea_f, latin_font=lat_f)
         add_line(slide, 0.90, 4.02, 2.60, 4.02, color_hex=blend_with_white(pal.s1, 0.55), width_pt=0.9)
         add_box_text(slide, 0.40, 4.34, 2.70, 0.44, "C O N T E N T S", size_pt=16.0, bold=False, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, name="L3_toc_en_hero", ea_font=ea_f, latin_font=lat_f)
-        _add_vector_crest_mini(slide, 9.64, 0.54, 0.46, pal.s1, mono_toc, ea_f, lat_f)
-        add_box_text(slide, 9.98, 0.32, 3.00, 0.44, aff_toc, size_pt=14.0, bold=True, color_hex=pal.s1, name="L3_footer_right", ea_font=ea_f, latin_font=lat_f)
+        if aff_toc:
+            _add_vector_crest_mini(slide, 9.64, 0.54, 0.46, pal.s1, mono_toc, ea_f, lat_f)
+            add_box_text(slide, 9.98, 0.32, 3.00, 0.44, aff_toc, size_pt=14.0, bold=True, color_hex=pal.s1, name="L3_footer_right", ea_font=ea_f, latin_font=lat_f)
 
         n = len(items)
         pill_h = 0.80 if n <= 4 else 0.70
@@ -651,8 +650,9 @@ def build_v5_toc_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificPa
             add_rect(slide, 0.36, 0.36 + mi * 0.09, 0.28, 0.03, fill_hex="#FFFFFF", name=f"L2_toc_menu_{mi}")
         add_box_text(slide, 0.50, 2.58, 3.10, 1.15, "目录", size_pt=58.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, name="L3_toc_hero", ea_font=ea_f, latin_font=lat_f)
         add_box_text(slide, 0.50, 4.24, 3.10, 0.44, "C O N T E N T S", size_pt=17.0, bold=False, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, name="L3_toc_en_hero", ea_font=ea_f, latin_font=lat_f)
-        _add_vector_crest_mini(slide, 9.64, 0.54, 0.46, pal.s1, mono_toc, ea_f, lat_f)
-        add_box_text(slide, 9.98, 0.32, 3.00, 0.44, aff_toc, size_pt=14.0, bold=True, color_hex=pal.s1, name="L3_footer_right", ea_font=ea_f, latin_font=lat_f)
+        if aff_toc:
+            _add_vector_crest_mini(slide, 9.64, 0.54, 0.46, pal.s1, mono_toc, ea_f, lat_f)
+            add_box_text(slide, 9.98, 0.32, 3.00, 0.44, aff_toc, size_pt=14.0, bold=True, color_hex=pal.s1, name="L3_footer_right", ea_font=ea_f, latin_font=lat_f)
 
         n = len(items)
         sq = 0.74 if n <= 4 else 0.66
@@ -675,8 +675,9 @@ def build_v5_toc_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificPa
         add_rect(slide, 3.34, 0.0, 0.14, 7.50, fill_hex=blend_with_white(pal.s1, 0.62), name="L2_toc_trim")
         add_box_text(slide, 0.68, 2.24, 1.30, 3.00, "目\n录", size_pt=64.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, line_spacing=1.05, name="L3_toc_hero", ea_font=ea_f, latin_font=lat_f)
         add_box_text(slide, 2.02, 2.38, 0.56, 2.75, "C\nO\nN\nT\nE\nN\nT\nS", size_pt=14.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, line_spacing=1.18, name="L3_toc_en_hero", ea_font=ea_f, latin_font=lat_f)
-        _add_vector_crest_mini(slide, 9.64, 0.54, 0.46, pal.s1, mono_toc, ea_f, lat_f)
-        add_box_text(slide, 9.98, 0.32, 3.00, 0.44, aff_toc, size_pt=14.0, bold=True, color_hex=pal.s1, name="L3_footer_right", ea_font=ea_f, latin_font=lat_f)
+        if aff_toc:
+            _add_vector_crest_mini(slide, 9.64, 0.54, 0.46, pal.s1, mono_toc, ea_f, lat_f)
+            add_box_text(slide, 9.98, 0.32, 3.00, 0.44, aff_toc, size_pt=14.0, bold=True, color_hex=pal.s1, name="L3_footer_right", ea_font=ea_f, latin_font=lat_f)
 
         n = len(items)
         pill_h = 0.80 if n <= 4 else 0.70
@@ -697,8 +698,9 @@ def build_v5_toc_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificPa
         add_rect(slide, 3.54, 0.0, 0.10, 7.50, fill_hex=blend_with_white(pal.s1, 0.72), name="L2_toc_trim")
         add_box_text(slide, 0.76, 2.24, 1.30, 3.00, "目\n录", size_pt=64.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, line_spacing=1.05, name="L3_toc_hero", ea_font=ea_f, latin_font=lat_f)
         add_box_text(slide, 2.12, 2.38, 0.56, 2.75, "C\nO\nN\nT\nE\nN\nT\nS", size_pt=14.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, line_spacing=1.18, name="L3_toc_en_hero", ea_font=ea_f, latin_font=lat_f)
-        _add_vector_crest_mini(slide, 9.64, 0.54, 0.46, pal.s1, mono_toc, ea_f, lat_f)
-        add_box_text(slide, 9.98, 0.32, 3.00, 0.44, aff_toc, size_pt=14.0, bold=True, color_hex=pal.s1, name="L3_footer_right", ea_font=ea_f, latin_font=lat_f)
+        if aff_toc:
+            _add_vector_crest_mini(slide, 9.64, 0.54, 0.46, pal.s1, mono_toc, ea_f, lat_f)
+            add_box_text(slide, 9.98, 0.32, 3.00, 0.44, aff_toc, size_pt=14.0, bold=True, color_hex=pal.s1, name="L3_footer_right", ea_font=ea_f, latin_font=lat_f)
 
         n = len(items)
         bar_h = 0.76 if n <= 4 else 0.68
@@ -733,8 +735,9 @@ def build_v5_toc_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificPa
     add_box_text(slide, 0.34, 6.02, 2.82, 0.68, deck.meta.deck_title, size_pt=11.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.BOTTOM, line_spacing=1.15, name="L3_footer_left", ea_font=ea_f, latin_font=lat_f)
     if deck.meta.deck_subtitle:
         add_box_text(slide, 0.34, 6.76, 2.82, 0.38, deck.meta.deck_subtitle, size_pt=9.5, bold=False, color_hex=sub_tint, align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.TOP, line_spacing=1.1, name="L3_footer_sub", ea_font=ea_f, latin_font=lat_f)
-    _add_vector_crest_mini(slide, 9.40, 0.54, 0.44, roles["c1"], mono_toc, ea_f, lat_f)
-    add_box_text(slide, 9.74, 0.32, 3.22, 0.42, aff_toc, size_pt=14.0, bold=True, color_hex=roles["c1"], align=PP_ALIGN.LEFT, name="L3_footer_right", ea_font=ea_f, latin_font=lat_f)
+    if aff_toc:
+        _add_vector_crest_mini(slide, 9.40, 0.54, 0.44, roles["c1"], mono_toc, ea_f, lat_f)
+        add_box_text(slide, 9.74, 0.32, 3.22, 0.42, aff_toc, size_pt=14.0, bold=True, color_hex=roles["c1"], align=PP_ALIGN.LEFT, name="L3_footer_right", ea_font=ea_f, latin_font=lat_f)
 
     n = len(items)
     tile_s = 0.78 if n <= 4 else 0.72
@@ -1948,7 +1951,7 @@ def _build_bento_mosaic_grid(slide, spec: SlideSpec, deck: DeckSpec, pal: Scient
     kpis = list(spec.kpis[:3])
     kpi_fallbacks = [
         KpiItem(value="94.2%", label="选择性增益", color_token="s1"),
-        KpiItem(value="3.8x", label="催化转化率", color_token="s2"),
+        KpiItem(value="+28.4%", label="催化转化率", color_token="s2"),
         KpiItem(value="p<0.01", label="统计显著性", color_token="alert"),
     ]
     while len(kpis) < 3:
@@ -2076,7 +2079,7 @@ def _build_funnel_screening_flow(slide, spec: SlideSpec, deck: DeckSpec, pal: Sc
     r_tints = [tints[1], tints[3], tints[4]]
     r_metrics = list(spec.kpis[:3])
     while len(r_metrics) < 3:
-        r_metrics.append(KpiItem(value=["1000+", "94.2%", "3.8x"][len(r_metrics)], label=["初筛通量", "富集纯度", "活性提升"][len(r_metrics)], color_token="s2"))
+        r_metrics.append(KpiItem(value=["1000+", "94.2%", "+26.4%"][len(r_metrics)], label=["初筛通量", "富集纯度", "活性提升"][len(r_metrics)], color_token="s2"))
     for idx, km in enumerate(r_metrics[:3]):
         px = 7.00 + idx * 1.98
         pc = r_cols[idx]

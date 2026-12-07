@@ -169,10 +169,13 @@ def render_v5_cover_preview(
         if show_l2:
             draw.rectangle([0, _px(5.10), 1920, 1080], fill=hex_to_rgb(pal.s1))
             draw.rectangle([0, _px(5.10), 1920, _px(5.15)], fill=hex_to_rgb(pal.s2))
-            _draw_rounded_box(draw, 0.0, -0.30, 13.333, 5.66, fill_hex="#FFFFFF", border_hex=None, border_px=0, radius=0.045)
-            for mi in range(3):
-                draw.rectangle([_px(0.42), _px(0.42 + mi * 0.08), _px(0.68), _px(0.448 + mi * 0.08)], fill=hex_to_rgb(pal.s1))
-            draw.line([_px(3.60), _px(3.92), _px(9.73), _px(3.92)], fill=hex_to_rgb(blend_with_white(pal.s1, 0.62)), width=2)
+            _draw_rounded_box(draw, 0.0, -0.30, 13.333, 5.66, fill_hex="#FFFFFF", border_hex=None, border_px=0, radius=0.075)
+            # Dual-diamond emblem at top-left matching v5_covers.py 1:1
+            draw.polygon(_px_pts([(0.62, 0.42), (0.76, 0.56), (0.62, 0.70), (0.48, 0.56)]), fill=hex_to_rgb(pal.s1))
+            draw.polygon(_px_pts([(0.84, 0.45), (0.95, 0.56), (0.84, 0.67), (0.73, 0.56)]), fill=(255, 255, 255), outline=hex_to_rgb(pal.s2), width=3)
+            draw.line([_px(3.60), _px(3.92), _px(6.46), _px(3.92)], fill=hex_to_rgb(blend_with_white(pal.s1, 0.62)), width=2)
+            draw.polygon(_px_pts([(6.6665, 3.83), (6.7565, 3.92), (6.6665, 4.01), (6.5765, 3.92)]), fill=hex_to_rgb(pal.s1))
+            draw.line([_px(6.87), _px(3.92), _px(9.73), _px(3.92)], fill=hex_to_rgb(blend_with_white(pal.s1, 0.62)), width=2)
         if affiliation:
             _draw_crest(draw, 9.26, 0.56, 0.46, pal.s1, ea_f, lat_f, monogram=mono, show_l2=show_l2, show_l3=show_l3)
         if show_l3:

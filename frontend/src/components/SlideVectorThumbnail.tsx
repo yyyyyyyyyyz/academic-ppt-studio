@@ -133,22 +133,22 @@ export const ExampleVectorThumbnail: React.FC<{
           ].map((g, i) => (
             <g key={i}>
               <rect x={g.gx} y={144 - g.h1} width="7.5" height={g.h1} fill={ctrl} />
-              <rect x={g.gx + 8.5} y={144 - g.h2} width="7.5" height={g.h2} fill="#4DBBD5" />
-              <rect x={g.gx + 17} y={144 - g.h3} width="7.5" height={g.h3} fill={i === 3 ? "#E64B35" : "#3C5488"} />
+              <rect x={g.gx + 8.5} y={144 - g.h2} width="7.5" height={g.h2} fill={c1 === "#0F0F0F" ? "#4DBBD5" : c1} />
+              <rect x={g.gx + 17} y={144 - g.h3} width="7.5" height={g.h3} fill={c2} />
               <text x={g.gx + 12} y="152.5" fontSize="4.8" fill={sub} textAnchor="middle" fontFamily={FONT}>{g.lbl}</text>
             </g>
           ))}
-          {/* Legend */}
+          {/* Legend — strictly 1:1 matched with bar series colors */}
           <rect x="44" y="54" width="5" height="5" fill={ctrl} />
           <text x="51" y="58.5" fontSize="4.6" fill={sub} fontFamily={FONT}>H1 基线</text>
-          <rect x="80" y="54" width="5" height="5" fill="#4DBBD5" />
+          <rect x="80" y="54" width="5" height="5" fill={c1 === "#0F0F0F" ? "#4DBBD5" : c1} />
           <text x="87" y="58.5" fontSize="4.6" fill={sub} fontFamily={FONT}>次日留存</text>
-          <rect x="118" y="54" width="5" height="5" fill="#E64B35" />
+          <rect x="118" y="54" width="5" height="5" fill={c2} />
           <text x="125" y="58.5" fontSize="4.6" fill={sub} fontFamily={FONT}>30日留存 (H2)</text>
 
           {/* Right: 3 Attribution Insights with crisp left hairline */}
           <line x1="210" y1="56" x2="210" y2="152" stroke={line} strokeWidth="0.75" />
-          <text x="220" y="72" fontSize="16" fontWeight="700" fill="#E64B35" fontFamily={FONT}>+31.6%</text>
+          <text x="220" y="72" fontSize="16" fontWeight="700" fill={c2} fontFamily={FONT}>+31.6%</text>
           <text x="220" y="80" fontSize="5" fill={sub} fontFamily={FONT}>新增有效注册 18.4 万</text>
           {[
             { y: 98, n: "01", t: "首日导出驱动留存", b: "完成导出组 30日留存 2.7x" },
@@ -477,7 +477,7 @@ export const TemplateVectorThumbnail: React.FC<{
         </>
       )}
 
-      {/* 01 Classic: 典藏蓝 · 双带纯白夹心 */}
+      {/* 01 Classic: 典藏蓝 · 白框底栏 */}
       {v === "classic_editorial" && (
         <>
           <rect x="0" y="0" width="240" height="106" fill="#FFFFFF" />
@@ -501,26 +501,23 @@ export const TemplateVectorThumbnail: React.FC<{
         </>
       )}
 
-      {/* 02 Classic: 菱徽极简白 · 节点导轨 */}
+      {/* 02 Classic: 菱徽极简白 · 菱形双徽 + 圆角白卡 + 居中菱节 */}
       {v === "classic_modular" && (
         <>
           <rect x="0" y="92" width="240" height="43" fill={c1} />
           <rect x="0" y="92" width="240" height="2" fill={c2} />
           <rect x="0" y="-6" width="240" height="101" rx="8" fill="#FFFFFF" stroke={line} strokeWidth="0.7" />
-          {/* Diamond node rail preview */}
-          <line x1="22" y1="13" x2="218" y2="13" stroke="#CBD5E1" strokeWidth="0.7" />
-          <line x1="22" y1="13" x2="88" y2="13" stroke={c1} strokeWidth="0.9" />
-          {[22, 88, 154, 218].map((nx, i) =>
-            i === 1 ? (
-              <polygon key={i} points={`${nx},9.5 ${nx + 3.5},13 ${nx},16.5 ${nx - 3.5},13`} fill={c1} />
-            ) : (
-              <circle key={i} cx={nx} cy="13" r="2.2" fill="#FFFFFF" stroke={i === 0 ? c1 : "#9CA3AF"} strokeWidth="0.8" />
-            ),
-          )}
-          <rect x="88" y="33" width="64" height="2.6" fill={c2} />
-          <rect x="50" y="43" width="140" height="7" fill={c1} />
-          <rect x="74" y="57" width="92" height="2.8" fill={muted} />
-          <line x1="68" y1="68" x2="172" y2="68" stroke={c3} strokeWidth="0.8" />
+          {/* Dual-diamond emblem + top-right crest matching actual cover */}
+          <polygon points="15,10 18.5,13.5 15,17 11.5,13.5" fill={c1} />
+          <polygon points="21,11 23.8,13.5 21,16 18.2,13.5" fill="#FFFFFF" stroke={c2} strokeWidth="0.8" />
+          <circle cx="176" cy="14" r="4.2" fill="none" stroke={c1} strokeWidth="0.8" />
+          <rect x="184" y="12" width="36" height="2.6" fill={c1} />
+          <rect x="88" y="31" width="64" height="2.6" fill={c2} />
+          <rect x="50" y="42" width="140" height="7" fill={c1} />
+          <rect x="74" y="56" width="92" height="2.8" fill={muted} />
+          <line x1="66" y1="69" x2="115" y2="69" stroke={c3} strokeWidth="0.8" />
+          <polygon points="120,66.2 122.8,69 120,71.8 117.2,69" fill={c1} />
+          <line x1="125" y1="69" x2="174" y2="69" stroke={c3} strokeWidth="0.8" />
           {[46, 134].map((mx, i) => (
             <g key={i}>
               <rect x={mx} y="106" width="2" height="6" fill={c3} />
@@ -553,13 +550,13 @@ export const TemplateVectorThumbnail: React.FC<{
         </>
       )}
 
-      {/* 04 Classic: 胶囊页签 · 刊印标签 */}
+      {/* 04 Classic: 胶囊页签 · 刊印年份色带封面 */}
       {v === "classic_journal_2026" && (
         <>
           <rect x="0" y="0" width="240" height="22" fill="#FFFFFF" />
-          {[14, 52, 90, 128, 166].map((tx, i) => (
-            <rect key={i} x={tx} y="6" width="32" height="9" rx="4.5" fill={i === 0 ? c1 : "#F3F4F6"} />
-          ))}
+          <rect x="18" y="10" width="10" height="1.8" fill={c1} />
+          <circle cx="176" cy="11" r="4" fill="none" stroke={c1} strokeWidth="0.8" />
+          <rect x="184" y="9.5" width="36" height="2.5" fill={c1} />
           <rect x="0" y="22" width="240" height="58" fill={c1} />
           <rect x="18" y="37" width="118" height="6.5" fill="#FFFFFF" />
           <rect x="18" y="49" width="88" height="5" fill="rgba(255,255,255,0.88)" />

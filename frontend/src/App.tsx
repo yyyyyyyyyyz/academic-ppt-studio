@@ -57,11 +57,14 @@ import {
   CURATED_EXAMPLES,
   GALLERY_CATEGORY_TABS,
   HERO_NPG_SWATCHES,
+  NATURE_TEMPLATES_10,
   QUICK_FILL_PROMPTS,
   type CuratedExampleItem,
   type GalleryCategory,
+  type NatureTemplateItem,
 } from "./data/curatedExamples";
 import { ExampleVectorThumbnail } from "./components/SlideVectorThumbnail";
+import { preloadSlideImage } from "./components/SmoothSlideImage";
 import {
   buildInstitutionBrandingPayload,
   DEFAULT_INSTITUTION_PROFILE,
@@ -265,7 +268,10 @@ export function App() {
   const [importBusy, setImportBusy] = useState(false);
   const [splitterBusy, setSplitterBusy] = useState(false);
   const [exportBusy, setExportBusy] = useState(false);
+  const [activeTemplateVariant, setActiveTemplateVariant] = useState<string>("");
   const slidePreviewTimerRef = useRef<number | null>(null);
+  const previewAbortMapRef = useRef<Map<number, AbortController>>(new Map());
+  const deckEpochRef = useRef<number>(0);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
@@ -418,18 +424,30 @@ export function App() {
     return () => window.removeEventListener("beforeunload", onBeforeUnload);
   }, [deck]);
 
-  // Preload adjacent slide previews in workspace for instantaneous zero-flash flipping
+  // Preload current neighbors immediately and progressively warm all slides for 0ms outline jumps
   useEffect(() => {
     if (!deck) return;
     const neighbors = [selectedSlideNo - 1, selectedSlideNo + 1, selectedSlideNo + 2];
     for (const n of neighbors) {
-      const url = previewUrls[`slide_${String(n).padStart(2, "0")}`];
-      if (url) {
-        const im = new Image();
-        im.src = url;
-      }
+      preloadSlideImage(previewUrls[`slide_${String(n).padStart(2, "0")}`]);
     }
+    const timer = window.setTimeout(() => {
+      for (const sl of deck.slides) {
+        preloadSlideImage(previewUrls[`slide_${String(sl.slide_no).padStart(2, "0")}`]);
+      }
+    }, 120);
+    return () => window.clearTimeout(timer);
   }, [deck, selectedSlideNo, previewUrls]);
+
+  // If current slide PNG isn't in previewUrls yet (e.g. fast template switch), render it on demand
+  useEffect(() => {
+    if (!deck) return;
+    const key = `slide_${String(selectedSlideNo).padStart(2, "0")}`;
+    if (previewUrls[key]) return;
+    if (previewLoadingSlide === selectedSlideNo) return;
+    void refreshSlidePreview(deck, selectedSlideNo, activeLayers);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [deck?.meta.deck_id, deck?.meta.template_pack_id, deck?.meta.design_style, deck?.meta.palette_id, selectedSlideNo, previewUrls]);
 
   // First-time 3-step workspace onboarding bubbles
   useEffect(() => {
@@ -477,13 +495,37 @@ export function App() {
     return out;
   };
 
+  const abortPendingPreviews = () => {
+    deckEpochRef.current += 1;
+    for (const ctrl of previewAbortMapRef.current.values()) {
+      ctrl.abort();
+    }
+    previewAbortMapRef.current.clear();
+  };
+
   const refreshSlidePreview = async (curDeck: DeckSpec, slideNo: number, layers: string[]) => {
+    const prevCtrl = previewAbortMapRef.current.get(slideNo);
+    if (prevCtrl) prevCtrl.abort();
+    const ctrl = new AbortController();
+    previewAbortMapRef.current.set(slideNo, ctrl);
+    const epoch = deckEpochRef.current;
+
     setPreviewLoadingSlide(slideNo);
     try {
-      const res = await renderSlideLayersPreview(curDeck, slideNo, layers);
+      const res = await renderSlideLayersPreview(curDeck, slideNo, layers, ctrl.signal);
+      if (ctrl.signal.aborted || deckEpochRef.current !== epoch) return;
       const key = `slide_${String(slideNo).padStart(2, "0")}`;
-      setPreviewUrls((prev) => ({ ...prev, [key]: appendCacheBust(res.preview_url, Date.now()) }));
+      const nextUrl = appendCacheBust(res.preview_url, Date.now());
+      preloadSlideImage(nextUrl);
+      setPreviewUrls((prev) => ({ ...prev, [key]: nextUrl }));
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") return;
+      if (err instanceof Error && err.name === "AbortError") return;
+      throw err;
     } finally {
+      if (previewAbortMapRef.current.get(slideNo) === ctrl) {
+        previewAbortMapRef.current.delete(slideNo);
+      }
       setPreviewLoadingSlide((cur) => (cur === slideNo ? null : cur));
     }
   };
@@ -806,13 +848,23 @@ export function App() {
     await refreshSlidePreview(nextDeck, currentSlide.slide_no, activeLayers);
   };
 
-  const handleUpdateCoverTemplate = async (cover_template: CoverTemplateId) => {
+  const handleUpdateCoverTemplate = async (choice: CoverTemplateId | "swiss_frameless") => {
     if (!deck || !currentSlide) return;
+    const isSwiss = choice === "swiss_frameless";
+    const nextCoverTpl: CoverTemplateId = isSwiss
+      ? (deck.meta.cover_template || "hero_band_bottom_bar")
+      : choice;
+    const nextDesignStyle = isSwiss
+      ? "zero_fill_frameless"
+      : deck.meta.design_style === "zero_fill_frameless"
+        ? (deck.meta.template_pack_id === "executive_minimal" ? "consulting_editorial" : "defense_modular")
+        : deck.meta.design_style;
     const nextDeck: DeckSpec = {
       ...deck,
       meta: {
         ...deck.meta,
-        cover_template,
+        cover_template: nextCoverTpl,
+        design_style: nextDesignStyle,
       },
     };
     setDeck(nextDeck);
@@ -1100,11 +1152,16 @@ export function App() {
     }
   };
 
-  const handleSkeletonLoaded = (res: {
-    deck_spec: DeckSpec;
-    artifact_urls: Record<string, string>;
-    asset_urls: Record<string, AssetUrlBundle>;
-  }) => {
+  const handleSkeletonLoaded = (
+    res: {
+      deck_spec: DeckSpec;
+      artifact_urls: Record<string, string>;
+      asset_urls: Record<string, AssetUrlBundle>;
+    },
+    tpl?: NatureTemplateItem,
+  ) => {
+    abortPendingPreviews();
+    setActiveTemplateVariant(tpl?.templateVariant || "");
     const ts = Date.now();
     const bustedPreviews: Record<string, string> = {};
     for (const [k, u] of Object.entries(res.artifact_urls || {})) {
@@ -1126,17 +1183,25 @@ export function App() {
     setOfflineDraftDismissed(true);
     setBuildResult(null);
     if (metaChanged) {
-      void refreshSlidePreview(hydrated, hydrated.slides[0]?.slide_no || 1, activeLayers);
-      const closingSl = hydrated.slides.find((s) => s.slide_type === "closing");
-      if (closingSl) void refreshSlidePreview(hydrated, closingSl.slide_no, activeLayers);
+      for (const sl of hydrated.slides) {
+        if (sl.slide_type === "cover" || sl.slide_type === "toc" || sl.slide_type === "part_divider" || sl.slide_type === "closing") {
+          void refreshSlidePreview(hydrated, sl.slide_no, activeLayers);
+        }
+      }
     }
   };
 
-  const handlePackApplied = (res: {
-    deck_spec: DeckSpec;
-    artifact_urls: Record<string, string>;
-    asset_urls: Record<string, AssetUrlBundle>;
-  }) => {
+  const handlePackApplied = (
+    res: {
+      deck_spec: DeckSpec;
+      artifact_urls: Record<string, string>;
+      asset_urls: Record<string, AssetUrlBundle>;
+      pending_slides?: number[];
+    },
+    tpl?: NatureTemplateItem,
+  ) => {
+    abortPendingPreviews();
+    setActiveTemplateVariant(tpl?.templateVariant || "");
     const ts = Date.now();
     const bustedPreviews: Record<string, string> = {};
     for (const [k, u] of Object.entries(res.artifact_urls || {})) {
@@ -1727,11 +1792,39 @@ export function App() {
                     overflow: "hidden",
                     textOverflow: "ellipsis",
                     whiteSpace: "nowrap",
-                    maxWidth: inspectorOpen ? 200 : 360,
+                    maxWidth: inspectorOpen ? 180 : 320,
                   }}
                 >
                   {deck.meta.deck_title}
                 </span>
+                {(() => {
+                  const matchedTpl = activeTemplateVariant
+                    ? NATURE_TEMPLATES_10.find((t) => t.templateVariant === activeTemplateVariant)
+                    : NATURE_TEMPLATES_10.find(
+                        (t) =>
+                          t.backendPackId === deck.meta.template_pack_id &&
+                          t.designStyle === deck.meta.design_style &&
+                          !t.templateVariant,
+                      ) || NATURE_TEMPLATES_10.find((t) => t.backendPackId === deck.meta.template_pack_id && !t.templateVariant);
+                  return matchedTpl ? (
+                    <span
+                      className="font-mono"
+                      title={`当前模板：${matchedTpl.code} ${matchedTpl.name}`}
+                      style={{
+                        fontSize: 10.5,
+                        color: "#4A4A46",
+                        border: "1px solid rgba(15, 15, 15, 0.16)",
+                        borderRadius: 2,
+                        padding: "1px 6px",
+                        background: "#F6F6F3",
+                        whiteSpace: "nowrap",
+                        flexShrink: 0,
+                      }}
+                    >
+                      {matchedTpl.code} {matchedTpl.name}
+                    </span>
+                  ) : null;
+                })()}
                 <span
                   style={{
                     fontSize: 11,
@@ -3126,7 +3219,7 @@ export function App() {
                     完整保留原有 5 套 20 页经典模板 + 新增 5 套纯白无框模板
                   </div>
                   <div style={{ fontSize: 12.5, color: "rgba(255, 255, 255, 0.68)" }}>
-                    双带纯白夹心、菱徽极简白、倒梯形顶栏、胶囊页签、拱顶侧栏与 5 套通用/数据专题模板，统一纯白画布秒开预览。
+                    典藏蓝、菱徽极简白、倒梯形顶栏、胶囊页签、拱顶侧栏与 5 套通用/数据专题模板，统一纯白画布秒开预览。
                   </div>
                 </div>
                 <button
@@ -3342,9 +3435,14 @@ export function App() {
         onClose={() => setTemplateGalleryOpen(false)}
         palettes={palettes}
         activeDeck={deck}
+        activeSlideNo={currentSlide?.slide_no || 1}
+        activeTemplateVariant={activeTemplateVariant}
         currentPaletteId={deck?.meta.palette_id || selectedPaletteId || landingPaletteId}
         discipline={deck?.meta.discipline || "general"}
-        onTemplateSelected={(packId, palId) => persistTemplateChoice(packId, palId)}
+        onTemplateSelected={(packId, palId, tpl) => {
+          setActiveTemplateVariant(tpl?.templateVariant || "");
+          persistTemplateChoice(packId, palId);
+        }}
         onSkeletonLoaded={handleSkeletonLoaded}
         onPackApplied={handlePackApplied}
       />

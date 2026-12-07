@@ -219,7 +219,7 @@ def test_v65_npg_palette_pure_white_canvas_and_clean_billing_copy():
     all_feat_text = "\n".join(f for p in cfg["plans"] for f in p["features"])
     assert "视觉自愈" not in all_feat_text
     assert ".astudio.json" not in all_feat_text
-    assert "10 套纯白无框模板" in all_feat_text
+    assert "5 套经典模板 + 5 套纯白无框模板" in all_feat_text
     assert "24 种统计图表预览与标清下载" in all_feat_text
 
     # Stats engine must never emit blank control comparison or "+0.0%" with p < 0.001
@@ -433,3 +433,141 @@ def test_v66_swiss_pure_white_cover_has_no_black_banner_occlusion():
             rgb = im.convert("RGB")
             assert rgb.getpixel((20, 220)) == (255, 255, 255), f"Black banner leaked at (20,220): {rgb.getpixel((20,220))}"
             assert rgb.getpixel((20, 1060)) == (255, 255, 255), f"Expected white bottom at (20,1060): {rgb.getpixel((20,1060))}"
+
+
+def test_v662_classic_5_packs_4chapter_nav_monotonic_order_and_no_buzzwords():
+    """All 5 classic 20p packs must use 4-chapter nav aligned w/ TOC, monotonic 1.x->4.x order, and clean copy."""
+    from app.schemas.deck_spec import LayoutId, SlideType, TemplatePackId
+    from app.templates import build_template_skeleton_deck
+
+    for pid in (
+        TemplatePackId.editorial_precision,
+        TemplatePackId.modular_defense,
+        TemplatePackId.executive_minimal,
+        TemplatePackId.journal_2026_tabs,
+        TemplatePackId.sidebar_arch_curve,
+    ):
+        d = build_template_skeleton_deck(pid, render_slide_nos=set())
+        assert len(d.slides) == 20
+        content_sls = [s for s in d.slides if s.slide_type == SlideType.content]
+        assert len(content_sls) == 13
+        # Strictly 4 nav chapters matching #02 TOC
+        for cs in content_sls:
+            assert len(cs.nav_sections) == 4, f"{pid} slide {cs.slide_no} has {len(cs.nav_sections)} nav tabs"
+            assert 0 <= cs.active_nav_idx <= 3
+        # Monotonic order: Part 1 (1.1-1.3) never contains 实验结果 or 甘特/进度; Part 2 (2.1) never contains 研究背景
+        p1_titles = " ".join(s.title for s in content_sls[:3])
+        assert "实验结果" not in p1_titles and "甘特" not in p1_titles and "进度安排" not in p1_titles
+        assert "研究背景" not in content_sls[3].title
+        assert content_sls[11].layout_id == LayoutId.pdf_gantt_5yr_matrix, f"{pid} Gantt should be at 4.2 (idx 11)"
+
+        blob = d.model_dump_json()
+        for bad in ("3.8x", "3.8 倍", "0.994", "3.2x", "-34.2%", "研究生学术研究与创新中心"):
+            assert bad not in blob, f"Forbidden placeholder {bad!r} found in {pid}"
+
+
+def test_v662_02_diamond_cover_and_unified_thu_crest_on_cover_and_toc():
+    """02 modular_defense cover must emit diamond shapes, and THU university crest/name must match on cover & TOC."""
+    from pptx import Presentation
+    from app.builder.ppt_core import compile_deck_to_pptx
+    from app.qa.v5_cover_renderer import render_v5_cover_preview
+    from app.qa.v5_renderer import render_v5_toc_preview
+    from app.schemas.deck_spec import TemplatePackId
+    from app.templates import build_template_skeleton_deck
+
+    deck = build_template_skeleton_deck(TemplatePackId.modular_defense, render_slide_nos=set())
+    deck.meta.university_zh = "清华大学"
+    deck.meta.affiliation = "清华大学"
+    deck.meta.monogram = "THU"
+
+    with tempfile.TemporaryDirectory() as td:
+        out_pptx = Path(td) / "mod.pptx"
+        compile_deck_to_pptx(deck, out_pptx)
+        prs = Presentation(str(out_pptx))
+        s1_names = {sh.name for sh in prs.slides[0].shapes}
+        assert "L2_cov_dia_solid" in s1_names and "L2_cov_dia_ring" in s1_names
+        s2_texts = "\n".join(sh.text_frame.text for sh in prs.slides[1].shapes if sh.has_text_frame)
+        assert "清华大学" in s2_texts and "THU" in s2_texts
+        assert "AC" not in s2_texts
+
+        c02 = render_v5_cover_preview(deck.slides[0], deck, Path(td) / "c02.png")
+        t02 = render_v5_toc_preview(deck.slides[1], deck, Path(td) / "t02.png")
+        assert c02 and c02.stat().st_size > 10000
+        assert t02 and t02.stat().st_size > 10000
+
+
+def test_v662_fast_apply_three_line_focus_and_chart_render_cache():
+    """fast_preview=True applies three_line_focus quickly & /api/v6/charts/render caches deterministic requests."""
+    client = TestClient(app)
+    sk = client.post(
+        "/api/templates/skeleton",
+        json={"template_pack_id": "editorial_precision", "discipline": "general"},
+    )
+    assert sk.status_code == 200
+    ds = sk.json()["deck_spec"]
+
+    ap = client.post(
+        "/api/templates/apply",
+        json={
+            "deck_spec": ds,
+            "template_pack_id": "executive_minimal",
+            "palette_id": "custom_374151_E64B35",
+            "design_style": "zero_fill_frameless",
+            "cover_template": "top_bottom_bands_framed",
+            "rerender_figures": False,
+            "fast_preview": True,
+            "active_slide_no": 4,
+            "template_variant": "three_line_focus",
+        },
+    )
+    assert ap.status_code == 200
+    ap_json = ap.json()
+    assert set(ap_json["artifact_urls"].keys()) == {"slide_01", "slide_04"}
+    assert ap_json["deck_spec"]["meta"]["design_style"] == "zero_fill_frameless"
+    assert any(s["layout_id"] == "three_line_table" for s in ap_json["deck_spec"]["slides"] if s["slide_type"] == "content")
+
+    req_chart = {
+        "chart_type": "bar_swarm_sig",
+        "headers": ["Ctrl", "Treat"],
+        "rows": [["10.0 ± 1.0", "18.5 ± 1.2"], ["10.5 ± 0.9", "19.1 ± 1.1"]],
+        "palette_id": "npg_classic",
+        "color_preset": "nature_editorial",
+        "sig_mode": "cld",
+        "dpi": 180,
+    }
+    r1 = client.post("/api/v6/charts/render", json=req_chart)
+    r2 = client.post("/api/v6/charts/render", json=req_chart)
+    assert r1.status_code == 200 and r2.status_code == 200
+    assert r1.json()["run_id"].startswith("cache_")
+    assert r1.json()["run_id"] == r2.json()["run_id"]
+
+
+def test_v662_step_drop_inset_chart_layout():
+    """_plot_nature_step_drop_zoom separates inset zoom axes & -72.0% label from main chart bars."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from app.figure_factory.origin_engine import _plot_nature_step_drop_zoom
+    from app.figure_factory.palettes import get_palette
+
+    fig = plt.figure(figsize=(6.2, 4.0), dpi=180)
+    try:
+        _plot_nature_step_drop_zoom(
+            fig,
+            get_palette("npg_classic"),
+            {
+                "categories": ["Raw", "Ablation 1", "Ablation 2", "Ablation 3", "Opt A", "Opt B"],
+                "values": [41.0, 32.5, 13.7, 5.9, 0.50, 0.14],
+                "drops": [],
+            },
+        )
+        assert len(fig.axes) == 2
+        main_texts = [t.get_text() for t in fig.axes[0].texts]
+        inset_texts = [t.get_text() for t in fig.axes[1].texts]
+        assert "-57.8%" in main_texts
+        assert "-72.0%" not in main_texts
+        assert "-72.0%" in inset_texts
+        inset_bbox = fig.axes[1].get_position()
+        assert inset_bbox.x0 >= 0.60
+    finally:
+        plt.close(fig)

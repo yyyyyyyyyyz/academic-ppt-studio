@@ -173,11 +173,11 @@ export type CoverTemplateId =
   | "chevron_v_cut_banner";
 
 export const COVER_TEMPLATE_OPTIONS: Array<{ id: CoverTemplateId; name: string; desc: string }> = [
-  { id: "hero_band_bottom_bar", name: "01 · 经典横幅底栏", desc: "主色满幅+底部三标" },
-  { id: "top_bottom_bands_framed", name: "02 · 双带纯白夹心", desc: "上下色带+居中胶囊" },
-  { id: "floating_rounded_hero_card", name: "03 · 悬浮圆角浮卡", desc: "大圆角卡片+底栏图标" },
-  { id: "left_aligned_rounded_panel", name: "04 · 左对齐大圆角板", desc: "左侧排印+双栏脚标" },
-  { id: "chevron_v_cut_banner", name: "05 · 顶部 V 型切角", desc: "V形几何顶栏+三胶囊" },
+  { id: "hero_band_bottom_bar", name: "01 · 白框底栏", desc: "白底内框 + 底部信息带" },
+  { id: "floating_rounded_hero_card", name: "02 · 菱徽圆角白卡", desc: "菱形徽标 + 圆角白卡 + 双列底栏" },
+  { id: "top_bottom_bands_framed", name: "03 · 双框主屏", desc: "上幅双线色块 + 底部白条" },
+  { id: "left_aligned_rounded_panel", name: "04 · 刊印年份色带", desc: "居中色带 + 2026 水印" },
+  { id: "chevron_v_cut_banner", name: "05 · 圆弧穹顶", desc: "对称拱顶弧线 + 白底排印" },
 ];
 export type SlideType = "cover" | "toc" | "part_divider" | "content" | "closing";
 export type LayoutId =

@@ -163,7 +163,7 @@ def ensure_paradigm_showcase_plates(artifacts_root: Optional[Path] = None, force
         "chem_mat": {
             "title": "双功能配体 L2 催化常压偶联产率达 94.5%（选择性 > 99%）",
             "caption": "ChemDraw 原生可拆反应式 + 条件筛选最优工况高亮",
-            "kpi": ("94.5%", "最优工况收率 (TOF 3.8×)"),
+            "kpi": ("94.5%", "最优工况收率 (TOF +28.4%)"),
             "bullets": [
                 "分子、反应箭头与催化条件全独立可拖动",
                 "条件筛选三线表高亮最优工况与空白对照",
@@ -647,8 +647,32 @@ def api_v6_chart_recommend(req: ChartRecommendReq) -> Dict[str, Any]:
 
 @v6_router.post("/charts/render")
 def api_v6_chart_render(req: ChartRenderReq) -> Dict[str, Any]:
+    import hashlib
+
     st = _settings()
-    run_id = f"chart_{uuid.uuid4().hex[:10]}"
+    eff_dpi = max(150, min(600, req.dpi))
+    cache_payload = json.dumps(
+        {
+            "v": 2,
+            "chart_type": req.chart_type,
+            "headers": req.headers,
+            "rows": req.rows,
+            "palette_id": req.palette_id,
+            "color_preset": req.color_preset,
+            "custom_colors": req.custom_colors or [],
+            "sig_mode": req.sig_mode,
+            "title": req.title or "",
+            "ylabel": req.ylabel or "",
+            "width_in": round(float(req.width_in), 2),
+            "height_in": round(float(req.height_in), 2),
+            "dpi": eff_dpi,
+            "native_chart_mode": bool(req.native_chart_mode),
+        },
+        ensure_ascii=False,
+        sort_keys=True,
+    )
+    cache_hash = hashlib.sha256(cache_payload.encode("utf-8")).hexdigest()[:16]
+    run_id = f"cache_{cache_hash}"
     out_dir = st.artifacts_root / "v6_charts" / run_id
     out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -658,8 +682,14 @@ def api_v6_chart_render(req: ChartRenderReq) -> Dict[str, Any]:
     pdf_p = out_dir / f"{req.chart_type}.pdf"
     csv_p = out_dir / f"{req.chart_type}.csv"
     pptx_p = out_dir / f"{req.chart_type}.pptx"
+    meta_p = out_dir / "meta.json"
 
-    eff_dpi = max(150, min(600, req.dpi))
+    if meta_p.is_file() and png_p.is_file() and svg_p.is_file() and png_p.stat().st_size > 400 and svg_p.stat().st_size > 150:
+        try:
+            return json.loads(meta_p.read_text(encoding="utf-8"))
+        except Exception:
+            pass
+
     res = render_chart_v6(
         req.chart_type,
         req.headers,
@@ -694,9 +724,9 @@ def api_v6_chart_render(req: ChartRenderReq) -> Dict[str, Any]:
         png_path=png_p,
     )
 
-    bust = uuid.uuid4().hex[:6]
+    bust = cache_hash[:6]
     rel_png = png_p.resolve().relative_to(st.artifacts_root.resolve()).as_posix()
-    return {
+    payload_out = {
         "run_id": run_id,
         "chart_type": req.chart_type,
         "palette_id": req.palette_id,
@@ -716,6 +746,13 @@ def api_v6_chart_render(req: ChartRenderReq) -> Dict[str, Any]:
         "stats": res["stats"],
         "recommendation": recommend_charts_for_table(req.headers, req.rows),
     }
+    try:
+        tmp_meta = out_dir / f".meta_{uuid.uuid4().hex[:6]}.json"
+        tmp_meta.write_text(json.dumps(payload_out, ensure_ascii=False), encoding="utf-8")
+        os.replace(tmp_meta, meta_p)
+    except Exception:
+        pass
+    return payload_out
 
 
 # ---------------------------------------------------------------------------

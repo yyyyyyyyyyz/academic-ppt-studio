@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { ArrowLeft, Check, ChevronLeft, ChevronRight, Eye, Loader2, X } from "lucide-react";
 import type {
   AssetUrlBundle,
@@ -26,19 +27,28 @@ interface TemplateGalleryModalProps {
   onClose: () => void;
   palettes: PaletteInfo[];
   activeDeck: DeckSpec | null;
+  activeSlideNo?: number;
+  activeTemplateVariant?: string;
   currentPaletteId: string;
   discipline: string;
-  onTemplateSelected?: (packId: TemplatePackId, paletteId: string) => void;
-  onSkeletonLoaded: (res: {
-    deck_spec: DeckSpec;
-    artifact_urls: Record<string, string>;
-    asset_urls: Record<string, AssetUrlBundle>;
-  }) => void;
-  onPackApplied: (res: {
-    deck_spec: DeckSpec;
-    artifact_urls: Record<string, string>;
-    asset_urls: Record<string, AssetUrlBundle>;
-  }) => void;
+  onTemplateSelected?: (packId: TemplatePackId, paletteId: string, tpl?: NatureTemplateItem) => void;
+  onSkeletonLoaded: (
+    res: {
+      deck_spec: DeckSpec;
+      artifact_urls: Record<string, string>;
+      asset_urls: Record<string, AssetUrlBundle>;
+    },
+    tpl?: NatureTemplateItem,
+  ) => void;
+  onPackApplied: (
+    res: {
+      deck_spec: DeckSpec;
+      artifact_urls: Record<string, string>;
+      asset_urls: Record<string, AssetUrlBundle>;
+      pending_slides?: number[];
+    },
+    tpl?: NatureTemplateItem,
+  ) => void;
 }
 
 const SLIDE_KIND_ZH: Record<string, string> = {
@@ -70,6 +80,8 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
   onClose,
   palettes,
   activeDeck,
+  activeSlideNo = 1,
+  activeTemplateVariant,
   currentPaletteId,
   discipline,
   onTemplateSelected,
@@ -166,7 +178,7 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
     setApplyingId(tpl.id);
     setErrorMsg(null);
     try {
-      onTemplateSelected?.(tpl.backendPackId, palId);
+      onTemplateSelected?.(tpl.backendPackId, palId, tpl);
       if (activeDeck) {
         const res = await applyTemplatePack(
           activeDeck,
@@ -175,8 +187,14 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
           false,
           tpl.designStyle,
           tpl.coverTemplate,
+          {
+            activeSlideNo,
+            fastPreview: true,
+            templateVariant: tpl.templateVariant,
+            timeoutMs: 25000,
+          },
         );
-        onPackApplied(res);
+        onPackApplied(res, tpl);
       } else {
         const res = await loadTemplateSkeleton(
           tpl.backendPackId,
@@ -185,7 +203,7 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
           45000,
           tpl.templateVariant,
         );
-        onSkeletonLoaded(res);
+        onSkeletonLoaded(res, tpl);
       }
       setCarouselTpl(null);
       onClose();
@@ -233,10 +251,15 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
   const currentCarouselPage = carouselPages[carouselIdx];
 
   const renderCard = (tpl: NatureTemplateItem) => {
-    const isActive =
-      activeDeck?.meta.template_pack_id === tpl.backendPackId &&
-      activeDeck?.meta.design_style === tpl.designStyle &&
-      activeDeck?.meta.cover_template === tpl.coverTemplate;
+    const isActive = activeTemplateVariant
+      ? tpl.templateVariant === activeTemplateVariant
+      : Boolean(
+          activeDeck &&
+            activeDeck.meta.template_pack_id === tpl.backendPackId &&
+            activeDeck.meta.design_style === tpl.designStyle &&
+            activeDeck.meta.cover_template === tpl.coverTemplate &&
+            (!tpl.templateVariant || activeDeck.meta.design_style === "zero_fill_frameless"),
+        );
     const isBusy = applyingId === tpl.id;
     const disabled = applyingId !== null;
     return (
@@ -351,11 +374,11 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
     );
   };
 
-  return (
-    <div className="studio-modal-backdrop" style={{ zIndex: 90 }} onClick={onClose}>
+  return createPortal(
+    <div className="studio-modal-backdrop" style={{ zIndex: 1000 }} onClick={onClose}>
       <div
         className="studio-modal-shell"
-        style={{ maxWidth: 960, maxHeight: "min(760px, 90vh)" }}
+        style={{ maxWidth: 960, maxHeight: "min(760px, 90vh)", background: "#FFFFFF", backgroundColor: "#FFFFFF", opacity: 1 }}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Clean Header — ZERO colored top bar */}
@@ -574,7 +597,7 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
         ) : (
           /* Full Multi-Page HD Carousel */
           <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", background: "#ECECE8" }}>
-            <div style={{ flex: 1, minHeight: 0, display: "flex", alignItems: "center", justifyContent: "center", padding: "14px 24px", position: "relative" }}>
+            <div style={{ flex: 1, minHeight: 0, display: "flex", alignItems: "center", justifyContent: "center", padding: "14px 56px", position: "relative", overflow: "hidden" }}>
               {loadingCarousel ? (
                 <div style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: 12.5, color: "#4A4A46" }}>
                   <Loader2 size={15} className="spin" />
@@ -585,7 +608,7 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                   <button
                     type="button"
                     className="studio-btn-ghost"
-                    style={{ position: "absolute", left: 14, width: 32, height: 32, padding: 0, justifyContent: "center" }}
+                    style={{ position: "absolute", left: 14, zIndex: 4, width: 32, height: 32, padding: 0, justifyContent: "center", background: "#FFFFFF" }}
                     onClick={() => setCarouselIdx((i) => (i > 0 ? i - 1 : carouselPages.length - 1))}
                     aria-label="上一页"
                   >
@@ -593,24 +616,37 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                   </button>
                   <div
                     style={{
-                      width: "min(760px, 86%)",
-                      aspectRatio: "16 / 9",
-                      background: "#FFFFFF",
-                      border: "1px solid rgba(15, 15, 15, 0.2)",
-                      borderRadius: 2,
-                      overflow: "hidden",
-                      boxShadow: "0 12px 32px -12px rgba(15, 15, 15, 0.24)",
+                      width: "100%",
+                      height: "100%",
+                      minHeight: 0,
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
                     }}
                   >
                     <SmoothSlideImage
+                      slideKey={`carousel_${carouselTpl.id}_${currentCarouselPage.slide_no}`}
                       src={currentCarouselPage.preview_url}
+                      previewThumbSrc={currentCarouselPage.thumb_url}
                       alt={currentCarouselPage.title || `第 ${currentCarouselPage.slide_no} 页`}
+                      style={{
+                        width: "auto",
+                        height: "auto",
+                        maxWidth: "min(760px, 100%)",
+                        maxHeight: "100%",
+                        aspectRatio: "16 / 9",
+                        objectFit: "contain",
+                        background: "#FFFFFF",
+                        border: "1px solid rgba(15, 15, 15, 0.2)",
+                        borderRadius: 2,
+                        boxShadow: "0 12px 32px -12px rgba(15, 15, 15, 0.24)",
+                      }}
                     />
                   </div>
                   <button
                     type="button"
                     className="studio-btn-ghost"
-                    style={{ position: "absolute", right: 14, width: 32, height: 32, padding: 0, justifyContent: "center" }}
+                    style={{ position: "absolute", right: 14, zIndex: 4, width: 32, height: 32, padding: 0, justifyContent: "center", background: "#FFFFFF" }}
                     onClick={() => setCarouselIdx((i) => (i < carouselPages.length - 1 ? i + 1 : 0))}
                     aria-label="下一页"
                   >
@@ -681,6 +717,7 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
           </div>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 };

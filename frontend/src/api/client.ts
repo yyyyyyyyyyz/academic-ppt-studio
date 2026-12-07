@@ -474,10 +474,12 @@ export async function renderSlideLayersPreview(
   deck_spec: DeckSpec,
   slide_no: number,
   layers: string[],
+  signal?: AbortSignal,
 ): Promise<{ preview_url: string }> {
   return jsonReq("/api/preview/slide", {
     method: "POST",
     body: JSON.stringify({ deck_spec, slide_no, layers }),
+    signal,
   });
 }
 
@@ -725,22 +727,40 @@ export async function applyTemplatePack(
   rerender_figures = false,
   design_style?: DesignStyle,
   cover_template?: CoverTemplateId,
+  opts?: {
+    activeSlideNo?: number;
+    fastPreview?: boolean;
+    templateVariant?: string;
+    timeoutMs?: number;
+  },
 ): Promise<{
   deck_spec: DeckSpec;
   artifact_urls: Record<string, string>;
   asset_urls: Record<string, AssetUrlBundle>;
+  pending_slides?: number[];
 }> {
-  return jsonReq("/api/templates/apply", {
-    method: "POST",
-    body: JSON.stringify({
-      deck_spec,
-      template_pack_id,
-      palette_id,
-      rerender_figures,
-      ...(design_style ? { design_style } : {}),
-      ...(cover_template ? { cover_template } : {}),
-    }),
-  });
+  const controller = new AbortController();
+  const timeoutMs = opts?.timeoutMs ?? 25000;
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await jsonReq("/api/templates/apply", {
+      method: "POST",
+      body: JSON.stringify({
+        deck_spec,
+        template_pack_id,
+        palette_id,
+        rerender_figures,
+        ...(design_style ? { design_style } : {}),
+        ...(cover_template ? { cover_template } : {}),
+        ...(opts?.activeSlideNo ? { active_slide_no: opts.activeSlideNo } : {}),
+        ...(opts?.fastPreview ? { fast_preview: true } : {}),
+        ...(opts?.templateVariant ? { template_variant: opts.templateVariant } : {}),
+      }),
+      signal: controller.signal,
+    });
+  } finally {
+    window.clearTimeout(timer);
+  }
 }
 
 export async function fetchPaperFigureSkill(): Promise<{
