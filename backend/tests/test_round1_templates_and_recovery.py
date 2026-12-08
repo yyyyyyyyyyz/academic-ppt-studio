@@ -45,7 +45,7 @@ def _roi_std(img_path: Path, box_in: tuple[float, float, float, float]) -> float
 
 def test_round1_8_packs_20p_original_docs_and_compliance(tmp_path: Path) -> None:
     packs = list_template_packs()
-    assert len(packs) == 8
+    assert len(packs) == 10
 
     doc_ids = set()
     titles = set()
@@ -72,6 +72,7 @@ def test_round1_8_packs_20p_original_docs_and_compliance(tmp_path: Path) -> None
             TemplatePackId.glassmorphism_lumen,
             TemplatePackId.morandi_atelier,
             TemplatePackId.bento_grid_pro,
+            TemplatePackId.consulting_mental_models,
         ):
             content_lids = [sl.layout_id for sl in deck.slides if sl.slide_type == SlideType.content]
             assert len(content_lids) == 13
@@ -81,8 +82,8 @@ def test_round1_8_packs_20p_original_docs_and_compliance(tmp_path: Path) -> None
             assert deck.meta.author == "XX"
             assert deck.meta.advisor == "XX 教授"
 
-    assert len(doc_ids) == 8
-    assert len(titles) == 8
+    assert len(doc_ids) == 10
+    assert len(titles) == 10
 
 
 def test_round1_06_07_08_pptx_xml_fonts_alpha_and_serif_check(tmp_path: Path) -> None:
@@ -244,7 +245,7 @@ def test_ensure_slide_visual_ready_hash_cache_hit(tmp_path: Path) -> None:
     assert ok1 is True
     assert target_sl.figure_spec is not None
     png1 = Path(target_sl.figure_spec.assets[0].png_path)
-    assert png1.is_file() and "slot_cache_v670" in str(png1)
+    assert png1.is_file() and "slot_cache_v680" in str(png1)
     mtime1 = png1.stat().st_mtime_ns
 
     ok2 = ensure_slide_visual_ready(target_sl, d, tmp_path / "cache", allow_synthetic=True, slot_idx=target_sl.slide_no)

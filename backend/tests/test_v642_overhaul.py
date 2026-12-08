@@ -382,7 +382,7 @@ def test_v66_incremental_non_academic_template_and_restored_5_classic_packs():
     from app.templates import build_incremental_template_deck, build_template_skeleton_deck, list_template_packs
 
     packs = list_template_packs()
-    assert len(packs) == 8
+    assert len(packs) == 10
     by_id = {p.id: p for p in packs}
     assert "倒梯形顶栏" in by_id[TemplatePackId.executive_minimal].name
     for pid in (

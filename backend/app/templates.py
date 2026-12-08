@@ -16,6 +16,11 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from .agents.art_director_agent import ArtDirectorAgent
+from .builder.flagship_geom import (
+    CONSULTING_MODEL_LAYOUT_ROTATION,
+    FLAGSHIP_PURE_VECTOR_LAYOUTS,
+    JOURNAL_SPINE_LAYOUT_ROTATION,
+)
 from .builder.v5_layouts import get_v5_figure_box
 from .config import Settings
 from .demo_documents import (
@@ -49,6 +54,7 @@ from .schemas.deck_spec import (
     SlideSpec,
     SlideType,
     TableData,
+    FLAGSHIP_LAYOUT_IDS,
     TemplatePackId,
 )
 
@@ -97,7 +103,7 @@ _PURE_VECTOR_PDF_LAYOUTS = frozenset({
     LayoutId.pdf_ascending_4step_timeline,
 })
 
-_NO_PNG_REQUIRED_LAYOUTS = _PURE_VECTOR_PDF_LAYOUTS | frozenset({
+_NO_PNG_REQUIRED_LAYOUTS = _PURE_VECTOR_PDF_LAYOUTS | FLAGSHIP_PURE_VECTOR_LAYOUTS | frozenset({
     LayoutId.three_line_table,
     LayoutId.fishbone_cause_matrix,
 })
@@ -156,7 +162,7 @@ def _blueprint_from_demo_doc(
                     takeaway=d_sl.takeaway,
                     layout_id=d_sl.layout_id,
                     badge=d_sl.badge,
-                    highlight=d_sl.highlight or (d_sl.insights[0][2] if d_sl.insights else ""),
+                    highlight=d_sl.highlight or (d_sl.insights[0][2] if (d_sl.insights and len(d_sl.insights[0]) >= 3) else ""),
                     insights=d_sl.insights,
                     kpis=d_sl.kpis,
                 )
@@ -773,6 +779,48 @@ TEMPLATE_PACKS: Dict[TemplatePackId, TemplatePackProfile] = {
         fonts={"ea": "Noto Sans SC", "latin": "Inter", "mono": "IBM Plex Mono"},
         domain_tag="经营复盘",
     ),
+    TemplatePackId.journal_spine_editorial: TemplatePackProfile(
+        id=TemplatePackId.journal_spine_editorial,
+        name="09 论文精读 · 左脊柱刊风",
+        short_title="左脊柱刊风",
+        subtitle="深海靛蓝竖排脊柱 · Noto Serif 学术大字 · 13 套精读机制与实证版式",
+        description="左侧深靛蓝竖排目录脊柱贯穿全篇，结合衬线大字、10 套高阶机制几何图与 3 组原生定量槽位，专为高水平论文精读与顶刊机理复盘打造。",
+        cover_template=CoverTemplateId.cover_journal_spine,
+        header_variant="journal_spine",
+        design_style=DesignStyle.defense_modular,
+        recommended_palette_id="custom_0D253F_C86D51",
+        canvas_bg_hex="#FFFFFF",
+        theme_tags=["左脊柱导航", "论文精读", "机制几何", "高定 20 页"],
+        content_layouts=list(JOURNAL_SPINE_LAYOUT_ROTATION),
+        blueprint=_blueprint_from_demo_doc(
+            get_demo_document_for_pack(TemplatePackId.journal_spine_editorial),
+            cover_eyebrow="JOURNAL READING",
+        ),
+        visual_theme="journal_spine",
+        fonts={"ea": "Noto Sans SC", "heading_ea": "Noto Serif SC", "latin": "Inter", "mono": "IBM Plex Mono"},
+        domain_tag="论文精读",
+    ),
+    TemplatePackId.consulting_mental_models: TemplatePackProfile(
+        id=TemplatePackId.consulting_mental_models,
+        name="10 咨询战略 · 思维模型风",
+        short_title="战略模型风",
+        subtitle="浅灰巨号水印 · 钴蓝砖红对比 · 13 套经典咨询战略模型骨架",
+        description="融合 150pt 浅灰编号水印与高结构决策框架（等距五步阶梯、SWOT 风车、波特五力、U 型破局、AARRR 漏斗、3D 金字塔），适配商业战略与管培汇报。",
+        cover_template=CoverTemplateId.cover_consulting_model,
+        header_variant="consulting_watermark",
+        design_style=DesignStyle.consulting_editorial,
+        recommended_palette_id="custom_0F3482_A63A3A",
+        canvas_bg_hex="#FFFFFF",
+        theme_tags=["巨号水印", "思维模型", "战略咨询", "高定 20 页"],
+        content_layouts=list(CONSULTING_MODEL_LAYOUT_ROTATION),
+        blueprint=_blueprint_from_demo_doc(
+            get_demo_document_for_pack(TemplatePackId.consulting_mental_models),
+            cover_eyebrow="STRATEGY & MENTAL MODELS",
+        ),
+        visual_theme="consulting_watermark",
+        fonts={"ea": "Noto Sans SC", "latin": "Inter", "mono": "IBM Plex Mono"},
+        domain_tag="战略咨询",
+    ),
 }
 
 
@@ -786,6 +834,8 @@ def list_template_packs() -> List[TemplatePackProfile]:
         TEMPLATE_PACKS[TemplatePackId.glassmorphism_lumen],
         TEMPLATE_PACKS[TemplatePackId.morandi_atelier],
         TEMPLATE_PACKS[TemplatePackId.bento_grid_pro],
+        TEMPLATE_PACKS[TemplatePackId.journal_spine_editorial],
+        TEMPLATE_PACKS[TemplatePackId.consulting_mental_models],
     ]
 
 
@@ -1075,10 +1125,10 @@ def _render_template_visual_asset(
 
 
 def _slot_cache_dir(cache_root: Path) -> Path:
-    if cache_root.name in ("slot_cache_v670", "slot_cache_v662"):
-        p = cache_root.parent / "slot_cache_v670"
+    if cache_root.name in ("slot_cache_v680", "slot_cache_v670", "slot_cache_v662"):
+        p = cache_root.parent / "slot_cache_v680"
     else:
-        p = cache_root / "slot_cache_v670"
+        p = cache_root / "slot_cache_v680"
     p.mkdir(parents=True, exist_ok=True)
     return p
 
@@ -1098,7 +1148,7 @@ def _render_demo_visual_to_cache(
     cache_dir.mkdir(parents=True, exist_ok=True)
     sig_payload = json.dumps(
         {
-            "v": "v670",
+            "v": "v680",
             "pal": palette_id,
             "kind": fig_kind,
             "param": fig_param,
@@ -1411,7 +1461,7 @@ def build_template_skeleton_deck(
                 title=d_sl.title,
                 takeaway=d_sl.takeaway,
                 takeaway_badge=d_sl.badge,
-                takeaway_highlight=d_sl.highlight or (d_sl.insights[0][2] if d_sl.insights else ""),
+                takeaway_highlight=d_sl.highlight or (d_sl.insights[0][2] if (d_sl.insights and len(d_sl.insights[0]) >= 3) else ""),
                 kpis=kpis,
                 insights=insights,
                 table_data=table_data,
@@ -1422,6 +1472,7 @@ def build_template_skeleton_deck(
                 figure_spec=fig_spec_obj,
                 mermaid_code=d_sl.mermaid_code,
                 icon_tokens=list(d_sl.icon_tokens),
+                diagram_data=dict(d_sl.diagram_data) if d_sl.diagram_data else {},
             )
             director._populate_v5_defaults(sl, is_proposal=False)
             sl.nav_sections = list(nav_tabs)
@@ -1504,7 +1555,35 @@ def apply_template_pack_to_deck(
         has_fig_intent = bool(sl.figure_spec and sl.figure_spec.assets)
         has_table = sl.table_data is not None and len(sl.table_data.rows) >= 1
 
-        if sl.layout_id == LayoutId.three_line_table:
+        if pack.id == TemplatePackId.journal_spine_editorial:
+            if has_table and len(sl.table_data.rows) >= 1:
+                target_layout = LayoutId.fg_spine_three_line_table
+            elif has_fig_intent:
+                _fig_rot = (
+                    LayoutId.fg_spine_multi_panel_data,
+                    LayoutId.fg_dual_result_compare,
+                    LayoutId.fg_mechanism_4step_strip,
+                )
+                target_layout = _fig_rot[content_idx % len(_fig_rot)]
+            else:
+                _pv_09 = [
+                    lid
+                    for lid in JOURNAL_SPINE_LAYOUT_ROTATION
+                    if lid in FLAGSHIP_PURE_VECTOR_LAYOUTS and lid != LayoutId.fg_spine_three_line_table
+                ]
+                target_layout = _pv_09[pure_text_idx % len(_pv_09)]
+                pure_text_idx += 1
+        elif pack.id == TemplatePackId.consulting_mental_models:
+            if has_table and len(sl.table_data.rows) >= 1:
+                target_layout = LayoutId.fg_lever_table_savings
+            elif has_fig_intent:
+                _fig_rot = (LayoutId.fg_kpi_ring_4col, LayoutId.fg_lever_table_savings)
+                target_layout = _fig_rot[content_idx % len(_fig_rot)]
+            else:
+                _pv_10 = [lid for lid in CONSULTING_MODEL_LAYOUT_ROTATION if lid in FLAGSHIP_PURE_VECTOR_LAYOUTS]
+                target_layout = _pv_10[pure_text_idx % len(_pv_10)]
+                pure_text_idx += 1
+        elif sl.layout_id == LayoutId.three_line_table:
             target_layout = LayoutId.three_line_table
         elif has_table and len(sl.table_data.rows) >= 2 and sl.layout_id != LayoutId.pdf_gantt_5yr_matrix:
             target_layout = LayoutId.three_line_table
@@ -1520,6 +1599,8 @@ def apply_template_pack_to_deck(
         else:
             target_layout = pack.content_layouts[content_idx % len(pack.content_layouts)]
         sl.layout_id = target_layout
+        if not deck.meta.is_synthetic_demo:
+            sl.diagram_data = {}
         if sl.figure_spec is not None:
             sl.figure_spec.box_in = get_v5_figure_box(target_layout, pack.header_variant)
         director._populate_v5_defaults(sl, is_proposal=deck.meta.is_proposal)

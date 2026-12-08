@@ -271,7 +271,7 @@ def audit_pptx(pptx_path: Union[Path, str, io.BytesIO], deck_spec: Optional[Deck
         if spec_slide and deck_spec:
             is_v5_slide = (spec_slide.layout_id in V5_LAYOUT_IDS) or (deck_spec.meta.design_style != DesignStyle.zero_fill_frameless)
         else:
-            is_v5_slide = any(getattr(sh, "name", "") in ("L2_nav_bg", "L2_toc_left_bg", "L2_top_solid_bar", "L2_editorial_rule", "L2_hdr_pill", "L2_morandi_rule", "L2_bento_hdr_bar") for sh in slide.shapes)
+            is_v5_slide = any(getattr(sh, "name", "") in ("L2_nav_bg", "L2_toc_left_bg", "L2_top_solid_bar", "L2_editorial_rule", "L2_hdr_pill", "L2_morandi_rule", "L2_bento_hdr_bar", "L2_spine_bg", "L2_consult_hdr") for sh in slide.shapes)
 
         if not is_structural:
             content_slides += 1

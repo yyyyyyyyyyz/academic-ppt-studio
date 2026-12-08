@@ -80,7 +80,11 @@ def render_v5_cover_preview(
     output_png: Path | str,
     layers: Sequence[str] = ("L1", "L2", "L3"),
 ) -> Optional[Path]:
-    """Render any of the 5 theme-adaptive cover templates or Atelier 06/07/08 at 1920x1080."""
+    """Render any of the 5 theme-adaptive cover templates, Flagship 09/10, or Atelier 06/07/08 at 1920x1080."""
+    from .flagship_renderer import render_flagship_cover_preview
+    fg_out = render_flagship_cover_preview(spec, deck, output_png, layers=layers)
+    if fg_out is not None:
+        return fg_out
     from .theme_atelier_renderer import render_atelier_cover_preview
     atelier_out = render_atelier_cover_preview(spec, deck, output_png, layers=layers)
     if atelier_out is not None:
@@ -293,7 +297,11 @@ def render_v5_part_divider_preview(
     output_png: Path | str,
     layers: Sequence[str] = ("L1", "L2", "L3"),
 ) -> Optional[Path]:
-    """Render all 5 pack-differentiated Part Dividers or Atelier 06/07/08 at 1920x1080."""
+    """Render all 5 pack-differentiated Part Dividers, Flagship 09/10, or Atelier 06/07/08 at 1920x1080."""
+    from .flagship_renderer import render_flagship_divider_preview
+    fg_out = render_flagship_divider_preview(spec, deck, output_png, layers=layers)
+    if fg_out is not None:
+        return fg_out
     from .theme_atelier_renderer import render_atelier_divider_preview
     atelier_out = render_atelier_divider_preview(spec, deck, output_png, layers=layers)
     if atelier_out is not None:
@@ -439,7 +447,11 @@ def render_v5_closing_preview(
     output_png: Path | str,
     layers: Sequence[str] = ("L1", "L2", "L3"),
 ) -> Optional[Path]:
-    """Render any of the 5 cover-matched Closing slides or Atelier 06/07/08 at 1920x1080."""
+    """Render any of the 5 cover-matched Closing slides, Flagship 09/10, or Atelier 06/07/08 at 1920x1080."""
+    from .flagship_renderer import render_flagship_closing_preview
+    fg_out = render_flagship_closing_preview(spec, deck, output_png, layers=layers)
+    if fg_out is not None:
+        return fg_out
     from .theme_atelier_renderer import render_atelier_closing_preview
     atelier_out = render_atelier_closing_preview(spec, deck, output_png, layers=layers)
     if atelier_out is not None:

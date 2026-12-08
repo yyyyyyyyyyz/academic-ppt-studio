@@ -610,6 +610,66 @@ export const TemplateVectorThumbnail: React.FC<{
         </>
       )}
 
+      {/* 09 Flagship: 论文精读 · 左脊柱刊风 */}
+      {v === "journal_spine_editorial" && (
+        <>
+          <rect x="0" y="0" width="240" height="135" fill="#F8FAFC" />
+          <rect x="0" y="0" width="22" height="135" fill="#1E2B4D" />
+          <rect x="4" y="18" width="14" height="3" rx="1" fill="#2E7D8B" />
+          <rect x="6" y="34" width="10" height="2.4" fill="#94A3B8" />
+          <rect x="6" y="42" width="10" height="2.4" fill="#FFFFFF" />
+          <rect x="6" y="50" width="10" height="2.4" fill="#94A3B8" />
+          <rect x="36" y="16" width="148" height="8" rx="1" fill="#0F172A" />
+          <rect x="36" y="29" width="110" height="4" rx="1" fill="#64748B" />
+          <rect x="36" y="42" width="90" height="74" rx="4" fill="#FFFFFF" stroke="#DCE3EC" strokeWidth="0.9" />
+          <circle cx="81" cy="79" r="14" fill="none" stroke="#1E2B4D" strokeWidth="1.2" />
+          {[0, 60, 120, 180, 240, 300].map((deg, idx) => {
+            const rad = (deg * Math.PI) / 180;
+            const nx = 81 + 23 * Math.cos(rad);
+            const ny = 79 + 23 * Math.sin(rad);
+            return (
+              <g key={idx}>
+                <line x1="81" y1="79" x2={nx} y2={ny} stroke="#CBD5E1" strokeWidth="0.8" />
+                <circle cx={nx} cy={ny} r="4.5" fill={idx % 2 === 0 ? "#2E7D8B" : "#C2410C"} />
+              </g>
+            );
+          })}
+          <rect x="134" y="42" width="92" height="34" rx="4" fill="#FFFFFF" stroke="#DCE3EC" strokeWidth="0.9" />
+          <rect x="134" y="42" width="3" height="34" fill="#2E7D8B" />
+          <rect x="144" y="50" width="66" height="4" fill="#0F172A" />
+          <rect x="144" y="59" width="52" height="3" fill="#64748B" />
+          <rect x="134" y="82" width="92" height="34" rx="4" fill="#FFFFFF" stroke="#DCE3EC" strokeWidth="0.9" />
+          <rect x="134" y="82" width="3" height="34" fill="#C2410C" />
+          <rect x="144" y="90" width="62" height="4" fill="#0F172A" />
+          <rect x="144" y="99" width="48" height="3" fill="#64748B" />
+        </>
+      )}
+
+      {/* 10 Flagship: 咨询战略 · 思维模型风 */}
+      {v === "consulting_mental_models" && (
+        <>
+          <rect x="0" y="0" width="240" height="135" fill="#F8FAFC" />
+          <text x="166" y="64" fontSize="42" fontWeight="800" fill="#E6E9F0" fontFamily={FONT}>05</text>
+          <rect x="16" y="14" width="18" height="3" fill="#A63A3A" />
+          <rect x="38" y="13" width="124" height="7" rx="1" fill="#0F172A" />
+          <rect x="16" y="25" width="96" height="3.5" rx="1" fill="#64748B" />
+          {[0, 1, 2, 3, 4].map((i) => {
+            const x = 18 + i * 38;
+            const y = 92 - i * 11;
+            const fill = i === 4 ? "#A63A3A" : i >= 2 ? "#0F3482" : "#3358A6";
+            return (
+              <g key={i}>
+                <polygon points={`${x},${y} ${x + 30},${y} ${x + 30},${118} ${x},${118}`} fill={fill} opacity={0.92} />
+                <polygon points={`${x},${y} ${x + 6},${y - 5} ${x + 36},${y - 5} ${x + 30},${y}`} fill={fill} opacity={0.68} />
+                <rect x={x + 5} y={y + 6} width="18" height="3" fill="#FFFFFF" />
+              </g>
+            );
+          })}
+          <path d="M 32 48 L 194 48" stroke="#0F3482" strokeWidth="1.2" strokeDasharray="3 2" />
+          <polygon points="198,48 192,44.5 192,51.5" fill="#A63A3A" />
+        </>
+      )}
+
       {v === "tech_paper" && (
         <>
           <line x1="54" y1="12" x2="54" y2="122" stroke={line} strokeWidth="0.75" />

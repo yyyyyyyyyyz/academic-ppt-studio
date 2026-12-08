@@ -32,7 +32,7 @@ class DemoContentSlideSpec:
     title: str
     takeaway: str
     layout_id: LayoutId
-    insights: Tuple[Tuple[str, str, str], ...]
+    insights: Tuple[Tuple[str, str, str], ...] = ()
     kpis: Tuple[Tuple[str, str, str], ...] = ()
     badge: str = "核心要点"
     highlight: str = ""
@@ -46,6 +46,7 @@ class DemoContentSlideSpec:
     highlight_best: bool = False
     mermaid_code: Optional[str] = None
     icon_tokens: Tuple[str, ...] = ()
+    diagram_data: Dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -2375,6 +2376,8 @@ _PACK08_BENTO_DOC = SyntheticDemoDocument(
 )
 
 
+from .flagship_demos import FLAGSHIP_DEMO_DOCUMENTS
+
 DEMO_DOCUMENTS: Dict[TemplatePackId, SyntheticDemoDocument] = {
     TemplatePackId.editorial_precision: _PACK01_DOC,
     TemplatePackId.modular_defense: _PACK02_DOC,
@@ -2384,6 +2387,7 @@ DEMO_DOCUMENTS: Dict[TemplatePackId, SyntheticDemoDocument] = {
     TemplatePackId.glassmorphism_lumen: _PACK06_GLASS_DOC,
     TemplatePackId.morandi_atelier: _PACK07_MORANDI_DOC,
     TemplatePackId.bento_grid_pro: _PACK08_BENTO_DOC,
+    **FLAGSHIP_DEMO_DOCUMENTS,
 }
 
 

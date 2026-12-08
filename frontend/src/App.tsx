@@ -233,6 +233,8 @@ export function App() {
           "glassmorphism_lumen",
           "morandi_atelier",
           "bento_grid_pro",
+          "journal_spine_editorial",
+          "consulting_mental_models",
         ].includes(raw)
       ) {
         return raw as TemplatePackId;
@@ -882,7 +884,11 @@ export function App() {
           ? "morandi_editorial"
           : nextCoverTpl === "cover_bento_mosaic"
             ? "bento_grid"
-            : "classic_white";
+            : nextCoverTpl === "cover_journal_spine"
+              ? "journal_spine"
+              : nextCoverTpl === "cover_consulting_model"
+                ? "consulting_watermark"
+                : "classic_white";
     const nextDeck: DeckSpec = {
       ...deck,
       meta: {

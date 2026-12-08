@@ -783,7 +783,11 @@ def render_v5_toc_preview(
     output_png: Path | str,
     layers: Sequence[str] = ("L1", "L2", "L3"),
 ) -> Path:
-    """Render differentiated TOC layouts at 1920x1080 matching v5_layouts.py / theme_atelier.py 1-to-1."""
+    """Render differentiated TOC layouts at 1920x1080 matching v5_layouts.py / flagship_layouts.py / theme_atelier.py 1-to-1."""
+    from .flagship_renderer import render_flagship_toc_preview
+    fg_out = render_flagship_toc_preview(spec, deck, output_png, layers=layers)
+    if fg_out is not None:
+        return fg_out
     from .theme_atelier_renderer import render_atelier_toc_preview
     atelier_out = render_atelier_toc_preview(spec, deck, output_png, layers=layers)
     if atelier_out is not None:
@@ -1069,7 +1073,10 @@ def _render_v5_slide_preview_impl(
     if aff_hdr in ("School of Pharmaceutical Sciences", "药学院计算与合成实验室"):
         aff_hdr = ""
 
-    if variant in ("glass_capsule", "morandi_journal", "bento_pills"):
+    if variant in ("journal_spine", "consulting_watermark"):
+        from .flagship_renderer import render_flagship_header_l2
+        draw = render_flagship_header_l2(canvas, draw, spec, deck, pal, show_l2=show_l2, show_l3=show_l3)
+    elif variant in ("glass_capsule", "morandi_journal", "bento_pills"):
         from .theme_atelier_renderer import render_atelier_header_l2
         draw = render_atelier_header_l2(canvas, draw, spec, deck, pal, show_l2=show_l2, show_l3=show_l3)
     elif variant == "diamond_minimal":
@@ -1284,7 +1291,12 @@ def _render_v5_slide_preview_impl(
     # 2. Body Layout Dispatch
     fig_box = get_v5_figure_box(spec.layout_id, spec.header_variant or "nav_tabs")
 
-    if spec.layout_id.value.startswith("pdf_"):
+    from ..schemas.deck_spec import FLAGSHIP_LAYOUT_IDS
+    if spec.layout_id in FLAGSHIP_LAYOUT_IDS:
+        from .flagship_renderer import render_flagship_layout_preview
+        render_flagship_layout_preview(canvas, draw, spec, deck, pal, show_l1, show_l2, show_l3)
+        draw = ImageDraw.Draw(canvas)
+    elif spec.layout_id.value.startswith("pdf_"):
         from .pdf_renderer import render_pdf_layout_preview
         render_pdf_layout_preview(
             canvas, draw, spec, deck, pal, fig_box, show_l1, show_l2, show_l3, ea_font=ea_f, latin_font=lat_f,
@@ -2352,8 +2364,9 @@ def _render_v5_slide_preview_impl(
 
     # 3. Elevated Pure-White Bottom Banner + Footer
     is_pdf = spec.layout_id.value.startswith("pdf_")
+    is_fg = spec.layout_id in FLAGSHIP_LAYOUT_IDS
     is_sb = (spec.header_variant or "") == "left_sidebar"
-    if not is_pdf:
+    if not is_pdf and not is_fg:
         banner = spec.bottom_banner or {}
         mode = banner.get("mode", "bar")
         y, h = 6.26, 0.48
@@ -2390,7 +2403,7 @@ def _render_v5_slide_preview_impl(
                     b_text = alt or (f"核心结论：{spec.title}" if (spec.takeaway or "").strip() else spec.title)
                 _draw_text_box(draw, 2.00, y, 10.93, h, b_text, size_pt=14.5, bold=True, color_hex=pal.ink, ea_font=ea_f, latin_font=lat_f)
 
-    if not is_pdf and show_l3:
+    if not is_pdf and not is_fg and show_l3:
         aff_foot = deck.meta.affiliation
         if not aff_foot or aff_foot in ("School of Pharmaceutical Sciences", "药学院计算与合成实验室"):
             aff_foot = disc.default_affiliation

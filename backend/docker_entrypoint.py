@@ -338,13 +338,13 @@ def ensure_template_gallery_cache(artifacts_root: Optional[Path] = None) -> Dict
     root = Path(artifacts_root) if artifacts_root is not None else base_settings.artifacts_root
     gallery_root = root / "decks" / "template_gallery"
     gallery_root.mkdir(parents=True, exist_ok=True)
-    slot_cache = gallery_root / "slot_cache_v670"
+    slot_cache = gallery_root / "slot_cache_v680"
 
     built: Dict[str, Path] = {}
     for pack in list_template_packs():
         pal_id = pack.recommended_palette_id
         safe_pal = re.sub(r"[^A-Za-z0-9_-]", "_", pal_id)[:40]
-        cache_dir = gallery_root / f"v670_{pack.id.value}__{safe_pal}__general"
+        cache_dir = gallery_root / f"v680_{pack.id.value}__{safe_pal}__general"
         cache_dir.mkdir(parents=True, exist_ok=True)
         deck_json = cache_dir / "deck_spec.json"
         if deck_json.is_file():
@@ -386,7 +386,7 @@ def ensure_paradigm_demo_skeleton_cache(artifacts_root: Optional[Path] = None) -
     root = Path(artifacts_root) if artifacts_root is not None else base_settings.artifacts_root
     gallery_root = root / "decks" / "template_gallery"
     gallery_root.mkdir(parents=True, exist_ok=True)
-    slot_cache = gallery_root / "slot_cache_v670"
+    slot_cache = gallery_root / "slot_cache_v680"
 
     demo_combos = [
         (TemplatePackId.journal_2026_tabs, "custom_5B4E6E_9E93B0", "cs_engineering"),
@@ -397,7 +397,7 @@ def ensure_paradigm_demo_skeleton_cache(artifacts_root: Optional[Path] = None) -
     built: Dict[str, Path] = {}
     for pack_id, pal_id, disc in demo_combos:
         safe_pal = re.sub(r"[^A-Za-z0-9_-]", "_", pal_id)[:40]
-        cache_dir = gallery_root / f"v670_{pack_id.value}__{safe_pal}__{disc}"
+        cache_dir = gallery_root / f"v680_{pack_id.value}__{safe_pal}__{disc}"
         cache_dir.mkdir(parents=True, exist_ok=True)
         deck_json = cache_dir / "deck_spec.json"
         if deck_json.is_file():

@@ -774,7 +774,10 @@ def _build_cover_swiss_pure_white(slide, spec: SlideSpec, deck: DeckSpec, pal: S
 
 
 def build_v5_cover_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificPalette) -> bool:
-    """Render any of the 5 theme-adaptive cover templates, or Atelier 06/07/08, or Swiss pure-white cover."""
+    """Render any of the 5 theme-adaptive cover templates, Flagship 09/10, Atelier 06/07/08, or Swiss pure-white cover."""
+    from .flagship_layouts import build_flagship_cover_slide
+    if build_flagship_cover_slide(slide, spec, deck, pal):
+        return True
     from .theme_atelier import build_atelier_cover_slide
     if build_atelier_cover_slide(slide, spec, deck, pal):
         return True
@@ -792,7 +795,10 @@ def build_v5_cover_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: Scientific
 # ---------------------------------------------------------------------------
 
 def build_v5_part_divider_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificPalette) -> bool:
-    """Render 5 pack-differentiated Part Dividers faithful to the 5 reference PDF suites, plus Atelier 06/07/08."""
+    """Render 5 pack-differentiated Part Dividers faithful to the 5 reference PDF suites, Flagship 09/10, plus Atelier 06/07/08."""
+    from .flagship_layouts import build_flagship_divider_slide
+    if build_flagship_divider_slide(slide, spec, deck, pal):
+        return True
     from .theme_atelier import build_atelier_divider_slide
     if build_atelier_divider_slide(slide, spec, deck, pal):
         return True
@@ -947,6 +953,9 @@ def _closing_fields(spec: SlideSpec, deck: DeckSpec) -> Tuple[str, str, str, str
 
 def build_v5_closing_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificPalette) -> bool:
     """Render a Closing slide structurally echoing the active CoverTemplateId & palette."""
+    from .flagship_layouts import build_flagship_closing_slide
+    if build_flagship_closing_slide(slide, spec, deck, pal):
+        return True
     from .theme_atelier import build_atelier_closing_slide
     if build_atelier_closing_slide(slide, spec, deck, pal):
         return True

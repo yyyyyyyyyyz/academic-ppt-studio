@@ -46,6 +46,8 @@ class TemplatePackId(str, Enum):
     glassmorphism_lumen = "glassmorphism_lumen"
     morandi_atelier = "morandi_atelier"
     bento_grid_pro = "bento_grid_pro"
+    journal_spine_editorial = "journal_spine_editorial"
+    consulting_mental_models = "consulting_mental_models"
 
 
 class CoverTemplateId(str, Enum):
@@ -57,6 +59,8 @@ class CoverTemplateId(str, Enum):
     cover_glass_aurora = "cover_glass_aurora"
     cover_morandi_editorial = "cover_morandi_editorial"
     cover_bento_mosaic = "cover_bento_mosaic"
+    cover_journal_spine = "cover_journal_spine"
+    cover_consulting_model = "cover_consulting_model"
 
 
 class LayoutId(str, Enum):
@@ -99,7 +103,65 @@ class LayoutId(str, Enum):
     pdf_gantt_5yr_matrix = "pdf_gantt_5yr_matrix"
     pdf_ascending_4step_timeline = "pdf_ascending_4step_timeline"
     pdf_left_hero_fig_right_3stack = "pdf_left_hero_fig_right_3stack"
+    # Flagship 09: Journal Spine Editorial (13 bespoke layouts)
+    fg_spine_research_roadmap = "fg_spine_research_roadmap"
+    fg_academic_venn_wings = "fg_academic_venn_wings"
+    fg_radial_6method_hub = "fg_radial_6method_hub"
+    fg_swimlane_6stage_exp = "fg_swimlane_6stage_exp"
+    fg_dual_branch_tree = "fg_dual_branch_tree"
+    fg_semicircle_3sector = "fg_semicircle_3sector"
+    fg_spine_multi_panel_data = "fg_spine_multi_panel_data"
+    fg_dual_result_compare = "fg_dual_result_compare"
+    fg_mechanism_4step_strip = "fg_mechanism_4step_strip"
+    fg_spine_three_line_table = "fg_spine_three_line_table"
+    fg_quadrant_cross_4box = "fg_quadrant_cross_4box"
+    fg_z_zigzag_route = "fg_z_zigzag_route"
+    fg_spine_synthesis_card = "fg_spine_synthesis_card"
+    # Flagship 10: Consulting Mental Models (13 bespoke layouts)
+    fg_value_creation_matrix = "fg_value_creation_matrix"
+    fg_first_principles_5step = "fg_first_principles_5step"
+    fg_formula_fraction_card = "fg_formula_fraction_card"
+    fg_swot_windmill_4box = "fg_swot_windmill_4box"
+    fg_porter_5forces_pentagon = "fg_porter_5forces_pentagon"
+    fg_u_shape_thinking = "fg_u_shape_thinking"
+    fg_kpi_ring_4col = "fg_kpi_ring_4col"
+    fg_lever_table_savings = "fg_lever_table_savings"
+    fg_butterfly_vs_bars = "fg_butterfly_vs_bars"
+    fg_funnel_aarrr_metrics = "fg_funnel_aarrr_metrics"
+    fg_pyramid_3d_layers = "fg_pyramid_3d_layers"
+    fg_risk_response_pills = "fg_risk_response_pills"
+    fg_6step_chevron_flow = "fg_6step_chevron_flow"
     closing = "closing"
+
+
+FLAGSHIP_LAYOUT_IDS = frozenset({
+    LayoutId.fg_spine_research_roadmap,
+    LayoutId.fg_academic_venn_wings,
+    LayoutId.fg_radial_6method_hub,
+    LayoutId.fg_swimlane_6stage_exp,
+    LayoutId.fg_dual_branch_tree,
+    LayoutId.fg_semicircle_3sector,
+    LayoutId.fg_spine_multi_panel_data,
+    LayoutId.fg_dual_result_compare,
+    LayoutId.fg_mechanism_4step_strip,
+    LayoutId.fg_spine_three_line_table,
+    LayoutId.fg_quadrant_cross_4box,
+    LayoutId.fg_z_zigzag_route,
+    LayoutId.fg_spine_synthesis_card,
+    LayoutId.fg_value_creation_matrix,
+    LayoutId.fg_first_principles_5step,
+    LayoutId.fg_formula_fraction_card,
+    LayoutId.fg_swot_windmill_4box,
+    LayoutId.fg_porter_5forces_pentagon,
+    LayoutId.fg_u_shape_thinking,
+    LayoutId.fg_kpi_ring_4col,
+    LayoutId.fg_lever_table_savings,
+    LayoutId.fg_butterfly_vs_bars,
+    LayoutId.fg_funnel_aarrr_metrics,
+    LayoutId.fg_pyramid_3d_layers,
+    LayoutId.fg_risk_response_pills,
+    LayoutId.fg_6step_chevron_flow,
+})
 
 
 V5_LAYOUT_IDS = frozenset({
@@ -133,7 +195,7 @@ V5_LAYOUT_IDS = frozenset({
     LayoutId.pdf_gantt_5yr_matrix,
     LayoutId.pdf_ascending_4step_timeline,
     LayoutId.pdf_left_hero_fig_right_3stack,
-})
+}) | FLAGSHIP_LAYOUT_IDS
 
 
 class ArchetypeId(str, Enum):
@@ -402,9 +464,12 @@ class SlideSpec(BaseModel):
         "glass_capsule",
         "morandi_journal",
         "bento_pills",
+        "journal_spine",
+        "consulting_watermark",
     ] = "nav_tabs"
     mermaid_code: Optional[str] = None
     icon_tokens: List[str] = Field(default_factory=list)
+    diagram_data: Dict[str, Any] = Field(default_factory=dict)
 
 
 class DeckSpec(BaseModel):

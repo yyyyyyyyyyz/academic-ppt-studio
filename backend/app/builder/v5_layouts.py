@@ -170,9 +170,11 @@ class ContentRegion:
 
 
 def get_content_region(header_variant: str = "nav_tabs") -> ContentRegion:
-    """Return usable content canvas box matching the 5 refined v6.2.1 navigation bar geometries."""
+    """Return usable content canvas box matching the 5 refined v6.2.1 navigation bar geometries + Flagship 09."""
     if header_variant == "left_sidebar":
         return ContentRegion(left=1.62, top=0.92, width=11.32, height=6.20)
+    if header_variant == "journal_spine":
+        return ContentRegion(left=1.30, top=1.18, width=11.60, height=5.80)
     return ContentRegion(left=0.46, top=1.18, width=12.41, height=5.94)
 
 
@@ -209,7 +211,12 @@ def _rounded_trapezoid_pts(x0: float, y0: float, w: float, h: float, inset: floa
 
 
 def get_v5_figure_box(layout_id: LayoutId, header_variant: str = "nav_tabs") -> FigureBoxIn:
-    """Return canonical Layer 1 figure slot coordinates (in) for each v5.0 & pdf_* layout."""
+    """Return canonical Layer 1 figure slot coordinates (in) for each v5.0, pdf_*, & Flagship 09/10 layout."""
+    from .flagship_geom import get_flagship_figure_box
+    fg_box = get_flagship_figure_box(layout_id)
+    if fg_box is not None:
+        return fg_box
+
     pdf_base_mapping = {
         LayoutId.pdf_summary_left2_rightfig: FigureBoxIn(left=6.50, top=2.34, width=6.23, height=4.38),
         LayoutId.pdf_butterfly_vs: FigureBoxIn(left=4.60, top=2.20, width=4.13, height=3.80),
@@ -597,7 +604,10 @@ def add_polygon(
 # ---------------------------------------------------------------------------
 
 def build_v5_toc_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificPalette) -> None:
-    """Build differentiated TOC suites matching academic defense PDFs + Atelier 06/07/08."""
+    """Build differentiated TOC suites matching academic defense PDFs, Flagship 09/10, + Atelier 06/07/08."""
+    from .flagship_layouts import build_flagship_toc_slide
+    if build_flagship_toc_slide(slide, spec, deck, pal):
+        return
     from .theme_atelier import build_atelier_toc_slide
     if build_atelier_toc_slide(slide, spec, deck, pal):
         return
@@ -785,7 +795,13 @@ def add_v5_header(
     pal: ScientificPalette,
     total_slides: int,
 ) -> float:
-    """Render flush-white top navigation header bar or Atelier 06/07/08 header."""
+    """Render flush-white top navigation header bar, Flagship 09/10, or Atelier 06/07/08 header."""
+    variant = spec.header_variant or "nav_tabs"
+    if variant in ("journal_spine", "consulting_watermark"):
+        from .flagship_layouts import add_flagship_header
+        fg_y = add_flagship_header(slide, spec, deck, pal, total_slides)
+        if fg_y is not None:
+            return fg_y
     from .theme_atelier import add_atelier_header
     atelier_y = add_atelier_header(slide, spec, deck, pal, total_slides)
     if atelier_y is not None:
@@ -2410,7 +2426,11 @@ def build_v5_content_slide(
     total_slides: int,
     figure_renderer: Callable,
 ) -> bool:
-    """Build any of the v5.0+ and pdf_* elevated layouts cleanly. Returns True if handled."""
+    """Build any of the v5.0+, pdf_*, and Flagship 09/10 elevated layouts cleanly. Returns True if handled."""
+    from ..schemas.deck_spec import FLAGSHIP_LAYOUT_IDS
+    if spec.layout_id in FLAGSHIP_LAYOUT_IDS:
+        from .flagship_layouts import build_flagship_content_slide
+        return build_flagship_content_slide(slide, spec, deck, pal, total_slides, figure_renderer)
     builder = _V5_DISPATCH.get(spec.layout_id)
     if builder is None:
         from .pdf_layouts import PDF_LAYOUT_DISPATCH

@@ -117,7 +117,9 @@ export type TemplatePackId =
   | "sidebar_arch_curve"
   | "glassmorphism_lumen"
   | "morandi_atelier"
-  | "bento_grid_pro";
+  | "bento_grid_pro"
+  | "journal_spine_editorial"
+  | "consulting_mental_models";
 
 export interface TemplatePackPageMeta {
   slide_no: number;
@@ -144,7 +146,9 @@ export interface TemplatePackInfo {
     | "editorial"
     | "glass_capsule"
     | "morandi_journal"
-    | "bento_pills";
+    | "bento_pills"
+    | "journal_spine"
+    | "consulting_watermark";
   design_style: DesignStyle;
   recommended_palette_id: string;
   signature_colors?: string[];
@@ -179,7 +183,9 @@ export type CoverTemplateId =
   | "chevron_v_cut_banner"
   | "cover_glass_aurora"
   | "cover_morandi_editorial"
-  | "cover_bento_mosaic";
+  | "cover_bento_mosaic"
+  | "cover_journal_spine"
+  | "cover_consulting_model";
 
 export const COVER_TEMPLATE_OPTIONS: Array<{ id: CoverTemplateId; name: string; desc: string }> = [
   { id: "hero_band_bottom_bar", name: "01 · 白框底栏", desc: "白底内框 + 底部信息带" },
@@ -190,6 +196,8 @@ export const COVER_TEMPLATE_OPTIONS: Array<{ id: CoverTemplateId; name: string; 
   { id: "cover_glass_aurora", name: "06 · 玻璃拟态极光", desc: "弥散柔光底图 + 84% 磨砂主卡" },
   { id: "cover_morandi_editorial", name: "07 · 莫兰迪杂志切割", desc: "鼠尾草与灰粉切割 + 衬线标题" },
   { id: "cover_bento_mosaic", name: "08 · Bento 数据拼装", desc: "深墨主指标砖 + 精密圆角网格" },
+  { id: "cover_journal_spine", name: "09 · 论文精读左脊柱", desc: "深靛蓝竖脊柱 + 机制缩略图 + 衬线大字" },
+  { id: "cover_consulting_model", name: "10 · 咨询战略思维模型", desc: "极简封面框架 + 水印编号 + 钴蓝砖红对比" },
 ];
 export type SlideType = "cover" | "toc" | "part_divider" | "content" | "closing";
 export type LayoutId =
@@ -232,6 +240,32 @@ export type LayoutId =
   | "pdf_gantt_5yr_matrix"
   | "pdf_ascending_4step_timeline"
   | "pdf_left_hero_fig_right_3stack"
+  | "fg_spine_research_roadmap"
+  | "fg_academic_venn_wings"
+  | "fg_radial_6method_hub"
+  | "fg_swimlane_6stage_exp"
+  | "fg_dual_branch_tree"
+  | "fg_semicircle_3sector"
+  | "fg_spine_multi_panel_data"
+  | "fg_dual_result_compare"
+  | "fg_mechanism_4step_strip"
+  | "fg_spine_three_line_table"
+  | "fg_quadrant_cross_4box"
+  | "fg_z_zigzag_route"
+  | "fg_spine_synthesis_card"
+  | "fg_value_creation_matrix"
+  | "fg_first_principles_5step"
+  | "fg_formula_fraction_card"
+  | "fg_swot_windmill_4box"
+  | "fg_porter_5forces_pentagon"
+  | "fg_u_shape_thinking"
+  | "fg_kpi_ring_4col"
+  | "fg_lever_table_savings"
+  | "fg_butterfly_vs_bars"
+  | "fg_funnel_aarrr_metrics"
+  | "fg_pyramid_3d_layers"
+  | "fg_risk_response_pills"
+  | "fg_6step_chevron_flow"
   | "closing";
 
 export type ArchetypeId =
@@ -435,11 +469,14 @@ export interface SlideSpec {
     | "editorial"
     | "glass_capsule"
     | "morandi_journal"
-    | "bento_pills";
+    | "bento_pills"
+    | "journal_spine"
+    | "consulting_watermark";
   takeaway_badge?: string | null;
   bottom_banner?: Record<string, unknown> | null;
   mermaid_code?: string | null;
   icon_tokens?: string[];
+  diagram_data?: Record<string, unknown>;
 }
 
 export interface DeckMeta {

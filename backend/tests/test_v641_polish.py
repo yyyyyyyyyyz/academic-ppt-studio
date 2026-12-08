@@ -173,7 +173,7 @@ def test_template_showcase_grid_fast_mosaic_returns_5_packs() -> None:
     res = client.get("/api/templates/showcase-grid?discipline=cs_engineering")
     assert res.status_code == 200
     packs = res.json()["packs"]
-    assert len(packs) == 8
+    assert len(packs) == 10
     for pk in packs:
         assert pk["cover_slide"] and pk["cover_slide"]["thumb_url"]
         assert len(pk["mini_slides"]) == 3
