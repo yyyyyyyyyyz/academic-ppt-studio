@@ -281,11 +281,8 @@ def build_flagship_cover_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: Scie
     mono = _deck_monogram(deck, disc)
 
     if theme == "journal_spine":
-        _set_bg(slide, "#F7F8FA")
-        tok = _draw_spine_rail(
-            slide, deck, pal, num_str="01", vert_label="论文精读",
-            ea_f=ea_f, heading_ea=heading_ea, mono_f=mono_f, lat_f=lat_f,
-        )
+        from ..builder.series_c_layouts import build_series_c_cover_slide
+        return build_series_c_cover_slide(slide, spec, deck, pal)
         add_box_text(
             slide, 6.40, 0.28, 6.50, 0.90,
             "EPIGENETICS", size_pt=48.0, bold=True, color_hex=tok["wm"],
@@ -420,11 +417,8 @@ def build_flagship_toc_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: Scient
     pg_nos = [3, 7, 11, 16]
 
     if theme == "journal_spine":
-        _set_bg(slide, "#F7F8FA")
-        tok = _draw_spine_rail(
-            slide, deck, pal, num_str="02", vert_label="内容纲要",
-            ea_f=ea_f, heading_ea=heading_ea, mono_f=mono_f, lat_f=lat_f,
-        )
+        from ..builder.series_c_layouts import build_series_c_toc_slide
+        return build_series_c_toc_slide(slide, spec, deck, pal)
         add_box_text(slide, 7.40, 0.30, 5.45, 0.90, "CONTENTS", size_pt=48.0, bold=True, color_hex=tok["wm"], align=PP_ALIGN.RIGHT, name="L2_wm_toc", ea_font=ea_f, latin_font=lat_f)
         add_box_text(slide, 1.42, 0.54, 6.50, 0.62, "论文精读与报告脉络", size_pt=28.0, bold=True, color_hex=tok["navy"], name="L3_toc_hero", ea_font=heading_ea, latin_font=lat_f)
         add_box_text(slide, 1.42, 1.18, 8.20, 0.36, spec.takeaway or "由表观现象切入分子通路、定量验证与转化前景", size_pt=14.5, color_hex=tok["muted"], name="L3_toc_kicker", ea_font=ea_f, latin_font=lat_f)
@@ -486,11 +480,8 @@ def build_flagship_divider_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: Sc
     sub_txt = (spec.takeaway or "").strip() or f"PART {num_str}"
 
     if theme == "journal_spine":
-        _set_bg(slide, "#F7F8FA")
-        tok = _draw_spine_rail(
-            slide, deck, pal, num_str=f"{spec.slide_no:02d}", vert_label=f"第{p_num}部分",
-            ea_f=ea_f, heading_ea=heading_ea, mono_f=mono_f, lat_f=lat_f,
-        )
+        from ..builder.series_c_layouts import build_series_c_divider_slide
+        return build_series_c_divider_slide(slide, spec, deck, pal)
         add_box_text(slide, 1.56, 1.18, 4.80, 2.20, num_str, size_pt=96.0, bold=True, color_hex=tok["wm"], name="L2_wm_div", ea_font=ea_f, latin_font=mono_f)
         add_rounded_box(slide, 1.56, 2.02, 11.00, 3.12, fill_hex="#FFFFFF", border_hex=tok["rule"], border_pt=1.0, radius=0.06, name="L2_div_card")
         add_rect(slide, 1.56, 2.02, 0.14, 3.12, fill_hex=tok["coral"] if p_num % 2 == 0 else tok["navy"], name="L2_div_bar")
@@ -530,11 +521,8 @@ def build_flagship_closing_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: Sc
     c_title, c_sub, author, affiliation, advisor, date_str = _closing_fields(spec, deck)
 
     if theme == "journal_spine":
-        _set_bg(slide, "#F7F8FA")
-        tok = _draw_spine_rail(
-            slide, deck, pal, num_str=f"{spec.slide_no:02d}", vert_label="致谢交流",
-            ea_f=ea_f, heading_ea=heading_ea, mono_f=mono_f, lat_f=lat_f,
-        )
+        from ..builder.series_c_layouts import build_series_c_closing_slide
+        return build_series_c_closing_slide(slide, spec, deck, pal)
         add_box_text(slide, 4.20, 0.64, 8.60, 1.40, "THANK YOU", size_pt=64.0, bold=True, color_hex=tok["wm"], align=PP_ALIGN.RIGHT, name="L2_wm_cls", ea_font=ea_f, latin_font=lat_f)
         add_rounded_box(slide, 1.56, 1.72, 11.00, 4.10, fill_hex="#FFFFFF", border_hex=tok["rule"], border_pt=1.0, radius=0.06, name="L2_cls_card")
         add_rect(slide, 1.56, 1.72, 11.00, 0.10, fill_hex=tok["navy"], name="L2_cls_top")
@@ -577,8 +565,8 @@ def add_flagship_header(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificP
     ea_f, heading_ea, lat_f, mono_f = flagship_fonts(deck, theme)
 
     if theme == "journal_spine":
-        _set_bg(slide, "#F7F8FA")
-        vert_lbl = (spec.section_name or "研究进展").strip()[:4]
+        from ..builder.series_c_layouts import add_series_c_header
+        return add_series_c_header(slide, spec, deck, pal, total_slides)
         tok = _draw_spine_rail(
             slide, deck, pal, num_str=f"{spec.slide_no:02d}", vert_label=vert_lbl,
             ea_f=ea_f, heading_ea=heading_ea, mono_f=mono_f, lat_f=lat_f,
@@ -1596,6 +1584,10 @@ def build_flagship_content_slide(
             "fg_mechanism_4step_strip", "fg_quadrant_cross_4box", "fg_z_zigzag_route",
         ) else "consulting_watermark"
     )
+    if theme == "journal_spine":
+        from .series_c_layouts import build_series_c_content_slide
+        if build_series_c_content_slide(slide, spec, deck, pal, total_slides):
+            return True
     add_flagship_header(slide, spec, deck, pal, total_slides)
     builder(slide, spec, deck, pal, figure_renderer)
     _add_flagship_footer(slide, spec, deck, pal, total_slides, theme)

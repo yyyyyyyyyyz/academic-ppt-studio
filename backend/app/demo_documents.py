@@ -47,6 +47,7 @@ class DemoContentSlideSpec:
     mermaid_code: Optional[str] = None
     icon_tokens: Tuple[str, ...] = ()
     diagram_data: Dict[str, Any] = field(default_factory=dict)
+    extra_figs: Tuple[Tuple[str, str, Optional[Dict[str, Any]], str], ...] = ()
 
 
 @dataclass(frozen=True)

@@ -22,7 +22,7 @@ from pptx import Presentation
 from pptx.enum.shapes import MSO_SHAPE_TYPE
 from pptx.oxml.ns import qn
 
-from ..schemas.deck_spec import AuditReport, AuditViolation, DeckSpec, DesignStyle, SlideType, V5_LAYOUT_IDS
+from ..schemas.deck_spec import AuditReport, AuditViolation, DeckSpec, DesignStyle, SlideType, TemplatePackId, V5_LAYOUT_IDS
 
 
 UNICODE_FORBIDDEN = set("₀₁₂₃₄₅₆₇₈₉₊₋⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻")
@@ -88,6 +88,8 @@ _MICRO_CHROME_PREFIXES = (
     "L3_dossier_auth",
     "L3_mol_tag_",
     "L3_pocket_lbl_",
+    "L3_crest_",
+    "L3_fig_cap_",
 )
 
 
@@ -157,7 +159,14 @@ def audit_pptx(pptx_path: Union[Path, str, io.BytesIO], deck_spec: Optional[Deck
     oob_count = 0
     content_slides = 0
 
-    def _floor_for_shape(shp_name: str, is_v5_slide: bool) -> float:
+    def _floor_for_shape(shp_name: str, is_v5_slide: bool, is_editorial_fine: bool = False) -> float:
+        if is_editorial_fine:
+            if (
+                any(shp_name.startswith(pref) for pref in _MICRO_CHROME_PREFIXES)
+                or shp_name.startswith("L3_nav_tab_")
+            ):
+                return 6.5
+            return 9.0
         if any(shp_name.startswith(pref) for pref in _MICRO_CHROME_PREFIXES):
             return 9.0 if is_v5_slide else 14.0
         if shp_name.startswith("L3_nav_tab_"):
@@ -271,7 +280,14 @@ def audit_pptx(pptx_path: Union[Path, str, io.BytesIO], deck_spec: Optional[Deck
         if spec_slide and deck_spec:
             is_v5_slide = (spec_slide.layout_id in V5_LAYOUT_IDS) or (deck_spec.meta.design_style != DesignStyle.zero_fill_frameless)
         else:
-            is_v5_slide = any(getattr(sh, "name", "") in ("L2_nav_bg", "L2_toc_left_bg", "L2_top_solid_bar", "L2_editorial_rule", "L2_hdr_pill", "L2_morandi_rule", "L2_bento_hdr_bar", "L2_spine_bg", "L2_consult_hdr") for sh in slide.shapes)
+            is_v5_slide = any(getattr(sh, "name", "") in ("L2_nav_bg", "L2_toc_left_bg", "L2_top_solid_bar", "L2_editorial_rule", "L2_hdr_pill", "L2_morandi_rule", "L2_bento_hdr_bar", "L2_spine_bg", "L2_consult_hdr", "L2_series_c_nav") for sh in slide.shapes)
+        is_editorial_fine = (
+            deck_spec is not None
+            and (
+                deck_spec.meta.visual_theme == "journal_spine"
+                or deck_spec.meta.template_pack_id == TemplatePackId.journal_spine_editorial
+            )
+        ) or any(getattr(sh, "name", "") == "L2_series_c_nav" for sh in slide.shapes)
 
         if not is_structural:
             content_slides += 1
@@ -336,9 +352,9 @@ def audit_pptx(pptx_path: Union[Path, str, io.BytesIO], deck_spec: Optional[Deck
 
                 is_small_allowed = any(tag in name for tag in ("eyebrow", "page_num", "caption", "footer", "kpi_lbl", "asset_lbl", "overlay_lbl", "_delta_"))
                 check_18 = (not is_v5_slide and not is_structural and not is_small_allowed)
-                _audit_text_runs(s_idx, name, shp.text_frame.paragraphs, check_body_18=check_18, min_floor=_floor_for_shape(name, is_v5_slide))
+                _audit_text_runs(s_idx, name, shp.text_frame.paragraphs, check_body_18=check_18, min_floor=_floor_for_shape(name, is_v5_slide, is_editorial_fine))
 
-                if is_v5_slide and name == "L3_title":
+                if is_v5_slide and (not is_editorial_fine) and name == "L3_title":
                     for para in shp.text_frame.paragraphs:
                         for run in para.runs:
                             if run.text.strip() and run.font.size and run.font.size.pt < 18.0:
@@ -349,7 +365,7 @@ def audit_pptx(pptx_path: Union[Path, str, io.BytesIO], deck_spec: Optional[Deck
                     fig_count += 1
                 for row in shp.table.rows:
                     for cell in row.cells:
-                        _audit_text_runs(s_idx, name or "table", cell.text_frame.paragraphs, check_body_18=False, min_floor=14.0)
+                        _audit_text_runs(s_idx, name or "table", cell.text_frame.paragraphs, check_body_18=False, min_floor=9.0 if is_editorial_fine else 14.0)
 
         for i in range(len(text_boxes)):
             for j in range(i + 1, len(text_boxes)):

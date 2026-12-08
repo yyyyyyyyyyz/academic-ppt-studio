@@ -259,9 +259,8 @@ def render_flagship_cover_preview(
     show_l2, show_l3 = "L2" in layers, "L3" in layers
 
     if theme == "journal_spine":
-        canvas = Image.new("RGBA", (1920, 1080), (*hex_to_rgb("#F7F8FA"), 255))
-        draw = ImageDraw.Draw(canvas)
-        tok = _draw_spine_rail_pil(canvas, draw, pal, num_str="01", vert_label="论文精读", ea_f=ea_f, heading_ea=heading_ea, mono_f=mono_f, lat_f=lat_f, show_l2=show_l2, show_l3=show_l3)
+        from .series_c_renderer import render_series_c_cover_preview
+        return render_series_c_cover_preview(spec, deck, output_png, layers=layers)
         if show_l2:
             _draw_text_box(draw, 6.40, 0.28, 6.50, 0.90, "EPIGENETICS", size_pt=48.0, bold=True, color_hex=tok["wm"], align="right", valign="top", ea_font=ea_f, latin_font=lat_f)
             _draw_rounded_box(draw, 1.38, 0.64, 2.75, 0.40, fill_hex=tok["navy"], border_hex=None, radius=0.45)
@@ -356,9 +355,8 @@ def render_flagship_toc_preview(
     show_l2, show_l3 = "L2" in layers, "L3" in layers
 
     if theme == "journal_spine":
-        canvas = Image.new("RGBA", (1920, 1080), (*hex_to_rgb("#F7F8FA"), 255))
-        draw = ImageDraw.Draw(canvas)
-        tok = _draw_spine_rail_pil(canvas, draw, pal, num_str="02", vert_label="内容纲要", ea_f=ea_f, heading_ea=heading_ea, mono_f=mono_f, lat_f=lat_f, show_l2=show_l2, show_l3=show_l3)
+        from .series_c_renderer import render_series_c_toc_preview
+        return render_series_c_toc_preview(spec, deck, output_png, layers=layers)
         if show_l2:
             _draw_text_box(draw, 7.40, 0.30, 5.45, 0.90, "CONTENTS", size_pt=48.0, bold=True, color_hex=tok["wm"], align="right", ea_font=ea_f, latin_font=lat_f)
             draw.line([_px(1.42), _px(1.62), _px(12.82), _px(1.62)], fill=hex_to_rgb(tok["rule"]), width=2)
@@ -426,9 +424,8 @@ def render_flagship_divider_preview(
     show_l2, show_l3 = "L2" in layers, "L3" in layers
 
     if theme == "journal_spine":
-        canvas = Image.new("RGBA", (1920, 1080), (*hex_to_rgb("#F7F8FA"), 255))
-        draw = ImageDraw.Draw(canvas)
-        tok = _draw_spine_rail_pil(canvas, draw, pal, num_str=f"{spec.slide_no:02d}", vert_label=f"第{p_num}部分", ea_f=ea_f, heading_ea=heading_ea, mono_f=mono_f, lat_f=lat_f, show_l2=show_l2, show_l3=show_l3)
+        from .series_c_renderer import render_series_c_divider_preview
+        return render_series_c_divider_preview(spec, deck, output_png, layers=layers)
         if show_l2:
             _draw_text_box(draw, 1.56, 1.18, 4.80, 2.20, num_str, size_pt=96.0, bold=True, color_hex=tok["wm"], ea_font=ea_f, latin_font=mono_f)
             _draw_elevated_box(canvas, 1.56, 2.02, 11.00, 3.12, fill_hex="#FFFFFF", border_hex=tok["rule"], border_px=1, radius=0.06)
@@ -472,9 +469,8 @@ def render_flagship_closing_preview(
     show_l2, show_l3 = "L2" in layers, "L3" in layers
 
     if theme == "journal_spine":
-        canvas = Image.new("RGBA", (1920, 1080), (*hex_to_rgb("#F7F8FA"), 255))
-        draw = ImageDraw.Draw(canvas)
-        tok = _draw_spine_rail_pil(canvas, draw, pal, num_str=f"{spec.slide_no:02d}", vert_label="致谢交流", ea_f=ea_f, heading_ea=heading_ea, mono_f=mono_f, lat_f=lat_f, show_l2=show_l2, show_l3=show_l3)
+        from .series_c_renderer import render_series_c_closing_preview
+        return render_series_c_closing_preview(spec, deck, output_png, layers=layers)
         if show_l2:
             _draw_text_box(draw, 4.20, 0.64, 8.60, 1.40, "THANK YOU", size_pt=64.0, bold=True, color_hex=tok["wm"], align="right", ea_font=ea_f, latin_font=lat_f)
             _draw_elevated_box(canvas, 1.56, 1.72, 11.00, 4.10, fill_hex="#FFFFFF", border_hex=tok["rule"], border_px=1, radius=0.06)
@@ -524,10 +520,8 @@ def render_flagship_header_l2(
     total = len(deck.slides)
 
     if theme == "journal_spine":
-        if show_l2:
-            draw.rectangle([0, 0, 1920, 1080], fill=hex_to_rgb("#F7F8FA"))
-        vert_lbl = (spec.section_name or "研究进展").strip()[:4]
-        tok = _draw_spine_rail_pil(canvas, draw, pal, num_str=f"{spec.slide_no:02d}", vert_label=vert_lbl, ea_f=ea_f, heading_ea=heading_ea, mono_f=mono_f, lat_f=lat_f, show_l2=show_l2, show_l3=show_l3)
+        # Full 2x Series C canvas + top chrome + body is composited inside render_flagship_layout_preview
+        return draw
         wm_txt = (spec.eyebrow or "INSIGHT").split("·")[0].strip()[:12]
         if show_l2:
             _draw_text_box(draw, 10.25, 0.16, 2.65, 0.52, wm_txt, size_pt=20.0, bold=True, color_hex=tok["wm"], align="right", ea_font=ea_f, latin_font=mono_f)
@@ -619,6 +613,12 @@ def render_flagship_layout_preview(
     )
     ea_f, heading_ea, lat_f, mono_f = flagship_fonts(deck, theme)
     dd = dd_dict(spec)
+
+    if theme == "journal_spine":
+        from .series_c_renderer import composite_series_c_content_onto
+        active_layers = tuple(lbl for lbl, flg in (("L1", show_l1), ("L2", show_l2), ("L3", show_l3)) if flg)
+        if composite_series_c_content_onto(canvas, spec, deck, layers=active_layers):
+            return True
 
     # ---------------- SET 09 ----------------
     if lid == LayoutId.fg_spine_research_roadmap:

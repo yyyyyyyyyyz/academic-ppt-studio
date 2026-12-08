@@ -59,6 +59,8 @@ CONSULTING_MODEL_LAYOUT_ROTATION: Tuple[LayoutId, ...] = (
 FLAGSHIP_PURE_VECTOR_LAYOUTS = frozenset(
     (set(JOURNAL_SPINE_LAYOUT_ROTATION) | set(CONSULTING_MODEL_LAYOUT_ROTATION))
     - {
+        LayoutId.fg_spine_research_roadmap,
+        LayoutId.fg_semicircle_3sector,
         LayoutId.fg_spine_multi_panel_data,
         LayoutId.fg_dual_result_compare,
         LayoutId.fg_mechanism_4step_strip,
@@ -67,18 +69,18 @@ FLAGSHIP_PURE_VECTOR_LAYOUTS = frozenset(
     }
 )
 
-# Canonical palette defaults for Set 09 & Set 10
-SPINE_NAVY = "#0D253F"
-SPINE_SLATE = "#244363"
-SPINE_STEEL = "#4A7BA7"
-SPINE_CORAL = "#C86D51"
-SPINE_PAPER = "#F7F8FA"
+# Canonical palette defaults for Set 09 (Series C Blue-White Academic) & Set 10
+SPINE_NAVY = "#173459"
+SPINE_SLATE = "#2B4C7E"
+SPINE_STEEL = "#5B7FAE"
+SPINE_CORAL = "#5B7FAE"
+SPINE_PAPER = "#FFFFFF"
 SPINE_CARD = "#FFFFFF"
-SPINE_SOFT = "#EDF2F7"
-SPINE_RULE = "#D5DEE8"
-SPINE_WATERMARK = "#E3E9F0"
-SPINE_INK = "#102A43"
-SPINE_MUTED = "#486581"
+SPINE_SOFT = "#F4F7FB"
+SPINE_RULE = "#CEDAE8"
+SPINE_WATERMARK = "#D5E2F1"
+SPINE_INK = "#19283D"
+SPINE_MUTED = "#49586E"
 
 CONSULT_COBALT = "#0F3482"
 CONSULT_STEEL = "#3B6BC4"
@@ -172,11 +174,13 @@ def stack_cjk_vertical(text: str, max_chars: int = 4) -> str:
 
 
 def get_flagship_figure_box(layout_id: LayoutId) -> Optional[FigureBoxIn]:
-    """Return canonical Matplotlib slot boxes for the 5 figure-bearing fg_* layouts."""
+    """Return canonical Matplotlib / scientific asset slot boxes for figure-bearing fg_* layouts."""
     mapping = {
-        LayoutId.fg_spine_multi_panel_data: FigureBoxIn(left=1.42, top=2.12, width=6.78, height=4.14),
-        LayoutId.fg_dual_result_compare: FigureBoxIn(left=1.42, top=1.44, width=6.18, height=4.06),
-        LayoutId.fg_mechanism_4step_strip: FigureBoxIn(left=1.42, top=2.42, width=6.62, height=3.86),
+        LayoutId.fg_spine_research_roadmap: FigureBoxIn(left=7.10, top=1.24, width=5.65, height=3.80),
+        LayoutId.fg_semicircle_3sector: FigureBoxIn(left=0.60, top=1.24, width=2.74, height=1.42),
+        LayoutId.fg_spine_multi_panel_data: FigureBoxIn(left=6.48, top=1.24, width=6.22, height=3.40),
+        LayoutId.fg_dual_result_compare: FigureBoxIn(left=0.56, top=1.24, width=7.20, height=4.12),
+        LayoutId.fg_mechanism_4step_strip: FigureBoxIn(left=0.56, top=2.40, width=7.10, height=4.35),
         LayoutId.fg_kpi_ring_4col: FigureBoxIn(left=0.58, top=3.26, width=7.90, height=3.36),
         LayoutId.fg_lever_table_savings: FigureBoxIn(left=0.56, top=1.74, width=3.20, height=4.34),
     }

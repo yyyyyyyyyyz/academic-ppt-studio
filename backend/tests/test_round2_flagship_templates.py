@@ -155,5 +155,20 @@ def test_round2_apply_flagship_pack_preserves_user_data_zero_demo_leak() -> None
         assert out.slides[1].diagram_data == {}
         assert out.slides[2].diagram_data == {}
         raw = out.model_dump_json(by_alias=True)
-        for demo_tok in ("星枢", "衡远", "SCFA", "Ast-PGC1a"):
+        for demo_tok in ("星枢", "衡远", "SCFA", "Ast-PGC1a", "XS-14"):
             assert demo_tok not in raw, f"Demo leak {demo_tok!r} into user deck for {pid.value}"
+
+
+def test_round2_pack09_series_c_scientific_engines(tmp_path: Path) -> None:
+    """Pack 09 Series C must embed real ChemDraw ACS-1996, Studio PBR 3D, and OriginPro PNG assets."""
+    deck = build_template_skeleton_deck(
+        TemplatePackId.journal_spine_editorial,
+        render_placeholders_dir=tmp_path / "slots_p09",
+    )
+    engines_seen = set()
+    for sl in deck.slides:
+        if sl.figure_spec and sl.figure_spec.assets:
+            for asset in sl.figure_spec.assets:
+                assert asset.png_path and Path(asset.png_path).is_file(), f"Missing PNG on slide {sl.slide_no}"
+                engines_seen.add(asset.engine.value)
+    assert {"chemdraw_rdkit", "cylview_3d", "origin_plot"}.issubset(engines_seen), f"Engines missing: {engines_seen}"

@@ -937,7 +937,7 @@ def api_preview_slide(payload: Dict[str, object]) -> Dict[str, object]:
     ensure_slide_visual_ready(
         sl,
         deck,
-        _deck_dir("template_gallery") / "slot_cache_v680",
+        _deck_dir("template_gallery") / "slot_cache_v690",
         allow_synthetic=bool(deck.meta.is_synthetic_demo),
         slot_idx=slide_no,
     )
@@ -958,7 +958,7 @@ def api_build_pptx(req: BuildPptxRequest) -> Dict[str, object]:
     def _ensure_missing_figures() -> None:
         factory = ScientificFigureFactory(settings=settings)
         figs_dir = d_dir / "figures"
-        shared_cache = _deck_dir("template_gallery") / "slot_cache_v680"
+        shared_cache = _deck_dir("template_gallery") / "slot_cache_v690"
         for idx, sl in enumerate(deck.slides):
             if sl.slide_type != SlideType.content:
                 continue
@@ -1458,7 +1458,7 @@ def _load_or_build_gallery_deck(req: TemplatePreviewRequest, *, only_mosaic: boo
     )
     safe_pal = re.sub(r"[^A-Za-z0-9_-]", "_", pal_id)[:40]
     cache_tag = f"var_{variant_key}" if is_variant else pack.id.value
-    cache_dir = _deck_dir("template_gallery") / f"v680_{cache_tag}__{safe_pal}__{req.discipline}"
+    cache_dir = _deck_dir("template_gallery") / f"v690_{cache_tag}__{safe_pal}__{req.discipline}"
     cache_dir.mkdir(parents=True, exist_ok=True)
     deck_json = cache_dir / "deck_spec.json"
     mosaic_json = cache_dir / "mosaic_spec.json"
@@ -1481,7 +1481,7 @@ def _load_or_build_gallery_deck(req: TemplatePreviewRequest, *, only_mosaic: boo
             palette_id=pal_id,
             discipline=req.discipline,
             deck_id="template_gallery",
-            render_placeholders_dir=_deck_dir("template_gallery") / "slot_cache_v680",
+            render_placeholders_dir=_deck_dir("template_gallery") / "slot_cache_v690",
             render_slide_nos={1, 2, 3, 4},
         )
         mosaic_json.write_text(deck.model_dump_json(by_alias=True), encoding="utf-8")
@@ -1491,13 +1491,13 @@ def _load_or_build_gallery_deck(req: TemplatePreviewRequest, *, only_mosaic: boo
             palette_id=pal_id,
             discipline=req.discipline,
             deck_id="template_gallery",
-            render_placeholders_dir=_deck_dir("template_gallery") / "slot_cache_v680",
+            render_placeholders_dir=_deck_dir("template_gallery") / "slot_cache_v690",
         )
         deck_json.write_text(deck.model_dump_json(by_alias=True, indent=2), encoding="utf-8")
     return pack, pal_id, cache_dir, deck
 
 
-GALLERY_THUMB_VERSION = "v680_tpl"
+GALLERY_THUMB_VERSION = "v690_tpl"
 
 
 def _ensure_gallery_thumbnail(preview_p: Path) -> Path:
@@ -1524,7 +1524,7 @@ def _render_gallery_page_entry(sl, deck: DeckSpec, cache_dir: Path) -> Dict[str,
         ensure_slide_visual_ready(
             sl,
             deck,
-            _deck_dir("template_gallery") / "slot_cache_v680",
+            _deck_dir("template_gallery") / "slot_cache_v690",
             allow_synthetic=bool(deck.meta.is_synthetic_demo),
             slot_idx=sl.slide_no,
         )
@@ -1638,8 +1638,8 @@ def api_templates_skeleton(req: TemplatePreviewRequest) -> Dict[str, object]:
     d_dir = _deck_dir(deck_id)
     safe_pal = re.sub(r"[^A-Za-z0-9_-]", "_", pal_id)[:40]
     cache_tag = f"var_{variant_key}" if is_variant else pack.id.value
-    gallery_cache = _deck_dir("template_gallery") / f"v680_{cache_tag}__{safe_pal}__{req.discipline}"
-    shared_slots = _deck_dir("template_gallery") / "slot_cache_v680"
+    gallery_cache = _deck_dir("template_gallery") / f"v690_{cache_tag}__{safe_pal}__{req.discipline}"
+    shared_slots = _deck_dir("template_gallery") / "slot_cache_v690"
 
     if is_variant:
         deck = build_incremental_template_deck(

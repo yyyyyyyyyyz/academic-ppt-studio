@@ -196,7 +196,7 @@ export const COVER_TEMPLATE_OPTIONS: Array<{ id: CoverTemplateId; name: string; 
   { id: "cover_glass_aurora", name: "06 · 玻璃拟态极光", desc: "弥散柔光底图 + 84% 磨砂主卡" },
   { id: "cover_morandi_editorial", name: "07 · 莫兰迪杂志切割", desc: "鼠尾草与灰粉切割 + 衬线标题" },
   { id: "cover_bento_mosaic", name: "08 · Bento 数据拼装", desc: "深墨主指标砖 + 精密圆角网格" },
-  { id: "cover_journal_spine", name: "09 · 论文精读左脊柱", desc: "深靛蓝竖脊柱 + 机制缩略图 + 衬线大字" },
+  { id: "cover_journal_spine", name: "09 · 蓝白学术开题风", desc: "蓝白斜切学术封面 + 渐变主标框 + 科研徽章" },
   { id: "cover_consulting_model", name: "10 · 咨询战略思维模型", desc: "极简封面框架 + 水印编号 + 钴蓝砖红对比" },
 ];
 export type SlideType = "cover" | "toc" | "part_divider" | "content" | "closing";

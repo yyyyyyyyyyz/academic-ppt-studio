@@ -781,24 +781,24 @@ TEMPLATE_PACKS: Dict[TemplatePackId, TemplatePackProfile] = {
     ),
     TemplatePackId.journal_spine_editorial: TemplatePackProfile(
         id=TemplatePackId.journal_spine_editorial,
-        name="09 论文精读 · 左脊柱刊风",
-        short_title="左脊柱刊风",
-        subtitle="深海靛蓝竖排脊柱 · Noto Serif 学术大字 · 13 套精读机制与实证版式",
-        description="左侧深靛蓝竖排目录脊柱贯穿全篇，结合衬线大字、10 套高阶机制几何图与 3 组原生定量槽位，专为高水平论文精读与顶刊机理复盘打造。",
+        name="09 硕士开题答辩 · 蓝白学术风",
+        short_title="蓝白开题风",
+        subtitle="深蓝学术导航顶栏 · 出版级精细字阶 · ChemDraw + 3D PBR + OriginPro 实景图谱",
+        description="经典高校硕士开题答辩蓝白静态视觉体系：6 栏顶导、无框柔灰卡片、细虚线工艺与 13 套学术逻辑骨架，内嵌 ChemDraw 2D、Studio PBR 3D 与 OriginPro 定量图表。",
         cover_template=CoverTemplateId.cover_journal_spine,
         header_variant="journal_spine",
         design_style=DesignStyle.defense_modular,
-        recommended_palette_id="custom_0D253F_C86D51",
+        recommended_palette_id="custom_173459_5B7FAE",
         canvas_bg_hex="#FFFFFF",
-        theme_tags=["左脊柱导航", "论文精读", "机制几何", "高定 20 页"],
+        theme_tags=["开题答辩", "蓝白学术", "ChemDraw+3D", "高定 20 页"],
         content_layouts=list(JOURNAL_SPINE_LAYOUT_ROTATION),
         blueprint=_blueprint_from_demo_doc(
             get_demo_document_for_pack(TemplatePackId.journal_spine_editorial),
-            cover_eyebrow="JOURNAL READING",
+            cover_eyebrow="THESIS PROPOSAL",
         ),
         visual_theme="journal_spine",
         fonts={"ea": "Noto Sans SC", "heading_ea": "Noto Serif SC", "latin": "Inter", "mono": "IBM Plex Mono"},
-        domain_tag="论文精读",
+        domain_tag="开题答辩",
     ),
     TemplatePackId.consulting_mental_models: TemplatePackProfile(
         id=TemplatePackId.consulting_mental_models,
@@ -1125,10 +1125,10 @@ def _render_template_visual_asset(
 
 
 def _slot_cache_dir(cache_root: Path) -> Path:
-    if cache_root.name in ("slot_cache_v680", "slot_cache_v670", "slot_cache_v662"):
-        p = cache_root.parent / "slot_cache_v680"
+    if cache_root.name in ("slot_cache_v690", "slot_cache_v680", "slot_cache_v670", "slot_cache_v662"):
+        p = cache_root.parent / "slot_cache_v690"
     else:
-        p = cache_root / "slot_cache_v680"
+        p = cache_root / "slot_cache_v690"
     p.mkdir(parents=True, exist_ok=True)
     return p
 
@@ -1148,7 +1148,7 @@ def _render_demo_visual_to_cache(
     cache_dir.mkdir(parents=True, exist_ok=True)
     sig_payload = json.dumps(
         {
-            "v": "v680",
+            "v": "v690",
             "pal": palette_id,
             "kind": fig_kind,
             "param": fig_param,
@@ -1182,7 +1182,7 @@ def _render_demo_visual_to_cache(
             palette_id=palette_id,
             box_width_in=max(4.4, float(box_w_in)),
             box_height_in=max(2.9, float(box_h_in)),
-            dpi=220,
+            dpi=300,
             plot_data=fig_data,
             latin_font=latin_font,
             ea_font=ea_font,
@@ -1192,14 +1192,20 @@ def _render_demo_visual_to_cache(
             smiles=fig_param,
             output_png=out_path,
             palette_id=palette_id,
-            fixed_bond_length_px=28,
-            chem_style="shaded_scaffold",
+            fixed_bond_length_px=34,
+            chem_style="acs1996",
+            heteroatom_theme_sync=True,
+            supersample=3,
+            dpi=600,
         )
     elif fig_kind == "chem3d":
         render_cylview3d(
             smiles=fig_param,
             output_png=out_path,
             palette_id=palette_id,
+            rotation_deg=(18.0, -26.0, 10.0),
+            target_width_px=1200,
+            dpi=600,
             style_3d="ball_stick",
         )
     else:
@@ -1417,23 +1423,23 @@ def build_template_skeleton_deck(
                 )
 
             fig_spec_obj = None
-            if d_sl.fig_kind and d_sl.fig_param and (render_slide_nos is None or s_no in render_slide_nos):
-                ph_path, eng_used, arch_used = _render_demo_visual_to_cache(
-                    fig_kind=d_sl.fig_kind,
-                    fig_param=d_sl.fig_param,
-                    fig_data=d_sl.fig_data,
-                    palette_id=pal_id,
-                    box_w_in=fig_box.width,
-                    box_h_in=fig_box.height,
-                    cache_dir=cache_dir,
-                    fonts=pack.fonts,
-                )
-                fig_spec_obj = FigureSpec(
-                    figure_id=f"fig_tpl_{s_no:02d}",
-                    archetype=arch_used,
-                    visual_story_scale="template_demo_slot",
-                    box_in=fig_box,
-                    assets=[
+            has_any_fig = bool((d_sl.fig_kind and d_sl.fig_param) or d_sl.extra_figs)
+            if has_any_fig and (render_slide_nos is None or s_no in render_slide_nos):
+                built_assets: List[FigureAsset] = []
+                arch_main = ArchetypeId.A06
+                if d_sl.fig_kind and d_sl.fig_param:
+                    ph_path, eng_used, arch_used = _render_demo_visual_to_cache(
+                        fig_kind=d_sl.fig_kind,
+                        fig_param=d_sl.fig_param,
+                        fig_data=d_sl.fig_data,
+                        palette_id=pal_id,
+                        box_w_in=fig_box.width,
+                        box_h_in=fig_box.height,
+                        cache_dir=cache_dir,
+                        fonts=pack.fonts,
+                    )
+                    arch_main = arch_used
+                    built_assets.append(
                         FigureAsset(
                             asset_id=f"fig_tpl_{s_no:02d}_slot",
                             engine=eng_used,
@@ -1445,7 +1451,39 @@ def build_template_skeleton_deck(
                             qa_result=AssetQAResult(vlm_aesthetic_score=9.6, passed=True),
                             label="",
                         )
-                    ],
+                    )
+                for ex_i, (ef_kind, ef_param, ef_data, ef_lbl) in enumerate(d_sl.extra_figs or (), start=1):
+                    ep_path, e_eng, e_arch = _render_demo_visual_to_cache(
+                        fig_kind=ef_kind,
+                        fig_param=ef_param,
+                        fig_data=ef_data,
+                        palette_id=pal_id,
+                        box_w_in=3.4,
+                        box_h_in=2.4,
+                        cache_dir=cache_dir,
+                        fonts=pack.fonts,
+                    )
+                    if not built_assets:
+                        arch_main = e_arch
+                    built_assets.append(
+                        FigureAsset(
+                            asset_id=f"fig_tpl_{s_no:02d}_ex{ex_i}",
+                            engine=e_eng,
+                            png_path=str(ep_path),
+                            preset=ef_param if e_eng == EngineType.origin_plot else None,
+                            plot_data=dict(ef_data) if ef_data else {},
+                            mech_mode=ef_param if e_eng == EngineType.vector_mech else None,
+                            smiles=ef_param if e_eng in (EngineType.chemdraw_rdkit, EngineType.cylview_3d) else None,
+                            qa_result=AssetQAResult(vlm_aesthetic_score=9.6, passed=True),
+                            label=str(ef_lbl or ""),
+                        )
+                    )
+                fig_spec_obj = FigureSpec(
+                    figure_id=f"fig_tpl_{s_no:02d}",
+                    archetype=arch_main,
+                    visual_story_scale="template_demo_slot",
+                    box_in=fig_box,
+                    assets=built_assets,
                     caption=d_sl.fig_caption or f"Fig. {s_no}  {d_sl.section_name}",
                     overall_qa_score=9.6,
                     qa_passed=True,

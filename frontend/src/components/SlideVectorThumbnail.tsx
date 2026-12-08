@@ -610,38 +610,22 @@ export const TemplateVectorThumbnail: React.FC<{
         </>
       )}
 
-      {/* 09 Flagship: 论文精读 · 左脊柱刊风 */}
+      {/* 09 Flagship: 硕士开题答辩 · 蓝白学术风 (Series C) */}
       {v === "journal_spine_editorial" && (
         <>
-          <rect x="0" y="0" width="240" height="135" fill="#F8FAFC" />
-          <rect x="0" y="0" width="22" height="135" fill="#1E2B4D" />
-          <rect x="4" y="18" width="14" height="3" rx="1" fill="#2E7D8B" />
-          <rect x="6" y="34" width="10" height="2.4" fill="#94A3B8" />
-          <rect x="6" y="42" width="10" height="2.4" fill="#FFFFFF" />
-          <rect x="6" y="50" width="10" height="2.4" fill="#94A3B8" />
-          <rect x="36" y="16" width="148" height="8" rx="1" fill="#0F172A" />
-          <rect x="36" y="29" width="110" height="4" rx="1" fill="#64748B" />
-          <rect x="36" y="42" width="90" height="74" rx="4" fill="#FFFFFF" stroke="#DCE3EC" strokeWidth="0.9" />
-          <circle cx="81" cy="79" r="14" fill="none" stroke="#1E2B4D" strokeWidth="1.2" />
-          {[0, 60, 120, 180, 240, 300].map((deg, idx) => {
-            const rad = (deg * Math.PI) / 180;
-            const nx = 81 + 23 * Math.cos(rad);
-            const ny = 79 + 23 * Math.sin(rad);
-            return (
-              <g key={idx}>
-                <line x1="81" y1="79" x2={nx} y2={ny} stroke="#CBD5E1" strokeWidth="0.8" />
-                <circle cx={nx} cy={ny} r="4.5" fill={idx % 2 === 0 ? "#2E7D8B" : "#C2410C"} />
-              </g>
-            );
-          })}
-          <rect x="134" y="42" width="92" height="34" rx="4" fill="#FFFFFF" stroke="#DCE3EC" strokeWidth="0.9" />
-          <rect x="134" y="42" width="3" height="34" fill="#2E7D8B" />
-          <rect x="144" y="50" width="66" height="4" fill="#0F172A" />
-          <rect x="144" y="59" width="52" height="3" fill="#64748B" />
-          <rect x="134" y="82" width="92" height="34" rx="4" fill="#FFFFFF" stroke="#DCE3EC" strokeWidth="0.9" />
-          <rect x="134" y="82" width="3" height="34" fill="#C2410C" />
-          <rect x="144" y="90" width="62" height="4" fill="#0F172A" />
-          <rect x="144" y="99" width="48" height="3" fill="#64748B" />
+          <rect x="0" y="0" width="240" height="135" fill="#173459" />
+          <polygon points="0,0 120,0 92,135 0,135" fill="#FFFFFF" />
+          <polygon points="120,0 123,0 95,135 92,135" fill="#D5E2F1" />
+          <circle cx="19" cy="21" r="6" fill="none" stroke="#173459" strokeWidth="1.2" />
+          <rect x="30" y="18" width="54" height="5" rx="1" fill="#173459" />
+          <rect x="14" y="42" width="66" height="6" rx="1" fill="#173459" />
+          <rect x="14" y="54" width="206" height="40" rx="2.5" fill="#2B4C7E" />
+          <rect x="14" y="54" width="3" height="40" fill="#90ADD2" />
+          <rect x="24" y="64" width="164" height="8" rx="1" fill="#FFFFFF" />
+          <rect x="24" y="77" width="128" height="4" rx="1" fill="#D5E2F1" />
+          <rect x="16" y="106" width="58" height="3.5" rx="1" fill="#49586E" />
+          <rect x="16" y="114" width="46" height="3.5" rx="1" fill="#7D8EA5" />
+          <circle cx="212" cy="26" r="10" fill="none" stroke="#FFFFFF" strokeOpacity="0.82" strokeWidth="1.2" />
         </>
       )}
 
