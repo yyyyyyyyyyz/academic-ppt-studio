@@ -436,9 +436,10 @@ def render_pdf_layout_preview(
                 sx, sy, sw, sh = lx + 0.16, reg.y(sub_by), ww - 0.32, reg.h(2.34)
                 if show_l2:
                     _draw_rounded_box(draw, sx, sy, sw, sh, fill_hex=GRAY_BG, border_hex=BORDER_SUBTLE, border_px=1, radius=0.04)
+                    draw.line([_px(sx + 0.18), _px(sy + 0.48), _px(sx + sw - 0.18), _px(sy + 0.48)], fill=hex_to_rgb(BORDER_SUBTLE), width=1)
                 if show_l3:
-                    _draw_text_box(draw, sx + 0.18, sy + 0.12, sw - 0.36, 0.36, f"▪ {item.heading[:12]}", size_pt=14.5, bold=True, color_hex=P, ea_font=ea_font, latin_font=latin_font)
-                    _draw_structured_card_body(draw, sx + 0.13, sy + 0.52, sw - 0.26, sh - 0.64, item.body, size_pt=14.0, color_hex=INK_DARK, accent_hex=P, valign="middle", line_spacing=1.32, para_space_pt=5.0, max_points=2, max_chars=58, ea_font=ea_font, latin_font=latin_font)
+                    _draw_text_box(draw, sx + 0.18, sy + 0.10, sw - 0.36, 0.36, item.heading[:14], size_pt=14.5, bold=True, color_hex=P, ea_font=ea_font, latin_font=latin_font)
+                    _draw_structured_card_body(draw, sx + 0.14, sy + 0.56, sw - 0.28, sh - 0.66, item.body, size_pt=14.0, color_hex=INK_DARK, accent_hex=P, valign="top", line_spacing=1.38, para_space_pt=5.0, max_points=2, max_chars=58, ea_font=ea_font, latin_font=latin_font)
 
         cx, cy, cw, ch = reg.x(4.48), reg.y(1.28), reg.w(4.37), reg.h(5.76)
         if show_l2:

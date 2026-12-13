@@ -289,8 +289,11 @@ def _extract_cover_meta(deck: DeckSpec, spec: SlideSpec) -> Dict[str, Any]:
         for kp in (sl.kpis or []):
             v = (kp.value if hasattr(kp, "value") else kp.get("value", "")).strip()
             l = (kp.label if hasattr(kp, "label") else kp.get("label", "")).strip()
-            if v and l and len(v) <= 14:
-                kpis.append((v, l))
+            if (not v) or (not l) or ("\n" in v) or ("\n" in l):
+                continue
+            if (not any(ch.isdigit() for ch in v)) or len(v) > 14:
+                continue
+            kpis.append((v, l))
             if len(kpis) >= 3:
                 break
         if len(kpis) >= 3:

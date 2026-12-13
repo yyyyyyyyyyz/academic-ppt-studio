@@ -141,6 +141,35 @@ def is_single_weight_display_font(path_str: str) -> bool:
     return Path(path_str).name in _SINGLE_WEIGHT_DISPLAY_FILES
 
 
+def optical_bold_stroke_px(path_str: str, size_px: int, *, is_bold: bool, dpi: float = 288.0) -> int:
+    """Return refined optical stroke width (px) for single-weight display fonts; 0 prevents small-size bloat."""
+    if (not is_bold) or (not is_single_weight_display_font(path_str)):
+        return 0
+    fname = Path(path_str).name
+    pt = size_px * 72.0 / max(dpi, 72.0)
+    if fname == "SmileySans-Oblique.ttf":
+        return 0
+    if fname == "ZCOOLXiaoWei-Regular.ttf":
+        return 1 if pt >= 20.0 else 0
+    if fname == "LXGWMarkerGothic-Regular.ttf":
+        return 1 if pt >= 18.0 else 0
+    if fname == "LXGWNeoXiHei.ttf":
+        return max(1, int(round(size_px * 0.012))) if pt >= 9.0 else 0
+    return 1 if pt >= 16.0 else 0
+
+
+def latin_optical_scale(latin_font: str) -> float:
+    """Return x-height/cap-height optical multiplier so Latin faces harmonize with CJK neighbors."""
+    low = (latin_font or "").lower()
+    if "caveat" in low:
+        return 1.24
+    if "cormorant" in low:
+        return 1.12
+    if any(k in low for k in ("space grotesk", "jetbrains", "ibm plex mono")):
+        return 0.94
+    return 1.0
+
+
 @lru_cache(maxsize=1)
 def register_bundled_matplotlib_fonts() -> None:
     """Register all bundled SIL OFL .ttf/.otf files with Matplotlib fontManager."""

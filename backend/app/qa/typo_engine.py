@@ -20,7 +20,13 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 from ..figure_factory.palettes import hex_to_rgb
-from .font_resolver import font_has_char, is_single_weight_display_font, resolve_pil_font_info
+from .font_resolver import (
+    font_has_char,
+    is_single_weight_display_font,
+    latin_optical_scale,
+    optical_bold_stroke_px,
+    resolve_pil_font_info,
+)
 
 DPI_SS = 288.0  # 13.333 x 7.5 in @ 288 px/in = 3840 x 2160 -> LANCZOS -> 1920 x 1080
 W_SS, H_SS = 3840, 2160
@@ -144,16 +150,19 @@ def _get_font_with_path(
     role: str = "body",
     cjk: bool = True,
     fallback_only: bool = False,
+    latin_override: Optional[str] = None,
 ) -> Tuple[ImageFont.FreeTypeFont, str]:
     ea, lat = _resolve_role_fonts(role, serif, mono_latin, fallback_only)
+    eff_lat = latin_override or lat
+    eff_pt = float(pt) * (latin_optical_scale(eff_lat) if not cjk else 1.0)
     eff_w = weight if weight is not None else (740 if bold else 400)
     fnt, meta = resolve_pil_font_info(
-        pt_px(pt),
+        pt_px(eff_pt),
         is_cjk=cjk,
         bold=bold or (eff_w >= 620),
         weight=eff_w,
         ea_font=ea,
-        latin_font=lat,
+        latin_font=eff_lat,
     )
     return fnt, str(meta.get("path", ""))
 
@@ -202,6 +211,27 @@ def _parse_rich_spans(text: str, base_bold: bool, base_color: str, bold_color: s
     return out or [("", base_bold, base_color)]
 
 
+_SCI_ATOM_RE = re.compile(
+    r"(?:p\s*[<≤>≥=]\s*0?\.\d+|[nN]\s*=\s*\d+|[+-]?\d+(?:\.\d+)?\s*(?:°C|°F|μm|um|nm|ms|MB/s|GB|KB|MB|wt%|%|mM|nM|uM|h|s|x|×)|\(/[^)\s]{1,10}\))"
+)
+
+
+def _tokenize_plain_segment(chunk: str, is_b: bool, col: str) -> List[Tuple[str, bool, str, bool]]:
+    tokens: List[Tuple[str, bool, str, bool]] = []
+    eng_buf = ""
+    for ch in chunk:
+        if ch.isascii() and not ch.isspace() and ch not in "/-–—·•":
+            eng_buf += ch
+        else:
+            if eng_buf:
+                tokens.append((eng_buf, is_b, col, False))
+                eng_buf = ""
+            tokens.append((ch, is_b, col, _is_cjk_char(ch)))
+    if eng_buf:
+        tokens.append((eng_buf, is_b, col, False))
+    return tokens
+
+
 def _segment_styled_tokens(
     line_text: str,
     pt: float,
@@ -214,21 +244,19 @@ def _segment_styled_tokens(
     base_color: str,
     bold_color: str,
 ) -> List[Tuple[str, bool, str, bool]]:
-    """Tokenize a paragraph while keeping **bold** state and intact English words."""
+    """Tokenize a paragraph preserving **bold** state, atomic scientific units, and English words."""
     tokens: List[Tuple[str, bool, str, bool]] = []  # (tok, is_bold, col, is_cjk)
     spans = _parse_rich_spans(line_text, base_bold, base_color, bold_color)
     for chunk, is_b, col in spans:
-        eng_buf = ""
-        for ch in chunk:
-            if ch.isascii() and not ch.isspace() and ch not in "/-–—·•":
-                eng_buf += ch
-            else:
-                if eng_buf:
-                    tokens.append((eng_buf, is_b, col, False))
-                    eng_buf = ""
-                tokens.append((ch, is_b, col, _is_cjk_char(ch)))
-        if eng_buf:
-            tokens.append((eng_buf, is_b, col, False))
+        pos = 0
+        for m in _SCI_ATOM_RE.finditer(chunk):
+            if m.start() > pos:
+                tokens.extend(_tokenize_plain_segment(chunk[pos : m.start()], is_b, col))
+            atom = m.group(0)
+            tokens.append((atom, is_b, col, any(_is_cjk_char(c) for c in atom)))
+            pos = m.end()
+        if pos < len(chunk):
+            tokens.extend(_tokenize_plain_segment(chunk[pos:], is_b, col))
     return tokens
 
 
@@ -245,8 +273,24 @@ def _tok_font_info(
     sample_text: str = "",
 ) -> Tuple[ImageFont.FreeTypeFont, str]:
     w = bold_weight if is_bold else regular_weight
+    _, resolved_lat = _resolve_role_fonts(role, serif, mono_latin, False)
+    lat_override: Optional[str] = None
+    if (
+        (not is_cjk)
+        and "cormorant" in resolved_lat.lower()
+        and "italic" not in resolved_lat.lower()
+        and any(ch.isdigit() for ch in sample_text)
+    ):
+        lat_override = "Source Serif 4"
     fnt, path_str = _get_font_with_path(
-        pt, bold=is_bold, weight=w, serif=serif, mono_latin=mono_latin, role=role, cjk=is_cjk
+        pt,
+        bold=is_bold,
+        weight=w,
+        serif=serif,
+        mono_latin=mono_latin,
+        role=role,
+        cjk=is_cjk,
+        latin_override=lat_override,
     )
     if sample_text and path_str and any(not font_has_char(path_str, ch) for ch in sample_text if not ch.isspace()):
         return _get_font_with_path(
@@ -283,6 +327,85 @@ _NO_LINE_START = frozenset("、，。；：！？）》」】”’%％,.!?;:)]}
 _NO_LINE_END = frozenset("（《「【“‘([")
 
 
+def _is_cjk_ideograph(ch: str) -> bool:
+    o = ord(ch)
+    return 0x4E00 <= o <= 0x9FFF
+
+
+def _needs_pangu_gap(left_txt: str, right_txt: str) -> bool:
+    if not left_txt or not right_txt:
+        return False
+    lc, rc = left_txt[-1], right_txt[0]
+    if _is_cjk_ideograph(lc) and rc.isascii() and rc.isalnum():
+        return True
+    if lc.isascii() and (lc.isalnum() or lc == "%") and _is_cjk_ideograph(rc):
+        return True
+    return False
+
+
+def _visible_char_count(line: List[_RichSeg]) -> int:
+    plain = "".join(s[0] for s in line).strip()
+    return sum(1 for ch in plain if (not ch.isspace()) and (ch not in _NO_LINE_START))
+
+
+def _wrap_paragraph_tokens(
+    draw: ImageDraw.ImageDraw,
+    toks: Sequence[Tuple[str, bool, str, bool]],
+    max_w_px: float,
+    pt: float,
+    *,
+    regular_weight: int,
+    bold_weight: int,
+    serif: bool,
+    mono_latin: bool,
+    role: str,
+    track_px: float,
+    pangu_px: float,
+) -> List[List[_RichSeg]]:
+    lines: List[List[_RichSeg]] = []
+    cur_segs: List[_RichSeg] = []
+    cur_w = 0.0
+    for tok, is_b, col, is_cjk in toks:
+        if not cur_segs and tok == " ":
+            continue
+        fnt, path_str = _tok_font_info(
+            pt,
+            is_bold=is_b,
+            regular_weight=regular_weight,
+            bold_weight=bold_weight,
+            serif=serif,
+            mono_latin=mono_latin,
+            role=role,
+            is_cjk=is_cjk,
+            sample_text=tok,
+        )
+        tw = _seg_width_px(draw, tok, fnt, track_px)
+        gap_px = pangu_px if (cur_segs and pangu_px > 0.0 and _needs_pangu_gap(cur_segs[-1][0], tok)) else 0.0
+        if cur_segs and (cur_w + gap_px + tw > max_w_px) and tok != " ":
+            if tok in _NO_LINE_START:
+                cur_segs.append((tok, fnt, col, is_b, path_str))
+                lines.append(_merge_adjacent_segs(cur_segs))
+                cur_segs = []
+                cur_w = 0.0
+            else:
+                carried: List[_RichSeg] = []
+                while len(cur_segs) > 1 and cur_segs[-1][0] in _NO_LINE_END:
+                    carried.insert(0, cur_segs.pop())
+                lines.append(_merge_adjacent_segs(cur_segs))
+                carried.append((tok, fnt, col, is_b, path_str))
+                cur_segs = carried
+                cur_w = _line_width(draw, cur_segs, track_px=track_px, pangu_px=pangu_px)
+        else:
+            cur_segs.append((tok, fnt, col, is_b, path_str))
+            cur_w += gap_px + tw
+    if cur_segs:
+        while cur_segs and cur_segs[-1][0] == " ":
+            cur_segs.pop()
+        if cur_segs:
+            lines.append(_merge_adjacent_segs(cur_segs))
+    return lines
+
+
 def _layout_rich_lines(
     draw: ImageDraw.ImageDraw,
     text: str,
@@ -298,15 +421,18 @@ def _layout_rich_lines(
     track_px: float,
     base_color: str,
     bold_color: str,
+    pangu_px: float = 0.0,
 ) -> List[List[_RichSeg]]:
-    """Wrap rich text cleanly on word boundaries with CJK kinsoku (no orphan punct)."""
+    """Wrap rich text cleanly with CJK kinsoku, optical Pangu gaps, and anti-orphan balancing."""
     wrapped_lines: List[List[_RichSeg]] = []
-    for para in (text or "").split("\n"):
+    clean_text = _clean_glyphs(text or "")
+    for para in clean_text.split("\n"):
         if not para:
             wrapped_lines.append([])
             continue
         toks = _segment_styled_tokens(
-            para, pt,
+            para,
+            pt,
             base_bold=base_bold,
             regular_weight=regular_weight,
             bold_weight=bold_weight,
@@ -315,38 +441,94 @@ def _layout_rich_lines(
             base_color=base_color,
             bold_color=bold_color,
         )
-        cur_segs: List[_RichSeg] = []
-        cur_w = 0.0
-        for tok, is_b, col, is_cjk in toks:
-            if not cur_segs and tok == " ":
-                continue
-            fnt, path_str = _tok_font_info(
-                pt, is_bold=is_b, regular_weight=regular_weight, bold_weight=bold_weight,
-                serif=serif, mono_latin=mono_latin, role=role, is_cjk=is_cjk, sample_text=tok,
-            )
-            tw = _seg_width_px(draw, tok, fnt, track_px)
-            if cur_segs and (cur_w + tw > max_w_px) and tok != " ":
-                if tok in _NO_LINE_START:
-                    cur_segs.append((tok, fnt, col, is_b, path_str))
-                    wrapped_lines.append(_merge_adjacent_segs(cur_segs))
-                    cur_segs = []
-                    cur_w = 0.0
-                else:
-                    carried: List[_RichSeg] = []
-                    while len(cur_segs) > 1 and cur_segs[-1][0] in _NO_LINE_END:
-                        carried.insert(0, cur_segs.pop())
-                    wrapped_lines.append(_merge_adjacent_segs(cur_segs))
-                    carried.append((tok, fnt, col, is_b, path_str))
-                    cur_segs = carried
-                    cur_w = sum(_seg_width_px(draw, s[0], s[1], track_px) for s in cur_segs)
-            else:
-                cur_segs.append((tok, fnt, col, is_b, path_str))
-                cur_w += tw
-        if cur_segs:
-            while cur_segs and cur_segs[-1][0] == " ":
-                cur_segs.pop()
-            if cur_segs:
-                wrapped_lines.append(_merge_adjacent_segs(cur_segs))
+        p_lines = _wrap_paragraph_tokens(
+            draw,
+            toks,
+            max_w_px,
+            pt,
+            regular_weight=regular_weight,
+            bold_weight=bold_weight,
+            serif=serif,
+            mono_latin=mono_latin,
+            role=role,
+            track_px=track_px,
+            pangu_px=pangu_px,
+        )
+        if len(p_lines) == 2 and (role or "").lower() in ("display", "heading") and _visible_char_count(p_lines[-1]) <= 4:
+            chosen_split = None
+            for delim in ("：", "，", "、", "·", " vs ", " VS "):
+                start_idx = 0
+                while True:
+                    pos = para.find(delim, start_idx)
+                    if pos < 0:
+                        break
+                    left_raw = para[: pos + len(delim)].rstrip()
+                    right_raw = para[pos + len(delim) :].lstrip()
+                    start_idx = pos + len(delim)
+                    if not left_raw or not right_raw:
+                        continue
+                    l_toks = _segment_styled_tokens(
+                        left_raw, pt, base_bold=base_bold, regular_weight=regular_weight,
+                        bold_weight=bold_weight, serif=serif, mono_latin=mono_latin,
+                        base_color=base_color, bold_color=bold_color,
+                    )
+                    r_toks = _segment_styled_tokens(
+                        right_raw, pt, base_bold=base_bold, regular_weight=regular_weight,
+                        bold_weight=bold_weight, serif=serif, mono_latin=mono_latin,
+                        base_color=base_color, bold_color=bold_color,
+                    )
+                    l_line = _wrap_paragraph_tokens(
+                        draw, l_toks, max_w_px * 10.0, pt, regular_weight=regular_weight,
+                        bold_weight=bold_weight, serif=serif, mono_latin=mono_latin,
+                        role=role, track_px=track_px, pangu_px=pangu_px,
+                    )
+                    r_line = _wrap_paragraph_tokens(
+                        draw, r_toks, max_w_px * 10.0, pt, regular_weight=regular_weight,
+                        bold_weight=bold_weight, serif=serif, mono_latin=mono_latin,
+                        role=role, track_px=track_px, pangu_px=pangu_px,
+                    )
+                    if len(l_line) == 1 and len(r_line) == 1:
+                        lw = _line_width(draw, l_line[0], track_px=track_px, pangu_px=pangu_px)
+                        rw = _line_width(draw, r_line[0], track_px=track_px, pangu_px=pangu_px)
+                        if lw <= max_w_px and rw <= max_w_px and 0.35 <= (lw / max(lw + rw, 1.0)) <= 0.72:
+                            chosen_split = [l_line[0], r_line[0]]
+                            break
+                if chosen_split is not None:
+                    break
+            if chosen_split is not None:
+                p_lines = chosen_split
+
+        if len(p_lines) >= 2:
+            vis_last = _visible_char_count(p_lines[-1])
+            last_w = _line_width(draw, p_lines[-1], track_px=track_px, pangu_px=pangu_px)
+            if vis_last <= 2 or (vis_last <= 3 and last_w < max_w_px * 0.24):
+                best_lines = p_lines
+                best_vis = vis_last
+                for frac in (0.92, 0.86, 0.80, 0.74):
+                    cand = _wrap_paragraph_tokens(
+                        draw,
+                        toks,
+                        max_w_px * frac,
+                        pt,
+                        regular_weight=regular_weight,
+                        bold_weight=bold_weight,
+                        serif=serif,
+                        mono_latin=mono_latin,
+                        role=role,
+                        track_px=track_px,
+                        pangu_px=pangu_px,
+                    )
+                    if len(cand) == len(p_lines):
+                        c_vis = _visible_char_count(cand[-1])
+                        if c_vis >= 3:
+                            best_lines = cand
+                            break
+                        if c_vis > best_vis:
+                            best_lines = cand
+                            best_vis = c_vis
+                p_lines = best_lines
+
+        wrapped_lines.extend(p_lines)
     return wrapped_lines or [[]]
 
 
@@ -356,15 +538,20 @@ def _merge_adjacent_segs(segs: List[_RichSeg]) -> List[_RichSeg]:
     merged: List[_RichSeg] = [segs[0]]
     for txt, fnt, col, is_b, pth in segs[1:]:
         ptxt, pfnt, pcol, pb, ppth = merged[-1]
-        if fnt is pfnt and col == pcol and is_b == pb and pth == ppth:
+        if (fnt is pfnt and col == pcol and is_b == pb and pth == ppth) and (not _needs_pangu_gap(ptxt, txt)):
             merged[-1] = (ptxt + txt, pfnt, pcol, pb, ppth)
         else:
             merged.append((txt, fnt, col, is_b, pth))
     return merged
 
 
-def _line_width(draw: ImageDraw.ImageDraw, line: List[_RichSeg], track_px: float = 0.0) -> float:
-    return sum(_seg_width_px(draw, txt, fnt, track_px) for txt, fnt, _, _, _ in line)
+def _line_width(draw: ImageDraw.ImageDraw, line: List[_RichSeg], track_px: float = 0.0, pangu_px: float = 0.0) -> float:
+    total = sum(_seg_width_px(draw, txt, fnt, track_px) for txt, fnt, _, _, _ in line)
+    if pangu_px > 0.0 and len(line) > 1:
+        for idx in range(1, len(line)):
+            if _needs_pangu_gap(line[idx - 1][0], line[idx][0]):
+                total += pangu_px
+    return total
 
 
 def _clean_glyphs(text: str) -> str:
@@ -409,13 +596,15 @@ def draw_rich_text(
     eff_pt = float(pt)
     lines: List[List[_RichSeg]] = []
     min_pt = max(8.0, pt - 1.5) if auto_fit else pt
+    pangu_px = 0.0
     while True:
         track_px = max(0.0, float(tracking) * pt_px(eff_pt))
+        pangu_px = float(max(1, int(round(pt_px(eff_pt) * 0.14))))
         lines = _layout_rich_lines(
             draw, text, bw, eff_pt,
             base_bold=bold, regular_weight=reg_w, bold_weight=bold_weight,
             serif=serif, mono_latin=mono_latin, role=role, track_px=track_px,
-            base_color=color, bold_color=b_col,
+            base_color=color, bold_color=b_col, pangu_px=pangu_px,
         )
         lh = pt_px(eff_pt) * line_spacing
         total_h = len(lines) * lh - (lh - pt_px(eff_pt))
@@ -424,6 +613,7 @@ def draw_rich_text(
         eff_pt = round(eff_pt - 0.5, 1)
 
     track_px = max(0.0, float(tracking) * pt_px(eff_pt))
+    pangu_px = float(max(1, int(round(pt_px(eff_pt) * 0.14))))
     lh = pt_px(eff_pt) * line_spacing
     total_h = len(lines) * lh - (lh - pt_px(eff_pt))
     if valign == "middle":
@@ -437,7 +627,7 @@ def draw_rich_text(
         if not line:
             cy += lh
             continue
-        lw = _line_width(draw, line, track_px=track_px)
+        lw = _line_width(draw, line, track_px=track_px, pangu_px=pangu_px)
         if align == "center":
             cx = x0 + (bw - lw) * 0.5
         elif align == "right":
@@ -453,10 +643,12 @@ def draw_rich_text(
                 ascents.append(int(pt_px(eff_pt) * 0.8))
         max_asc = max(ascents) if ascents else int(pt_px(eff_pt) * 0.8)
 
-        for (txt, fnt, col_hex, is_b, pth), asc in zip(line, ascents):
+        for seg_idx, ((txt, fnt, col_hex, is_b, pth), asc) in enumerate(zip(line, ascents)):
+            if seg_idx > 0 and pangu_px > 0.0 and _needs_pangu_gap(line[seg_idx - 1][0], txt):
+                cx += pangu_px
             y_off = max_asc - asc
             fill_c = rgba(col_hex, alpha)
-            sw = max(1, int(round(fnt.size * 0.016))) if (is_b and is_single_weight_display_font(pth)) else 0
+            sw = optical_bold_stroke_px(pth, fnt.size, is_bold=is_b, dpi=DPI_SS)
             kw_stroke = {"stroke_width": sw, "stroke_fill": fill_c} if sw > 0 else {}
             if track_px > 0.0:
                 for ch in txt:
@@ -555,11 +747,14 @@ def draw_tag_pills(
         if not lbl:
             continue
         w_px = 0.0
-        for ch in lbl:
+        p_gap = float(max(1, int(round(pt_px(pt) * 0.14))))
+        for ci, ch in enumerate(lbl):
             is_c = _is_cjk_char(ch)
             f_use, p_use = (f_cjk, p_cjk) if is_c else (f_lat, p_lat)
             if p_use and not font_has_char(p_use, ch):
                 f_use = fb_cjk
+            if ci > 0 and _needs_pangu_gap(lbl[ci - 1], ch):
+                w_px += p_gap
             w_px += _measure_seg(draw, ch, f_use) + track_px
         pw = w_px / DPI_SS + 2 * pad_x_in
         if cur_x > x_in and cur_x + pw > right_lim:
@@ -1307,6 +1502,30 @@ def draw_mini_table(
     n_cols = len(col_fracs)
     tot = sum(col_fracs) or 1.0
     widths = [w_in * (f / tot) for f in col_fracs]
+    if headers and len(headers) >= n_cols:
+        hdr_pangu = float(max(1, int(round(pt_px(pt) * 0.14))))
+        req_w: List[float] = []
+        for ci in range(n_cols):
+            h_lines = _layout_rich_lines(
+                draw, str(headers[ci]), 1e6, pt, base_bold=True, regular_weight=700, bold_weight=740,
+                serif=False, mono_latin=False, role="heading", track_px=0.0,
+                base_color=head_fg, bold_color=head_fg, pangu_px=hdr_pangu,
+            )
+            hw_px = _line_width(draw, h_lines[0], track_px=0.0, pangu_px=hdr_pangu) if h_lines and h_lines[0] else 0.0
+            req_w.append((hw_px / DPI_SS) + 0.14)
+        for ci in range(n_cols):
+            if req_w[ci] > widths[ci] * 1.15:
+                need = req_w[ci] - widths[ci]
+                donors = [dj for dj in range(n_cols) if dj != ci and widths[dj] > req_w[dj] + 0.08]
+                for dj in donors:
+                    if need <= 1e-4:
+                        break
+                    avail = min(widths[dj] * 0.22, max(0.0, widths[dj] - (req_w[dj] + 0.04)))
+                    take = min(need, avail)
+                    if take > 0.01:
+                        widths[dj] -= take
+                        widths[ci] += take
+                        need -= take
     xs = [x_in]
     for w in widths[:-1]:
         xs.append(xs[-1] + w)
@@ -1318,7 +1537,7 @@ def draw_mini_table(
         draw_rich_text(
             draw, xs[ci] + 0.06, y_in, widths[ci] - 0.12, row_h_in,
             headers[ci], pt=pt, bold=True, role="heading", color=head_fg,
-            align="left" if ci == 0 else "right", valign="middle", auto_fit=False,
+            align="left" if ci == 0 else "right", valign="middle", auto_fit=True,
         )
     draw.line([px(x_in), px(y_in + row_h_in), px(x_in + w_in), px(y_in + row_h_in)], fill=rgba(rule_hex), width=2)
 

@@ -36,7 +36,13 @@ from ..disciplines import get_discipline
 from ..figure_factory.palettes import ScientificPalette, blend_with_white, get_palette, hex_to_rgb
 from ..figure_factory.vector_mech import compute_external_bitangents
 from ..schemas.deck_spec import DeckSpec, FigureBoxIn, InsightItem, KpiItem, LayoutId, SlideSpec, TemplatePackId, V5_LAYOUT_IDS
-from .font_resolver import font_has_char, is_single_weight_display_font, resolve_pil_font
+from .font_resolver import (
+    font_has_char,
+    is_single_weight_display_font,
+    latin_optical_scale,
+    optical_bold_stroke_px,
+    resolve_pil_font,
+)
 
 
 SCALE = 144.0  # 13.333 * 144 = 1920 x 1080
@@ -71,6 +77,15 @@ def _has_cjk(text: str) -> bool:
     )
 
 
+def _v5_seg_width(draw: ImageDraw.ImageDraw, txt: str, fnt: ImageFont.FreeTypeFont) -> float:
+    w = draw.textlength(txt, font=fnt)
+    f_path = str(getattr(fnt, "path", "") or "").lower()
+    if txt and "smiley" in f_path:
+        sz = max(10, int(getattr(fnt, "size", 24)))
+        w += len(txt) * max(1.0, sz * 0.03)
+    return float(w)
+
+
 def _draw_glyph_safe_run(
     draw: ImageDraw.ImageDraw,
     x: float,
@@ -81,13 +96,16 @@ def _draw_glyph_safe_run(
     *,
     bold: bool = False,
 ) -> float:
-    """Draw text with per-character fallback + optional crisp optical bold for single-weight display fonts."""
+    """Draw text with per-character fallback, Cormorant lining numerals, and optical bold/tracking."""
     if not txt:
         return x
     f_path = str(getattr(fnt, "path", "") or "")
+    f_low = f_path.lower()
     sz = max(10, int(getattr(fnt, "size", 24)))
-    if (not f_path) or all(font_has_char(f_path, ch) for ch in txt):
-        sw = max(1, int(round(sz * 0.016))) if (bold and is_single_weight_display_font(f_path)) else 0
+    is_smiley = "smiley" in f_low
+    need_corm_lining = ("cormorant" in f_low) and ("italic" not in f_low) and any(ch.isdigit() for ch in txt)
+    if (not need_corm_lining) and (not is_smiley) and ((not f_path) or all(font_has_char(f_path, ch) for ch in txt)):
+        sw = optical_bold_stroke_px(f_path, sz, is_bold=bold, dpi=SCALE)
         if sw > 0:
             draw.text((x, y), txt, font=fnt, fill=fill_rgb, stroke_width=sw, stroke_fill=fill_rgb)
         else:
@@ -96,16 +114,21 @@ def _draw_glyph_safe_run(
 
     fb_cjk = resolve_pil_font(sz, is_cjk=True, bold=bold, ea_font="Noto Sans SC", latin_font="Inter")
     fb_lat = resolve_pil_font(sz, is_cjk=False, bold=bold, ea_font="Noto Sans SC", latin_font="Inter")
+    lining_lat = resolve_pil_font(max(10, int(round(sz * 0.94))), is_cjk=False, bold=bold, ea_font="Noto Sans SC", latin_font="Source Serif 4") if need_corm_lining else None
+    tpx = max(1.0, sz * 0.03) if is_smiley else 0.0
     cx = x
     for ch in txt:
-        use_f = fnt if font_has_char(f_path, ch) else (fb_cjk if _has_cjk(ch) else fb_lat)
+        if lining_lat is not None and ch.isdigit():
+            use_f = lining_lat
+        else:
+            use_f = fnt if ((not f_path) or font_has_char(f_path, ch)) else (fb_cjk if _has_cjk(ch) else fb_lat)
         use_p = str(getattr(use_f, "path", "") or "")
-        sw = max(1, int(round(sz * 0.016))) if (bold and is_single_weight_display_font(use_p)) else 0
+        sw = optical_bold_stroke_px(use_p, sz, is_bold=bold, dpi=SCALE)
         if sw > 0:
             draw.text((cx, y), ch, font=use_f, fill=fill_rgb, stroke_width=sw, stroke_fill=fill_rgb)
         else:
             draw.text((cx, y), ch, font=use_f, fill=fill_rgb)
-        cx += draw.textlength(ch, font=use_f)
+        cx += draw.textlength(ch, font=use_f) + tpx
     return cx
 
 
@@ -385,10 +408,10 @@ _CJK_NO_LINE_START = set("，。、；：！？）》】」』%％.,;:!?)]}·—
 _CJK_NO_LINE_END = set("（《【「『([{")
 
 
-def _wrap_styled_spans(
+def _wrap_styled_spans_raw(
     draw: ImageDraw.ImageDraw,
     spans: List[Tuple[str, Optional[str], bool, str]],
-    max_w: int,
+    max_w: float,
     eff_pt: float,
     ea_font: str = "Noto Sans SC",
     latin_font: str = "Inter",
@@ -410,7 +433,7 @@ def _wrap_styled_spans(
         fnt_use = _font(pt_use, bold=is_bold, text_hint=sp_txt, ea_font=ea_font, latin_font=latin_font)
 
         if b_kind in ("sub", "sup"):
-            w_tok = draw.textlength(sp_txt, font=fnt_use)
+            w_tok = _v5_seg_width(draw, sp_txt, fnt_use)
             if cur_line and cur_w + w_tok > max_w:
                 _flush()
             cur_line.append((sp_txt, fnt_use, b_kind, col_hex))
@@ -420,7 +443,7 @@ def _wrap_styled_spans(
         # Tokenize into whitespace, operator-glued ASCII numbers/units (e.g. `< 2.4%`), or single CJK / punctuation chars
         pieces = re.findall(r"\s+|(?:[<>≤≥≈±]\s*)?[A-Za-z0-9._/%+-]+|.", sp_txt)
         for piece in pieces:
-            w_p = draw.textlength(piece, font=fnt_use)
+            w_p = _v5_seg_width(draw, piece, fnt_use)
             is_kinsoku_start = len(piece) == 1 and piece in _CJK_NO_LINE_START
             if cur_line and cur_w + w_p > max_w:
                 if not piece.strip():
@@ -436,7 +459,7 @@ def _wrap_styled_spans(
                         cur_line[-1] = (last_t[:-1], last_f, None, last_col)
                         _flush()
                         cur_line.append((carry, last_f, None, last_col))
-                        cur_w = draw.textlength(carry, font=last_f)
+                        cur_w = _v5_seg_width(draw, carry, last_f)
                     else:
                         _flush()
                 else:
@@ -450,7 +473,7 @@ def _wrap_styled_spans(
                             cur_line.pop()
                         _flush()
                         cur_line.append((carry, last_f, None, last_col))
-                        cur_w = draw.textlength(carry, font=last_f)
+                        cur_w = _v5_seg_width(draw, carry, last_f)
                     else:
                         _flush()
 
@@ -463,32 +486,50 @@ def _wrap_styled_spans(
 
     if cur_line:
         wrapped_lines.append(cur_line)
+    return wrapped_lines or [[]]
 
-    # Anti-orphan CJK balancing (v6.2.1): prevent 1-2 lonely trailing chars like "迁移稳健/性", "运行效/率"
+
+def _wrap_styled_spans(
+    draw: ImageDraw.ImageDraw,
+    spans: List[Tuple[str, Optional[str], bool, str]],
+    max_w: int,
+    eff_pt: float,
+    ea_font: str = "Noto Sans SC",
+    latin_font: str = "Inter",
+) -> List[List[Tuple[str, ImageFont.FreeTypeFont, Optional[str], str]]]:
+    wrapped_lines = _wrap_styled_spans_raw(draw, spans, float(max_w), eff_pt, ea_font=ea_font, latin_font=latin_font)
+
+    # Anti-orphan CJK balancing (v8.4): try balanced re-wrap before tucking
     if len(wrapped_lines) >= 2:
         last_ln = wrapped_lines[-1]
         prev_ln = wrapped_lines[-2]
         last_plain = "".join(t for t, _, _, _ in last_ln).strip()
         prev_plain = "".join(t for t, _, _, _ in prev_ln).strip()
-        # Trigger when final line is 1-2 chars (or 2-3 chars ending in punctuation)
         clean_last = last_plain.rstrip("。，、；：！？.,;:!?)）]")
         if 1 <= len(clean_last) <= 2 and len(prev_plain) >= 6:
-            prev_w = sum(draw.textlength(t, font=f) for t, f, _, _ in prev_ln)
-            last_w = sum(draw.textlength(t, font=f) for t, f, _, _ in last_ln)
-            if prev_w + last_w <= max_w * 1.015:
-                # Gently tuck orphan onto previous line without touching card edge
-                prev_ln.extend(last_ln)
-                wrapped_lines.pop()
-            elif prev_ln and prev_ln[-1][2] is None:
-                # Pull 2 trailing chars from previous line down to balance the last line
-                pt, pf, pbk, pcol = prev_ln[-1]
-                if len(pt) >= 5 and _has_cjk(pt[-2:]):
-                    pull_n = 2 if len(clean_last) == 1 else 1
-                    # Avoid splitting ASCII/digit runs
-                    if not re.search(r"[A-Za-z0-9.%]$", pt[:-pull_n]):
-                        carry = pt[-pull_n:]
-                        prev_ln[-1] = (pt[:-pull_n], pf, pbk, pcol)
-                        last_ln.insert(0, (carry, pf, pbk, pcol))
+            balanced = False
+            for frac in (0.90, 0.84, 0.78):
+                cand = _wrap_styled_spans_raw(draw, spans, float(max_w) * frac, eff_pt, ea_font=ea_font, latin_font=latin_font)
+                if len(cand) == len(wrapped_lines):
+                    c_clean = "".join(t for t, _, _, _ in cand[-1]).strip().rstrip("。，、；：！？.,;:!?)）]")
+                    if len(c_clean) >= 3:
+                        wrapped_lines = cand
+                        balanced = True
+                        break
+            if not balanced:
+                prev_w = sum(_v5_seg_width(draw, t, f) for t, f, _, _ in prev_ln)
+                last_w = sum(_v5_seg_width(draw, t, f) for t, f, _, _ in last_ln)
+                if prev_w + last_w <= max_w * 1.015:
+                    prev_ln.extend(last_ln)
+                    wrapped_lines.pop()
+                elif prev_ln and prev_ln[-1][2] is None:
+                    pt, pf, pbk, pcol = prev_ln[-1]
+                    if len(pt) >= 5 and _has_cjk(pt[-2:]):
+                        pull_n = 2 if len(clean_last) == 1 else 1
+                        if not re.search(r"[A-Za-z0-9.%]$", pt[:-pull_n]):
+                            carry = pt[-pull_n:]
+                            prev_ln[-1] = (pt[:-pull_n], pf, pbk, pcol)
+                            last_ln.insert(0, (carry, pf, pbk, pcol))
 
     return wrapped_lines or [[]]
 
@@ -671,7 +712,7 @@ def _draw_text_box(
     hi_rgb = hex_to_rgb(highlight_color_hex or color_hex)
 
     for tokens in lines:
-        lw = sum(draw.textlength(t_txt, font=t_fnt) for t_txt, t_fnt, _, _ in tokens)
+        lw = sum(_v5_seg_width(draw, t_txt, t_fnt) for t_txt, t_fnt, _, _ in tokens)
         if align == "center":
             cx = x0 + (mw - lw) * 0.5
         elif align == "right":
@@ -1683,7 +1724,7 @@ def _render_v5_slide_preview_impl(
         if show_l2:
             _draw_elevated_box(canvas, 0.40, 1.54, 7.76, 4.58, fill_hex="#FFFFFF", border_hex="#D6E0EC", border_px=1, radius=0.05)
             draw = ImageDraw.Draw(canvas)
-        _draw_chamfered_header_tab(canvas, draw, 2.28, 1.41, 4.00, 0.30, spec.section_name[:16] or "多尺度表征与实验验证", fill_hex=c1, ea_font=ea_f, latin_font=lat_f, show_l2=show_l2, show_l3=show_l3)
+        _draw_chamfered_header_tab(canvas, draw, 1.68, 1.41, 5.20, 0.30, spec.section_name[:22] or "多尺度表征与实验验证", fill_hex=c1, size_pt=14.0, ea_font=ea_f, latin_font=lat_f, show_l2=show_l2, show_l3=show_l3)
         _composite_figure_assets(canvas, draw, spec, pal, fig_box, show_l1, show_l2, show_l3, ea_font=ea_f, latin_font=lat_f)
         chain = spec.right_chain or [{"title": ins.heading, "body": ins.body} for ins in spec.insights[:3]]
         for idx, item in enumerate(chain[:3]):
@@ -2464,7 +2505,7 @@ def _render_v5_slide_preview_impl(
 
     if show_l3:
         from ..builder.academic_extras import composite_complex_latex_equations_pil, render_citation_footer_pil
-        from .font_resolver import font_has_char, is_single_weight_display_font, resolve_pil_font as _res_pil_font
+        from .font_resolver import resolve_pil_font as _res_pil_font
         composite_complex_latex_equations_pil(canvas, spec, pal, scale_px=144.0)
         draw = ImageDraw.Draw(canvas)
         render_citation_footer_pil(

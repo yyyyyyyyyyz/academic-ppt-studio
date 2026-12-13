@@ -10,6 +10,7 @@ Zero 6-box-bucket compromises:
 from __future__ import annotations
 
 from pathlib import Path
+import re
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from PIL import Image, ImageDraw
@@ -43,8 +44,23 @@ from .typo_engine import (
 )
 
 
+_METRIC_BOLD_RE = re.compile(
+    r"(?<![A-Za-z0-9*])("
+    r"p\s*[<≤>≥=]\s*0?\.\d+|"
+    r"[+-]?\d[\d,]*(?:\.\d+)?\s*(?:%|wt%|°C|°F|mg/kg|pg/mg|MB/s|ms|MB|GB|KB|nM|uM|μM|μm|mm|h|s|g|x|×|倍|天|秒|小时|味|页|颗)"
+    r")(?![A-Za-z0-9*])"
+)
+
+
+def _auto_bold_metrics(text: str) -> str:
+    s = str(text or "")
+    if "**" in s or not s:
+        return s
+    return _METRIC_BOLD_RE.sub(r"**\1**", s)
+
+
 def _clean_text(raw: str) -> str:
-    return "；".join(p.strip() for p in (raw or "").split("|") if p.strip())
+    return _auto_bold_metrics("；".join(p.strip() for p in (raw or "").split("|") if p.strip()))
 
 
 def _safe_dd(spec: SlideSpec) -> Dict[str, Any]:
@@ -116,7 +132,7 @@ def render_content_06_keynote(
                 if ins.highlight:
                     draw = draw_tag_pills(cv, cx + cw - 1.05, cy + 0.14, 0.92, [ins.highlight], pt=7.8, fill_hex=tok.tint, text_hex=tok.primary, pill_h_in=0.25)
                     draw = ImageDraw.Draw(cv)
-                draw_rich_text(draw, cx + 0.18, cy + 0.56, cw - 0.36, ch - 0.70, _clean_text(ins.body), pt=9.8, role="body", color=tok.ink, line_spacing=1.38, auto_fit=True)
+                draw_rich_text(draw, cx + 0.18, cy + 0.56, cw - 0.36, ch - 0.70, _clean_text(ins.body), pt=9.8, role="body", color=tok.ink, bold_color=tok.primary, line_spacing=1.42, auto_fit=True)
         # Bottom left telemetry bar
         tel_y, tel_h = y0 + 2 * (ch + 0.16), y_bot - (y0 + 2 * (ch + 0.16))
         if show_l2:
@@ -219,7 +235,7 @@ def render_content_06_keynote(
                 draw_rich_text(draw, rx0 + 0.68, sy + 0.18, lw - 2.10, 0.32, ins.heading, pt=11.5, bold=True, role="heading", color=tok.ink, valign="middle")
                 draw = draw_tag_pills(cv, rx0 + lw - 1.45, sy + 0.18, 1.32, [ins.highlight or lat_badges[si]], pt=7.8, fill_hex=tok.tint, text_hex=tok.primary, pill_h_in=0.26)
                 draw = ImageDraw.Draw(cv)
-                draw_rich_text(draw, rx0 + 0.22, sy + 0.66, lw - 0.44, card_h - 0.76, _clean_text(ins.body), pt=9.6, role="body", color=tok.ink, line_spacing=1.36, auto_fit=True)
+                draw_rich_text(draw, rx0 + 0.22, sy + 0.66, lw - 0.44, card_h - 0.76, _clean_text(ins.body), pt=9.6, role="body", color=tok.ink, bold_color=tok.primary, line_spacing=1.38, auto_fit=True)
         # Right column: architecture diagram + 2 telemetry mini glass cards
         diag_h = 3.56
         if assets:
@@ -266,7 +282,7 @@ def render_content_06_keynote(
                     if ins.highlight:
                         draw = draw_tag_pills(cv, rx_r + r_w - 1.32, cy + 0.20, 1.15, [ins.highlight], pt=8.0, fill_hex=tok.tint, text_hex=tok.primary, pill_h_in=0.26)
                         draw = ImageDraw.Draw(cv)
-                    draw_rich_text(draw, rx_r + 0.22, cy + 0.66, r_w - 0.44, ch - 0.80, _clean_text(ins.body), pt=10.0, role="body", color=tok.ink, line_spacing=1.38, auto_fit=True)
+                    draw_rich_text(draw, rx_r + 0.22, cy + 0.66, r_w - 0.44, ch - 0.80, _clean_text(ins.body), pt=10.0, role="body", color=tok.ink, bold_color=tok.primary, line_spacing=1.48, auto_fit=True)
         else:
             cw2 = (r_w - 0.18) * 0.5
             ch2 = (bh - 0.18) * 0.5
@@ -280,7 +296,7 @@ def render_content_06_keynote(
                     draw = draw_tag_pills(cv, cx + 0.18, cy + 0.16, cw2 - 0.36, [ins.highlight or f"LAYER 0{idx+1}"], pt=7.8, fill_hex=tok.tint, text_hex=tok.primary, pill_h_in=0.25)
                     draw = ImageDraw.Draw(cv)
                     draw_rich_text(draw, cx + 0.18, cy + 0.50, cw2 - 0.36, 0.32, ins.heading, pt=11.5, bold=True, color=tok.ink)
-                    draw_rich_text(draw, cx + 0.18, cy + 0.88, cw2 - 0.36, ch2 - 1.00, _clean_text(ins.body), pt=9.2, color=tok.muted, line_spacing=1.32, auto_fit=True)
+                    draw_rich_text(draw, cx + 0.18, cy + 0.88, cw2 - 0.36, ch2 - 1.00, _clean_text(ins.body), pt=9.8, color=tok.muted, bold_color=tok.primary, line_spacing=1.46, auto_fit=True)
         return
 
     # 5) three_line_table -> Full-Width Clean Tech Spec Table + 3 Compact Runtime Cards
@@ -305,7 +321,7 @@ def render_content_06_keynote(
                 draw.rectangle([px(cx + 0.16), px(bot_y + 0.20), px(cx + 0.22), px(bot_y + bot_h - 0.20)], fill=rgba(tok.primary))
             if show_l3:
                 draw_rich_text(draw, cx + 0.34, bot_y + 0.18, cw3 - 0.48, 0.30, ins.heading, pt=11.0, bold=True, color=tok.primary)
-                draw_rich_text(draw, cx + 0.34, bot_y + 0.54, cw3 - 0.48, bot_h - 0.66, _clean_text(ins.body), pt=9.0, color=tok.ink, line_spacing=1.30, auto_fit=True)
+                draw_rich_text(draw, cx + 0.34, bot_y + 0.54, cw3 - 0.48, bot_h - 0.66, _clean_text(ins.body), pt=9.6, color=tok.ink, bold_color=tok.primary, line_spacing=1.42, auto_fit=True)
         return
 
     # 6) pdf_ascending_4step_timeline -> Staggered 4-Step Ascending Glass Roadmap + Launch Readiness Bar
@@ -388,7 +404,7 @@ def render_content_06_keynote(
                 if ins.highlight:
                     draw = draw_tag_pills(cv, rx_s + sw_s - 1.15, cy + 0.15, 1.02, [ins.highlight], pt=7.8, fill_hex=tok.tint, text_hex=tok.primary, pill_h_in=0.25)
                     draw = ImageDraw.Draw(cv)
-                draw_rich_text(draw, rx_s + 0.20, cy + 0.54, sw_s - 0.40, card_s_h - 0.66, _clean_text(ins.body), pt=9.2, color=tok.ink, line_spacing=1.30, auto_fit=True)
+                draw_rich_text(draw, rx_s + 0.20, cy + 0.54, sw_s - 0.40, card_s_h - 0.66, _clean_text(ins.body), pt=9.8, color=tok.ink, bold_color=tok.primary, line_spacing=1.44, auto_fit=True)
 
 
 # ===========================================================================
@@ -492,7 +508,8 @@ def render_content_07_journal(
             draw = ImageDraw.Draw(cv)
         if show_l3 and td.headers and td.rows:
             n_c = len(td.headers)
-            draw_mini_table(draw, rx0 + 0.24, y0 + 0.22, tbl_w - 0.48, [1.55] + [1.0] * max(1, n_c - 1), td.headers, td.rows[:6], head_bg=tok.card_soft, head_fg=tok.primary, rule_hex=tok.rule, ink_hex=tok.ink, muted_hex=tok.muted, accent_col=n_c - 1, accent_hex=tok.accent, row_h_in=0.48, pt=9.0)
+            c_fracs = [1.42, 1.05, 1.05, 1.38, 0.85] if n_c == 5 else ([1.55] + [1.0] * max(1, n_c - 1))
+            draw_mini_table(draw, rx0 + 0.24, y0 + 0.22, tbl_w - 0.48, c_fracs, td.headers, td.rows[:6], head_bg=tok.card_soft, head_fg=tok.primary, rule_hex=tok.rule, ink_hex=tok.ink, muted_hex=tok.muted, accent_col=n_c - 1, accent_hex=tok.accent, row_h_in=0.48, pt=9.0)
             if td.caption:
                 draw_rich_text(draw, rx0 + 0.24, y0 + tbl_h - 0.36, tbl_w - 0.48, 0.24, td.caption, pt=8.4, color=tok.muted)
         by, bot_h = y0 + tbl_h + 0.18, bh - tbl_h - 0.18
@@ -566,7 +583,7 @@ def render_content_07_journal(
                 draw.rectangle([px(cx + 0.20), px(cy + 0.22), px(cx + 0.26), px(cy + 0.56)], fill=rgba(tok.accent if idx % 2 == 1 else tok.primary))
             if show_l3:
                 draw_rich_text(draw, cx + 0.38, cy + 0.22, cw2 - 0.58, 0.34, f"0{idx+1} · {ins.heading}", pt=12.0, bold=True, serif=True, color=tok.primary)
-                draw_rich_text(draw, cx + 0.38, cy + 0.66, cw2 - 0.58, ch2 - 0.80, _clean_text(ins.body), pt=9.8, color=tok.ink, line_spacing=1.38, auto_fit=True)
+                draw_rich_text(draw, cx + 0.38, cy + 0.66, cw2 - 0.58, ch2 - 0.80, _clean_text(ins.body), pt=10.0, color=tok.ink, bold_color=tok.primary, line_spacing=1.42, auto_fit=True)
         sy_b = y_bot - 0.62
         if show_l2:
             draw = draw_soft_card(cv, rx0, sy_b, rw, 0.62, fill=tok.primary, border=None, radius_in=0.08)
@@ -634,11 +651,13 @@ def render_content_08_lookbook(
         if show_l3:
             draw_bullet_list(draw, rx0, 2.22, lw, 1.38, [f"**{ins.heading}**：{_clean_text(ins.body)}" for ins in insights[:3]], pt=9.8, role="body", color=tok.ink, bold_color=tok.dark_anchor, marker_color=tok.accent, item_gap_in=0.10, line_spacing=1.42)
         if show_l2:
-            draw.rectangle([px(rx0), px(3.86), px(rx0 + 0.06), px(4.68)], fill=rgba(tok.accent))
             draw.line([px(rx0), px(5.06), px(rx0 + lw), px(5.06)], fill=rgba(tok.rule), width=2)
         if show_l3:
             pq = str(dd.get("pull_quote") or f"“{spec.takeaway}”")
-            draw_rich_text(draw, rx0 + 0.22, 3.84, lw - 0.24, 0.96, pq, pt=11.0, role="quote", color=tok.ink, line_spacing=1.44, auto_fit=True)
+            end_y = draw_rich_text(draw, rx0 + 0.22, 3.84, lw - 0.24, 0.96, pq, pt=11.0, role="quote", color=tok.ink, line_spacing=1.44, auto_fit=True)
+            if show_l2:
+                bar_end = max(3.86 + 0.34, min(4.92, end_y + 0.03))
+                draw.rectangle([px(rx0), px(3.86), px(rx0 + 0.06), px(bar_end)], fill=rgba(tok.accent))
             draw_rich_text(draw, rx0, 5.18, lw, 0.22, "自然色盘色标 · BOTANICAL PALETTE", pt=8.0, bold=True, role="mono", tracking=0.07, color=tok.muted)
         sws = list(dd.get("swatches") or tok.swatches)[:4]
         if show_l2 or show_l3:
@@ -701,7 +720,7 @@ def render_content_08_lookbook(
                 if show_l2:
                     draw.rectangle([px(rx_r), px(ny + 0.06), px(rx_r + 0.06), px(ny + 1.04)], fill=rgba(tok.accent if ni == 1 else tok.primary))
                 draw_rich_text(draw, rx_r + 0.22, ny, rw_r - 0.26, 0.34, nh, pt=13.5, bold=True, role="heading", color=tok.dark_anchor)
-                draw_rich_text(draw, rx_r + 0.22, ny + 0.42, rw_r - 0.26, 0.88, nb, pt=10.5, role="body", color=tok.ink, line_spacing=1.46, auto_fit=True)
+                draw_rich_text(draw, rx_r + 0.22, ny + 0.42, rw_r - 0.26, 0.88, _auto_bold_metrics(nb), pt=10.5, role="body", color=tok.ink, bold_color=tok.dark_anchor, line_spacing=1.46, auto_fit=True)
             draw_rich_text(draw, rx_r, 5.74, rw_r, 0.88, f"“{spec.takeaway}”", pt=11.5, role="quote", color=tok.primary, line_spacing=1.44)
         return
 
@@ -712,10 +731,11 @@ def render_content_08_lookbook(
         if show_l3:
             draw_rich_text(draw, rx0, 0.56, lw, 0.24, str(dd.get("left_theme") or "BOTANICAL MONOGRAPH"), pt=8.4, bold=True, role="mono", tracking=0.09, color=tok.accent)
             draw_rich_text(draw, rx0, 0.84, lw, 0.78, spec.title, pt=19.0, bold=True, role="display", color=tok.dark_anchor, auto_fit=True)
-        if show_l2:
-            draw.rectangle([px(rx0), px(1.86), px(rx0 + 0.06), px(2.78)], fill=rgba(tok.accent))
         if show_l3:
-            draw_rich_text(draw, rx0 + 0.22, 1.84, lw - 0.24, 1.00, str(dd.get("left_quote") or spec.takeaway), pt=11.2, role="quote", color=tok.ink, line_spacing=1.46, auto_fit=True)
+            end_y = draw_rich_text(draw, rx0 + 0.22, 1.84, lw - 0.24, 1.00, str(dd.get("left_quote") or spec.takeaway), pt=11.2, role="quote", color=tok.ink, line_spacing=1.46, auto_fit=True)
+            if show_l2:
+                bar_end = max(1.86 + 0.34, min(2.96, end_y + 0.03))
+                draw.rectangle([px(rx0), px(1.86), px(rx0 + 0.06), px(bar_end)], fill=rgba(tok.accent))
         if show_l1 and ap:
             paste_cover_crop(cv, ap, rx0, 3.16, lw, 3.52, radius_in=0.06, border_hex=tok.rule, border_pt=0.9)
             draw = ImageDraw.Draw(cv)
@@ -802,10 +822,11 @@ def render_content_08_lookbook(
         if show_l1 and ap:
             paste_cover_crop(cv, ap, rx0, 0.62, lw, 4.38, radius_in=0.06, border_hex=tok.rule, border_pt=0.9)
             draw = ImageDraw.Draw(cv)
-        if show_l2:
-            draw.rectangle([px(rx0), px(5.24), px(rx0 + 0.06), px(6.14)], fill=rgba(tok.primary))
         if show_l3:
-            draw_rich_text(draw, rx0 + 0.22, 5.22, lw - 0.24, 0.96, str(dd.get("quote") or spec.takeaway), pt=10.2, serif=True, color=tok.ink, line_spacing=1.38, auto_fit=True)
+            end_y = draw_rich_text(draw, rx0 + 0.22, 5.22, lw - 0.24, 0.96, str(dd.get("quote") or spec.takeaway), pt=10.2, role="quote", color=tok.ink, line_spacing=1.38, auto_fit=True)
+            if show_l2:
+                bar_end = max(5.24 + 0.34, min(6.18, end_y + 0.03))
+                draw.rectangle([px(rx0), px(5.24), px(rx0 + 0.06), px(bar_end)], fill=rgba(tok.primary))
             draw_color_swatches(draw, rx0 + 0.08, 6.32, list(dd.get("swatches") or tok.swatches)[:4], r_in=0.11, gap_in=1.12, text_hex=tok.muted)
 
         rx_r, rw_r = rx0 + lw + 0.42, rw - lw - 0.42
@@ -1141,7 +1162,7 @@ def render_content_10_journal(
                     if ri > 0 and show_l2:
                         draw_dashed_line(draw, cx + 0.30, ry - 0.18, cx + col_w - 0.30, ry - 0.18, color="#DFD2B6", width_pt=1.0)
                     draw_rich_text(draw, cx + 0.30, ry, col_w - 0.60, 0.34, ins.heading, pt=12.0, bold=True, role="heading", color=tok.ink)
-                    draw_rich_text(draw, cx + 0.30, ry + 0.42, col_w - 0.60, 1.18, _clean_text(ins.body), pt=10.2, role="body", color=tok.muted, line_spacing=1.44, auto_fit=True)
+                    draw_rich_text(draw, cx + 0.30, ry + 0.42, col_w - 0.60, 1.18, _clean_text(ins.body), pt=10.4, role="body", color=tok.muted, bold_color=tok.primary, line_spacing=1.48, auto_fit=True)
         return
 
     if mode == "next_trip_checklist":

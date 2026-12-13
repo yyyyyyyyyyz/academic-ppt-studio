@@ -1548,7 +1548,7 @@ def _build_fig_left_3step_chain(slide, spec: SlideSpec, deck: DeckSpec, pal: Sci
     roles = pal.slide_roles()
     accents, tints = roles["accents"], roles["tints"]
     add_rounded_box(slide, 0.40, 1.54, 7.76, 4.58, fill_hex="#FFFFFF", border_hex="#D6E0EC", border_pt=0.75, radius=0.05, shadow=True)
-    add_chamfered_header_tab(slide, 2.28, 1.41, 4.00, 0.30, spec.section_name[:16] or "多尺度表征与实验验证", fill_hex=roles["c1"], ea_font=ea_f, latin_font=lat_f)
+    add_chamfered_header_tab(slide, 1.68, 1.41, 5.20, 0.30, spec.section_name[:22] or "多尺度表征与实验验证", fill_hex=roles["c1"], size_pt=14.0, ea_font=ea_f, latin_font=lat_f)
 
     if spec.figure_spec:
         figure_renderer(slide, spec.figure_spec, pal, override_box=get_v5_figure_box(LayoutId.fig_left_3step_chain), ea_font=ea_f, latin_font=lat_f)

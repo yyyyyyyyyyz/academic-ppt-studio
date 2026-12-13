@@ -558,7 +558,7 @@ def _build_cover_top_bottom_bands_framed(slide, spec: SlideSpec, deck: DeckSpec,
     if subtitle:
         add_box_text(
             slide, 1.40, 3.68, 10.53, 0.42,
-            subtitle[:64], size_pt=14.0, bold=False, color_hex=blend_with_white(pal.s1, 0.78),
+            subtitle, size_pt=14.0, bold=False, color_hex=blend_with_white(pal.s1, 0.78),
             align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, name="L3_cov_sub", ea_font=ea_f, latin_font=lat_f,
         )
     univ_en = _univ_en_line(deck)
@@ -678,7 +678,7 @@ def _build_cover_chevron_v_cut_banner(slide, spec: SlideSpec, deck: DeckSpec, pa
     if subtitle:
         add_box_text(
             slide, 1.40, 3.44, 10.53, 0.42,
-            subtitle[:64], size_pt=14.0, bold=False, color_hex=blend_with_white(pal.s1, 0.78),
+            subtitle, size_pt=14.0, bold=False, color_hex=blend_with_white(pal.s1, 0.78),
             align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, name="L3_cov_sub", ea_font=ea_f, latin_font=lat_f,
         )
 

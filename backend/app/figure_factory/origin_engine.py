@@ -193,14 +193,20 @@ def _plot_kinetics_spline(fig: plt.Figure, palette: ScientificPalette, data: Dic
         )
 
     # Peak / gain arrow annotation (strip any accidental surrounding quotes)
+    y_min = float(min(y_all)) if y_all else 0.0
+    y_max = float(max(y_all)) if y_all else 100.0
+    span = max(y_max - y_min, 10.0)
     top_y = series_list[0]["y"]
     peak_idx = int(np.argmax(top_y))
     peak_val = top_y[peak_idx]
     raw_peak_note = str(data.get("peak_note", f"{peak_val:.0f}% in {x[4]} min")).strip().strip("'\"`")
+    ann_idx = min(5, len(x) - 1) if y_min > 50 else min(4, len(x) - 1)
+    txt_idx = min(2, len(x) - 1)
+    txt_y = (y_max + span * 0.16) if y_min > 50 else (y_max * 1.03 if y_max < 92 else 102)
     ax.annotate(
         raw_peak_note,
-        xy=(x[min(4, len(x) - 1)], top_y[min(4, len(top_y) - 1)]),
-        xytext=(x[min(2, len(x) - 1)], max(y_all) * 1.03 if max(y_all) < 92 else 102),
+        xy=(x[ann_idx], top_y[min(ann_idx, len(top_y) - 1)]),
+        xytext=(x[txt_idx], txt_y),
         fontsize=8.8,
         fontweight="normal",
         color=palette.s1,
@@ -208,8 +214,10 @@ def _plot_kinetics_spline(fig: plt.Figure, palette: ScientificPalette, data: Dic
         ha="center",
     )
 
+    y_lo = (y_min - span * 0.22) if y_min > 50 else -4
+    y_hi = (y_max + span * 0.34) if y_min > 50 else max(110, y_max * 1.16)
     ax.set_xlim(min(x) - 4, max(x) + (max(x) - min(x)) * 0.06)
-    ax.set_ylim(-4, max(110, max(y_all) * 1.16))
+    ax.set_ylim(y_lo, y_hi)
     ax.set_xlabel(data.get("xlabel", "Reaction Time (min)"), fontsize=10.5, fontweight="normal", color=palette.ink)
     ax.set_ylabel(data.get("ylabel", "Yield (%)"), fontsize=10.5, fontweight="normal", color=palette.ink)
 

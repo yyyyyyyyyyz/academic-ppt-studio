@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -1051,10 +1052,10 @@ def _render_template_visual_asset(
 
 
 def _slot_cache_dir(cache_root: Path) -> Path:
-    if cache_root.name in ("slot_cache_v830", "slot_cache_v820", "slot_cache_v810", "slot_cache_v690", "slot_cache_v680", "slot_cache_v670", "slot_cache_v662"):
-        p = cache_root.parent / "slot_cache_v830"
+    if cache_root.name in ("slot_cache_v840", "slot_cache_v830", "slot_cache_v820", "slot_cache_v810", "slot_cache_v690", "slot_cache_v680", "slot_cache_v670", "slot_cache_v662"):
+        p = cache_root.parent / "slot_cache_v840"
     else:
-        p = cache_root / "slot_cache_v830"
+        p = cache_root / "slot_cache_v840"
     p.mkdir(parents=True, exist_ok=True)
     return p
 
@@ -1080,7 +1081,7 @@ def _render_demo_visual_to_cache(
             return str(art_p), EngineType.uploaded_image, ArchetypeId.A03
     sig_payload = json.dumps(
         {
-            "v": "v830",
+            "v": "v840",
             "pal": palette_id,
             "kind": fig_kind,
             "param": fig_param,
@@ -1248,6 +1249,23 @@ def ensure_slide_visual_ready(
         return False
 
 
+_METRIC_PREFIX_RE = re.compile(r"^(?:[<>≤≥~±+\-]|p\s*<|n\s*=|Kd\b|MW\b|Kp\b|Q\d\b)")
+
+
+def _looks_like_metric(s: str) -> bool:
+    t = (s or "").strip()
+    if not t:
+        return False
+    return any(ch.isdigit() for ch in t) or bool(_METRIC_PREFIX_RE.match(t))
+
+
+def _normalize_demo_kpi(a: str, b: str) -> Tuple[str, str]:
+    sa, sb = str(a or ""), str(b or "")
+    if _looks_like_metric(sa) and not _looks_like_metric(sb):
+        return sb, sa
+    return sa, sb
+
+
 def build_template_skeleton_deck(
     template_pack_id: TemplatePackId | str,
     *,
@@ -1343,7 +1361,10 @@ def build_template_skeleton_deck(
                 else:
                     hd, bd, hl = f"要点 {i + 1:02d}", (item[0] if item else ""), ""
                 insights.append(InsightItem(index=f"{i + 1:02d}", heading=hd, body=bd, highlight=hl))
-            kpis = [KpiItem(label=kp[0], value=kp[1], color_token=kp[2] if len(kp) > 2 else "s1") for kp in d_sl.kpis]
+            kpis: List[KpiItem] = []
+            for kp in d_sl.kpis:
+                lbl, val = _normalize_demo_kpi(kp[0], kp[1])
+                kpis.append(KpiItem(label=lbl, value=val, color_token=kp[2] if len(kp) > 2 else "s1"))
 
             table_data = None
             if d_sl.table_headers and d_sl.table_rows:

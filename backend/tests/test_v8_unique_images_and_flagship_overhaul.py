@@ -51,7 +51,7 @@ def test_all_10_packs_unique_layouts_zero_forbidden_and_zero_shared_media(tmp_pa
     packs = list_template_packs()
     assert len(packs) == 10
 
-    cache_root = tmp_path / "slot_cache_v830"
+    cache_root = tmp_path / "slot_cache_v840"
     layout_tuples_01_05: list[tuple[str, ...]] = []
     pack_media_hashes: dict[str, set[str]] = {}
 
@@ -246,3 +246,78 @@ def test_matplotlib_origin_and_vector_mech_zero_cjk_glyph_warnings(tmp_path: Pat
         if "missing from font" in str(w.message) or "Font family" in str(w.message)
     ]
     assert not bad, f"Unexpected Matplotlib CJK font warnings: {bad}"
+
+
+def test_v84_kpi_normalization_and_anti_orphan_typography() -> None:
+    from PIL import Image, ImageDraw
+    from app.qa.font_resolver import BUNDLED_FONTS_DIR, optical_bold_stroke_px
+    from app.qa.typo_engine import DPI_SS, _layout_rich_lines, _line_width, px
+
+    d06 = build_template_skeleton_deck(TemplatePackId.glassmorphism_lumen)
+    s06_values = {kp.value for sl in d06.slides for kp in (sl.kpis or [])}
+    s06_labels = {kp.label for sl in d06.slides for kp in (sl.kpis or [])}
+    assert "38 ms" in s06_values and "-64%" in s06_values
+    assert "38 ms" not in s06_labels and "-64%" not in s06_labels
+
+    d07 = build_template_skeleton_deck(TemplatePackId.morandi_atelier)
+    s07_values = {kp.value for sl in d07.slides for kp in (sl.kpis or [])}
+    s07_labels = {kp.label for sl in d07.slides for kp in (sl.kpis or [])}
+    assert "n = 48" in s07_values and "94.2%" in s07_values
+    assert "n = 48" not in s07_labels and "94.2%" not in s07_labels
+
+    d03 = build_template_skeleton_deck(TemplatePackId.executive_minimal)
+    cov_sub = (d03.slides[0].takeaway or d03.meta.deck_subtitle or "").strip()
+    assert cov_sub.endswith("CHARACTERIZATION"), f"Unexpected truncated subtitle: {cov_sub!r}"
+
+    im = Image.new("RGB", (400, 200), (255, 255, 255))
+    draw = ImageDraw.Draw(im)
+    for sample in (
+        "大面积暖羊皮米白承载呼吸感，拒绝压抑工业色块",
+        "发布开源 Schema 与增量日志规范，支持一键接入",
+    ):
+        for w_in in (3.00, 3.25, 3.55):
+            lines = _layout_rich_lines(
+                draw,
+                sample,
+                px(w_in),
+                9.5,
+                base_bold=False,
+                regular_weight=400,
+                bold_weight=700,
+                serif=False,
+                mono_latin=False,
+                role="body",
+                track_px=0.0,
+                base_color="#111111",
+                bold_color="#111111",
+                pangu_px=float(int(round((9.5 * DPI_SS / 72.0) * 0.14))),
+            )
+            if len(lines) >= 2:
+                last_txt = "".join(seg[0] for seg in lines[-1]).strip().rstrip("。，、；：！？.,;:!?)）]")
+                assert len(last_txt) >= 2, f"Orphan last line {last_txt!r} for {sample!r} at {w_in}in"
+
+    p_text = "经多因素方差检验各对照与干预组间差异达到 p < 0.001 显著性"
+    for w_in in (3.10, 3.40, 3.80):
+        p_lines = _layout_rich_lines(
+            draw,
+            p_text,
+            px(w_in),
+            9.5,
+            base_bold=False,
+            regular_weight=400,
+            bold_weight=700,
+            serif=False,
+            mono_latin=False,
+            role="body",
+            track_px=0.0,
+            base_color="#111111",
+            bold_color="#111111",
+            pangu_px=4.0,
+        )
+        assert any("p < 0.001" in "".join(s[0] for s in ln) for ln in p_lines), (
+            f"'p < 0.001' split across lines at {w_in}in: {[ ''.join(s[0] for s in ln) for ln in p_lines ]}"
+        )
+
+    assert optical_bold_stroke_px(str(BUNDLED_FONTS_DIR / "SmileySans-Oblique.ttf"), 80, is_bold=True, dpi=DPI_SS) == 0
+    sz_14pt = int(round(14.0 * DPI_SS / 72.0))
+    assert optical_bold_stroke_px(str(BUNDLED_FONTS_DIR / "ZCOOLXiaoWei-Regular.ttf"), sz_14pt, is_bold=True, dpi=DPI_SS) == 0

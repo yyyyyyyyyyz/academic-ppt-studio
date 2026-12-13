@@ -855,16 +855,17 @@ def _build_pdf_center_fig_dual_wings(slide, spec: SlideSpec, deck: DeckSpec, pal
                 fill_hex=GRAY_BG, border_hex=BORDER_SUBTLE, border_pt=0.6, radius=0.04,
                 name=f"L2_p13_blk_{wi}_{bi}",
             )
+            add_line(slide, sx + 0.18, sy + 0.48, sx + sw - 0.18, sy + 0.48, color_hex=BORDER_SUBTLE, width_pt=0.6)
             add_box_text(
-                slide, sx + 0.18, sy + 0.12, sw - 0.36, 0.36,
-                f"▪ {item.heading[:12]}", size_pt=14.5, bold=True, color_hex=P,
+                slide, sx + 0.18, sy + 0.10, sw - 0.36, 0.36,
+                item.heading[:14], size_pt=14.5, bold=True, color_hex=P,
                 align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE,
                 name=f"L3_p13_bh_{wi}_{bi}", ea_font=ea_f, latin_font=lat_f,
             )
             add_structured_card_body(
-                slide, sx + 0.13, sy + 0.52, sw - 0.26, sh - 0.64,
+                slide, sx + 0.14, sy + 0.56, sw - 0.28, sh - 0.66,
                 item.body, size_pt=14.0, color_hex=INK_DARK, accent_hex=P,
-                anchor=MSO_ANCHOR.MIDDLE, line_spacing=1.32, para_space_pt=5.0, max_points=2, max_chars=58,
+                anchor=MSO_ANCHOR.TOP, line_spacing=1.38, para_space_pt=5.0, max_points=2, max_chars=58,
                 name=f"L3_p13_bb_{wi}_{bi}", ea_font=ea_f, latin_font=lat_f,
             )
 

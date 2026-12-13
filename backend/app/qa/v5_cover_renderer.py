@@ -223,7 +223,7 @@ def render_v5_cover_preview(
             _draw_text_box(draw, 2.00, 1.72, 9.33, 0.42, scen_txt, size_pt=17.0, color_hex=blend_with_white(pal.s1, 0.85), align="center", ea_font=ea_f, latin_font=lat_f)
             _draw_text_box(draw, 0.90, 2.26, 11.53, 1.24, title, size_pt=_adaptive_cover_title_pt(title, 38.0), bold=True, color_hex="#FFFFFF", align="center", line_spacing=1.15, ea_font=heading_ea, latin_font=heading_lat)
             if subtitle:
-                _draw_text_box(draw, 1.40, 3.68, 10.53, 0.42, subtitle[:64], size_pt=14.0, color_hex=blend_with_white(pal.s1, 0.78), align="center", ea_font=ea_f, latin_font=lat_f)
+                _draw_text_box(draw, 1.40, 3.68, 10.53, 0.42, subtitle, size_pt=14.0, color_hex=blend_with_white(pal.s1, 0.78), align="center", ea_font=ea_f, latin_font=lat_f)
             aff_line_s3 = f"{affiliation}  |  {univ_en}" if (affiliation and univ_en) else (affiliation or univ_en)
             if aff_line_s3:
                 _draw_text_box(draw, 1.80, 4.24, 9.73, 0.32, aff_line_s3, size_pt=11.0, color_hex=blend_with_white(pal.s1, 0.86), align="center", ea_font=ea_f, latin_font=lat_f)
@@ -276,7 +276,7 @@ def render_v5_cover_preview(
             _draw_text_box(draw, 2.00, 1.58, 9.33, 0.42, scen_txt, size_pt=17.0, color_hex=blend_with_white(pal.s1, 0.82), align="center", ea_font=ea_f, latin_font=lat_f)
             _draw_text_box(draw, 0.90, 2.08, 11.53, 1.24, title, size_pt=_adaptive_cover_title_pt(title, 38.0), bold=True, color_hex="#FFFFFF", align="center", line_spacing=1.15, ea_font=heading_ea, latin_font=heading_lat)
             if subtitle:
-                _draw_text_box(draw, 1.40, 3.44, 10.53, 0.42, subtitle[:64], size_pt=14.0, color_hex=blend_with_white(pal.s1, 0.78), align="center", ea_font=ea_f, latin_font=lat_f)
+                _draw_text_box(draw, 1.40, 3.44, 10.53, 0.42, subtitle, size_pt=14.0, color_hex=blend_with_white(pal.s1, 0.78), align="center", ea_font=ea_f, latin_font=lat_f)
         if meta_labels:
             cw = min(3.10, 11.44 / len(meta_labels))
             start_x = 6.667 - (len(meta_labels) * cw) * 0.5
