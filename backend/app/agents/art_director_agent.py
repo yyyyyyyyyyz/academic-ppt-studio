@@ -420,7 +420,7 @@ class ArtDirectorAgent:
                     "right": right_lbl,
                 }
         elif slide.layout_id == LayoutId.data_dashboard_table:
-            if not slide.table_data:
+            if not slide.table_data and not (isinstance(slide.diagram_data, dict) and slide.diagram_data.get("spread_mode")):
                 summary_rows = [[k.label[:14], k.value[:16]] for k in slide.kpis[:3]]
                 for ins in slide.insights[:3]:
                     if len(summary_rows) >= 4:

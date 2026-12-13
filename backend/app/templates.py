@@ -689,7 +689,7 @@ TEMPLATE_PACKS: Dict[TemplatePackId, TemplatePackProfile] = {
         name="08 森系油画画册 · 博物杂志风",
         short_title="森系画册",
         subtitle="暖羊皮纸画布 · 哑光松绿×烤赭色 · 原创植物油画长卷 · 博物色卡丝带",
-        description="温润羊皮宣纸底色承载专属森林溪谷与植物静物厚涂油画，融合色板标尺丝带、深松绿 KPI 锚点、(+)-儿茶素分子图谱与双色曲线，适合品牌画册与博物提案。",
+        description="温润羊皮宣纸底色承载专属森林溪谷与植物静物厚涂油画，融合色板标尺丝带、植物三联画卷、香氛金字塔与四季博物灵感图鉴，纯粹呈现品牌美学与画册叙事。",
         cover_template=CoverTemplateId.cover_bento_mosaic,
         header_variant="bento_pills",
         design_style=DesignStyle.defense_modular,
@@ -731,7 +731,7 @@ TEMPLATE_PACKS: Dict[TemplatePackId, TemplatePackProfile] = {
         name="10 清新插画手账 · 纪实笔记风",
         short_title="插画手账",
         subtitle="暖奶油活页打孔纸 · 晴空天蓝×黄油便签 · 透叠和纸胶带 · 海岸手绘水彩",
-        description="手工暖奶油活页手账版式搭配左侧打孔装订孔环、半透明和纸胶带、黄油色便利贴与专属海湾灯塔水彩插画，适合田野调查、读书笔记与轻量专题纪实分享。",
+        description="手工暖奶油活页手账版式搭配装订圆孔、半透明和纸胶带、黄油色便利贴与专属海湾灯塔水彩插画，纯粹呈现田野采风、旅行随笔与生活观察笔记。",
         cover_template=CoverTemplateId.cover_consulting_model,
         header_variant="consulting_watermark",
         design_style=DesignStyle.consulting_editorial,
@@ -1051,10 +1051,10 @@ def _render_template_visual_asset(
 
 
 def _slot_cache_dir(cache_root: Path) -> Path:
-    if cache_root.name in ("slot_cache_v810", "slot_cache_v690", "slot_cache_v680", "slot_cache_v670", "slot_cache_v662"):
-        p = cache_root.parent / "slot_cache_v810"
+    if cache_root.name in ("slot_cache_v820", "slot_cache_v810", "slot_cache_v690", "slot_cache_v680", "slot_cache_v670", "slot_cache_v662"):
+        p = cache_root.parent / "slot_cache_v820"
     else:
-        p = cache_root / "slot_cache_v810"
+        p = cache_root / "slot_cache_v820"
     p.mkdir(parents=True, exist_ok=True)
     return p
 
@@ -1080,7 +1080,7 @@ def _render_demo_visual_to_cache(
             return str(art_p), EngineType.uploaded_image, ArchetypeId.A03
     sig_payload = json.dumps(
         {
-            "v": "v810",
+            "v": "v820",
             "pal": palette_id,
             "kind": fig_kind,
             "param": fig_param,
@@ -1355,11 +1355,11 @@ def build_template_skeleton_deck(
                 )
 
             fig_spec_obj = None
-            has_any_fig = bool((d_sl.fig_kind and d_sl.fig_param) or d_sl.extra_figs)
+            has_any_fig = bool((d_sl.fig_kind and d_sl.fig_kind != "none" and d_sl.fig_param) or d_sl.extra_figs)
             if has_any_fig and (render_slide_nos is None or s_no in render_slide_nos):
                 built_assets: List[FigureAsset] = []
                 arch_main = ArchetypeId.A06
-                if d_sl.fig_kind and d_sl.fig_param:
+                if d_sl.fig_kind and d_sl.fig_kind != "none" and d_sl.fig_param:
                     ph_path, eng_used, arch_used = _render_demo_visual_to_cache(
                         fig_kind=d_sl.fig_kind,
                         fig_param=d_sl.fig_param,

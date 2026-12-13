@@ -362,21 +362,23 @@ def _draw_chrome_06(canvas: Image.Image, spec: SlideSpec, deck: DeckSpec, tok: V
     navs = list(spec.nav_sections or ["产品愿景", "核心架构", "实测表现", "发布路线"])[:4]
     act = int(spec.active_nav_idx or 0) % max(1, len(navs))
     if show_l2:
-        draw_glass_card(canvas, 0.54, 0.34, 12.25, 0.62, fill_hex="#FFFFFF", fill_alpha=218, border_hex="#FFFFFF", border_alpha=248, radius_in=0.14, shadow=True, shadow_alpha=10)
+        draw_glass_card(canvas, 0.54, 0.28, 12.25, 0.48, fill_hex="#FFFFFF", fill_alpha=222, border_hex="#FFFFFF", border_alpha=248, radius_in=0.24, shadow=True, shadow_alpha=10)
         draw = ImageDraw.Draw(canvas)
-    pill_w = 1.62
+    pill_w = 1.72
     for i, nav_lbl in enumerate(navs):
-        px0 = 6.08 + i * (pill_w + 0.08)
+        px0 = 0.72 + i * (pill_w + 0.14)
         is_act = i == act
         if show_l2 and is_act:
-            draw.rounded_rectangle([px(px0), px(0.47), px(px0 + pill_w), px(0.83)], radius=px(0.14), fill=rgba(tok.primary))
+            draw.rounded_rectangle([px(px0), px(0.35), px(px0 + pill_w), px(0.69)], radius=px(0.16), fill=rgba(tok.primary))
         if show_l3:
-            draw_rich_text(draw, px0 + 0.06, 0.47, pill_w - 0.12, 0.36, nav_lbl.split("|")[0][:6], pt=8.6, bold=is_act, color="#FFFFFF" if is_act else tok.muted, align="center", valign="middle", auto_fit=False)
+            draw_rich_text(draw, px0 + 0.06, 0.35, pill_w - 0.12, 0.34, nav_lbl.split("|")[0][:6], pt=8.8, bold=is_act, color="#FFFFFF" if is_act else tok.muted, align="center", valign="middle", auto_fit=False)
     if show_l3:
-        draw_rich_text(draw, 0.78, 0.43, 5.10, 0.44, spec.title, pt=13.5, bold=True, color=tok.ink, valign="middle", auto_fit=True)
+        draw_rich_text(draw, 11.40, 0.35, 1.20, 0.34, f"{spec.slide_no:02d} / {len(deck.slides):02d}", pt=8.8, bold=True, color=tok.primary, align="right", valign="middle", auto_fit=False)
+        draw_rich_text(draw, 0.56, 0.88, 12.20, 0.40, spec.title, pt=19.5, bold=True, color=tok.ink, valign="middle", auto_fit=True)
+        if spec.takeaway:
+            draw_rich_text(draw, 0.56, 1.29, 12.20, 0.28, spec.takeaway, pt=10.2, color=tok.muted, valign="middle", auto_fit=True)
         aff = (deck.meta.affiliation or "").strip() or deck.meta.major_label or ""
-        draw_rich_text(draw, 0.54, 6.96, 8.20, 0.26, f"{aff}  ·  {spec.eyebrow}".strip(" ·"), pt=8.2, color=tok.muted, valign="middle")
-        draw_rich_text(draw, 11.40, 6.96, 1.38, 0.26, f"{spec.slide_no:02d} / {len(deck.slides):02d}", pt=8.4, bold=True, color=tok.primary, align="right", valign="middle")
+        draw_rich_text(draw, 0.56, 7.04, 10.20, 0.24, f"{aff}  ·  {spec.eyebrow}".strip(" ·"), pt=8.0, color=tok.muted, valign="middle")
     return draw
 
 
@@ -385,7 +387,8 @@ def _draw_chrome_07(canvas: Image.Image, spec: SlideSpec, deck: DeckSpec, tok: V
     sw = 0.78
     sec_num = f"{spec.slide_no:02d}"
     sec_zh = (spine_label or spec.section_name or "研究精读").lstrip("0123456789. ")[:4] or "精读"
-    en_lbl = (spec.eyebrow or "RESEARCH").split("·")[-1].strip()[:10].upper()
+    en_tok = (spec.eyebrow or "STUDY").split("·")[-1].strip().split()
+    en_lbl = (en_tok[0] if en_tok else "STUDY")[:7].upper()
     if show_l2:
         draw.rectangle([0, 0, px(sw), H_SS], fill=rgba(tok.primary))
         draw.line([px(0.24), px(0.98), px(sw - 0.24), px(0.98)], fill=rgba(tok.accent), width=3)
@@ -394,35 +397,33 @@ def _draw_chrome_07(canvas: Image.Image, spec: SlideSpec, deck: DeckSpec, tok: V
     if show_l3:
         draw_rich_text(draw, 0.04, 0.42, sw - 0.08, 0.44, sec_num, pt=21.0, bold=True, serif=True, color="#FFFFFF", align="center", valign="middle", auto_fit=False)
         draw_rich_text(draw, 0.08, 1.24, sw - 0.16, 1.65, "\n".join(list(sec_zh)), pt=11.5, bold=True, serif=True, color="#E2ECF8", align="center", line_spacing=1.35, auto_fit=False)
-        draw_rich_text(draw, 0.04, 3.22, sw - 0.08, 0.30, en_lbl, pt=6.6, bold=True, color="#8AA6CB", align="center", auto_fit=False)
+        draw_rich_text(draw, 0.04, 3.22, sw - 0.08, 0.28, en_lbl, pt=6.4, bold=True, color="#8AA6CB", align="center", auto_fit=False)
         if spec.slide_type == SlideType.content:
-            wm = (spec.eyebrow or "INSIGHT").split("·")[-1].strip()[:12].upper()
-            draw_rich_text(draw, 1.14, 0.18, 7.20, 0.92, wm, pt=52.0, bold=True, color=tok.watermark, auto_fit=False)
-            draw_rich_text(draw, 1.24, 0.42, 11.40, 0.48, spec.title, pt=20.0, bold=True, serif=True, color=tok.primary, auto_fit=True)
-            draw_rich_text(draw, 1.24, 6.98, 11.50, 0.24, f"{deck.meta.affiliation or 'Paper Study'}  ·  Page {spec.slide_no:02d} / {len(deck.slides):02d}", pt=8.2, bold=True, color=tok.muted, align="right")
+            ey_c = (spec.eyebrow or "JOURNAL STUDY").strip()[:36].upper()
+            draw_rich_text(draw, 1.24, 0.22, 11.40, 0.22, ey_c, pt=8.4, bold=True, color=tok.accent, auto_fit=False)
+            draw_rich_text(draw, 1.24, 0.44, 11.40, 0.46, spec.title, pt=20.0, bold=True, serif=True, color=tok.primary, auto_fit=True)
+            if spec.takeaway:
+                draw_rich_text(draw, 1.24, 0.90, 11.40, 0.26, spec.takeaway, pt=10.0, color=tok.muted, auto_fit=True)
+            draw_rich_text(draw, 1.24, 7.02, 11.50, 0.22, f"{deck.meta.affiliation or 'Paper Study'}  ·  Page {spec.slide_no:02d} / {len(deck.slides):02d}", pt=8.0, bold=True, color=tok.muted, align="right")
     return draw
 
 
 def _draw_chrome_08(canvas: Image.Image, spec: SlideSpec, deck: DeckSpec, tok: V8PaletteTokens, *, show_l2: bool, show_l3: bool) -> ImageDraw.ImageDraw:
     draw = ImageDraw.Draw(canvas)
     if show_l2:
-        draw.line([px(0.62), px(0.92), px(12.71), px(0.92)], fill=rgba(tok.rule), width=2)
-        draw.line([px(0.62), px(6.92), px(12.71), px(6.92)], fill=rgba(tok.rule), width=2)
+        draw.line([px(0.62), px(6.98), px(12.71), px(6.98)], fill=rgba(tok.rule), width=1)
     if show_l3:
-        ey_clean = (spec.eyebrow or "EDITORIAL").strip()[:26]
-        draw_rich_text(draw, 0.62, 0.32, 3.20, 0.24, ey_clean, pt=8.5, bold=True, color=tok.accent, auto_fit=False)
-        draw_rich_text(draw, 0.62, 0.54, 10.60, 0.36, spec.title, pt=16.5, bold=True, serif=True, color=tok.ink, auto_fit=True)
-        draw_rich_text(draw, 11.40, 0.44, 1.31, 0.34, f"P.{spec.slide_no:02d}", pt=12.0, bold=True, serif=True, color=tok.primary, align="right", auto_fit=False)
-        draw_rich_text(draw, 0.62, 6.99, 9.00, 0.24, f"{deck.meta.affiliation or 'Editorial Archive'}  ·  {spec.section_name}", pt=8.2, color=tok.muted)
-        draw_rich_text(draw, 10.80, 6.99, 1.91, 0.24, f"{spec.slide_no:02d} / {len(deck.slides):02d}", pt=8.2, bold=True, color=tok.primary, align="right")
+        folio = f"BOTANICAL EDITION  ·  P.{spec.slide_no:02d}"
+        draw_rich_text(draw, 8.80, 0.28, 3.91, 0.24, folio, pt=8.2, bold=True, mono_latin=True, color=tok.muted, align="right", auto_fit=False)
+        draw_rich_text(draw, 0.62, 7.04, 9.00, 0.22, f"{deck.meta.affiliation or 'Botanical Archive'}  ·  {spec.section_name}", pt=8.0, color=tok.muted)
+        draw_rich_text(draw, 10.80, 7.04, 1.91, 0.22, f"{spec.slide_no:02d} / {len(deck.slides):02d}", pt=8.0, bold=True, mono_latin=True, color=tok.primary, align="right")
     return draw
 
 
 def _draw_punch_holes_10(canvas: Image.Image, tok: V8PaletteTokens) -> ImageDraw.ImageDraw:
     draw = ImageDraw.Draw(canvas)
-    for hy in (0.95, 2.35, 3.75, 5.15, 6.55):
-        draw.ellipse([px(0.24), px(hy - 0.11), px(0.46), px(hy + 0.11)], fill=rgba("#FFFDF8"), outline=rgba("#D5C5A3"), width=2)
-    draw.line([px(0.68), px(0.26), px(0.68), px(7.24)], fill=rgba(tok.rule), width=2)
+    for hy in (0.82, 1.28, 1.74, 2.20, 5.08, 5.54, 6.00, 6.46):
+        draw.ellipse([px(0.305), px(hy - 0.095), px(0.495), px(hy + 0.095)], fill=rgba("#1E293B"))
     return draw
 
 
@@ -430,13 +431,9 @@ def _draw_chrome_10(canvas: Image.Image, spec: SlideSpec, deck: DeckSpec, tok: V
     draw = ImageDraw.Draw(canvas)
     if show_l2:
         draw = _draw_punch_holes_10(canvas, tok)
-        draw.line([px(0.92), px(0.96), px(12.74), px(0.96)], fill=rgba(tok.rule), width=2)
     if show_l3:
-        draw = draw_tag_pills(canvas, 0.92, 0.30, 3.40, [(spec.section_name or "NOTEBOOK")[:8]], pt=8.4, fill_hex="#E2F0FA", text_hex=tok.primary, border_hex="#BDD8EE", pill_h_in=0.25)
-        draw = ImageDraw.Draw(canvas)
-        draw_rich_text(draw, 0.92, 0.56, 10.20, 0.38, spec.title, pt=15.5, bold=True, color=tok.ink, auto_fit=True)
-        draw_rich_text(draw, 11.20, 0.42, 1.54, 0.36, f"#{spec.slide_no:02d} / {len(deck.slides):02d}", pt=9.5, bold=True, color=tok.primary, align="right")
-        draw_rich_text(draw, 0.92, 7.00, 11.82, 0.24, f"{deck.meta.affiliation or 'Field Journal'}  ·  {spec.eyebrow}", pt=8.2, bold=True, color=tok.muted)
+        draw_rich_text(draw, 0.92, 7.02, 7.50, 0.22, f"{deck.meta.affiliation or 'Coastal Journal'}  ·  {spec.eyebrow}", pt=8.0, color=tok.muted)
+        draw_rich_text(draw, 9.20, 7.02, 3.52, 0.22, f"Field Journal Layout  ·  Page {spec.slide_no:02d} / {len(deck.slides):02d}", pt=8.2, bold=True, color=tok.muted, align="right")
     return draw
 
 
@@ -885,374 +882,28 @@ def render_v8_content_preview(spec: SlideSpec, deck: DeckSpec, output_png: Path 
     tok = resolve_v8_tokens(deck, spec, pal)
     show_l1, show_l2, show_l3 = "L1" in layers, "L2" in layers, "L3" in layers
 
+    from .v8_content_renderers import (
+        render_content_06_keynote,
+        render_content_07_journal,
+        render_content_08_lookbook,
+        render_content_10_journal,
+    )
+
     if theme == "glassmorphism":
         cv = _new_canvas_06(tok)
         draw = _draw_chrome_06(cv, spec, deck, tok, show_l2=show_l2, show_l3=show_l3)
-        rx0, ry0, rw = 0.54, 1.12, 12.25
+        render_content_06_keynote(cv, draw, spec, tok, show_l1=show_l1, show_l2=show_l2, show_l3=show_l3)
     elif theme == "morandi_editorial":
         cv = Image.new("RGBA", (W_SS, H_SS), rgba(tok.bg))
         draw = _draw_chrome_07(cv, spec, deck, tok, show_l2=show_l2, show_l3=show_l3)
-        rx0, ry0, rw = 1.24, 1.06, 11.50
+        render_content_07_journal(cv, draw, spec, tok, show_l1=show_l1, show_l2=show_l2, show_l3=show_l3)
     elif theme == "bento_grid":
         cv = Image.new("RGBA", (W_SS, H_SS), rgba(tok.bg))
         draw = _draw_chrome_08(cv, spec, deck, tok, show_l2=show_l2, show_l3=show_l3)
-        rx0, ry0, rw = 0.62, 1.08, 12.09
+        render_content_08_lookbook(cv, draw, spec, tok, show_l1=show_l1, show_l2=show_l2, show_l3=show_l3)
     else:
         cv = Image.new("RGBA", (W_SS, H_SS), rgba(tok.bg))
         draw = _draw_chrome_10(cv, spec, deck, tok, show_l2=show_l2, show_l3=show_l3)
-        rx0, ry0, rw = 0.92, 1.10, 11.82
-
-    dd = _safe_dd(spec)
-    assets = _fig_asset_paths(spec)
-    insights = list(spec.insights or [])
-    kpis = list(spec.kpis or [])
-    arch = _pick_archetype(spec.layout_id)
-    art_slot = str(dd.get("artwork_slot") or "").strip()
-    art_p = get_pack_artwork(tok.pack_key, art_slot) if art_slot else None
-
-    # Takeaway banner band at ry0
-    banner_h = 0.56
-    if show_l2:
-        fill_b = tok.card_soft if theme in ("bento_grid", "consulting_watermark") else tok.card
-        bdr_b = tok.accent if theme == "morandi_editorial" else tok.rule
-        draw = _draw_theme_card(cv, tok, rx0, ry0, rw, banner_h, fill=fill_b, border=bdr_b, radius=0.08, shadow=(theme == "glassmorphism"))
-        draw = ImageDraw.Draw(cv)
-        if theme == "morandi_editorial":
-            draw.rectangle([px(rx0), px(ry0 + 0.12), px(rx0 + 0.06), px(ry0 + banner_h - 0.12)], fill=rgba(tok.accent))
-    if show_l3 and spec.takeaway:
-        draw_rich_text(draw, rx0 + 0.20, ry0 + 0.08, rw - 0.40, banner_h - 0.16, spec.takeaway, pt=10.4, bold=True, color=tok.ink, valign="middle", auto_fit=True)
-
-    by0 = ry0 + banner_h + 0.16
-    bh = 6.82 - by0
-
-    # Dispatch cleanly across the 6 high-craft layout archetypes
-    if arch == "table_matrix":
-        td = spec.table_data
-        has_fig = bool(assets)
-        tbl_w = rw * 0.56 if has_fig else rw
-        if show_l2:
-            draw = _draw_theme_card(cv, tok, rx0, by0, tbl_w, bh * 0.72, radius=0.10)
-            draw = ImageDraw.Draw(cv)
-        if td and td.headers and td.rows:
-            n_c = len(td.headers)
-            fracs = [1.55] + [1.0] * max(1, n_c - 1)
-            if show_l3:
-                draw_mini_table(
-                    draw, rx0 + 0.22, by0 + 0.20, tbl_w - 0.44, fracs[:n_c],
-                    td.headers, td.rows[:6],
-                    head_bg=tok.card_soft, head_fg=tok.primary, rule_hex=tok.rule,
-                    ink_hex=tok.ink, muted_hex=tok.muted, accent_col=n_c - 1, accent_hex=tok.accent,
-                    row_h_in=min(0.42, (bh * 0.62) / max(2, len(td.rows) + 1)), pt=8.8,
-                )
-        elif dd.get("levers"):
-            rows = [[lv[0], lv[1], f"{lv[2]} | {lv[3]}"] for lv in dd["levers"][:5]]
-            if show_l3:
-                draw_mini_table(
-                    draw, rx0 + 0.22, by0 + 0.20, tbl_w - 0.44, [1.4, 1.0, 1.5],
-                    ["监测 / 杠杆项", "特征说明", "核心指标"], rows,
-                    head_bg=tok.card_soft, head_fg=tok.primary, rule_hex=tok.rule,
-                    ink_hex=tok.ink, muted_hex=tok.muted, accent_col=2, accent_hex=tok.accent,
-                    row_h_in=0.40, pt=8.6,
-                )
-        # Bottom insight strip under table
-        bot_y = by0 + bh * 0.75
-        bot_h = bh * 0.25
-        n_ins = max(1, min(3, len(insights)))
-        cw = (tbl_w - 0.18 * (n_ins - 1)) / n_ins
-        for i in range(min(3, len(insights))):
-            ix = rx0 + i * (cw + 0.18)
-            ins = insights[i]
-            if show_l2:
-                draw = _draw_theme_card(cv, tok, ix, bot_y, cw, bot_h, fill=tok.card_soft if i == 0 else tok.card, radius=0.08, shadow=False)
-                draw = ImageDraw.Draw(cv)
-            if show_l3:
-                draw_rich_text(draw, ix + 0.14, bot_y + 0.10, cw - 0.28, 0.28, ins.heading, pt=9.8, bold=True, serif=tok.serif_heading, color=tok.primary)
-                draw_rich_text(draw, ix + 0.14, bot_y + 0.40, cw - 0.28, bot_h - 0.48, _clean_text(ins.body), pt=8.4, color=tok.muted, line_spacing=1.22, auto_fit=True)
-        if has_fig:
-            fx = rx0 + tbl_w + 0.20
-            fw = rw - tbl_w - 0.20
-            if show_l1 or show_l2:
-                draw = draw_engine_frame(cv, fx, by0, fw, bh, assets[0][0] if show_l1 else None, assets[0][1] or spec.figure_spec.caption if show_l3 else "", fill=tok.card, border=tok.rule, cap_color=tok.primary, dot_dark=tok.primary, dot_soft=tok.rule, radius_in=0.10)
-                draw = ImageDraw.Draw(cv)
-
-    elif arch == "compare_vs":
-        # Two contrasted side columns + optional right figure or quantitative bar ledger
-        has_fig = bool(assets)
-        main_w = rw * 0.56 if has_fig else rw
-        col_w = (main_w - 0.22) * 0.5
-        rows_dd = list(dd.get("rows") or [])
-        pairs_dd = list(dd.get("pairs") or [])
-        left_hdr = str(dd.get("left_head") or ("潜在风险与环境约束" if pairs_dd and not insights else "现状约束 / 痛点基准"))
-        right_hdr = str(dd.get("right_head") or ("分级应对与守护预案" if pairs_dd and not insights else "突破路径 / 优胜方案"))
-
-        if not insights and rows_dd:
-            max_v = max([max(float(r[1]), float(r[2])) for r in rows_dd if len(r) >= 3] or [1.0])
-            for ci, (hdr_txt, val_idx, bar_c, bg_c) in enumerate([
-                (left_hdr, 1, tok.muted, tok.card),
-                (right_hdr, 2, tok.primary, tok.card_soft),
-            ]):
-                cx = rx0 + ci * (col_w + 0.22)
-                if show_l2:
-                    draw = _draw_theme_card(cv, tok, cx, by0, col_w, bh, fill=bg_c, radius=0.10)
-                    draw = ImageDraw.Draw(cv)
-                    draw.rectangle([px(cx), px(by0), px(cx + col_w), px(by0 + 0.44)], fill=rgba(tok.primary if ci == 1 else tok.secondary))
-                if show_l3:
-                    draw_rich_text(draw, cx + 0.16, by0, col_w - 0.32, 0.44, hdr_txt, pt=10.5, bold=True, color="#FFFFFF", valign="middle")
-                    n_r = max(1, min(6, len(rows_dd)))
-                    row_h = (bh - 0.66) / n_r
-                    for ri, rw_item in enumerate(rows_dd[:6]):
-                        lbl = str(rw_item[0])
-                        val = float(rw_item[val_idx]) if len(rw_item) > val_idx else 0.0
-                        ry = by0 + 0.58 + ri * row_h
-                        draw_progress_bar_row(draw, cx + 0.20, ry + 0.06, col_w - 0.40, lbl, f"{val:.1f} 样方", val / max(1e-6, max_v), bar_hex=bar_c, track_hex="#E2E8F0", label_hex=tok.ink, val_hex=bar_c, pt=9.2)
-        else:
-            if not insights and pairs_dd:
-                left_pts = [(str(p[0]), str(p[1])) for p in pairs_dd[:4] if len(p) >= 2]
-                right_pts = [(f"{p[2]} · {p[0]}", str(p[3])) for p in pairs_dd[:4] if len(p) >= 4]
-            elif len(insights) >= 4:
-                left_pts = [(ins.heading, _clean_text(ins.body)) for ins in insights[: len(insights) // 2]]
-                right_pts = [(ins.heading, _clean_text(ins.body)) for ins in insights[len(insights) // 2 :]]
-            else:
-                left_pts = [(ins.heading, _clean_text(ins.body)) for ins in insights[:2]]
-                right_pts = [(ins.heading, _clean_text(ins.body)) for ins in (insights[2:4] or insights[:1])]
-            for ci, (hdr_txt, pts, acc_c, bg_c) in enumerate([
-                (left_hdr, left_pts, tok.secondary, tok.card),
-                (right_hdr, right_pts, tok.accent if theme != "glassmorphism" else tok.primary, tok.card_soft),
-            ]):
-                cx = rx0 + ci * (col_w + 0.22)
-                if show_l2:
-                    draw = _draw_theme_card(cv, tok, cx, by0, col_w, bh, fill=bg_c, radius=0.10)
-                    draw = ImageDraw.Draw(cv)
-                    draw.rectangle([px(cx), px(by0), px(cx + col_w), px(by0 + 0.42)], fill=rgba(tok.primary if ci == 1 else tok.muted))
-                if show_l3:
-                    draw_rich_text(draw, cx + 0.16, by0, col_w - 0.32, 0.42, hdr_txt, pt=10.5, bold=True, color="#FFFFFF", valign="middle")
-                    row_h = (bh - 0.62) / max(1, len(pts))
-                    for ri, (ih, ib) in enumerate(pts):
-                        ry = by0 + 0.56 + ri * row_h
-                        if ri > 0 and show_l2:
-                            draw_dashed_line(draw, cx + 0.18, ry - 0.08, cx + col_w - 0.18, ry - 0.08, color=tok.rule, width_pt=0.8)
-                        draw_rich_text(draw, cx + 0.20, ry, col_w - 0.40, 0.28, f"0{ri + 1} · {ih}", pt=10.2, bold=True, serif=tok.serif_heading, color=acc_c)
-                        draw_rich_text(draw, cx + 0.20, ry + 0.30, col_w - 0.40, max(0.36, row_h - 0.38), ib, pt=8.8, color=tok.ink, line_spacing=1.26, auto_fit=True)
-        if has_fig:
-            fx = rx0 + main_w + 0.22
-            fw = rw - main_w - 0.22
-            if show_l1 or show_l2:
-                draw = draw_engine_frame(cv, fx, by0, fw, bh, assets[0][0] if show_l1 else None, (assets[0][1] or spec.figure_spec.caption) if show_l3 else "", fill=tok.card, border=tok.rule, cap_color=tok.primary, dot_dark=tok.primary, dot_soft=tok.rule, radius_in=0.10)
-                draw = ImageDraw.Draw(cv)
-
-    elif arch == "pipeline_ladder":
-        steps = dd.get("steps") or dd.get("stages") or dd.get("tiers") or dd.get("bands") or [
-            (ins.heading, _clean_text(ins.body)) for ins in insights
-        ]
-        steps = list(steps)[:5]
-        badges_dd = list(dd.get("badges") or [])
-        has_fig = bool(assets) or bool(art_p)
-        has_bot_badges = (not has_fig) and bool(badges_dd)
-        top_h = bh * 0.44 if has_fig else (bh * 0.68 if has_bot_badges else bh * 0.94)
-        n_st = max(1, len(steps))
-        sw_card = (rw - 0.18 * (n_st - 1)) / n_st
-        for si, st in enumerate(steps):
-            sx = rx0 + si * (sw_card + 0.18)
-            if isinstance(st, (list, tuple)):
-                sh = str(st[0])
-                sb = str(st[1]) if len(st) > 1 else ""
-            else:
-                sh, sb = str(st), ""
-            is_last = si == n_st - 1
-            if show_l2:
-                fill_s = tok.dark_anchor if (theme == "bento_grid" and is_last) else tok.card
-                draw = _draw_theme_card(cv, tok, sx, by0, sw_card, top_h, fill=fill_s, border=tok.accent if is_last else tok.rule, radius=0.10)
-                draw = ImageDraw.Draw(cv)
-                if si < n_st - 1:
-                    draw_arrow_connector(draw, sx + sw_card + 0.02, by0 + top_h * 0.5, sx + sw_card + 0.16, by0 + top_h * 0.5, color=tok.primary, width_pt=1.0)
-            if show_l3:
-                h_col = "#FFFFFF" if (theme == "bento_grid" and is_last) else (tok.accent if is_last else tok.primary)
-                b_col = "#E7F0EA" if (theme == "bento_grid" and is_last) else tok.ink
-                draw_rich_text(draw, sx + 0.14, by0 + 0.12, sw_card - 0.28, 0.24, f"STEP 0{si + 1}", pt=8.0, bold=True, color=h_col)
-                draw_rich_text(draw, sx + 0.14, by0 + 0.36, sw_card - 0.28, 0.36, sh[:14], pt=10.8, bold=True, serif=tok.serif_heading, color=h_col)
-                draw_rich_text(draw, sx + 0.14, by0 + 0.76, sw_card - 0.28, max(0.40, top_h - 0.86), _clean_text(sb), pt=8.8, color=b_col, line_spacing=1.26, auto_fit=True)
-        bot_y = by0 + top_h + 0.16
-        bot_h = bh - top_h - 0.16
-        if assets and bot_h > 1.2:
-            if len(assets) >= 2:
-                half_w = (rw - 0.20) * 0.5
-                draw = draw_engine_frame(cv, rx0, bot_y, half_w, bot_h, assets[0][0] if show_l1 else None, assets[0][1] if show_l3 else "", fill=tok.card, border=tok.rule, cap_color=tok.primary, dot_dark=tok.primary, dot_soft=tok.rule, radius_in=0.10)
-                draw = draw_engine_frame(cv, rx0 + half_w + 0.20, bot_y, half_w, bot_h, assets[1][0] if show_l1 else None, assets[1][1] if show_l3 else "", fill=tok.card, border=tok.rule, cap_color=tok.primary, dot_dark=tok.primary, dot_soft=tok.rule, radius_in=0.10)
-            else:
-                draw = draw_engine_frame(cv, rx0, bot_y, rw * 0.62, bot_h, assets[0][0] if show_l1 else None, (assets[0][1] or spec.figure_spec.caption) if show_l3 else "", fill=tok.card, border=tok.rule, cap_color=tok.primary, dot_dark=tok.primary, dot_soft=tok.rule, radius_in=0.10)
-                draw = _draw_theme_card(cv, tok, rx0 + rw * 0.64, bot_y, rw * 0.36, bot_h, fill=tok.card_soft, radius=0.10)
-                draw = ImageDraw.Draw(cv)
-                if show_l3:
-                    for ki, kp in enumerate(kpis[:2]):
-                        kv = kp.value if hasattr(kp, "value") else kp[0]
-                        kl = kp.label if hasattr(kp, "label") else kp[1]
-                        draw_rich_text(draw, rx0 + rw * 0.66, bot_y + 0.26 + ki * 1.05, rw * 0.32, 0.44, kv, pt=18.0, bold=True, color=tok.primary)
-                        draw_rich_text(draw, rx0 + rw * 0.66, bot_y + 0.70 + ki * 1.05, rw * 0.32, 0.30, kl, pt=8.8, color=tok.muted)
-        elif art_p and bot_h > 1.2:
-            if show_l2:
-                draw = _draw_theme_card(cv, tok, rx0, bot_y, rw, bot_h, radius=0.10)
-                draw = ImageDraw.Draw(cv)
-            if show_l1:
-                paste_cover_crop(cv, art_p, rx0 + 0.14, bot_y + 0.12, rw * 0.44, bot_h - 0.24, radius_in=0.08)
-                draw = ImageDraw.Draw(cv)
-            if show_l3:
-                sticky = str(dd.get("sticky_note") or spec.takeaway or "")
-                draw_rich_text(draw, rx0 + rw * 0.48, bot_y + 0.24, rw * 0.49, bot_h - 0.48, sticky, pt=11.0, bold=True, color=tok.ink, line_spacing=1.35)
-        elif badges_dd and bot_h > 0.7:
-            bw_b = (rw - 0.18 * (len(badges_dd[:4]) - 1)) / max(1, len(badges_dd[:4]))
-            for bi, b_txt in enumerate(badges_dd[:4]):
-                bx = rx0 + bi * (bw_b + 0.18)
-                if show_l2:
-                    draw = _draw_theme_card(cv, tok, bx, bot_y, bw_b, bot_h, fill=tok.card_soft if bi % 2 == 0 else tok.tint, radius=0.08, shadow=False)
-                    draw = ImageDraw.Draw(cv)
-                    draw.rectangle([px(bx), px(bot_y + 0.14), px(bx + 0.07), px(bot_y + bot_h - 0.14)], fill=rgba(tok.primary if bi % 2 == 0 else tok.accent))
-                if show_l3:
-                    draw_rich_text(draw, bx + 0.18, bot_y + 0.12, bw_b - 0.30, 0.26, f"CORE PILLAR 0{bi + 1}", pt=8.2, bold=True, color=tok.accent)
-                    draw_rich_text(draw, bx + 0.18, bot_y + 0.42, bw_b - 0.30, bot_h - 0.54, str(b_txt), pt=11.5, bold=True, serif=tok.serif_heading, color=tok.primary, valign="middle")
-
-    elif arch == "hero_mosaic":
-        # Asymmetric Bento / Mosaic Grid: Left dense cards + telemetry/swatches, Right Artwork or Chart
-        left_w = rw * 0.56
-        right_w = rw - left_w - 0.22
-        rx_col = rx0 + left_w + 0.22
-        n_cards = max(1, min(4, len(insights)))
-        cw = (left_w - 0.18) * 0.5
-        ch = (bh - 0.96) * 0.5 if n_cards > 2 else (bh - 0.80)
-        for idx, ins in enumerate(insights[:4]):
-            col_i, row_i = idx % 2, idx // 2
-            cx = rx0 + col_i * (cw + 0.18)
-            cy = by0 + row_i * (ch + 0.16)
-            if show_l2:
-                is_dark = (theme == "bento_grid" and idx == 0)
-                draw = _draw_theme_card(cv, tok, cx, cy, cw, ch, fill=tok.dark_anchor if is_dark else tok.card, radius=0.10)
-                draw = ImageDraw.Draw(cv)
-            if show_l3:
-                is_dark = (theme == "bento_grid" and idx == 0)
-                hc = "#FFFFFF" if is_dark else tok.primary
-                bc = "#E4ECE6" if is_dark else tok.ink
-                draw_rich_text(draw, cx + 0.16, cy + 0.14, cw - 0.32, 0.32, ins.heading, pt=10.5, bold=True, serif=tok.serif_heading, color=hc)
-                draw_rich_text(draw, cx + 0.16, cy + 0.48, cw - 0.32, max(0.36, ch - 0.58), _clean_text(ins.body), pt=8.8, color=bc, line_spacing=1.24, auto_fit=True)
-        # Bottom left accent strip (swatches / progress bars / sticky note)
-        foot_y = by0 + bh - 0.68
-        if show_l2:
-            draw = _draw_theme_card(cv, tok, rx0, foot_y, left_w, 0.68, fill=tok.tint if theme == "consulting_watermark" else tok.card_soft, radius=0.08, shadow=False)
-            draw = ImageDraw.Draw(cv)
-        if show_l3:
-            if dd.get("swatches"):
-                draw_color_swatches(draw, rx0 + 0.22, foot_y + 0.12, dd["swatches"][:5], r_in=0.11, gap_in=1.18, text_hex=tok.muted)
-            elif dd.get("telemetry"):
-                t0 = dd["telemetry"][0]
-                draw_progress_bar_row(draw, rx0 + 0.20, foot_y + 0.14, left_w - 0.40, t0[0], t0[1], t0[2], bar_hex=tok.primary, track_hex="#DCE6F5", label_hex=tok.ink, val_hex=tok.primary, pt=8.6)
-            elif dd.get("sticky_note"):
-                draw_rich_text(draw, rx0 + 0.20, foot_y + 0.10, left_w - 0.40, 0.48, dd["sticky_note"], pt=9.5, bold=True, color=tok.ink, valign="middle")
-            else:
-                draw_tag_pills(cv, rx0 + 0.16, foot_y + 0.18, left_w - 0.32, [f"{(k.value if hasattr(k, 'value') else k[0])} {(k.label if hasattr(k, 'label') else k[1])}" for k in kpis[:3]], pt=8.4, fill_hex="#FFFFFF", text_hex=tok.primary, border_hex=tok.rule, pill_h_in=0.30)
-                draw = ImageDraw.Draw(cv)
-        # Right column: Artwork top + Chart bottom OR full Chart
-        if art_p and assets:
-            top_ah = bh * 0.46
-            if show_l2:
-                draw = _draw_theme_card(cv, tok, rx_col, by0, right_w, top_ah, radius=0.10)
-                draw = ImageDraw.Draw(cv)
-            if show_l1:
-                if theme in ("glassmorphism", "morandi_editorial"):
-                    paste_soft_white_blend(cv, art_p, rx_col + 0.18, by0 + 0.12, right_w - 0.36, top_ah - 0.24, white_thresh=245)
-                else:
-                    paste_cover_crop(cv, art_p, rx_col + 0.12, by0 + 0.12, right_w - 0.24, top_ah - 0.24, radius_in=0.08)
-            draw = draw_engine_frame(cv, rx_col, by0 + top_ah + 0.16, right_w, bh - top_ah - 0.16, assets[0][0] if show_l1 else None, assets[0][1] if show_l3 else "", fill=tok.card, border=tok.rule, cap_color=tok.primary, dot_dark=tok.primary, dot_soft=tok.rule, radius_in=0.10)
-        elif assets:
-            draw = draw_engine_frame(cv, rx_col, by0, right_w, bh, assets[0][0] if show_l1 else None, (assets[0][1] or spec.figure_spec.caption) if show_l3 else "", fill=tok.card, border=tok.rule, cap_color=tok.primary, dot_dark=tok.primary, dot_soft=tok.rule, radius_in=0.10)
-        elif art_p:
-            draw = _draw_theme_card(cv, tok, rx_col, by0, right_w, bh, radius=0.10)
-            if show_l1:
-                paste_cover_crop(cv, art_p, rx_col + 0.14, by0 + 0.14, right_w - 0.28, bh - 0.28, radius_in=0.08)
-
-    elif arch == "editorial_multi":
-        # 3 horizontal summary cards at top + wide visual showcase / artwork + chart bottom
-        n_top = max(1, min(3, len(insights)))
-        top_h = 1.64
-        cw = (rw - 0.18 * (n_top - 1)) / n_top
-        for i in range(min(3, len(insights))):
-            ix = rx0 + i * (cw + 0.18)
-            ins = insights[i]
-            if show_l2:
-                draw = _draw_theme_card(cv, tok, ix, by0, cw, top_h, radius=0.10)
-                draw = ImageDraw.Draw(cv)
-                draw.rounded_rectangle([px(ix + 0.16), px(by0 + 0.14), px(ix + 0.54), px(by0 + 0.44)], radius=px(0.06), fill=rgba(tok.accent if i == 1 else tok.primary))
-            if show_l3:
-                draw_rich_text(draw, ix + 0.16, by0 + 0.14, 0.38, 0.30, f"0{i + 1}", pt=9.0, bold=True, color="#FFFFFF", align="center", valign="middle", auto_fit=False)
-                draw_rich_text(draw, ix + 0.64, by0 + 0.14, cw - 0.80, 0.30, ins.heading, pt=10.5, bold=True, serif=tok.serif_heading, color=tok.primary, valign="middle")
-                draw_rich_text(draw, ix + 0.16, by0 + 0.52, cw - 0.32, top_h - 0.64, _clean_text(ins.body), pt=8.8, color=tok.ink, line_spacing=1.24, auto_fit=True)
-        bot_y = by0 + top_h + 0.18
-        bot_h = bh - top_h - 0.18
-        if art_p and assets:
-            w_l = (rw - 0.22) * 0.52
-            if show_l2:
-                draw = _draw_theme_card(cv, tok, rx0, bot_y, w_l, bot_h, radius=0.10)
-            if show_l1:
-                if theme in ("glassmorphism", "morandi_editorial"):
-                    paste_soft_white_blend(cv, art_p, rx0 + 0.16, bot_y + 0.14, w_l - 0.32, bot_h - 0.28, white_thresh=245)
-                else:
-                    paste_cover_crop(cv, art_p, rx0 + 0.14, bot_y + 0.14, w_l - 0.28, bot_h - 0.28, radius_in=0.08)
-            draw = draw_engine_frame(cv, rx0 + w_l + 0.22, bot_y, rw - w_l - 0.22, bot_h, assets[0][0] if show_l1 else None, (assets[0][1] or spec.figure_spec.caption) if show_l3 else "", fill=tok.card, border=tok.rule, cap_color=tok.primary, dot_dark=tok.primary, dot_soft=tok.rule, radius_in=0.10)
-        elif assets:
-            w_l = (rw - 0.22) * 0.58 if len(insights) >= 4 else rw
-            draw = draw_engine_frame(cv, rx0, bot_y, w_l, bot_h, assets[0][0] if show_l1 else None, (assets[0][1] or spec.figure_spec.caption) if show_l3 else "", fill=tok.card, border=tok.rule, cap_color=tok.primary, dot_dark=tok.primary, dot_soft=tok.rule, radius_in=0.10)
-            if len(insights) >= 4:
-                draw = _draw_theme_card(cv, tok, rx0 + w_l + 0.22, bot_y, rw - w_l - 0.22, bot_h, fill=tok.card_soft, radius=0.10)
-                draw = ImageDraw.Draw(cv)
-                if show_l3:
-                    ins4 = insights[3]
-                    draw_rich_text(draw, rx0 + w_l + 0.42, bot_y + 0.20, rw - w_l - 0.62, 0.34, ins4.heading, pt=11.0, bold=True, serif=tok.serif_heading, color=tok.accent)
-                    draw_rich_text(draw, rx0 + w_l + 0.42, bot_y + 0.58, rw - w_l - 0.62, bot_h - 0.78, _clean_text(ins4.body), pt=9.2, color=tok.ink, line_spacing=1.32, auto_fit=True)
-        elif art_p:
-            draw = _draw_theme_card(cv, tok, rx0, bot_y, rw, bot_h, radius=0.10)
-            if show_l1:
-                paste_cover_crop(cv, art_p, rx0 + 0.16, bot_y + 0.14, rw * 0.55, bot_h - 0.28, radius_in=0.08)
-                draw = ImageDraw.Draw(cv)
-            if show_l3 and dd.get("forces"):
-                for fi, (fh, fb) in enumerate(dd["forces"][:5]):
-                    draw_rich_text(draw, rx0 + rw * 0.58, bot_y + 0.18 + fi * 0.58, rw * 0.39, 0.52, f"**{fh}**：{fb}", pt=8.6, color=tok.muted, bold_color=tok.primary, line_spacing=1.2)
-        else:
-            # Rich 2x2 or progress fallback (never hollow!)
-            draw = _draw_theme_card(cv, tok, rx0, bot_y, rw, bot_h, radius=0.10)
-            draw = ImageDraw.Draw(cv)
-            if show_l3:
-                for ki, kp in enumerate(kpis[:3]):
-                    kv = kp.value if hasattr(kp, "value") else kp[0]
-                    kl = kp.label if hasattr(kp, "label") else kp[1]
-                    kx = rx0 + 0.30 + ki * ((rw - 0.60) / max(1, min(3, len(kpis))))
-                    draw_rich_text(draw, kx, bot_y + 0.36, 3.20, 0.56, kv, pt=22.0, bold=True, color=tok.primary)
-                    draw_rich_text(draw, kx, bot_y + 0.98, 3.20, 0.36, kl, pt=9.5, color=tok.muted)
-
-    else:
-        # "split_chart": Alternates Left Chart / Right Cards depending on slide_no parity
-        chart_left = (spec.slide_no % 2 == 0)
-        fig_w = rw * 0.54
-        txt_w = rw - fig_w - 0.24
-        fx = rx0 if chart_left else (rx0 + txt_w + 0.24)
-        tx = (rx0 + fig_w + 0.24) if chart_left else rx0
-        if assets:
-            if len(assets) >= 2:
-                top_fh = bh * 0.54
-                draw = draw_engine_frame(cv, fx, by0, fig_w, top_fh, assets[0][0] if show_l1 else None, assets[0][1] if show_l3 else "", fill=tok.card, border=tok.rule, cap_color=tok.primary, dot_dark=tok.primary, dot_soft=tok.rule, radius_in=0.10)
-                draw = draw_engine_frame(cv, fx, by0 + top_fh + 0.14, fig_w, bh - top_fh - 0.14, assets[1][0] if show_l1 else None, assets[1][1] if show_l3 else "", fill=tok.card, border=tok.rule, cap_color=tok.primary, dot_dark=tok.primary, dot_soft=tok.rule, radius_in=0.10)
-            else:
-                draw = draw_engine_frame(cv, fx, by0, fig_w, bh, assets[0][0] if show_l1 else None, (assets[0][1] or spec.figure_spec.caption) if show_l3 else "", fill=tok.card, border=tok.rule, cap_color=tok.primary, dot_dark=tok.primary, dot_soft=tok.rule, radius_in=0.10)
-        elif art_p:
-            draw = _draw_theme_card(cv, tok, fx, by0, fig_w, bh, radius=0.10)
-            if show_l1:
-                paste_cover_crop(cv, art_p, fx + 0.14, by0 + 0.14, fig_w - 0.28, bh - 0.28, radius_in=0.08)
-        n_ins = max(1, min(3, len(insights)))
-        card_h = (bh - 0.16 * (n_ins - 1)) / n_ins
-        for i in range(min(3, len(insights))):
-            cy = by0 + i * (card_h + 0.16)
-            ins = insights[i]
-            if show_l2:
-                draw = _draw_theme_card(cv, tok, tx, cy, txt_w, card_h, fill=tok.card_soft if (theme == "consulting_watermark" and i == 0) else tok.card, radius=0.10)
-                draw = ImageDraw.Draw(cv)
-            if show_l3:
-                draw_rich_text(draw, tx + 0.18, cy + 0.14, txt_w - 0.36, 0.32, f"0{i + 1} · {ins.heading}", pt=10.8, bold=True, serif=tok.serif_heading, color=tok.accent if i == 1 else tok.primary)
-                draw_rich_text(draw, tx + 0.18, cy + 0.48, txt_w - 0.36, max(0.36, card_h - 0.58), _clean_text(ins.body), pt=9.2, color=tok.ink, line_spacing=1.28, auto_fit=True)
+        render_content_10_journal(cv, draw, spec, tok, show_l1=show_l1, show_l2=show_l2, show_l3=show_l3)
 
     return save_2x(cv, output_png)

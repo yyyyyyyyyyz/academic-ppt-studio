@@ -201,7 +201,11 @@ def test_five_differentiated_20page_template_packs_compile_and_audit(tmp_path: P
                 for asset in sl.figure_spec.assets:
                     if asset.png_path and Path(asset.png_path).is_file():
                         fig_hashes.add(hashlib.md5(Path(asset.png_path).read_bytes()).hexdigest())
-        if pack.id not in (TemplatePackId.journal_spine_editorial, TemplatePackId.consulting_mental_models):
+        if pack.id not in (
+            TemplatePackId.journal_spine_editorial,
+            TemplatePackId.consulting_mental_models,
+            TemplatePackId.bento_grid_pro,
+        ):
             assert len(fig_hashes) >= 6, f"Expected >= 6 distinct figure PNGs in {pack.id.value}, got {len(fig_hashes)}"
 
         pptx_p = compile_deck_to_pptx(deck, tmp_path / f"{pack.id.value}_20p.pptx")

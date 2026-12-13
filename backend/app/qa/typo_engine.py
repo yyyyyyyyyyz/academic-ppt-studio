@@ -242,6 +242,13 @@ def _line_width(draw: ImageDraw.ImageDraw, line: List[_RichSeg]) -> float:
     return sum(_measure_seg(draw, txt, fnt) for txt, fnt, _ in line)
 
 
+def _clean_glyphs(text: str) -> str:
+    """Normalize rare CJK-unit glyphs that lack coverage in Latin/fallback fonts."""
+    if not text:
+        return ""
+    return text.replace("\u2103", "°C").replace("\u2109", "°F")
+
+
 def draw_rich_text(
     draw: ImageDraw.ImageDraw,
     x_in: float,
@@ -265,6 +272,7 @@ def draw_rich_text(
     auto_fit: bool = True,
 ) -> float:
     """Draw baseline-aligned, inline-bold formatted text. Returns bottom y (in)."""
+    text = _clean_glyphs(text)
     if not text:
         return y_in
     x0, y0, bw, bh = px(x_in), px(y_in), max(4, px(w_in)), max(4, px(h_in))
@@ -400,7 +408,7 @@ def draw_tag_pills(
     cur_y = y_in
     right_lim = x_in + max_w_in
     for raw in tags:
-        lbl = str(raw or "").strip()
+        lbl = _clean_glyphs(str(raw or "").strip())
         if not lbl:
             continue
         w_px = 0.0
@@ -1103,6 +1111,30 @@ def draw_progress_bar_row(
     draw.rounded_rectangle([bx0, by0, bx0 + bw, by0 + bh], radius=rad, fill=rgba(track_hex))
     fw = max(rad * 2, int(round(bw * max(0.04, min(1.0, float(frac))))))
     draw.rounded_rectangle([bx0, by0, bx0 + fw, by0 + bh], radius=rad, fill=rgba(bar_hex))
+
+
+def draw_trapezoid_tier(
+    draw: ImageDraw.ImageDraw,
+    cx_in: float,
+    y_in: float,
+    top_w_in: float,
+    bot_w_in: float,
+    h_in: float,
+    fill_hex: str,
+    *,
+    border_hex: Optional[str] = None,
+    border_pt: float = 1.0,
+) -> None:
+    """Draw a centered tapered trapezoid pyramid tier cleanly at 2x resolution."""
+    pts = [
+        (px(cx_in - top_w_in * 0.5), px(y_in)),
+        (px(cx_in + top_w_in * 0.5), px(y_in)),
+        (px(cx_in + bot_w_in * 0.5), px(y_in + h_in)),
+        (px(cx_in - bot_w_in * 0.5), px(y_in + h_in)),
+    ]
+    draw.polygon(pts, fill=rgba(fill_hex))
+    if border_hex:
+        draw.line(pts + [pts[0]], fill=rgba(border_hex), width=max(1, int(round(border_pt * 2.0))))
 
 
 def draw_mini_table(

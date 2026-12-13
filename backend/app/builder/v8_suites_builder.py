@@ -196,14 +196,12 @@ def _apply_slide_bg(slide, tok: V8PaletteTokens) -> None:
 
 
 def _add_punch_holes_pptx(slide, tok: V8PaletteTokens) -> None:
-    for hi, hy in enumerate((0.95, 2.35, 3.75, 5.15, 6.55)):
-        ov = slide.shapes.add_shape(MSO_SHAPE.OVAL, Inches(0.24), Inches(hy - 0.11), Inches(0.22), Inches(0.22))
+    for hi, hy in enumerate((0.82, 1.28, 1.74, 2.20, 5.08, 5.54, 6.00, 6.46)):
+        ov = slide.shapes.add_shape(MSO_SHAPE.OVAL, Inches(0.305), Inches(hy - 0.095), Inches(0.19), Inches(0.19))
         ov.fill.solid()
-        ov.fill.fore_color.rgb = _rgb("#FFFDF8")
-        ov.line.color.rgb = _rgb("#D5C5A3")
-        ov.line.width = Pt(1.0)
+        ov.fill.fore_color.rgb = _rgb("#1E293B")
+        ov.line.fill.background()
         ov.name = f"L2_punch_{hi}"
-    add_line(slide, 0.68, 0.26, 0.68, 7.24, color_hex=tok.rule, width_pt=0.9)
 
 
 def _add_washi_tape_pptx(slide, x: float, y: float, w: float, h: float, hex_col: str, rot_deg: float = -4.0, name: str = "L2_washi") -> None:
@@ -242,21 +240,23 @@ def _add_chrome_pptx(slide, spec: SlideSpec, deck: DeckSpec, tok: V8PaletteToken
     ea_f, heading_ea, lat_f, mono_f = _v8_fonts(deck, tok)
 
     if tok.theme == "glassmorphism":
-        _add_card(slide, tok, 0.54, 0.34, 12.25, 0.62, radius=0.14, name="L2_glass_hdr")
-        add_box_text(slide, 0.78, 0.42, 5.10, 0.46, spec.title, size_pt=14.0, bold=True, color_hex=tok.ink, anchor=MSO_ANCHOR.MIDDLE, name="L3_title", ea_font=heading_ea, latin_font=lat_f)
+        _add_card(slide, tok, 0.54, 0.28, 12.25, 0.48, radius=0.45, name="L2_glass_hdr")
         navs = list(spec.nav_sections or ["产品愿景", "核心架构", "实测表现", "发布路线"])[:4]
         act = int(spec.active_nav_idx or 0) % max(1, len(navs))
-        pill_w = 1.62
+        pill_w = 1.72
         for i, nav_lbl in enumerate(navs):
-            px0 = 6.08 + i * (pill_w + 0.08)
+            px0 = 0.72 + i * (pill_w + 0.14)
             is_act = i == act
             if is_act:
-                add_rounded_box(slide, px0, 0.47, pill_w, 0.36, fill_hex=tok.primary, border_hex=None, border_pt=0.0, radius=0.35, name=f"L2_nav_pill_{i}")
-            add_box_text(slide, px0 + 0.04, 0.47, pill_w - 0.08, 0.36, nav_lbl.split("|")[0][:6], size_pt=9.5, bold=is_act, color_hex="#FFFFFF" if is_act else tok.muted, align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, name=f"L3_nav_tab_{i}", ea_font=ea_f, latin_font=lat_f)
+                add_rounded_box(slide, px0, 0.35, pill_w, 0.34, fill_hex=tok.primary, border_hex=None, border_pt=0.0, radius=0.38, name=f"L2_nav_pill_{i}")
+            add_box_text(slide, px0 + 0.04, 0.35, pill_w - 0.08, 0.34, nav_lbl.split("|")[0][:6], size_pt=9.5, bold=is_act, color_hex="#FFFFFF" if is_act else tok.muted, align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, name=f"L3_nav_tab_{i}", ea_font=ea_f, latin_font=lat_f)
+        add_box_text(slide, 11.40, 0.35, 1.20, 0.34, f"{spec.slide_no:02d} / {total_slides:02d}", size_pt=9.0, bold=True, color_hex=tok.primary, align=PP_ALIGN.RIGHT, anchor=MSO_ANCHOR.MIDDLE, name="L3_page_num", ea_font=ea_f, latin_font=mono_f)
+        add_box_text(slide, 0.56, 0.88, 12.20, 0.40, spec.title, size_pt=19.0, bold=True, color_hex=tok.ink, anchor=MSO_ANCHOR.MIDDLE, name="L3_title", ea_font=heading_ea, latin_font=lat_f)
+        if spec.takeaway:
+            add_box_text(slide, 0.56, 1.29, 12.20, 0.28, spec.takeaway, size_pt=10.2, color_hex=tok.muted, anchor=MSO_ANCHOR.MIDDLE, name="L3_meta_sub", ea_font=ea_f, latin_font=lat_f)
         aff = (deck.meta.affiliation or "").strip() or deck.meta.major_label or ""
-        add_box_text(slide, 0.54, 6.96, 8.20, 0.26, f"{aff}  ·  {spec.eyebrow}".strip(" ·"), size_pt=8.5, color_hex=tok.muted, name="L3_footer_left", ea_font=ea_f, latin_font=lat_f)
-        add_box_text(slide, 11.40, 6.96, 1.38, 0.26, f"{spec.slide_no:02d} / {total_slides:02d}", size_pt=8.5, bold=True, color_hex=tok.primary, align=PP_ALIGN.RIGHT, name="L3_page_num", ea_font=ea_f, latin_font=mono_f)
-        return 0.54, 1.12, 12.25
+        add_box_text(slide, 0.56, 7.04, 10.20, 0.24, f"{aff}  ·  {spec.eyebrow}".strip(" ·"), size_pt=8.5, color_hex=tok.muted, name="L3_footer_left", ea_font=ea_f, latin_font=lat_f)
+        return 0.56, 1.66, 12.21
 
     if tok.theme == "morandi_editorial":
         sw = 0.78
@@ -266,33 +266,30 @@ def _add_chrome_pptx(slide, spec: SlideSpec, deck: DeckSpec, tok: V8PaletteToken
         add_box_text(slide, 0.04, 0.42, sw - 0.08, 0.44, f"{spec.slide_no:02d}", size_pt=20.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, name="L3_badge_spno", ea_font=heading_ea, latin_font=mono_f)
         sec_zh = (spine_label or spec.section_name or "研究精读").lstrip("0123456789. ")[:4] or "精读"
         add_box_text(slide, 0.08, 1.24, sw - 0.16, 1.65, "\n".join(list(sec_zh)), size_pt=11.0, bold=True, color_hex="#E2ECF8", align=PP_ALIGN.CENTER, line_spacing=1.30, name="L3_meta_spzh", ea_font=heading_ea, latin_font=lat_f)
-        en_lbl = (spec.eyebrow or "INSIGHT").split("·")[-1].strip()[:10].upper()
-        add_box_text(slide, 0.04, 3.22, sw - 0.08, 0.30, en_lbl, size_pt=7.0, bold=True, color_hex="#8AA6CB", align=PP_ALIGN.CENTER, name="L3_meta_spen", ea_font=ea_f, latin_font=mono_f)
+        en_tok = (spec.eyebrow or "STUDY").split("·")[-1].strip().split()
+        en_lbl = (en_tok[0] if en_tok else "STUDY")[:7].upper()
+        add_box_text(slide, 0.04, 3.22, sw - 0.08, 0.28, en_lbl, size_pt=7.0, bold=True, color_hex="#8AA6CB", align=PP_ALIGN.CENTER, name="L3_meta_spen", ea_font=ea_f, latin_font=mono_f)
         if spec.slide_type == SlideType.content:
-            add_box_text(slide, 1.14, 0.14, 7.20, 0.80, en_lbl, size_pt=44.0, bold=True, color_hex=tok.watermark, name="L2_watermark_hdr", ea_font=ea_f, latin_font=lat_f)
-            add_box_text(slide, 1.24, 0.42, 11.40, 0.48, spec.title, size_pt=18.0, bold=True, color_hex=tok.primary, name="L3_title", ea_font=heading_ea, latin_font=lat_f)
-            add_box_text(slide, 1.24, 6.98, 11.50, 0.24, f"{deck.meta.affiliation or 'Paper Study'}  ·  Page {spec.slide_no:02d} / {total_slides:02d}", size_pt=8.5, bold=True, color_hex=tok.muted, align=PP_ALIGN.RIGHT, name="L3_footer_r", ea_font=ea_f, latin_font=mono_f)
-        return 1.24, 1.06, 11.50
+            ey_c = (spec.eyebrow or "JOURNAL STUDY").strip()[:36].upper()
+            add_box_text(slide, 1.24, 0.22, 11.40, 0.22, ey_c, size_pt=8.5, bold=True, color_hex=tok.accent, name="L3_badge_ey", ea_font=ea_f, latin_font=mono_f)
+            add_box_text(slide, 1.24, 0.44, 11.40, 0.46, spec.title, size_pt=19.0, bold=True, color_hex=tok.primary, name="L3_title", ea_font=heading_ea, latin_font=lat_f)
+            if spec.takeaway:
+                add_box_text(slide, 1.24, 0.90, 11.40, 0.26, spec.takeaway, size_pt=10.0, color_hex=tok.muted, name="L3_meta_sub", ea_font=ea_f, latin_font=lat_f)
+            add_box_text(slide, 1.24, 7.02, 11.50, 0.22, f"{deck.meta.affiliation or 'Paper Study'}  ·  Page {spec.slide_no:02d} / {total_slides:02d}", size_pt=8.5, bold=True, color_hex=tok.muted, align=PP_ALIGN.RIGHT, name="L3_footer_r", ea_font=ea_f, latin_font=mono_f)
+        return 1.24, 1.26, 11.50
 
     if tok.theme == "bento_grid":
-        add_line(slide, 0.62, 0.92, 12.71, 0.92, color_hex=tok.rule, width_pt=1.0)
-        add_line(slide, 0.62, 6.92, 12.71, 6.92, color_hex=tok.rule, width_pt=1.0)
-        add_box_text(slide, 0.62, 0.30, 3.20, 0.24, (spec.eyebrow or "EDITORIAL").strip()[:26], size_pt=8.5, bold=True, color_hex=tok.accent, name="L3_badge_ey", ea_font=ea_f, latin_font=mono_f)
-        add_box_text(slide, 0.62, 0.52, 10.60, 0.38, spec.title, size_pt=16.0, bold=True, color_hex=tok.ink, name="L3_title", ea_font=heading_ea, latin_font=lat_f)
-        add_box_text(slide, 11.40, 0.44, 1.31, 0.34, f"P.{spec.slide_no:02d}", size_pt=12.0, bold=True, color_hex=tok.primary, align=PP_ALIGN.RIGHT, name="L3_page_num", ea_font=heading_ea, latin_font=mono_f)
-        add_box_text(slide, 0.62, 6.99, 9.00, 0.24, f"{deck.meta.affiliation or 'Editorial Archive'}  ·  {spec.section_name}", size_pt=8.5, color_hex=tok.muted, name="L3_footer_left", ea_font=ea_f, latin_font=lat_f)
-        add_box_text(slide, 10.80, 6.99, 1.91, 0.24, f"{spec.slide_no:02d} / {total_slides:02d}", size_pt=8.5, bold=True, color_hex=tok.primary, align=PP_ALIGN.RIGHT, name="L3_footer_pg", ea_font=ea_f, latin_font=mono_f)
-        return 0.62, 1.08, 12.09
+        add_line(slide, 0.62, 6.98, 12.71, 6.98, color_hex=tok.rule, width_pt=0.75)
+        add_box_text(slide, 8.80, 0.28, 3.91, 0.24, f"BOTANICAL EDITION  ·  P.{spec.slide_no:02d}", size_pt=8.5, bold=True, color_hex=tok.muted, align=PP_ALIGN.RIGHT, name="L3_meta_folio", ea_font=ea_f, latin_font=mono_f)
+        add_box_text(slide, 0.62, 7.04, 9.00, 0.22, f"{deck.meta.affiliation or 'Botanical Archive'}  ·  {spec.section_name}", size_pt=8.5, color_hex=tok.muted, name="L3_footer_left", ea_font=ea_f, latin_font=lat_f)
+        add_box_text(slide, 10.80, 7.04, 1.91, 0.22, f"{spec.slide_no:02d} / {total_slides:02d}", size_pt=8.5, bold=True, color_hex=tok.primary, align=PP_ALIGN.RIGHT, name="L3_footer_pg", ea_font=ea_f, latin_font=mono_f)
+        return 0.62, 0.44, 12.09
 
     # consulting_watermark (Pack 10)
     _add_punch_holes_pptx(slide, tok)
-    add_line(slide, 0.92, 0.96, 12.74, 0.96, color_hex=tok.rule, width_pt=1.0)
-    add_rounded_box(slide, 0.92, 0.30, 2.20, 0.24, fill_hex="#E2F0FA", border_hex="#BDD8EE", border_pt=0.75, radius=0.35, name="L2_sec_pill")
-    add_box_text(slide, 0.96, 0.30, 2.12, 0.24, (spec.section_name or "NOTEBOOK")[:8], size_pt=8.5, bold=True, color_hex=tok.primary, align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, name="L3_pill_sec", ea_font=ea_f, latin_font=lat_f)
-    add_box_text(slide, 0.92, 0.56, 10.20, 0.38, spec.title, size_pt=15.0, bold=True, color_hex=tok.ink, name="L3_title", ea_font=heading_ea, latin_font=lat_f)
-    add_box_text(slide, 11.20, 0.42, 1.54, 0.36, f"#{spec.slide_no:02d} / {total_slides:02d}", size_pt=9.5, bold=True, color_hex=tok.primary, align=PP_ALIGN.RIGHT, name="L3_page_num", ea_font=ea_f, latin_font=mono_f)
-    add_box_text(slide, 0.92, 7.00, 11.82, 0.24, f"{deck.meta.affiliation or 'Field Journal'}  ·  {spec.eyebrow}", size_pt=8.5, bold=True, color_hex=tok.muted, name="L3_footer_left", ea_font=ea_f, latin_font=mono_f)
-    return 0.92, 1.10, 11.82
+    add_box_text(slide, 0.92, 7.02, 7.50, 0.22, f"{deck.meta.affiliation or 'Coastal Journal'}  ·  {spec.eyebrow}", size_pt=8.5, color_hex=tok.muted, name="L3_footer_left", ea_font=ea_f, latin_font=mono_f)
+    add_box_text(slide, 9.20, 7.02, 3.52, 0.22, f"Field Journal Layout  ·  Page {spec.slide_no:02d} / {total_slides:02d}", size_pt=8.5, bold=True, color_hex=tok.muted, align=PP_ALIGN.RIGHT, name="L3_footer_pg", ea_font=ea_f, latin_font=mono_f)
+    return 0.92, 0.46, 11.82
 
 
 # ===========================================================================
@@ -616,292 +613,22 @@ def build_v8_content_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: Scientif
     tok = resolve_v8_tokens(deck, spec, pal)
     _apply_slide_bg(slide, tok)
     ea_f, heading_ea, lat_f, mono_f = _v8_fonts(deck, tok)
-    rx0, ry0, rw = _add_chrome_pptx(slide, spec, deck, tok, total_slides)
+    _add_chrome_pptx(slide, spec, deck, tok, total_slides)
 
-    dd = _safe_dd(spec)
-    assets = _fig_asset_paths(spec)
-    insights = list(spec.insights or [])
-    kpis = list(spec.kpis or [])
-    arch = _pick_archetype(spec.layout_id)
-    art_slot = str(dd.get("artwork_slot") or "").strip()
-    art_p = get_pack_artwork(tok.pack_key, art_slot) if art_slot else None
+    from .v8_content_builders import (
+        build_content_06_keynote,
+        build_content_07_journal,
+        build_content_08_lookbook,
+        build_content_10_journal,
+    )
 
-    banner_h = 0.56
-    _add_card(slide, tok, rx0, ry0, rw, banner_h, fill=tok.card_soft if theme in ("bento_grid", "consulting_watermark") else tok.card, border=tok.accent if theme == "morandi_editorial" else tok.rule, radius=0.06, name="L2_takeaway_card")
-    if theme == "morandi_editorial":
-        add_rect(slide, rx0, ry0 + 0.12, 0.06, banner_h - 0.24, fill_hex=tok.accent, border_hex=None, border_pt=0.0, name="L2_takeaway_bar")
-    if spec.takeaway:
-        add_box_text(slide, rx0 + 0.20, ry0 + 0.06, rw - 0.40, banner_h - 0.12, spec.takeaway, size_pt=10.5, bold=True, color_hex=tok.ink, anchor=MSO_ANCHOR.MIDDLE, name="L3_takeaway", ea_font=ea_f, latin_font=lat_f)
-
-    by0 = ry0 + banner_h + 0.16
-    bh = 6.82 - by0
-
-    if arch == "table_matrix":
-        has_fig = bool(assets)
-        tbl_w = rw * 0.56 if has_fig else rw
-        _add_card(slide, tok, rx0, by0, tbl_w, bh * 0.72, radius=0.08, name="L2_tbl_card")
-        if spec.table_data and spec.table_data.headers and spec.table_data.rows:
-            _add_native_table_block(slide, spec.table_data, rx0 + 0.20, by0 + 0.16, tbl_w - 0.40, bh * 0.64, tok, ea_f, heading_ea, mono_f)
-        elif dd.get("levers"):
-            from ..schemas.deck_spec import TableData as _TD
-            td_tmp = _TD(headers=["监测 / 杠杆项", "特征说明", "核心指标"], rows=[[lv[0], lv[1], f"{lv[2]} | {lv[3]}"] for lv in dd["levers"][:5]])
-            _add_native_table_block(slide, td_tmp, rx0 + 0.20, by0 + 0.16, tbl_w - 0.40, bh * 0.64, tok, ea_f, heading_ea, mono_f)
-        bot_y = by0 + bh * 0.75
-        bot_h = bh * 0.25
-        n_ins = max(1, min(3, len(insights)))
-        cw = (tbl_w - 0.18 * (n_ins - 1)) / n_ins
-        for i in range(min(3, len(insights))):
-            ix = rx0 + i * (cw + 0.18)
-            ins = insights[i]
-            _add_card(slide, tok, ix, bot_y, cw, bot_h, fill=tok.card_soft if i == 0 else tok.card, radius=0.06, name=f"L2_tbl_ins_{i}")
-            add_box_text(slide, ix + 0.12, bot_y + 0.08, cw - 0.24, 0.26, ins.heading[:16], size_pt=10.0, bold=True, color_hex=tok.primary, name=f"L3_tbl_ih_{i}", ea_font=heading_ea, latin_font=lat_f)
-            add_box_text(slide, ix + 0.12, bot_y + 0.36, cw - 0.24, max(0.32, bot_h - 0.44), _clean_text(ins.body)[:56], size_pt=9.2, color_hex=tok.muted, name=f"L3_tbl_ib_{i}", ea_font=ea_f, latin_font=lat_f)
-        if has_fig:
-            fx = rx0 + tbl_w + 0.20
-            fw = rw - tbl_w - 0.20
-            _add_card(slide, tok, fx, by0, fw, bh, radius=0.08, name="L2_fig_frame")
-            _add_pic_fit(slide, Path(assets[0][0]), fx + 0.10, by0 + 0.10, fw - 0.20, bh - 0.46, name="L1_v8_fig_0")
-            cap = assets[0][1] or (spec.figure_spec.caption if spec.figure_spec else "")
-            if cap:
-                add_box_text(slide, fx + 0.12, by0 + bh - 0.32, fw - 0.24, 0.26, cap[:56], size_pt=8.5, bold=True, color_hex=tok.primary, name="L3_fig_cap_0", ea_font=ea_f, latin_font=mono_f)
-
-    elif arch == "compare_vs":
-        has_fig = bool(assets)
-        main_w = rw * 0.56 if has_fig else rw
-        col_w = (main_w - 0.22) * 0.5
-        rows_dd = list(dd.get("rows") or [])
-        pairs_dd = list(dd.get("pairs") or [])
-        left_hdr = str(dd.get("left_head") or ("潜在风险与环境约束" if pairs_dd and not insights else "现状约束 / 痛点基准"))
-        right_hdr = str(dd.get("right_head") or ("分级应对与守护预案" if pairs_dd and not insights else "突破路径 / 优胜方案"))
-
-        if not insights and rows_dd:
-            max_v = max([max(float(r[1]), float(r[2])) for r in rows_dd if len(r) >= 3] or [1.0])
-            for ci, (hdr_txt, val_idx, bar_c, bg_c) in enumerate([
-                (left_hdr, 1, tok.muted, tok.card),
-                (right_hdr, 2, tok.primary, tok.card_soft),
-            ]):
-                cx = rx0 + ci * (col_w + 0.22)
-                _add_card(slide, tok, cx, by0, col_w, bh, fill=bg_c, radius=0.08, name=f"L2_vs_col_{ci}")
-                add_rect(slide, cx, by0, col_w, 0.40, fill_hex=tok.primary if ci == 1 else tok.secondary, border_hex=None, border_pt=0.0, name=f"L2_vs_hdr_{ci}")
-                add_box_text(slide, cx + 0.14, by0, col_w - 0.28, 0.40, hdr_txt, size_pt=10.5, bold=True, color_hex="#FFFFFF", anchor=MSO_ANCHOR.MIDDLE, name=f"L3_vs_h_{ci}", ea_font=heading_ea, latin_font=lat_f)
-                n_r = max(1, min(6, len(rows_dd)))
-                row_h = (bh - 0.64) / n_r
-                for ri, rw_item in enumerate(rows_dd[:6]):
-                    lbl = str(rw_item[0])
-                    val = float(rw_item[val_idx]) if len(rw_item) > val_idx else 0.0
-                    ry = by0 + 0.56 + ri * row_h
-                    add_box_text(slide, cx + 0.18, ry, col_w * 0.45, 0.26, lbl, size_pt=9.2, bold=True, color_hex=tok.ink, name=f"L3_vs_rl_{ci}_{ri}", ea_font=ea_f, latin_font=lat_f)
-                    add_box_text(slide, cx + col_w * 0.55, ry, col_w * 0.35, 0.26, f"{val:.1f} 样方", size_pt=9.2, bold=True, color_hex=bar_c, align=PP_ALIGN.RIGHT, name=f"L3_vs_rv_{ci}_{ri}", ea_font=ea_f, latin_font=mono_f)
-                    track_w = col_w - 0.36
-                    add_rounded_box(slide, cx + 0.18, ry + 0.30, track_w, 0.14, fill_hex="#E2E8F0", border_hex=None, radius=0.07, name=f"L2_vs_tk_{ci}_{ri}")
-                    add_rounded_box(slide, cx + 0.18, ry + 0.30, max(0.18, track_w * min(1.0, val / max(1e-6, max_v))), 0.14, fill_hex=bar_c, border_hex=None, radius=0.07, name=f"L2_vs_br_{ci}_{ri}")
-        else:
-            if not insights and pairs_dd:
-                groups = (
-                    [(str(p[0]), str(p[1])) for p in pairs_dd[:4] if len(p) >= 2],
-                    [(f"{p[2]} · {p[0]}", str(p[3])) for p in pairs_dd[:4] if len(p) >= 4],
-                )
-            elif len(insights) >= 4:
-                groups = (
-                    [(ins.heading, _clean_text(ins.body)) for ins in insights[: len(insights) // 2]],
-                    [(ins.heading, _clean_text(ins.body)) for ins in insights[len(insights) // 2 :]],
-                )
-            else:
-                groups = (
-                    [(ins.heading, _clean_text(ins.body)) for ins in insights[:2]],
-                    [(ins.heading, _clean_text(ins.body)) for ins in (insights[2:4] or insights[:1])],
-                )
-            for ci, (hdr_txt, pts, bg_c) in enumerate([(left_hdr, groups[0], tok.card), (right_hdr, groups[1], tok.card_soft)]):
-                cx = rx0 + ci * (col_w + 0.22)
-                _add_card(slide, tok, cx, by0, col_w, bh, fill=bg_c, radius=0.08, name=f"L2_vs_col_{ci}")
-                add_rect(slide, cx, by0, col_w, 0.40, fill_hex=tok.primary if ci == 1 else tok.muted, border_hex=None, border_pt=0.0, name=f"L2_vs_hdr_{ci}")
-                add_box_text(slide, cx + 0.14, by0, col_w - 0.28, 0.40, hdr_txt, size_pt=10.5, bold=True, color_hex="#FFFFFF", anchor=MSO_ANCHOR.MIDDLE, name=f"L3_vs_h_{ci}", ea_font=heading_ea, latin_font=lat_f)
-                row_h = (bh - 0.60) / max(1, len(pts))
-                for ri, (ih, ib) in enumerate(pts):
-                    ry = by0 + 0.54 + ri * row_h
-                    add_box_text(slide, cx + 0.18, ry, col_w - 0.36, 0.28, f"0{ri + 1} · {ih[:16]}", size_pt=10.0, bold=True, color_hex=tok.primary if ci == 1 else tok.secondary, name=f"L3_vs_ih_{ci}_{ri}", ea_font=heading_ea, latin_font=mono_f)
-                    add_box_text(slide, cx + 0.18, ry + 0.30, col_w - 0.36, max(0.34, row_h - 0.38), ib[:68], size_pt=9.2, color_hex=tok.ink, name=f"L3_vs_ib_{ci}_{ri}", ea_font=ea_f, latin_font=lat_f)
-        if has_fig:
-            fx = rx0 + main_w + 0.22
-            fw = rw - main_w - 0.22
-            _add_card(slide, tok, fx, by0, fw, bh, radius=0.08, name="L2_fig_frame")
-            _add_pic_fit(slide, Path(assets[0][0]), fx + 0.10, by0 + 0.10, fw - 0.20, bh - 0.46, name="L1_v8_fig_0")
-            cap = assets[0][1] or (spec.figure_spec.caption if spec.figure_spec else "")
-            if cap:
-                add_box_text(slide, fx + 0.12, by0 + bh - 0.32, fw - 0.24, 0.26, cap[:56], size_pt=8.5, bold=True, color_hex=tok.primary, name="L3_fig_cap_0", ea_font=ea_f, latin_font=mono_f)
-
-    elif arch == "pipeline_ladder":
-        steps = list(dd.get("steps") or dd.get("stages") or dd.get("tiers") or dd.get("bands") or [(ins.heading, _clean_text(ins.body)) for ins in insights])[:5]
-        badges_dd = list(dd.get("badges") or [])
-        has_fig = bool(assets) or bool(art_p)
-        has_bot_badges = (not has_fig) and bool(badges_dd)
-        top_h = bh * 0.44 if has_fig else (bh * 0.68 if has_bot_badges else bh * 0.94)
-        n_st = max(1, len(steps))
-        sw_card = (rw - 0.18 * (n_st - 1)) / n_st
-        for si, st in enumerate(steps):
-            sx = rx0 + si * (sw_card + 0.18)
-            sh_t = str(st[0]) if isinstance(st, (list, tuple)) else str(st)
-            sb_t = str(st[1]) if isinstance(st, (list, tuple)) and len(st) > 1 else ""
-            is_last = si == n_st - 1
-            is_dark = (theme == "bento_grid" and is_last)
-            _add_card(slide, tok, sx, by0, sw_card, top_h, fill=tok.dark_anchor if is_dark else tok.card, border=tok.accent if is_last else tok.rule, radius=0.08, name=f"L2_pipe_c_{si}")
-            h_col = "#FFFFFF" if is_dark else (tok.accent if is_last else tok.primary)
-            b_col = "#E7F0EA" if is_dark else tok.ink
-            add_box_text(slide, sx + 0.12, by0 + 0.10, sw_card - 0.24, 0.24, f"STEP 0{si + 1}", size_pt=8.5, bold=True, color_hex=h_col, name=f"L3_pill_s_{si}", ea_font=ea_f, latin_font=mono_f)
-            add_box_text(slide, sx + 0.12, by0 + 0.34, sw_card - 0.24, 0.34, sh_t[:14], size_pt=10.5, bold=True, color_hex=h_col, name=f"L3_pipe_h_{si}", ea_font=heading_ea, latin_font=lat_f)
-            add_box_text(slide, sx + 0.12, by0 + 0.72, sw_card - 0.24, max(0.38, top_h - 0.80), _clean_text(sb_t)[:76], size_pt=9.2, color_hex=b_col, name=f"L3_pipe_b_{si}", ea_font=ea_f, latin_font=lat_f)
-        bot_y = by0 + top_h + 0.16
-        bot_h = bh - top_h - 0.16
-        if assets and bot_h > 1.2:
-            if len(assets) >= 2:
-                half_w = (rw - 0.20) * 0.5
-                for ai in range(2):
-                    ax = rx0 + ai * (half_w + 0.20)
-                    _add_card(slide, tok, ax, bot_y, half_w, bot_h, radius=0.08, name=f"L2_fig_frame_{ai}")
-                    _add_pic_fit(slide, Path(assets[ai][0]), ax + 0.10, bot_y + 0.10, half_w - 0.20, bot_h - 0.44, name=f"L1_v8_fig_{ai}")
-                    if assets[ai][1]:
-                        add_box_text(slide, ax + 0.12, bot_y + bot_h - 0.30, half_w - 0.24, 0.24, assets[ai][1][:48], size_pt=8.5, bold=True, color_hex=tok.primary, name=f"L3_fig_cap_{ai}", ea_font=ea_f, latin_font=mono_f)
-            else:
-                fw = rw * 0.62
-                _add_card(slide, tok, rx0, bot_y, fw, bot_h, radius=0.08, name="L2_fig_frame_0")
-                _add_pic_fit(slide, Path(assets[0][0]), rx0 + 0.10, bot_y + 0.10, fw - 0.20, bot_h - 0.44, name="L1_v8_fig_0")
-                cap = assets[0][1] or (spec.figure_spec.caption if spec.figure_spec else "")
-                if cap:
-                    add_box_text(slide, rx0 + 0.12, bot_y + bot_h - 0.30, fw - 0.24, 0.24, cap[:54], size_pt=8.5, bold=True, color_hex=tok.primary, name="L3_fig_cap_0", ea_font=ea_f, latin_font=mono_f)
-                _add_card(slide, tok, rx0 + fw + 0.20, bot_y, rw - fw - 0.20, bot_h, fill=tok.card_soft, radius=0.08, name="L2_pipe_kpi_panel")
-                for ki, kp in enumerate(kpis[:2]):
-                    kv = kp.value if hasattr(kp, "value") else kp[0]
-                    kl = kp.label if hasattr(kp, "label") else kp[1]
-                    add_box_text(slide, rx0 + fw + 0.36, bot_y + 0.22 + ki * 1.00, rw - fw - 0.52, 0.44, kv, size_pt=17.0, bold=True, color_hex=tok.primary, name=f"L3_pkv_{ki}", ea_font=ea_f, latin_font=mono_f)
-                    add_box_text(slide, rx0 + fw + 0.36, bot_y + 0.68 + ki * 1.00, rw - fw - 0.52, 0.28, kl, size_pt=9.2, color_hex=tok.muted, name=f"L3_pkl_{ki}", ea_font=ea_f, latin_font=lat_f)
-        elif art_p and bot_h > 1.2:
-            _add_card(slide, tok, rx0, bot_y, rw, bot_h, radius=0.08, name="L2_pipe_art")
-            _add_cropped_cover_pic(slide, art_p, rx0 + 0.14, bot_y + 0.12, rw * 0.44, bot_h - 0.24, name="L1_v8_art_pipe")
-            sticky = str(dd.get("sticky_note") or spec.takeaway or "")
-            add_box_text(slide, rx0 + rw * 0.48, bot_y + 0.24, rw * 0.48, bot_h - 0.48, sticky, size_pt=11.0, bold=True, color_hex=tok.ink, name="L3_pipe_note", ea_font=ea_f, latin_font=lat_f)
-        elif badges_dd and bot_h > 0.7:
-            bw_b = (rw - 0.18 * (len(badges_dd[:4]) - 1)) / max(1, len(badges_dd[:4]))
-            for bi, b_txt in enumerate(badges_dd[:4]):
-                bx = rx0 + bi * (bw_b + 0.18)
-                _add_card(slide, tok, bx, bot_y, bw_b, bot_h, fill=tok.card_soft if bi % 2 == 0 else tok.tint, radius=0.06, name=f"L2_pipe_bdg_{bi}")
-                add_rect(slide, bx, bot_y + 0.12, 0.06, bot_h - 0.24, fill_hex=tok.primary if bi % 2 == 0 else tok.accent, border_hex=None, border_pt=0.0, name=f"L2_pipe_bar_{bi}")
-                add_box_text(slide, bx + 0.16, bot_y + 0.10, bw_b - 0.26, 0.24, f"CORE PILLAR 0{bi + 1}", size_pt=8.5, bold=True, color_hex=tok.accent, name=f"L3_pill_bp_{bi}", ea_font=ea_f, latin_font=mono_f)
-                add_box_text(slide, bx + 0.16, bot_y + 0.36, bw_b - 0.26, max(0.32, bot_h - 0.46), str(b_txt), size_pt=11.0, bold=True, color_hex=tok.primary, anchor=MSO_ANCHOR.MIDDLE, name=f"L3_badge_bt_{bi}", ea_font=heading_ea, latin_font=lat_f)
-
-    elif arch == "hero_mosaic":
-        left_w = rw * 0.56
-        right_w = rw - left_w - 0.22
-        rx_col = rx0 + left_w + 0.22
-        cw = (left_w - 0.18) * 0.5
-        ch = (bh - 0.96) * 0.5 if len(insights) > 2 else (bh - 0.80)
-        for idx, ins in enumerate(insights[:4]):
-            ci, ri = idx % 2, idx // 2
-            cx = rx0 + ci * (cw + 0.18)
-            cy = by0 + ri * (ch + 0.16)
-            is_dark = (theme == "bento_grid" and idx == 0)
-            _add_card(slide, tok, cx, cy, cw, ch, fill=tok.dark_anchor if is_dark else tok.card, radius=0.08, name=f"L2_mos_{idx}")
-            add_box_text(slide, cx + 0.14, cy + 0.12, cw - 0.28, 0.30, ins.heading[:16], size_pt=10.5, bold=True, color_hex="#FFFFFF" if is_dark else tok.primary, name=f"L3_mos_h_{idx}", ea_font=heading_ea, latin_font=lat_f)
-            add_box_text(slide, cx + 0.14, cy + 0.44, cw - 0.28, max(0.36, ch - 0.52), _clean_text(ins.body)[:60], size_pt=9.2, color_hex="#E4ECE6" if is_dark else tok.ink, name=f"L3_mos_b_{idx}", ea_font=ea_f, latin_font=lat_f)
-        foot_y = by0 + bh - 0.68
-        _add_card(slide, tok, rx0, foot_y, left_w, 0.68, fill=tok.tint if theme == "consulting_watermark" else tok.card_soft, radius=0.06, name="L2_mos_foot")
-        if dd.get("swatches"):
-            _add_swatches_pptx(slide, rx0 + 0.22, foot_y + 0.08, dd["swatches"][:5], gap=1.18, name_pref="mos_sw")
-        elif dd.get("sticky_note"):
-            add_box_text(slide, rx0 + 0.18, foot_y + 0.10, left_w - 0.36, 0.48, dd["sticky_note"], size_pt=9.5, bold=True, color_hex=tok.ink, anchor=MSO_ANCHOR.MIDDLE, name="L3_mos_note", ea_font=ea_f, latin_font=lat_f)
-        else:
-            pill_lbl = "  |  ".join(f"{(k.value if hasattr(k, 'value') else k[0])} {(k.label if hasattr(k, 'label') else k[1])}" for k in kpis[:3])
-            add_box_text(slide, rx0 + 0.18, foot_y + 0.12, left_w - 0.36, 0.44, pill_lbl or spec.eyebrow, size_pt=9.5, bold=True, color_hex=tok.primary, anchor=MSO_ANCHOR.MIDDLE, name="L3_mos_kpi", ea_font=ea_f, latin_font=mono_f)
-        if art_p and assets:
-            top_ah = bh * 0.46
-            _add_card(slide, tok, rx_col, by0, right_w, top_ah, radius=0.08, name="L2_mos_art")
-            _add_pic_fit(slide, art_p, rx_col + 0.12, by0 + 0.10, right_w - 0.24, top_ah - 0.20, name="L1_v8_mos_art")
-            _add_card(slide, tok, rx_col, by0 + top_ah + 0.16, right_w, bh - top_ah - 0.16, radius=0.08, name="L2_fig_frame")
-            _add_pic_fit(slide, Path(assets[0][0]), rx_col + 0.10, by0 + top_ah + 0.24, right_w - 0.20, bh - top_ah - 0.56, name="L1_v8_fig_0")
-        elif assets:
-            _add_card(slide, tok, rx_col, by0, right_w, bh, radius=0.08, name="L2_fig_frame")
-            _add_pic_fit(slide, Path(assets[0][0]), rx_col + 0.10, by0 + 0.10, right_w - 0.20, bh - 0.46, name="L1_v8_fig_0")
-            cap = assets[0][1] or (spec.figure_spec.caption if spec.figure_spec else "")
-            if cap:
-                add_box_text(slide, rx_col + 0.12, by0 + bh - 0.32, right_w - 0.24, 0.26, cap[:50], size_pt=8.5, bold=True, color_hex=tok.primary, name="L3_fig_cap_0", ea_font=ea_f, latin_font=mono_f)
-        elif art_p:
-            _add_card(slide, tok, rx_col, by0, right_w, bh, radius=0.08, name="L2_mos_art")
-            _add_cropped_cover_pic(slide, art_p, rx_col + 0.12, by0 + 0.12, right_w - 0.24, bh - 0.24, name="L1_v8_mos_art")
-
-    elif arch == "editorial_multi":
-        n_top = max(1, min(3, len(insights)))
-        top_h = 1.64
-        cw = (rw - 0.18 * (n_top - 1)) / n_top
-        for i in range(min(3, len(insights))):
-            ix = rx0 + i * (cw + 0.18)
-            ins = insights[i]
-            _add_card(slide, tok, ix, by0, cw, top_h, radius=0.08, name=f"L2_ed_{i}")
-            add_rounded_box(slide, ix + 0.14, by0 + 0.12, 0.38, 0.28, fill_hex=tok.accent if i == 1 else tok.primary, border_hex=None, border_pt=0.0, radius=0.14, name=f"L2_ed_num_{i}")
-            add_box_text(slide, ix + 0.14, by0 + 0.12, 0.38, 0.28, f"0{i + 1}", size_pt=8.5, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, name=f"L3_pill_ed_{i}", ea_font=ea_f, latin_font=mono_f)
-            add_box_text(slide, ix + 0.60, by0 + 0.12, cw - 0.74, 0.28, ins.heading[:16], size_pt=10.5, bold=True, color_hex=tok.primary, name=f"L3_ed_h_{i}", ea_font=heading_ea, latin_font=lat_f)
-            add_box_text(slide, ix + 0.14, by0 + 0.48, cw - 0.28, top_h - 0.58, _clean_text(ins.body)[:64], size_pt=9.2, color_hex=tok.ink, name=f"L3_ed_b_{i}", ea_font=ea_f, latin_font=lat_f)
-        bot_y = by0 + top_h + 0.18
-        bot_h = bh - top_h - 0.18
-        if art_p and assets:
-            w_l = (rw - 0.22) * 0.52
-            _add_card(slide, tok, rx0, bot_y, w_l, bot_h, radius=0.08, name="L2_ed_art")
-            _add_pic_fit(slide, art_p, rx0 + 0.12, bot_y + 0.12, w_l - 0.24, bot_h - 0.24, name="L1_v8_ed_art")
-            _add_card(slide, tok, rx0 + w_l + 0.22, bot_y, rw - w_l - 0.22, bot_h, radius=0.08, name="L2_fig_frame")
-            _add_pic_fit(slide, Path(assets[0][0]), rx0 + w_l + 0.32, bot_y + 0.10, rw - w_l - 0.42, bot_h - 0.46, name="L1_v8_fig_0")
-        elif assets:
-            w_l = (rw - 0.22) * 0.58 if len(insights) >= 4 else rw
-            _add_card(slide, tok, rx0, bot_y, w_l, bot_h, radius=0.08, name="L2_fig_frame")
-            _add_pic_fit(slide, Path(assets[0][0]), rx0 + 0.10, bot_y + 0.10, w_l - 0.20, bot_h - 0.46, name="L1_v8_fig_0")
-            cap = assets[0][1] or (spec.figure_spec.caption if spec.figure_spec else "")
-            if cap:
-                add_box_text(slide, rx0 + 0.12, bot_y + bot_h - 0.30, w_l - 0.24, 0.24, cap[:56], size_pt=8.5, bold=True, color_hex=tok.primary, name="L3_fig_cap_0", ea_font=ea_f, latin_font=mono_f)
-            if len(insights) >= 4:
-                ins4 = insights[3]
-                _add_card(slide, tok, rx0 + w_l + 0.22, bot_y, rw - w_l - 0.22, bot_h, fill=tok.card_soft, radius=0.08, name="L2_ed_ins4")
-                add_box_text(slide, rx0 + w_l + 0.38, bot_y + 0.18, rw - w_l - 0.54, 0.34, ins4.heading[:16], size_pt=11.0, bold=True, color_hex=tok.accent, name="L3_ed_h4", ea_font=heading_ea, latin_font=lat_f)
-                add_box_text(slide, rx0 + w_l + 0.38, bot_y + 0.56, rw - w_l - 0.54, bot_h - 0.74, _clean_text(ins4.body)[:80], size_pt=9.5, color_hex=tok.ink, name="L3_ed_b4", ea_font=ea_f, latin_font=lat_f)
-        elif art_p:
-            _add_card(slide, tok, rx0, bot_y, rw, bot_h, radius=0.08, name="L2_ed_art")
-            _add_cropped_cover_pic(slide, art_p, rx0 + 0.14, bot_y + 0.14, rw * 0.54, bot_h - 0.28, name="L1_v8_ed_art")
-            for fi, (fh, fb) in enumerate((dd.get("forces") or [])[:5]):
-                add_box_text(slide, rx0 + rw * 0.58, bot_y + 0.16 + fi * 0.56, rw * 0.39, 0.48, f"{fh}：{fb}", size_pt=9.2, color_hex=tok.ink, name=f"L3_ed_f_{fi}", ea_font=ea_f, latin_font=lat_f)
-        else:
-            _add_card(slide, tok, rx0, bot_y, rw, bot_h, radius=0.08, name="L2_ed_kpi")
-            for ki, kp in enumerate(kpis[:3]):
-                kv = kp.value if hasattr(kp, "value") else kp[0]
-                kl = kp.label if hasattr(kp, "label") else kp[1]
-                kx = rx0 + 0.30 + ki * ((rw - 0.60) / max(1, min(3, len(kpis))))
-                add_box_text(slide, kx, bot_y + 0.36, 3.20, 0.56, kv, size_pt=21.0, bold=True, color_hex=tok.primary, name=f"L3_ekv_{ki}", ea_font=ea_f, latin_font=mono_f)
-                add_box_text(slide, kx, bot_y + 0.98, 3.20, 0.36, kl, size_pt=9.5, color_hex=tok.muted, name=f"L3_ekl_{ki}", ea_font=ea_f, latin_font=lat_f)
-
+    if theme == "glassmorphism":
+        build_content_06_keynote(slide, spec, tok, ea_f=ea_f, head_ea=heading_ea, lat_f=lat_f, mono_f=mono_f)
+    elif theme == "morandi_editorial":
+        build_content_07_journal(slide, spec, tok, ea_f=ea_f, head_ea=heading_ea, lat_f=lat_f, mono_f=mono_f)
+    elif theme == "bento_grid":
+        build_content_08_lookbook(slide, spec, tok, ea_f=ea_f, head_ea=heading_ea, lat_f=lat_f, mono_f=mono_f)
     else:
-        chart_left = (spec.slide_no % 2 == 0)
-        fig_w = rw * 0.54
-        txt_w = rw - fig_w - 0.24
-        fx = rx0 if chart_left else (rx0 + txt_w + 0.24)
-        tx = (rx0 + fig_w + 0.24) if chart_left else rx0
-        if assets:
-            if len(assets) >= 2:
-                top_fh = bh * 0.54
-                _add_card(slide, tok, fx, by0, fig_w, top_fh, radius=0.08, name="L2_fig_0")
-                _add_pic_fit(slide, Path(assets[0][0]), fx + 0.10, by0 + 0.10, fig_w - 0.20, top_fh - 0.42, name="L1_v8_fig_0")
-                _add_card(slide, tok, fx, by0 + top_fh + 0.14, fig_w, bh - top_fh - 0.14, radius=0.08, name="L2_fig_1")
-                _add_pic_fit(slide, Path(assets[1][0]), fx + 0.10, by0 + top_fh + 0.22, fig_w - 0.20, bh - top_fh - 0.52, name="L1_v8_fig_1")
-            else:
-                _add_card(slide, tok, fx, by0, fig_w, bh, radius=0.08, name="L2_fig_0")
-                _add_pic_fit(slide, Path(assets[0][0]), fx + 0.10, by0 + 0.10, fig_w - 0.20, bh - 0.46, name="L1_v8_fig_0")
-                cap = assets[0][1] or (spec.figure_spec.caption if spec.figure_spec else "")
-                if cap:
-                    add_box_text(slide, fx + 0.12, by0 + bh - 0.32, fig_w - 0.24, 0.26, cap[:56], size_pt=8.5, bold=True, color_hex=tok.primary, name="L3_fig_cap_0", ea_font=ea_f, latin_font=mono_f)
-        elif art_p:
-            _add_card(slide, tok, fx, by0, fig_w, bh, radius=0.08, name="L2_sp_art")
-            _add_cropped_cover_pic(slide, art_p, fx + 0.14, by0 + 0.14, fig_w - 0.28, bh - 0.28, name="L1_v8_sp_art")
-        n_ins = max(1, min(3, len(insights)))
-        card_h = (bh - 0.16 * (n_ins - 1)) / n_ins
-        for i in range(min(3, len(insights))):
-            cy = by0 + i * (card_h + 0.16)
-            ins = insights[i]
-            _add_card(slide, tok, tx, cy, txt_w, card_h, fill=tok.card_soft if (theme == "consulting_watermark" and i == 0) else tok.card, radius=0.08, name=f"L2_sp_c_{i}")
-            add_box_text(slide, tx + 0.16, cy + 0.12, txt_w - 0.32, 0.30, f"0{i + 1} · {ins.heading[:16]}", size_pt=10.5, bold=True, color_hex=tok.accent if i == 1 else tok.primary, name=f"L3_sp_h_{i}", ea_font=heading_ea, latin_font=mono_f)
-            add_box_text(slide, tx + 0.16, cy + 0.44, txt_w - 0.32, max(0.36, card_h - 0.54), _clean_text(ins.body)[:72], size_pt=9.5, color_hex=tok.ink, name=f"L3_sp_b_{i}", ea_font=ea_f, latin_font=lat_f)
+        build_content_10_journal(slide, spec, tok, ea_f=ea_f, head_ea=heading_ea, lat_f=lat_f, mono_f=mono_f)
 
     return True

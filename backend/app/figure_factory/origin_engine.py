@@ -824,7 +824,10 @@ def _plot_nature_horizontal_ranked(fig: plt.Figure, palette: ScientificPalette, 
     labels = labels[:n_items]
     values = values[:n_items]
     errors = (errors + [0.0] * n_items)[:n_items]
-    stars = list(data.get("stars") or (["ns", "*", "**", "***", "****"][:n_items]))
+    if data.get("hide_stars") or ("stars" in data and not data.get("stars")):
+        stars = []
+    else:
+        stars = list(data.get("stars") or (["ns", "*", "**", "***", "****"][:n_items]))
 
     y = np.arange(len(labels), dtype=float)
     custom_cols = list(data.get("colors") or [])

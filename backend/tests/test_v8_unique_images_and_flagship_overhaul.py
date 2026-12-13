@@ -51,7 +51,7 @@ def test_all_10_packs_unique_layouts_zero_forbidden_and_zero_shared_media(tmp_pa
     packs = list_template_packs()
     assert len(packs) == 10
 
-    cache_root = tmp_path / "slot_cache_v810"
+    cache_root = tmp_path / "slot_cache_v820"
     layout_tuples_01_05: list[tuple[str, ...]] = []
     pack_media_hashes: dict[str, set[str]] = {}
 
@@ -85,8 +85,14 @@ def test_all_10_packs_unique_layouts_zero_forbidden_and_zero_shared_media(tmp_pa
             layout_tuples_01_05.append(tuple(content_layouts))
 
         serialized = json.dumps(deck.model_dump(mode="json"), ensure_ascii=False)
+        assert "\u2103" not in serialized, f"Raw unicode celsius tofu glyph leaked in {pid}"
         for tok in FORBIDDEN_TOKENS:
             assert tok not in serialized, f"Forbidden token {tok!r} leaked in DeckSpec of {pid}"
+
+        if pid in {"bento_grid_pro", "consulting_mental_models"}:
+            for sl in deck.slides:
+                assert sl.table_data is None, f"Pack {pid} slide {sl.slide_no} must not contain scientific data tables"
+                assert sl.figure_spec is None, f"Pack {pid} slide {sl.slide_no} must not contain OriginPro/scientific figure_spec"
 
         pptx_path = tmp_path / f"{pid}.pptx"
         compile_deck_to_pptx(deck, pptx_path)
