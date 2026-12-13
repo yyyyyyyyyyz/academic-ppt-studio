@@ -227,7 +227,8 @@ def _add_prog_row(slide, x: float, y: float, w: float, lbl: str, val: str, frac:
 # 06: Glassmorphism Keynote Builder
 # ===========================================================================
 
-def build_content_06_keynote(slide, spec: SlideSpec, tok: Any, *, ea_f: str, head_ea: str, lat_f: str, mono_f: str) -> None:
+def build_content_06_keynote(slide, spec: SlideSpec, tok: Any, *, ea_f: str, head_ea: str, lat_f: str, mono_f: str, head_lat: Optional[str] = None) -> None:
+    _hl = head_lat or lat_f
     dd = _safe_dd(spec)
     assets = _fig_assets(spec)
     insights = list(spec.insights or [])
@@ -391,7 +392,8 @@ def build_content_06_keynote(slide, spec: SlideSpec, tok: Any, *, ea_f: str, hea
 # 07: Journal Paper Study Builder
 # ===========================================================================
 
-def build_content_07_journal(slide, spec: SlideSpec, tok: Any, *, ea_f: str, head_ea: str, lat_f: str, mono_f: str) -> None:
+def build_content_07_journal(slide, spec: SlideSpec, tok: Any, *, ea_f: str, head_ea: str, lat_f: str, mono_f: str, head_lat: Optional[str] = None) -> None:
+    _hl = head_lat or lat_f
     dd = _safe_dd(spec)
     assets = _fig_assets(spec)
     insights = list(spec.insights or [])
@@ -531,7 +533,8 @@ def build_content_07_journal(slide, spec: SlideSpec, tok: Any, *, ea_f: str, hea
 # 08: Pure Botanical Oil-Painting Lookbook Builder (Zero Tables/OriginPro!)
 # ===========================================================================
 
-def build_content_08_lookbook(slide, spec: SlideSpec, tok: Any, *, ea_f: str, head_ea: str, lat_f: str, mono_f: str) -> None:
+def build_content_08_lookbook(slide, spec: SlideSpec, tok: Any, *, ea_f: str, head_ea: str, lat_f: str, mono_f: str, head_lat: Optional[str] = None) -> None:
+    _hl = head_lat or lat_f
     dd = _safe_dd(spec)
     insights = list(spec.insights or [])
     mode = str(dd.get("spread_mode") or "editorial_bleed_essay")
@@ -539,11 +542,11 @@ def build_content_08_lookbook(slide, spec: SlideSpec, tok: Any, *, ea_f: str, he
 
     if mode == "triptych_gallery":
         lw = 4.08
-        add_box_text(slide, rx0, 0.64, lw, 1.24, str(dd.get("heading_two_line") or spec.title), size_pt=24.0, bold=True, color_hex=tok.dark_anchor, name="L3_o08_t", ea_font=head_ea, latin_font=lat_f)
+        add_box_text(slide, rx0, 0.64, lw, 1.24, str(dd.get("heading_two_line") or spec.title), size_pt=24.0, bold=True, color_hex=tok.dark_anchor, name="L3_o08_t", ea_font=head_ea, latin_font=_hl)
         add_line(slide, rx0, 2.04, rx0 + lw, 2.04, color_hex=tok.rule, width_pt=0.75)
         add_box_text(slide, rx0, 2.22, lw, 1.38, "\n".join(f"▸ {ins.heading}：{_clean_text(ins.body)}" for ins in insights[:3]), size_pt=9.5, color_hex=tok.ink, name="L3_o08_bl", ea_font=ea_f, latin_font=lat_f)
         add_rect(slide, rx0, 3.86, 0.06, 0.82, fill_hex=tok.accent, border_hex=None, border_pt=0.0, name="L2_o08_qb")
-        add_box_text(slide, rx0 + 0.22, 3.84, lw - 0.24, 0.96, str(dd.get("pull_quote") or f"“{spec.takeaway}”"), size_pt=10.5, color_hex=tok.ink, name="L3_o08_q", ea_font=head_ea, latin_font=lat_f)
+        add_box_text(slide, rx0 + 0.22, 3.84, lw - 0.24, 0.96, str(dd.get("pull_quote") or f"“{spec.takeaway}”"), size_pt=10.5, color_hex=tok.ink, name="L3_o08_q", ea_font=head_ea, latin_font=_hl)
         _add_swatches(slide, rx0 + 0.08, 5.42, list(dd.get("swatches") or tok.swatches), gap=0.98, name_pref="o08sw", ea_f=ea_f, lat_f=lat_f)
         trips = list(dd.get("triptych") or [("still_life", "FIG. 01", "left"), ("still_life", "FIG. 02", "right"), ("cover", "FIG. 03", "center")])[:3]
         x_t0, sw_t, gap_t = 5.06, 2.38, 0.25
@@ -563,16 +566,16 @@ def build_content_08_lookbook(slide, spec: SlideSpec, tok: Any, *, ea_f: str, he
         if ap:
             _add_cropped_pic(slide, ap, 0.86, 0.92, 3.88, 5.18, name="L1_o08_bleed")
         _add_card(slide, tok, 0.62, 0.62, 3.04, 0.92, fill=tok.primary, border=None, radius=0.04, name="L2_o08_bt")
-        add_box_text(slide, 0.78, 0.70, 2.72, 0.76, str(dd.get("badge_title") or "Naturalism\n植萃志"), size_pt=13.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, name="L3_o08_bt", ea_font=head_ea, latin_font=lat_f)
+        add_box_text(slide, 0.78, 0.70, 2.72, 0.76, str(dd.get("badge_title") or "Naturalism\n植萃志"), size_pt=13.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, name="L3_o08_bt", ea_font=head_ea, latin_font=_hl)
         _add_card(slide, tok, 3.12, 6.28, 1.62, 0.38, fill=tok.accent, border=None, radius=0.04, name="L2_o08_at")
         add_box_text(slide, 3.16, 6.30, 1.54, 0.34, str(dd.get("archive_tag") or "ARCHIVE"), size_pt=8.5, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, name="L3_badge_at", ea_font=ea_f, latin_font=mono_f)
         rx_r, rw_r = 5.26, 7.45
-        add_box_text(slide, rx_r, 0.64, rw_r, 0.56, spec.title, size_pt=20.0, bold=True, color_hex=tok.dark_anchor, name="L3_title", ea_font=head_ea, latin_font=lat_f)
+        add_box_text(slide, rx_r, 0.64, rw_r, 0.56, spec.title, size_pt=20.0, bold=True, color_hex=tok.dark_anchor, name="L3_title", ea_font=head_ea, latin_font=_hl)
         highs = list(dd.get("highlights") or [("18 °C", "低温冷榨"), ("24 H", "陶罐醇熟"), ("16 味", "草本精粹")])[:3]
         hw = rw_r / max(1, len(highs))
         for hi, (hv, hl) in enumerate(highs):
             hx = rx_r + hi * hw
-            add_box_text(slide, hx, 1.38, hw - 0.16, 0.52, hv, size_pt=24.0, bold=True, color_hex=tok.accent if hi == 1 else tok.primary, name=f"L3_o08_hv_{hi}", ea_font=head_ea, latin_font=mono_f)
+            add_box_text(slide, hx, 1.38, hw - 0.16, 0.52, hv, size_pt=24.0, bold=True, color_hex=tok.accent if hi == 1 else tok.primary, name=f"L3_o08_hv_{hi}", ea_font=head_ea, latin_font=_hl)
             add_box_text(slide, hx, 1.94, hw - 0.16, 0.28, hl, size_pt=9.2, color_hex=tok.muted, name=f"L3_o08_hl_{hi}", ea_font=ea_f, latin_font=lat_f)
         add_line(slide, rx_r, 2.44, rx_r + rw_r, 2.44, color_hex=tok.rule, width_pt=0.75)
         notes = list(dd.get("editorial_notes") or [(ins.heading, _clean_text(ins.body)) for ins in insights[:2]])[:2]
@@ -587,14 +590,14 @@ def build_content_08_lookbook(slide, spec: SlideSpec, tok: Any, *, ea_f: str, he
         ap = get_pack_artwork(tok.pack_key, str(dd.get("artwork_slot") or "still_life"))
         lw, rw_c = 5.72, 6.08
         add_box_text(slide, rx0, 0.56, lw, 0.24, str(dd.get("left_theme") or "BOTANICAL MONOGRAPH"), size_pt=9.0, bold=True, color_hex=tok.accent, name="L3_badge_lt", ea_font=ea_f, latin_font=mono_f)
-        add_box_text(slide, rx0, 0.84, lw, 0.78, spec.title, size_pt=18.0, bold=True, color_hex=tok.dark_anchor, name="L3_title", ea_font=head_ea, latin_font=lat_f)
+        add_box_text(slide, rx0, 0.84, lw, 0.78, spec.title, size_pt=18.0, bold=True, color_hex=tok.dark_anchor, name="L3_title", ea_font=head_ea, latin_font=_hl)
         add_rect(slide, rx0, 1.86, 0.06, 0.92, fill_hex=tok.accent, border_hex=None, border_pt=0.0, name="L2_o08_dq")
-        add_box_text(slide, rx0 + 0.22, 1.84, lw - 0.24, 1.00, str(dd.get("left_quote") or spec.takeaway), size_pt=10.5, color_hex=tok.ink, name="L3_o08_dq", ea_font=head_ea, latin_font=lat_f)
+        add_box_text(slide, rx0 + 0.22, 1.84, lw - 0.24, 1.00, str(dd.get("left_quote") or spec.takeaway), size_pt=10.5, color_hex=tok.ink, name="L3_o08_dq", ea_font=head_ea, latin_font=_hl)
         if ap:
             _add_cropped_pic(slide, ap, rx0, 3.16, lw, 3.52, name="L1_o08_ds")
         rx_d = rx0 + lw + 0.29
         _add_card(slide, tok, rx_d, 0.68, rw_c, 6.00, fill=tok.dark_anchor, border=None, radius=0.08, name="L2_o08_dr")
-        add_box_text(slide, rx_d + 0.44, 1.06, rw_c - 0.88, 0.92, str(dd.get("right_title") or "视觉法则"), size_pt=20.0, bold=True, color_hex="#F9F4E6", name="L3_o08_drt", ea_font=head_ea, latin_font=lat_f)
+        add_box_text(slide, rx_d + 0.44, 1.06, rw_c - 0.88, 0.92, str(dd.get("right_title") or "视觉法则"), size_pt=20.0, bold=True, color_hex="#F9F4E6", name="L3_o08_drt", ea_font=head_ea, latin_font=_hl)
         for ri, (rh, rb) in enumerate(list(dd.get("right_items") or [])[:3]):
             ry = 2.48 + ri * 1.32
             add_box_text(slide, rx_d + 0.44, ry, rw_c - 0.88, 0.34, f"0{ri+1}  {rh}", size_pt=12.0, bold=True, color_hex="#E9D6A9", name=f"L3_o08_drh_{ri}", ea_font=head_ea, latin_font=mono_f)
@@ -602,7 +605,7 @@ def build_content_08_lookbook(slide, spec: SlideSpec, tok: Any, *, ea_f: str, he
         return
 
     if mode == "fragrance_pyramid_art":
-        add_box_text(slide, rx0, 0.56, rw - 1.2, 0.54, spec.title, size_pt=19.0, bold=True, color_hex=tok.dark_anchor, name="L3_title", ea_font=head_ea, latin_font=lat_f)
+        add_box_text(slide, rx0, 0.56, rw - 1.2, 0.54, spec.title, size_pt=19.0, bold=True, color_hex=tok.dark_anchor, name="L3_title", ea_font=head_ea, latin_font=_hl)
         add_box_text(slide, rx0, 1.12, rw, 0.28, spec.takeaway, size_pt=10.0, color_hex=tok.muted, name="L3_sub", ea_font=ea_f, latin_font=lat_f)
         cx_p = rx0 + 3.25
         tiers = list(dd.get("pyramid_tiers") or [])[:3]
@@ -618,7 +621,7 @@ def build_content_08_lookbook(slide, spec: SlideSpec, tok: Any, *, ea_f: str, he
         return
 
     if mode == "craft_4step_atelier":
-        add_box_text(slide, rx0, 0.56, rw - 1.2, 0.52, spec.title, size_pt=19.0, bold=True, color_hex=tok.dark_anchor, name="L3_title", ea_font=head_ea, latin_font=lat_f)
+        add_box_text(slide, rx0, 0.56, rw - 1.2, 0.52, spec.title, size_pt=19.0, bold=True, color_hex=tok.dark_anchor, name="L3_title", ea_font=head_ea, latin_font=_hl)
         add_box_text(slide, rx0, 1.08, rw, 0.28, spec.takeaway, size_pt=10.0, color_hex=tok.muted, name="L3_sub", ea_font=ea_f, latin_font=lat_f)
         add_line(slide, rx0, 1.50, rx0 + rw, 1.50, color_hex=tok.rule, width_pt=0.75)
         cw4 = rw / 4.0
@@ -647,7 +650,7 @@ def build_content_08_lookbook(slide, spec: SlideSpec, tok: Any, *, ea_f: str, he
         add_box_text(slide, rx0 + 0.22, 5.22, lw - 0.24, 0.96, str(dd.get("quote") or spec.takeaway), size_pt=10.2, color_hex=tok.ink, name="L3_o08_mbq", ea_font=head_ea, latin_font=lat_f)
         _add_swatches(slide, rx0 + 0.08, 6.32, list(dd.get("swatches") or tok.swatches), gap=1.12, name_pref="mb08sw", ea_f=ea_f, lat_f=lat_f)
         rx_r, rw_r = rx0 + lw + 0.42, rw - lw - 0.42
-        add_box_text(slide, rx_r, 0.58, rw_r, 0.68, spec.title, size_pt=18.5, bold=True, color_hex=tok.dark_anchor, name="L3_title", ea_font=head_ea, latin_font=lat_f)
+        add_box_text(slide, rx_r, 0.58, rw_r, 0.68, spec.title, size_pt=18.5, bold=True, color_hex=tok.dark_anchor, name="L3_title", ea_font=head_ea, latin_font=_hl)
         gx0, gy0, gw, gh = rx_r, 1.56, rw_r, 5.10
         cw2, ch2 = gw * 0.5, gh * 0.5
         add_line(slide, gx0 + cw2, gy0 + 0.12, gx0 + cw2, gy0 + gh - 0.12, color_hex=tok.rule, width_pt=0.75)
@@ -661,7 +664,7 @@ def build_content_08_lookbook(slide, spec: SlideSpec, tok: Any, *, ea_f: str, he
         return
 
     if mode == "dual_gallery_panels":
-        add_box_text(slide, rx0, 0.56, rw - 1.2, 0.54, spec.title, size_pt=19.0, bold=True, color_hex=tok.dark_anchor, name="L3_title", ea_font=head_ea, latin_font=lat_f)
+        add_box_text(slide, rx0, 0.56, rw - 1.2, 0.54, spec.title, size_pt=19.0, bold=True, color_hex=tok.dark_anchor, name="L3_title", ea_font=head_ea, latin_font=_hl)
         add_box_text(slide, rx0, 1.12, rw, 0.28, spec.takeaway, size_pt=10.0, color_hex=tok.muted, name="L3_sub", ea_font=ea_f, latin_font=lat_f)
         lp, rp = dd.get("left_painting") or ("cover", "PLATE A"), dd.get("right_painting") or ("apotheca", "PLATE B")
         pw2 = (rw - 0.30) * 0.5
@@ -678,7 +681,7 @@ def build_content_08_lookbook(slide, spec: SlideSpec, tok: Any, *, ea_f: str, he
         return
 
     # exhibition_calendar_lookbook
-    add_box_text(slide, rx0, 0.56, rw - 1.2, 0.54, spec.title, size_pt=19.0, bold=True, color_hex=tok.dark_anchor, name="L3_title", ea_font=head_ea, latin_font=lat_f)
+    add_box_text(slide, rx0, 0.56, rw - 1.2, 0.54, spec.title, size_pt=19.0, bold=True, color_hex=tok.dark_anchor, name="L3_title", ea_font=head_ea, latin_font=_hl)
     add_box_text(slide, rx0, 1.12, rw, 0.28, spec.takeaway, size_pt=10.0, color_hex=tok.muted, name="L3_sub", ea_font=ea_f, latin_font=lat_f)
     cw4 = (rw - 0.54) / 4.0
     season_fills = ["#FFFCF5", "#F2EBD7", "#F5E9D6", tok.dark_anchor]
@@ -697,7 +700,9 @@ def build_content_08_lookbook(slide, spec: SlideSpec, tok: Any, *, ea_f: str, he
 # 10: Pure Coastal Watercolor Sketchbook Builder (Zero Tables/OriginPro!)
 # ===========================================================================
 
-def build_content_10_journal(slide, spec: SlideSpec, tok: Any, *, ea_f: str, head_ea: str, lat_f: str, mono_f: str) -> None:
+def build_content_10_journal(slide, spec: SlideSpec, tok: Any, *, ea_f: str, head_ea: str, lat_f: str, mono_f: str, head_lat: Optional[str] = None, accent_lat: Optional[str] = None) -> None:
+    _hl = head_lat or lat_f
+    _al = accent_lat or _hl
     dd = _safe_dd(spec)
     insights = list(spec.insights or [])
     mode = str(dd.get("spread_mode") or "window_sticky_spread")
@@ -705,7 +710,7 @@ def build_content_10_journal(slide, spec: SlideSpec, tok: Any, *, ea_f: str, hea
 
     if mode == "window_sticky_spread":
         lw = 4.18
-        add_box_text(slide, rx0, 0.62, lw, 1.18, str(dd.get("heading_two_line") or spec.title), size_pt=21.5, bold=True, color_hex=tok.primary, name="L3_title", ea_font=head_ea, latin_font=lat_f)
+        add_box_text(slide, rx0, 0.62, lw, 1.18, str(dd.get("heading_two_line") or spec.title), size_pt=21.5, bold=True, color_hex=tok.primary, name="L3_title", ea_font=head_ea, latin_font=_hl)
         add_box_text(slide, rx0, 1.94, lw, 1.85, "\n".join(f"▸ {ins.heading}：{_clean_text(ins.body)}" for ins in insights[:3]), size_pt=9.5, color_hex=tok.ink, name="L3_j10_bl", ea_font=ea_f, latin_font=lat_f)
         ap = get_pack_artwork(tok.pack_key, str(dd.get("artwork_slot") or "window"))
         ix, iy, iw, ih = 5.36, 0.86, 7.18, 4.74
@@ -721,13 +726,13 @@ def build_content_10_journal(slide, spec: SlideSpec, tok: Any, *, ea_f: str, hea
         sx, sy, sw_s, sh_s = 3.92, 4.38, 3.68, 2.22
         _add_card(slide, tok, sx, sy, sw_s, sh_s, fill="#F3DC9B", border="#DEC27A", radius=0.04, name="L2_j10_st")
         _add_washi(slide, sx + sw_s * 0.5, sy - 0.02, 1.08, 0.26, "#A8CBE3", -2.0, "L2_j10_wts")
-        add_box_text(slide, sx + 0.24, sy + 0.24, sw_s - 0.48, 0.28, str(dd.get("sticky_title") or "手账批注"), size_pt=9.2, bold=True, color_hex=tok.primary, name="L3_j10_sth", ea_font=ea_f, latin_font=lat_f)
+        add_box_text(slide, sx + 0.24, sy + 0.24, sw_s - 0.48, 0.28, str(dd.get("sticky_title") or "手账批注"), size_pt=9.2, bold=True, color_hex=tok.primary, name="L3_j10_sth", ea_font=head_ea, latin_font=_al)
         add_box_text(slide, sx + 0.24, sy + 0.66, sw_s - 0.48, 1.12, str(dd.get("sticky_body") or spec.takeaway), size_pt=9.4, color_hex=tok.ink, name="L3_j10_stb", ea_font=ea_f, latin_font=lat_f)
         add_box_text(slide, sx + 0.24, sy + sh_s - 0.34, sw_s - 0.48, 0.24, str(dd.get("sticky_badge") or "COASTAL"), size_pt=8.5, bold=True, color_hex=tok.primary, align=PP_ALIGN.RIGHT, name="L3_badge_stb", ea_font=ea_f, latin_font=mono_f)
         return
 
     if mode == "day_itinerary_journal":
-        add_box_text(slide, rx0, 0.54, rw, 0.48, spec.title, size_pt=19.0, bold=True, color_hex=tok.primary, name="L3_title", ea_font=head_ea, latin_font=lat_f)
+        add_box_text(slide, rx0, 0.54, rw, 0.48, spec.title, size_pt=19.0, bold=True, color_hex=tok.primary, name="L3_title", ea_font=head_ea, latin_font=_hl)
         add_box_text(slide, rx0, 1.04, rw, 0.28, spec.takeaway, size_pt=10.0, color_hex=tok.muted, name="L3_sub", ea_font=ea_f, latin_font=lat_f)
         items = list(dd.get("itinerary") or [])[:5]
         cw5 = (rw - 0.64) / max(1, len(items))
@@ -746,12 +751,12 @@ def build_content_10_journal(slide, spec: SlideSpec, tok: Any, *, ea_f: str, hea
         _add_card(slide, tok, 8.10, 4.30, 4.64, 2.34, fill="#F6E1A4", border="#DEC27A", radius=0.04, name="L2_j10_im")
         _add_washi(slide, rx0 + 3.45, 4.14, 1.15, 0.26, "#B8D6EC", -3.0, "L2_j10_iw1")
         _add_washi(slide, 10.42, 4.26, 1.05, 0.24, "#DFC797", 3.0, "L2_j10_iw2")
-        add_box_text(slide, 8.38, 4.56, 4.08, 0.28, "FIELD NOTE · 手账贴士", size_pt=9.2, bold=True, color_hex=tok.primary, name="L3_j10_imh", ea_font=ea_f, latin_font=mono_f)
+        add_box_text(slide, 8.38, 4.56, 4.08, 0.28, "FIELD NOTE · 手账贴士", size_pt=9.2, bold=True, color_hex=tok.primary, name="L3_j10_imh", ea_font=head_ea, latin_font=_al)
         add_box_text(slide, 8.38, 4.96, 4.08, 1.48, str(dd.get("memo") or spec.takeaway), size_pt=10.0, color_hex=tok.ink, name="L3_j10_imb", ea_font=ea_f, latin_font=lat_f)
         return
 
     if mode == "postcard_gallery_4spot":
-        add_box_text(slide, rx0, 0.54, 8.80, 0.48, spec.title, size_pt=19.0, bold=True, color_hex=tok.primary, name="L3_title", ea_font=head_ea, latin_font=lat_f)
+        add_box_text(slide, rx0, 0.54, 8.80, 0.48, spec.title, size_pt=19.0, bold=True, color_hex=tok.primary, name="L3_title", ea_font=head_ea, latin_font=_hl)
         add_box_text(slide, rx0, 1.04, rw, 0.28, spec.takeaway, size_pt=10.0, color_hex=tok.muted, name="L3_sub", ea_font=ea_f, latin_font=lat_f)
         posts = list(dd.get("postcards") or [])[:4]
         pw4 = (rw - 0.54) / 4.0
@@ -768,7 +773,7 @@ def build_content_10_journal(slide, spec: SlideSpec, tok: Any, *, ea_f: str, hea
         return
 
     if mode == "four_seasons_notes":
-        add_box_text(slide, rx0, 0.54, rw, 0.48, spec.title, size_pt=19.0, bold=True, color_hex=tok.primary, name="L3_title", ea_font=head_ea, latin_font=lat_f)
+        add_box_text(slide, rx0, 0.54, rw, 0.48, spec.title, size_pt=19.0, bold=True, color_hex=tok.primary, name="L3_title", ea_font=head_ea, latin_font=_hl)
         add_box_text(slide, rx0, 1.04, rw, 0.28, spec.takeaway, size_pt=10.0, color_hex=tok.muted, name="L3_sub", ea_font=ea_f, latin_font=lat_f)
         lw = 7.05
         cw2, ch2 = (lw - 0.20) * 0.5, 2.48
@@ -787,7 +792,7 @@ def build_content_10_journal(slide, spec: SlideSpec, tok: Any, *, ea_f: str, hea
         _add_card(slide, tok, rx_r, 5.34, rw_r, 1.36, fill="#F6E1A4", border="#DEC27A", radius=0.04, name="L2_j10_ss")
         _add_washi(slide, rx_r + rw_r * 0.5, 1.50, 1.02, 0.24, "#B8D6EC", -3.0, "L2_j10_w1")
         _add_washi(slide, rx_r + rw_r * 0.5, 5.30, 0.96, 0.22, "#B8D6EC", 2.0, "L2_j10_w2")
-        add_box_text(slide, rx_r + 0.20, 5.52, rw_r - 0.40, 1.04, str(dd.get("sticky_note") or spec.takeaway), size_pt=9.6, bold=True, color_hex=tok.ink, anchor=MSO_ANCHOR.MIDDLE, name="L3_j10_sst", ea_font=ea_f, latin_font=lat_f)
+        add_box_text(slide, rx_r + 0.20, 5.52, rw_r - 0.40, 1.04, str(dd.get("sticky_note") or spec.takeaway), size_pt=9.6, bold=True, color_hex=tok.ink, anchor=MSO_ANCHOR.MIDDLE, name="L3_j10_sst", ea_font=ea_f, latin_font=_al)
         return
 
     if mode == "gear_collage_spread":
@@ -800,7 +805,7 @@ def build_content_10_journal(slide, spec: SlideSpec, tok: Any, *, ea_f: str, hea
         _add_washi(slide, rx0 + lw - 0.45, 0.68, 1.05, 0.26, "#DFC797", 15.0, "L2_j10_gw2")
         add_box_text(slide, rx0 + 0.20, 5.98, lw - 0.40, 0.50, "SKETCHBOOK ESSENTIALS · 轻装水彩工具包实景", size_pt=9.2, bold=True, color_hex=tok.primary, align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, name="L3_meta_gfc", ea_font=ea_f, latin_font=mono_f)
         rx_r, rw_r = rx0 + lw + 0.34, rw - lw - 0.34
-        add_box_text(slide, rx_r, 0.62, rw_r, 0.50, spec.title, size_pt=18.0, bold=True, color_hex=tok.primary, name="L3_title", ea_font=head_ea, latin_font=lat_f)
+        add_box_text(slide, rx_r, 0.62, rw_r, 0.50, spec.title, size_pt=18.0, bold=True, color_hex=tok.primary, name="L3_title", ea_font=head_ea, latin_font=_hl)
         add_box_text(slide, rx_r, 1.14, rw_r, 0.30, spec.takeaway, size_pt=9.5, color_hex=tok.muted, name="L3_sub", ea_font=ea_f, latin_font=lat_f)
         for gi, (gh, gb) in enumerate(list(dd.get("gear_items") or [])[:5]):
             gy = 1.66 + gi * 1.02
@@ -810,7 +815,7 @@ def build_content_10_journal(slide, spec: SlideSpec, tok: Any, *, ea_f: str, hea
         return
 
     if mode == "coastal_pyramid_pledge":
-        add_box_text(slide, rx0, 0.54, rw, 0.48, spec.title, size_pt=19.0, bold=True, color_hex=tok.primary, name="L3_title", ea_font=head_ea, latin_font=lat_f)
+        add_box_text(slide, rx0, 0.54, rw, 0.48, spec.title, size_pt=19.0, bold=True, color_hex=tok.primary, name="L3_title", ea_font=head_ea, latin_font=_hl)
         add_box_text(slide, rx0, 1.04, rw, 0.28, spec.takeaway, size_pt=10.0, color_hex=tok.muted, name="L3_sub", ea_font=ea_f, latin_font=lat_f)
         cx_p = rx0 + rw * 0.5
         tiers = list(dd.get("pledge_tiers") or [])[:3]
@@ -829,7 +834,7 @@ def build_content_10_journal(slide, spec: SlideSpec, tok: Any, *, ea_f: str, hea
         return
 
     if mode == "journal_two_ways":
-        add_box_text(slide, rx0, 0.54, rw, 0.48, spec.title, size_pt=19.0, bold=True, color_hex=tok.primary, name="L3_title", ea_font=head_ea, latin_font=lat_f)
+        add_box_text(slide, rx0, 0.54, rw, 0.48, spec.title, size_pt=19.0, bold=True, color_hex=tok.primary, name="L3_title", ea_font=head_ea, latin_font=_hl)
         add_box_text(slide, rx0, 1.04, rw, 0.28, spec.takeaway, size_pt=10.0, color_hex=tok.muted, name="L3_sub", ea_font=ea_f, latin_font=lat_f)
         col_w = (rw - 0.36) * 0.5
         for ci, (hdr_t, pts, bg_c, acc_c, tape_c) in enumerate([
@@ -847,7 +852,7 @@ def build_content_10_journal(slide, spec: SlideSpec, tok: Any, *, ea_f: str, hea
         return
 
     if mode == "next_trip_checklist":
-        add_box_text(slide, rx0, 0.54, rw, 0.48, spec.title, size_pt=19.0, bold=True, color_hex=tok.primary, name="L3_title", ea_font=head_ea, latin_font=lat_f)
+        add_box_text(slide, rx0, 0.54, rw, 0.48, spec.title, size_pt=19.0, bold=True, color_hex=tok.primary, name="L3_title", ea_font=head_ea, latin_font=_hl)
         add_box_text(slide, rx0, 1.04, rw, 0.28, spec.takeaway, size_pt=10.0, color_hex=tok.muted, name="L3_sub", ea_font=ea_f, latin_font=lat_f)
         lw = 7.75
         cw2, ch2 = (lw - 0.18) * 0.5, 1.58
@@ -867,7 +872,7 @@ def build_content_10_journal(slide, spec: SlideSpec, tok: Any, *, ea_f: str, hea
         return
 
     # memo_pairs_and_checklist
-    add_box_text(slide, rx0, 0.54, rw, 0.48, spec.title, size_pt=19.0, bold=True, color_hex=tok.primary, name="L3_title", ea_font=head_ea, latin_font=lat_f)
+    add_box_text(slide, rx0, 0.54, rw, 0.48, spec.title, size_pt=19.0, bold=True, color_hex=tok.primary, name="L3_title", ea_font=head_ea, latin_font=_hl)
     add_box_text(slide, rx0, 1.04, rw, 0.28, spec.takeaway, size_pt=10.0, color_hex=tok.muted, name="L3_sub", ea_font=ea_f, latin_font=lat_f)
     lw = 8.02
     for pi, p in enumerate(list(dd.get("pairs") or [])[:3]):

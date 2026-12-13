@@ -148,8 +148,26 @@ def audit_pptx(pptx_path: Union[Path, str, io.BytesIO], deck_spec: Optional[Deck
         f_cfg = deck_spec.locked_standards.fonts
         expected_latin = f_cfg.get("latin", "Inter")
         expected_ea = f_cfg.get("ea", "Noto Sans SC")
-        allowed_latin = {expected_latin, f_cfg.get("mono") or expected_latin}
-        allowed_ea = {expected_ea, f_cfg.get("heading_ea") or expected_ea}
+        allowed_latin = {
+            x
+            for x in (
+                expected_latin,
+                f_cfg.get("heading_latin"),
+                f_cfg.get("quote_latin"),
+                f_cfg.get("accent_latin"),
+                f_cfg.get("mono"),
+            )
+            if x
+        }
+        allowed_ea = {
+            x
+            for x in (
+                expected_ea,
+                f_cfg.get("heading_ea"),
+                f_cfg.get("quote_ea"),
+            )
+            if x
+        }
 
     violations: List[AuditViolation] = []
     filled_body_boxes = 0

@@ -8,22 +8,74 @@ cubes, mini sparklines/donuts, and crisp Lucide-style icons.
 
 from __future__ import annotations
 
+from contextlib import contextmanager
+from contextvars import ContextVar
+from dataclasses import dataclass
 import math
 import re
 from pathlib import Path
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Dict, Iterator, List, Optional, Sequence, Tuple
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 from ..figure_factory.palettes import hex_to_rgb
-from .font_resolver import resolve_pil_font_info
+from .font_resolver import font_has_char, is_single_weight_display_font, resolve_pil_font_info
 
 DPI_SS = 288.0  # 13.333 x 7.5 in @ 288 px/in = 3840 x 2160 -> LANCZOS -> 1920 x 1080
 W_SS, H_SS = 3840, 2160
 W_OUT, H_OUT = 1920, 1080
 
 _BOLD_SPAN_RE = re.compile(r"\*\*(.+?)\*\*")
+
+
+@dataclass(frozen=True)
+class TypoThemeFonts:
+    ea: str = "Noto Sans SC"
+    heading_ea: str = "Noto Sans SC"
+    quote_ea: str = "Noto Sans SC"
+    latin: str = "Inter"
+    heading_latin: str = "Inter"
+    quote_latin: str = "Inter"
+    accent_latin: str = "Inter"
+    mono: str = "IBM Plex Mono"
+
+
+_ACTIVE_TYPO_FONTS: ContextVar[Optional[TypoThemeFonts]] = ContextVar("active_typo_fonts", default=None)
+
+
+@contextmanager
+def use_typo_fonts(fonts: Optional[Dict[str, str]]) -> Iterator[None]:
+    """Bind active template-specific font roles for all typo_engine drawing calls."""
+    if not fonts:
+        yield
+        return
+    ea = fonts.get("ea", "Noto Sans SC")
+    heading_ea = fonts.get("heading_ea") or ea
+    quote_ea = fonts.get("quote_ea") or ea
+    latin = fonts.get("latin", "Inter")
+    heading_latin = fonts.get("heading_latin") or latin
+    quote_latin = fonts.get("quote_latin") or heading_latin
+    if "cormorant" in heading_latin.lower() and "italic" not in quote_latin.lower():
+        quote_latin = f"{heading_latin} Italic"
+    accent_latin = fonts.get("accent_latin") or heading_latin
+    mono = fonts.get("mono") or "IBM Plex Mono"
+    token = _ACTIVE_TYPO_FONTS.set(
+        TypoThemeFonts(
+            ea=ea,
+            heading_ea=heading_ea,
+            quote_ea=quote_ea,
+            latin=latin,
+            heading_latin=heading_latin,
+            quote_latin=quote_latin,
+            accent_latin=accent_latin,
+            mono=mono,
+        )
+    )
+    try:
+        yield
+    finally:
+        _ACTIVE_TYPO_FONTS.reset(token)
 
 
 def px(inches: float) -> int:
@@ -55,6 +107,57 @@ def _is_cjk_char(ch: str) -> bool:
     return (0x4E00 <= o <= 0x9FFF) or (0x3000 <= o <= 0x303F) or (0xFF00 <= o <= 0xFFEF)
 
 
+def _resolve_role_fonts(role: str, serif: bool, mono_latin: bool, fallback_only: bool) -> Tuple[str, str]:
+    eff_role = (role or "body").lower()
+    if eff_role == "body":
+        if mono_latin:
+            eff_role = "mono"
+        elif serif:
+            eff_role = "heading"
+    if fallback_only:
+        ea_fb = "Noto Serif SC" if (serif or eff_role in ("heading", "display", "quote")) else "Noto Sans SC"
+        lat_fb = "IBM Plex Mono" if eff_role == "mono" else "Inter"
+        return ea_fb, lat_fb
+    tf = _ACTIVE_TYPO_FONTS.get()
+    if tf is None:
+        ea = "Noto Serif SC" if (serif or eff_role in ("heading", "display", "quote")) else "Noto Sans SC"
+        lat = "IBM Plex Mono" if (mono_latin or eff_role == "mono") else ("Source Serif 4" if serif else "Inter")
+        return ea, lat
+    if eff_role in ("display", "heading"):
+        return tf.heading_ea, tf.heading_latin
+    if eff_role == "quote":
+        return tf.quote_ea, tf.quote_latin
+    if eff_role == "accent":
+        return tf.quote_ea, tf.accent_latin
+    if eff_role == "mono":
+        return tf.ea, tf.mono
+    return tf.ea, tf.latin
+
+
+def _get_font_with_path(
+    pt: float,
+    *,
+    bold: bool = False,
+    weight: Optional[int] = None,
+    serif: bool = False,
+    mono_latin: bool = False,
+    role: str = "body",
+    cjk: bool = True,
+    fallback_only: bool = False,
+) -> Tuple[ImageFont.FreeTypeFont, str]:
+    ea, lat = _resolve_role_fonts(role, serif, mono_latin, fallback_only)
+    eff_w = weight if weight is not None else (740 if bold else 400)
+    fnt, meta = resolve_pil_font_info(
+        pt_px(pt),
+        is_cjk=cjk,
+        bold=bold or (eff_w >= 620),
+        weight=eff_w,
+        ea_font=ea,
+        latin_font=lat,
+    )
+    return fnt, str(meta.get("path", ""))
+
+
 def _get_font(
     pt: float,
     *,
@@ -62,18 +165,17 @@ def _get_font(
     weight: Optional[int] = None,
     serif: bool = False,
     mono_latin: bool = False,
+    role: str = "body",
     cjk: bool = True,
 ) -> ImageFont.FreeTypeFont:
-    ea = "Noto Serif SC" if serif else "Noto Sans SC"
-    lat = "IBM Plex Mono" if mono_latin else ("Noto Serif" if serif else "Inter")
-    eff_w = weight if weight is not None else (710 if bold else 460)
-    fnt, _ = resolve_pil_font_info(
-        pt_px(pt),
-        is_cjk=cjk,
-        bold=bold or (eff_w >= 620),
-        weight=eff_w,
-        ea_font=ea,
-        latin_font=lat,
+    fnt, _ = _get_font_with_path(
+        pt,
+        bold=bold,
+        weight=weight,
+        serif=serif,
+        mono_latin=mono_latin,
+        role=role,
+        cjk=cjk,
     )
     return fnt
 
@@ -82,8 +184,8 @@ def _get_font(
 # Baseline-Aligned Rich Text, Micro-Bullets & Tag Pills
 # ---------------------------------------------------------------------------
 
-# Styled segment: (text, font, color_hex)
-_RichSeg = Tuple[str, ImageFont.FreeTypeFont, str]
+# Styled segment: (text, font, color_hex, is_bold, font_path)
+_RichSeg = Tuple[str, ImageFont.FreeTypeFont, str, bool, str]
 
 
 def _parse_rich_spans(text: str, base_bold: bool, base_color: str, bold_color: str) -> List[Tuple[str, bool, str]]:
@@ -130,7 +232,7 @@ def _segment_styled_tokens(
     return tokens
 
 
-def _tok_font(
+def _tok_font_info(
     pt: float,
     *,
     is_bold: bool,
@@ -138,10 +240,33 @@ def _tok_font(
     bold_weight: int,
     serif: bool,
     mono_latin: bool,
+    role: str,
     is_cjk: bool,
-) -> ImageFont.FreeTypeFont:
+    sample_text: str = "",
+) -> Tuple[ImageFont.FreeTypeFont, str]:
     w = bold_weight if is_bold else regular_weight
-    return _get_font(pt, bold=is_bold, weight=w, serif=serif, mono_latin=mono_latin, cjk=is_cjk)
+    fnt, path_str = _get_font_with_path(
+        pt, bold=is_bold, weight=w, serif=serif, mono_latin=mono_latin, role=role, cjk=is_cjk
+    )
+    if sample_text and path_str and any(not font_has_char(path_str, ch) for ch in sample_text if not ch.isspace()):
+        return _get_font_with_path(
+            pt,
+            bold=is_bold,
+            weight=w,
+            serif=serif,
+            mono_latin=mono_latin,
+            role=role,
+            cjk=is_cjk or any(_is_cjk_char(c) for c in sample_text),
+            fallback_only=True,
+        )
+    return fnt, path_str
+
+
+def _seg_width_px(draw: ImageDraw.ImageDraw, txt: str, fnt: ImageFont.FreeTypeFont, track_px: float = 0.0) -> float:
+    w = _measure_seg(draw, txt, fnt)
+    if track_px > 0.0 and len(txt) > 0:
+        w += track_px * len(txt)
+    return w
 
 
 def _measure_seg(draw: ImageDraw.ImageDraw, txt: str, fnt: ImageFont.FreeTypeFont) -> float:
@@ -169,6 +294,8 @@ def _layout_rich_lines(
     bold_weight: int,
     serif: bool,
     mono_latin: bool,
+    role: str,
+    track_px: float,
     base_color: str,
     bold_color: str,
 ) -> List[List[_RichSeg]]:
@@ -193,29 +320,27 @@ def _layout_rich_lines(
         for tok, is_b, col, is_cjk in toks:
             if not cur_segs and tok == " ":
                 continue
-            fnt = _tok_font(
+            fnt, path_str = _tok_font_info(
                 pt, is_bold=is_b, regular_weight=regular_weight, bold_weight=bold_weight,
-                serif=serif, mono_latin=mono_latin, is_cjk=is_cjk,
+                serif=serif, mono_latin=mono_latin, role=role, is_cjk=is_cjk, sample_text=tok,
             )
-            tw = _measure_seg(draw, tok, fnt)
+            tw = _seg_width_px(draw, tok, fnt, track_px)
             if cur_segs and (cur_w + tw > max_w_px) and tok != " ":
                 if tok in _NO_LINE_START:
-                    # Kinsoku head: keep closing/comma punctuation attached on same line or pull prev token
-                    cur_segs.append((tok, fnt, col))
+                    cur_segs.append((tok, fnt, col, is_b, path_str))
                     wrapped_lines.append(_merge_adjacent_segs(cur_segs))
                     cur_segs = []
                     cur_w = 0.0
                 else:
-                    # Kinsoku tail: avoid leaving an opening quote/bracket stranded at line end
                     carried: List[_RichSeg] = []
                     while len(cur_segs) > 1 and cur_segs[-1][0] in _NO_LINE_END:
                         carried.insert(0, cur_segs.pop())
                     wrapped_lines.append(_merge_adjacent_segs(cur_segs))
-                    carried.append((tok, fnt, col))
+                    carried.append((tok, fnt, col, is_b, path_str))
                     cur_segs = carried
-                    cur_w = sum(_measure_seg(draw, s[0], s[1]) for s in cur_segs)
+                    cur_w = sum(_seg_width_px(draw, s[0], s[1], track_px) for s in cur_segs)
             else:
-                cur_segs.append((tok, fnt, col))
+                cur_segs.append((tok, fnt, col, is_b, path_str))
                 cur_w += tw
         if cur_segs:
             while cur_segs and cur_segs[-1][0] == " ":
@@ -229,17 +354,17 @@ def _merge_adjacent_segs(segs: List[_RichSeg]) -> List[_RichSeg]:
     if not segs:
         return []
     merged: List[_RichSeg] = [segs[0]]
-    for txt, fnt, col in segs[1:]:
-        ptxt, pfnt, pcol = merged[-1]
-        if fnt is pfnt and col == pcol:
-            merged[-1] = (ptxt + txt, pfnt, pcol)
+    for txt, fnt, col, is_b, pth in segs[1:]:
+        ptxt, pfnt, pcol, pb, ppth = merged[-1]
+        if fnt is pfnt and col == pcol and is_b == pb and pth == ppth:
+            merged[-1] = (ptxt + txt, pfnt, pcol, pb, ppth)
         else:
-            merged.append((txt, fnt, col))
+            merged.append((txt, fnt, col, is_b, pth))
     return merged
 
 
-def _line_width(draw: ImageDraw.ImageDraw, line: List[_RichSeg]) -> float:
-    return sum(_measure_seg(draw, txt, fnt) for txt, fnt, _ in line)
+def _line_width(draw: ImageDraw.ImageDraw, line: List[_RichSeg], track_px: float = 0.0) -> float:
+    return sum(_seg_width_px(draw, txt, fnt, track_px) for txt, fnt, _, _, _ in line)
 
 
 def _clean_glyphs(text: str) -> str:
@@ -260,9 +385,11 @@ def draw_rich_text(
     pt: float = 10.5,
     bold: bool = False,
     weight: Optional[int] = None,
-    bold_weight: int = 720,
+    bold_weight: int = 740,
     serif: bool = False,
     mono_latin: bool = False,
+    role: str = "body",
+    tracking: float = 0.0,
     color: str = "#334155",
     bold_color: Optional[str] = None,
     align: str = "left",
@@ -271,22 +398,24 @@ def draw_rich_text(
     alpha: int = 255,
     auto_fit: bool = True,
 ) -> float:
-    """Draw baseline-aligned, inline-bold formatted text. Returns bottom y (in)."""
+    """Draw baseline-aligned, inline-bold formatted text with theme font roles & glyph fallback."""
     text = _clean_glyphs(text)
     if not text:
         return y_in
     x0, y0, bw, bh = px(x_in), px(y_in), max(4, px(w_in)), max(4, px(h_in))
-    reg_w = weight if weight is not None else (710 if bold else 470)
+    reg_w = weight if weight is not None else (740 if bold else 400)
     b_col = bold_color or color
 
     eff_pt = float(pt)
     lines: List[List[_RichSeg]] = []
     min_pt = max(8.0, pt - 1.5) if auto_fit else pt
     while True:
+        track_px = max(0.0, float(tracking) * pt_px(eff_pt))
         lines = _layout_rich_lines(
             draw, text, bw, eff_pt,
             base_bold=bold, regular_weight=reg_w, bold_weight=bold_weight,
-            serif=serif, mono_latin=mono_latin, base_color=color, bold_color=b_col,
+            serif=serif, mono_latin=mono_latin, role=role, track_px=track_px,
+            base_color=color, bold_color=b_col,
         )
         lh = pt_px(eff_pt) * line_spacing
         total_h = len(lines) * lh - (lh - pt_px(eff_pt))
@@ -294,6 +423,7 @@ def draw_rich_text(
             break
         eff_pt = round(eff_pt - 0.5, 1)
 
+    track_px = max(0.0, float(tracking) * pt_px(eff_pt))
     lh = pt_px(eff_pt) * line_spacing
     total_h = len(lines) * lh - (lh - pt_px(eff_pt))
     if valign == "middle":
@@ -307,7 +437,7 @@ def draw_rich_text(
         if not line:
             cy += lh
             continue
-        lw = _line_width(draw, line)
+        lw = _line_width(draw, line, track_px=track_px)
         if align == "center":
             cx = x0 + (bw - lw) * 0.5
         elif align == "right":
@@ -315,19 +445,26 @@ def draw_rich_text(
         else:
             cx = float(x0)
 
-        # Align all segments on the exact CJK/Latin baseline!
         ascents = []
-        for _, fnt, _ in line:
+        for _, fnt, _, _, _ in line:
             try:
                 ascents.append(int(fnt.getmetrics()[0]))
             except Exception:
                 ascents.append(int(pt_px(eff_pt) * 0.8))
         max_asc = max(ascents) if ascents else int(pt_px(eff_pt) * 0.8)
 
-        for (txt, fnt, col_hex), asc in zip(line, ascents):
+        for (txt, fnt, col_hex, is_b, pth), asc in zip(line, ascents):
             y_off = max_asc - asc
-            draw.text((cx, cy + y_off), txt, font=fnt, fill=rgba(col_hex, alpha))
-            cx += _measure_seg(draw, txt, fnt)
+            fill_c = rgba(col_hex, alpha)
+            sw = max(1, int(round(fnt.size * 0.016))) if (is_b and is_single_weight_display_font(pth)) else 0
+            kw_stroke = {"stroke_width": sw, "stroke_fill": fill_c} if sw > 0 else {}
+            if track_px > 0.0:
+                for ch in txt:
+                    draw.text((cx, cy + y_off), ch, font=fnt, fill=fill_c, **kw_stroke)
+                    cx += _measure_seg(draw, ch, fnt) + track_px
+            else:
+                draw.text((cx, cy + y_off), txt, font=fnt, fill=fill_c, **kw_stroke)
+                cx += _measure_seg(draw, txt, fnt)
         cy += lh
 
     return (cy - (lh - pt_px(eff_pt))) / DPI_SS
@@ -343,6 +480,7 @@ def draw_bullet_list(
     *,
     pt: float = 10.2,
     serif: bool = False,
+    role: str = "body",
     color: str = "#334155",
     bold_color: str = "#0F172A",
     marker_color: str = "#173459",
@@ -375,6 +513,7 @@ def draw_bullet_list(
             str(item),
             pt=pt,
             serif=serif,
+            role=role,
             color=color,
             bold_color=bold_color,
             line_spacing=line_spacing,
@@ -392,6 +531,8 @@ def draw_tag_pills(
     tags: Sequence[str],
     *,
     pt: float = 9.0,
+    role: str = "mono",
+    tracking: float = 0.02,
     fill_hex: str = "#EBF2FA",
     text_hex: str = "#173459",
     border_hex: Optional[str] = None,
@@ -402,8 +543,10 @@ def draw_tag_pills(
 ) -> ImageDraw.ImageDraw:
     """Render auto-measured independent rounded tag pills horizontally."""
     draw = ImageDraw.Draw(canvas)
-    f_cjk = _get_font(pt, bold=True, weight=620, serif=False, cjk=True)
-    f_lat = _get_font(pt, bold=True, weight=620, serif=False, cjk=False)
+    f_cjk, p_cjk = _get_font_with_path(pt, bold=True, weight=620, role=role, cjk=True)
+    f_lat, p_lat = _get_font_with_path(pt, bold=True, weight=620, role=role, cjk=False)
+    fb_cjk, _ = _get_font_with_path(pt, bold=True, weight=620, role=role, cjk=True, fallback_only=True)
+    track_px = max(0.0, float(tracking) * pt_px(pt))
     cur_x = x_in
     cur_y = y_in
     right_lim = x_in + max_w_in
@@ -413,7 +556,11 @@ def draw_tag_pills(
             continue
         w_px = 0.0
         for ch in lbl:
-            w_px += _measure_seg(draw, ch, f_cjk if _is_cjk_char(ch) else f_lat)
+            is_c = _is_cjk_char(ch)
+            f_use, p_use = (f_cjk, p_cjk) if is_c else (f_lat, p_lat)
+            if p_use and not font_has_char(p_use, ch):
+                f_use = fb_cjk
+            w_px += _measure_seg(draw, ch, f_use) + track_px
         pw = w_px / DPI_SS + 2 * pad_x_in
         if cur_x > x_in and cur_x + pw > right_lim:
             cur_x = x_in
@@ -442,7 +589,7 @@ def draw_tag_pills(
             )
         draw_rich_text(
             draw, cur_x, cur_y, pw, pill_h_in, lbl,
-            pt=pt, bold=True, weight=620, color=text_hex,
+            pt=pt, bold=True, weight=620, role=role, tracking=tracking, color=text_hex,
             align="center", valign="middle", line_spacing=1.05, auto_fit=False,
         )
         cur_x += pw + gap_in
@@ -1102,8 +1249,8 @@ def draw_progress_bar_row(
     pt: float = 8.6,
 ) -> None:
     """Draw a compact telemetry progress bar with left label & right metric."""
-    draw_rich_text(draw, x_in, y_in, w_in * 0.58, 0.22, label, pt=pt, color=label_hex, valign="middle", auto_fit=False)
-    draw_rich_text(draw, x_in + w_in * 0.54, y_in, w_in * 0.46, 0.22, val_text, pt=pt, bold=True, color=val_hex, align="right", valign="middle", auto_fit=False)
+    draw_rich_text(draw, x_in, y_in, w_in * 0.58, 0.22, label, pt=pt, role="body", color=label_hex, valign="middle", auto_fit=False)
+    draw_rich_text(draw, x_in + w_in * 0.54, y_in, w_in * 0.46, 0.22, val_text, pt=pt, bold=True, role="mono", color=val_hex, align="right", valign="middle", auto_fit=False)
     by0 = px(y_in + 0.24)
     bh = max(4, px(0.085))
     bx0, bw = px(x_in), max(8, px(w_in))
@@ -1170,7 +1317,7 @@ def draw_mini_table(
     for ci in range(min(n_cols, len(headers))):
         draw_rich_text(
             draw, xs[ci] + 0.06, y_in, widths[ci] - 0.12, row_h_in,
-            headers[ci], pt=pt, bold=True, color=head_fg,
+            headers[ci], pt=pt, bold=True, role="heading", color=head_fg,
             align="left" if ci == 0 else "right", valign="middle", auto_fit=False,
         )
     draw.line([px(x_in), px(y_in + row_h_in), px(x_in + w_in), px(y_in + row_h_in)], fill=rgba(rule_hex), width=2)
@@ -1182,7 +1329,7 @@ def draw_mini_table(
             col_c = accent_hex if is_acc else (ink_hex if ci == 0 else muted_hex)
             draw_rich_text(
                 draw, xs[ci] + 0.06, cur_y, widths[ci] - 0.12, row_h_in,
-                str(row[ci]), pt=pt, bold=(ci == 0 or is_acc), color=col_c,
+                str(row[ci]), pt=pt, bold=(ci == 0 or is_acc), role="body" if ci == 0 else "mono", color=col_c,
                 align="left" if ci == 0 else "right", valign="middle", auto_fit=False,
             )
         cur_y += row_h_in

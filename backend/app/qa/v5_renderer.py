@@ -36,7 +36,7 @@ from ..disciplines import get_discipline
 from ..figure_factory.palettes import ScientificPalette, blend_with_white, get_palette, hex_to_rgb
 from ..figure_factory.vector_mech import compute_external_bitangents
 from ..schemas.deck_spec import DeckSpec, FigureBoxIn, InsightItem, KpiItem, LayoutId, SlideSpec, TemplatePackId, V5_LAYOUT_IDS
-from .font_resolver import resolve_pil_font
+from .font_resolver import font_has_char, is_single_weight_display_font, resolve_pil_font
 
 
 SCALE = 144.0  # 13.333 * 144 = 1920 x 1080
@@ -69,6 +69,44 @@ def _has_cjk(text: str) -> bool:
         "\u3000" <= ch <= "\u303f" or "\u4e00" <= ch <= "\u9fff" or "\uff00" <= ch <= "\uffef"
         for ch in text
     )
+
+
+def _draw_glyph_safe_run(
+    draw: ImageDraw.ImageDraw,
+    x: float,
+    y: float,
+    txt: str,
+    fnt: ImageFont.FreeTypeFont,
+    fill_rgb: Tuple[int, int, int],
+    *,
+    bold: bool = False,
+) -> float:
+    """Draw text with per-character fallback + optional crisp optical bold for single-weight display fonts."""
+    if not txt:
+        return x
+    f_path = str(getattr(fnt, "path", "") or "")
+    sz = max(10, int(getattr(fnt, "size", 24)))
+    if (not f_path) or all(font_has_char(f_path, ch) for ch in txt):
+        sw = max(1, int(round(sz * 0.016))) if (bold and is_single_weight_display_font(f_path)) else 0
+        if sw > 0:
+            draw.text((x, y), txt, font=fnt, fill=fill_rgb, stroke_width=sw, stroke_fill=fill_rgb)
+        else:
+            draw.text((x, y), txt, font=fnt, fill=fill_rgb)
+        return x + draw.textlength(txt, font=fnt)
+
+    fb_cjk = resolve_pil_font(sz, is_cjk=True, bold=bold, ea_font="Noto Sans SC", latin_font="Inter")
+    fb_lat = resolve_pil_font(sz, is_cjk=False, bold=bold, ea_font="Noto Sans SC", latin_font="Inter")
+    cx = x
+    for ch in txt:
+        use_f = fnt if font_has_char(f_path, ch) else (fb_cjk if _has_cjk(ch) else fb_lat)
+        use_p = str(getattr(use_f, "path", "") or "")
+        sw = max(1, int(round(sz * 0.016))) if (bold and is_single_weight_display_font(use_p)) else 0
+        if sw > 0:
+            draw.text((cx, y), ch, font=use_f, fill=fill_rgb, stroke_width=sw, stroke_fill=fill_rgb)
+        else:
+            draw.text((cx, y), ch, font=use_f, fill=fill_rgb)
+        cx += draw.textlength(ch, font=use_f)
+    return cx
 
 
 def _font(
@@ -591,8 +629,7 @@ def _draw_structured_card_body(
                     dy = int(round(base_sz * 0.30))
                 elif b_kind == "sup":
                     dy = -int(round(base_sz * 0.16))
-                draw.text((cx, cy + dy), t_txt, font=t_fnt, fill=hex_to_rgb(col_hex))
-                cx += draw.textlength(t_txt, font=t_fnt)
+                cx = _draw_glyph_safe_run(draw, cx, cy + dy, t_txt, t_fnt, hex_to_rgb(col_hex), bold=False)
             cy += line_h
         if bi < len(para_blocks) - 1:
             cy += para_gap
@@ -648,8 +685,7 @@ def _draw_text_box(
                 dy = int(round(base_sz * 0.28))
             elif b_kind == "sup":
                 dy = -int(round(base_sz * 0.14))
-            draw.text((cx, cy + dy), t_txt, font=t_fnt, fill=hi_rgb if is_hi else base_rgb)
-            cx += draw.textlength(t_txt, font=t_fnt)
+            cx = _draw_glyph_safe_run(draw, cx, cy + dy, t_txt, t_fnt, hi_rgb if is_hi else base_rgb, bold=bold)
         cy += line_h
 
 
@@ -801,6 +837,9 @@ def render_v5_toc_preview(
     accents, tints, borders = roles["accents"], roles["tints"], roles["borders"]
     fonts = deck.locked_standards.fonts or {}
     ea_f, lat_f = fonts.get("ea", "Noto Sans SC"), fonts.get("latin", "Inter")
+    heading_ea = fonts.get("heading_ea") or ea_f
+    heading_lat = fonts.get("heading_latin") or lat_f
+    mono_f = fonts.get("mono") or lat_f
     show_l2, show_l3 = "L2" in layers, "L3" in layers
 
     bg_rgb = hex_to_rgb(_pack_canvas_hex(deck))
@@ -827,8 +866,8 @@ def render_v5_toc_preview(
             draw.rectangle([0, 0, _px(3.50), 1080], fill=hex_to_rgb(pal.s1))
             draw.line([_px(0.90), _px(4.02), _px(2.60), _px(4.02)], fill=hex_to_rgb(blend_with_white(pal.s1, 0.55)), width=2)
         if show_l3:
-            _draw_text_box(draw, 0.40, 2.50, 2.70, 1.05, "目录", size_pt=54.0, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
-            _draw_text_box(draw, 0.40, 4.34, 2.70, 0.44, "C O N T E N T S", size_pt=16.0, bold=False, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 0.40, 2.50, 2.70, 1.05, "目录", size_pt=54.0, bold=True, color_hex="#FFFFFF", align="center", ea_font=heading_ea, latin_font=heading_lat)
+            _draw_text_box(draw, 0.40, 4.34, 2.70, 0.44, "C O N T E N T S", size_pt=16.0, bold=False, color_hex="#FFFFFF", align="center", ea_font=heading_ea, latin_font=heading_lat)
         if aff_toc:
             _draw_vector_crest_mini(draw, 9.64, 0.54, 0.46, pal.s1, mono_toc, ea_f, lat_f, show_l2=show_l2, show_l3=show_l3)
             if show_l3:
@@ -845,8 +884,8 @@ def render_v5_toc_preview(
             if show_l2:
                 _draw_rounded_box(draw, 5.00, ry, 5.18, pill_h, fill_hex="#F2F3F5", border_hex=None, radius=0.50)
             if show_l3:
-                _draw_text_box(draw, 5.36, ry, 0.88, pill_h, f"{idx + 1:02d}", size_pt=24.0, bold=True, color_hex=pal.s1, align="center", ea_font=ea_f, latin_font=lat_f)
-                _draw_text_box(draw, 6.32, ry, 3.68, pill_h, cn_clean, size_pt=21.0, bold=True, color_hex=pal.ink, ea_font=ea_f, latin_font=lat_f)
+                _draw_text_box(draw, 5.36, ry, 0.88, pill_h, f"{idx + 1:02d}", size_pt=24.0, bold=True, color_hex=pal.s1, align="center", ea_font=ea_f, latin_font=mono_f)
+                _draw_text_box(draw, 6.32, ry, 3.68, pill_h, cn_clean, size_pt=21.0, bold=True, color_hex=pal.ink, ea_font=heading_ea, latin_font=heading_lat)
 
         out_p = Path(output_png)
         out_p.parent.mkdir(parents=True, exist_ok=True)
@@ -896,8 +935,8 @@ def render_v5_toc_preview(
             draw.rectangle([0, 0, _px(3.34), 1080], fill=hex_to_rgb(pal.s1))
             draw.rectangle([_px(3.34), 0, _px(3.48), 1080], fill=hex_to_rgb(blend_with_white(pal.s1, 0.62)))
         if show_l3:
-            _draw_text_box(draw, 0.68, 2.24, 1.30, 3.00, "目\n录", size_pt=64.0, bold=True, color_hex="#FFFFFF", align="center", line_spacing=1.05, ea_font=ea_f, latin_font=lat_f)
-            _draw_text_box(draw, 2.02, 2.38, 0.56, 2.75, "C\nO\nN\nT\nE\nN\nT\nS", size_pt=14.0, bold=True, color_hex="#FFFFFF", align="center", line_spacing=1.18, ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 0.68, 2.24, 1.30, 3.00, "目\n录", size_pt=64.0, bold=True, color_hex="#FFFFFF", align="center", line_spacing=1.05, ea_font=heading_ea, latin_font=heading_lat)
+            _draw_text_box(draw, 2.02, 2.38, 0.56, 2.75, "C\nO\nN\nT\nE\nN\nT\nS", size_pt=14.0, bold=True, color_hex="#FFFFFF", align="center", line_spacing=1.18, ea_font=heading_ea, latin_font=heading_lat)
         if aff_toc:
             _draw_vector_crest_mini(draw, 9.64, 0.54, 0.46, pal.s1, mono_toc, ea_f, lat_f, show_l2=show_l2, show_l3=show_l3)
             if show_l3:
@@ -914,8 +953,8 @@ def render_v5_toc_preview(
             if show_l2:
                 _draw_rounded_box(draw, 5.04, ry, 5.14, pill_h, fill_hex="#FFFFFF", border_hex="#CBD5E1", border_px=2, radius=0.50)
             if show_l3:
-                _draw_text_box(draw, 5.42, ry, 0.86, pill_h, f"{idx + 1:02d}", size_pt=24.0, bold=True, color_hex=pal.s1, align="center", ea_font=ea_f, latin_font=lat_f)
-                _draw_text_box(draw, 6.36, ry, 3.64, pill_h, cn_clean, size_pt=21.0, bold=True, color_hex=pal.ink, ea_font=ea_f, latin_font=lat_f)
+                _draw_text_box(draw, 5.42, ry, 0.86, pill_h, f"{idx + 1:02d}", size_pt=24.0, bold=True, color_hex=pal.s1, align="center", ea_font=ea_f, latin_font=mono_f)
+                _draw_text_box(draw, 6.36, ry, 3.64, pill_h, cn_clean, size_pt=21.0, bold=True, color_hex=pal.ink, ea_font=heading_ea, latin_font=heading_lat)
 
         out_p = Path(output_png)
         out_p.parent.mkdir(parents=True, exist_ok=True)
@@ -928,8 +967,8 @@ def render_v5_toc_preview(
             draw.rectangle([0, 0, _px(3.48), 1080], fill=hex_to_rgb(pal.s1))
             draw.rectangle([_px(3.54), 0, _px(3.64), 1080], fill=hex_to_rgb(blend_with_white(pal.s1, 0.72)))
         if show_l3:
-            _draw_text_box(draw, 0.76, 2.24, 1.30, 3.00, "目\n录", size_pt=64.0, bold=True, color_hex="#FFFFFF", align="center", line_spacing=1.05, ea_font=ea_f, latin_font=lat_f)
-            _draw_text_box(draw, 2.12, 2.38, 0.56, 2.75, "C\nO\nN\nT\nE\nN\nT\nS", size_pt=14.0, bold=True, color_hex="#FFFFFF", align="center", line_spacing=1.18, ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 0.76, 2.24, 1.30, 3.00, "目\n录", size_pt=64.0, bold=True, color_hex="#FFFFFF", align="center", line_spacing=1.05, ea_font=heading_ea, latin_font=heading_lat)
+            _draw_text_box(draw, 2.12, 2.38, 0.56, 2.75, "C\nO\nN\nT\nE\nN\nT\nS", size_pt=14.0, bold=True, color_hex="#FFFFFF", align="center", line_spacing=1.18, ea_font=heading_ea, latin_font=heading_lat)
         if aff_toc:
             _draw_vector_crest_mini(draw, 9.64, 0.54, 0.46, pal.s1, mono_toc, ea_f, lat_f, show_l2=show_l2, show_l3=show_l3)
             if show_l3:
@@ -947,8 +986,8 @@ def render_v5_toc_preview(
                 draw.rectangle([_px(5.10), _px(ry), _px(11.02), _px(ry + bar_h)], fill=hex_to_rgb("#F6F7F9"), outline=hex_to_rgb("#E5E7EB"), width=1)
                 _draw_polygon(draw, [(5.10, ry), (5.92, ry), (6.12, ry + bar_h * 0.5), (5.92, ry + bar_h), (5.10, ry + bar_h)], pal.s1)
             if show_l3:
-                _draw_text_box(draw, 5.14, ry, 0.80, bar_h, f"{idx + 1:02d}", size_pt=22.0, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
-                _draw_text_box(draw, 6.46, ry, 4.40, bar_h, cn_clean, size_pt=21.0, bold=True, color_hex=pal.s1, ea_font=ea_f, latin_font=lat_f)
+                _draw_text_box(draw, 5.14, ry, 0.80, bar_h, f"{idx + 1:02d}", size_pt=22.0, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=mono_f)
+                _draw_text_box(draw, 6.46, ry, 4.40, bar_h, cn_clean, size_pt=21.0, bold=True, color_hex=pal.s1, ea_font=heading_ea, latin_font=heading_lat)
 
         out_p = Path(output_png)
         out_p.parent.mkdir(parents=True, exist_ok=True)
@@ -966,12 +1005,12 @@ def render_v5_toc_preview(
         _is_defense_toc = any(k in (deck.meta.deck_title or "") for k in ("答辩", "开题", "学位", "博士", "硕士"))
         toc_kicker = "ACADEMIC RESEARCH · THESIS DEFENSE" if _is_defense_toc else (disc_toc.en_kicker or "PRESENTATION · OVERVIEW")
         _draw_text_box(draw, 0.34, 0.36, 2.82, 0.30, toc_kicker, size_pt=10.5, bold=True, color_hex=sub_tint, ea_font=ea_f, latin_font=lat_f)
-        _draw_text_box(draw, 0.56, 1.88, 1.10, 2.95, "目\n录", size_pt=72.0, bold=True, color_hex="#FFFFFF", align="center", line_spacing=1.02, ea_font=ea_f, latin_font=lat_f)
+        _draw_text_box(draw, 0.56, 1.88, 1.10, 2.95, "目\n录", size_pt=72.0, bold=True, color_hex="#FFFFFF", align="center", line_spacing=1.02, ea_font=heading_ea, latin_font=heading_lat)
 
         tw, th = _px(1.60), _px(0.44)
         tmp = Image.new("RGBA", (tw, th), (0, 0, 0, 0))
         td = ImageDraw.Draw(tmp)
-        _draw_text_box(td, 0.0, 0.0, 1.60, 0.44, "CONTENTS", size_pt=16.5, bold=True, color_hex=sub_tint, align="center", ea_font=ea_f, latin_font=lat_f)
+        _draw_text_box(td, 0.0, 0.0, 1.60, 0.44, "CONTENTS", size_pt=16.5, bold=True, color_hex=sub_tint, align="center", ea_font=heading_ea, latin_font=heading_lat)
         rot_patch = tmp.rotate(-90, expand=True)
         cx_rot = _px(1.76 + 0.80) - rot_patch.width // 2
         cy_rot = _px(3.12 + 0.22) - rot_patch.height // 2
@@ -1001,12 +1040,12 @@ def render_v5_toc_preview(
             _draw_rounded_box(draw, 4.66, ry, tile_s, tile_s, fill_hex=tile_c, border_hex=None, radius=0.14)
             _draw_dashed_line(draw, _px(5.74), _px(ry + tile_s - 0.02), _px(12.44), _px(ry + tile_s - 0.02), hex_to_rgb(rule_tint), width=2, dash=4, gap=4)
         if show_l3:
-            _draw_text_box(draw, 4.66, ry, tile_s, tile_s, f"{idx+1:02d}", size_pt=24.0, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
-            _draw_text_box(draw, 5.74, ry + (0.04 if en else 0.16), 5.80, 0.44, cn_clean, size_pt=21.5, bold=True, color_hex=pal.ink, ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 4.66, ry, tile_s, tile_s, f"{idx+1:02d}", size_pt=24.0, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=mono_f)
+            _draw_text_box(draw, 5.74, ry + (0.04 if en else 0.16), 5.80, 0.44, cn_clean, size_pt=21.5, bold=True, color_hex=pal.ink, ea_font=heading_ea, latin_font=heading_lat)
             if en:
                 _draw_text_box(draw, 5.74, ry + 0.46, 5.60, 0.24, en, size_pt=11.5, color_hex="#64748B", ea_font=ea_f, latin_font=lat_f)
             pg_no = toc_pages[idx] if idx < len(toc_pages) else (idx + 3)
-            _draw_text_box(draw, 11.62, ry + 0.16, 0.82, 0.34, f"P.{pg_no:02d}", size_pt=11.5, bold=True, color_hex=roles["c2"], align="right", ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 11.62, ry + 0.16, 0.82, 0.34, f"P.{pg_no:02d}", size_pt=11.5, bold=True, color_hex=roles["c2"], align="right", ea_font=ea_f, latin_font=mono_f)
 
     out_p = Path(output_png)
     out_p.parent.mkdir(parents=True, exist_ok=True)
@@ -1055,7 +1094,10 @@ def _render_v5_slide_preview_impl(
     c1, c2, c3, alert_c = roles["c1"], roles["c2"], roles["c3"], roles["alert"]
     fonts = deck.locked_standards.fonts or {}
     ea_f = fonts.get("ea", "Noto Sans SC")
+    heading_ea = fonts.get("heading_ea") or ea_f
     lat_f = fonts.get("latin", "Inter")
+    heading_lat = fonts.get("heading_latin") or lat_f
+    mono_f = fonts.get("mono") or lat_f
     total = len(deck.slides)
     show_l1, show_l2, show_l3 = "L1" in layers, "L2" in layers, "L3" in layers
 
@@ -1117,7 +1159,7 @@ def _render_v5_slide_preview_impl(
         if show_l2:
             draw.line([_px(0.46), _px(0.61), _px(12.87), _px(0.61)], fill=hex_to_rgb("#E2E8F0"), width=1)
         if show_l3:
-            _draw_text_box(draw, 0.46, 0.70, 11.80, 0.40, sec_raw if is_pdf else sec_heading, size_pt=20.5, bold=True, color_hex=pal.s1, ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 0.46, 0.70, 11.80, 0.40, sec_raw if is_pdf else sec_heading, size_pt=20.5, bold=True, color_hex=pal.s1, ea_font=heading_ea, latin_font=heading_lat)
             if not is_pdf:
                 _draw_text_box(draw, 0.46, 1.08, 12.41, 0.34, spec.takeaway, size_pt=14.0, bold=False, color_hex=pal.ink, highlight_phrase=spec.takeaway_highlight, highlight_color_hex=c2, ea_font=ea_f, latin_font=lat_f)
     elif variant == "trapezoid_hang":
@@ -1148,7 +1190,7 @@ def _render_v5_slide_preview_impl(
         if show_l2:
             draw.line([0, _px(0.58), 1920, _px(0.58)], fill=hex_to_rgb("#E2E8F0"), width=1)
         if show_l3:
-            _draw_text_box(draw, 0.46, 0.70, 11.80, 0.40, sec_raw if is_pdf else sec_heading, size_pt=20.5, bold=True, color_hex=pal.s1, ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 0.46, 0.70, 11.80, 0.40, sec_raw if is_pdf else sec_heading, size_pt=20.5, bold=True, color_hex=pal.s1, ea_font=heading_ea, latin_font=heading_lat)
             if not is_pdf:
                 _draw_text_box(draw, 0.46, 1.08, 12.41, 0.34, spec.takeaway, size_pt=14.0, bold=False, color_hex=pal.ink, highlight_phrase=spec.takeaway_highlight, highlight_color_hex=c2, ea_font=ea_f, latin_font=lat_f)
     elif variant == "top_tab_cards":
@@ -1197,7 +1239,7 @@ def _render_v5_slide_preview_impl(
         if show_l2:
             draw.line([_px(0.46), _px(0.60), _px(12.87), _px(0.60)], fill=hex_to_rgb("#E2E8F0"), width=1)
         if show_l3:
-            _draw_text_box(draw, 0.46, 0.70, 11.80, 0.40, sec_raw if is_pdf else sec_heading, size_pt=20.5, bold=True, color_hex=pal.s1, ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 0.46, 0.70, 11.80, 0.40, sec_raw if is_pdf else sec_heading, size_pt=20.5, bold=True, color_hex=pal.s1, ea_font=heading_ea, latin_font=heading_lat)
             if not is_pdf:
                 _draw_text_box(draw, 0.46, 1.08, 12.41, 0.34, spec.takeaway, size_pt=14.0, bold=False, color_hex=pal.ink, highlight_phrase=spec.takeaway_highlight, highlight_color_hex=c2, ea_font=ea_f, latin_font=lat_f)
     elif variant == "left_sidebar":
@@ -1226,7 +1268,7 @@ def _render_v5_slide_preview_impl(
                     _draw_text_box(draw, 0.18, ty + 0.06, sb_w - 0.26, 0.24, f"{t_i + 1:02d}", size_pt=10.0, bold=False, color_hex="#CBD5E1", align="left", ea_font=ea_f, latin_font=lat_f)
                     _draw_text_box(draw, 0.18, ty + 0.30, sb_w - 0.26, 0.36, cn_lbl[:5], size_pt=11.0, bold=False, color_hex="#E2E8F0", align="left", ea_font=ea_f, latin_font=lat_f)
         if show_l3:
-            _draw_text_box(draw, 1.62, 0.26, 11.20, 0.46, sec_raw if is_pdf else sec_heading, size_pt=21.0, bold=True, color_hex=pal.s1, ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 1.62, 0.26, 11.20, 0.46, sec_raw if is_pdf else sec_heading, size_pt=21.0, bold=True, color_hex=pal.s1, ea_font=heading_ea, latin_font=heading_lat)
         if show_l2:
             draw.line([_px(1.62), _px(0.78), _px(12.87), _px(0.78)], fill=hex_to_rgb("#E2E8F0"), width=1)
     elif variant == "editorial":
@@ -1238,8 +1280,8 @@ def _render_v5_slide_preview_impl(
             draw.rectangle([_px(0.42), _px(0.84), _px(0.49), _px(1.14)], fill=hex_to_rgb(c1))
             draw.line([_px(0.42), _px(1.26), _px(12.91), _px(1.26)], fill=hex_to_rgb("#CBD5E1"), width=2)
         if show_l3:
-            _draw_text_box(draw, 0.42, 0.26, 10.90, 0.46, spec.title, size_pt=20.5, bold=True, color_hex=pal.ink, ea_font=ea_f, latin_font=lat_f)
-            _draw_text_box(draw, 11.68, 0.30, 1.25, 0.34, f"{spec.slide_no:02d} / {total:02d}", size_pt=11.5, bold=True, color_hex=c1, align="center", ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 0.42, 0.26, 10.90, 0.46, spec.title, size_pt=20.5, bold=True, color_hex=pal.ink, ea_font=heading_ea, latin_font=heading_lat)
+            _draw_text_box(draw, 11.68, 0.30, 1.25, 0.34, f"{spec.slide_no:02d} / {total:02d}", size_pt=11.5, bold=True, color_hex=c1, align="center", ea_font=ea_f, latin_font=mono_f)
             _draw_text_box(draw, 0.58, 0.78, 12.32, 0.42, spec.takeaway, size_pt=14.0, color_hex=pal.muted, highlight_phrase=spec.takeaway_highlight, highlight_color_hex=c2, ea_font=ea_f, latin_font=lat_f)
     elif variant == "solid_bar":
         if show_l2:
@@ -1251,7 +1293,7 @@ def _render_v5_slide_preview_impl(
             draw.line([_px(0.40), _px(1.24), _px(12.93), _px(1.24)], fill=hex_to_rgb("#CBD5E1"), width=2)
         if show_l3:
             _draw_text_box(draw, 0.40, 0.11, 0.86, 0.36, disc.monogram, size_pt=11.5, bold=True, color_hex=c1, align="center", ea_font=ea_f, latin_font=lat_f)
-            _draw_text_box(draw, 1.40, 0.08, 9.80, 0.42, _clean_section_heading(spec), size_pt=18.5, bold=True, color_hex="#FFFFFF", ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 1.40, 0.08, 9.80, 0.42, _clean_section_heading(spec), size_pt=18.5, bold=True, color_hex="#FFFFFF", ea_font=heading_ea, latin_font=heading_lat)
             _draw_text_box(draw, 11.68, 0.12, 1.25, 0.34, f"P.{spec.slide_no:02d}/{total:02d}", size_pt=11.0, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
             _draw_text_box(draw, 0.40, 0.80, 1.24, 0.32, spec.takeaway_badge or "核心要点", size_pt=14.0, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
             _draw_text_box(draw, 1.76, 0.76, 11.17, 0.40, spec.takeaway, size_pt=14.5, bold=True, color_hex=pal.ink, highlight_phrase=spec.takeaway_highlight, highlight_color_hex=c2, ea_font=ea_f, latin_font=lat_f)
@@ -1280,7 +1322,7 @@ def _render_v5_slide_preview_impl(
 
         if is_pdf:
             if show_l3:
-                _draw_text_box(draw, 0.46, 0.70, 11.80, 0.40, sec_raw, size_pt=20.5, bold=True, color_hex=pal.s1, ea_font=ea_f, latin_font=lat_f)
+                _draw_text_box(draw, 0.46, 0.70, 11.80, 0.40, sec_raw, size_pt=20.5, bold=True, color_hex=pal.s1, ea_font=heading_ea, latin_font=heading_lat)
         else:
             if show_l2:
                 draw.rectangle([_px(0.40), _px(0.70), _px(0.46), _px(0.94)], fill=hex_to_rgb(c1))
@@ -1288,8 +1330,8 @@ def _render_v5_slide_preview_impl(
                 if spec.takeaway_badge:
                     _draw_rounded_box(draw, 0.40, 1.07, 1.24, 0.30, fill_hex=c1, border_hex=None, radius=0.08)
             if show_l3:
-                _draw_text_box(draw, 0.54, 0.65, 9.20, 0.34, sec_heading, size_pt=18.5, bold=True, color_hex=c1, ea_font=ea_f, latin_font=lat_f)
-                _draw_text_box(draw, 9.90, 0.69, 3.03, 0.26, f"{sec_short} · {spec.slide_no:02d} / {total:02d}", size_pt=11.0, color_hex="#64748B", align="right", ea_font=ea_f, latin_font=lat_f)
+                _draw_text_box(draw, 0.54, 0.65, 9.20, 0.34, sec_heading, size_pt=18.5, bold=True, color_hex=c1, ea_font=heading_ea, latin_font=heading_lat)
+                _draw_text_box(draw, 9.90, 0.69, 3.03, 0.26, f"{sec_short} · {spec.slide_no:02d} / {total:02d}", size_pt=11.0, color_hex="#64748B", align="right", ea_font=ea_f, latin_font=mono_f)
                 if spec.takeaway_badge:
                     _draw_text_box(draw, 0.40, 1.07, 1.24, 0.30, spec.takeaway_badge, size_pt=14.0, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
                     _draw_text_box(draw, 1.76, 1.04, 11.17, 0.36, spec.takeaway, size_pt=14.5, bold=True, color_hex=pal.ink, highlight_phrase=spec.takeaway_highlight, highlight_color_hex=c2, ea_font=ea_f, latin_font=lat_f)
@@ -2422,7 +2464,7 @@ def _render_v5_slide_preview_impl(
 
     if show_l3:
         from ..builder.academic_extras import composite_complex_latex_equations_pil, render_citation_footer_pil
-        from .font_resolver import resolve_pil_font as _res_pil_font
+        from .font_resolver import font_has_char, is_single_weight_display_font, resolve_pil_font as _res_pil_font
         composite_complex_latex_equations_pil(canvas, spec, pal, scale_px=144.0)
         draw = ImageDraw.Draw(canvas)
         render_citation_footer_pil(

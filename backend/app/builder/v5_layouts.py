@@ -119,6 +119,13 @@ def _fonts(deck: DeckSpec) -> Tuple[str, str]:
     return fonts.get("ea", "Noto Sans SC"), fonts.get("latin", "Inter")
 
 
+def _heading_fonts(deck: DeckSpec) -> Tuple[str, str]:
+    fonts = deck.locked_standards.fonts or {}
+    ea_f = fonts.get("ea", "Noto Sans SC")
+    lat_f = fonts.get("latin", "Inter")
+    return fonts.get("heading_ea") or ea_f, fonts.get("heading_latin") or lat_f
+
+
 def _split_bilingual(raw: str, idx: int, en_subs: Optional[Sequence[str]] = None) -> Tuple[str, str]:
     if "|" in raw:
         cn, en = raw.split("|", 1)
@@ -636,9 +643,10 @@ def build_v5_toc_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificPa
     items = items[:6]
 
     if pack == TemplatePackId.modular_defense:
+        head_ea, head_lat = _heading_fonts(deck)
         # Suite 2 (PDF #1 P3): Left solid deep panel + centered 目录 / CONTENTS + Right soft-gray rounded capsule pills
         add_rect(slide, 0.0, 0.0, 3.50, 7.50, fill_hex=pal.s1, name="L2_toc_left_bg")
-        add_box_text(slide, 0.40, 2.50, 2.70, 1.05, "目录", size_pt=54.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, name="L3_toc_hero", ea_font=ea_f, latin_font=lat_f)
+        add_box_text(slide, 0.40, 2.50, 2.70, 1.05, "目录", size_pt=54.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, name="L3_toc_hero", ea_font=head_ea, latin_font=head_lat)
         add_line(slide, 0.90, 4.02, 2.60, 4.02, color_hex=blend_with_white(pal.s1, 0.55), width_pt=0.9)
         add_box_text(slide, 0.40, 4.34, 2.70, 0.44, "C O N T E N T S", size_pt=16.0, bold=False, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, name="L3_toc_en_hero", ea_font=ea_f, latin_font=lat_f)
         if aff_toc:
@@ -659,12 +667,13 @@ def build_v5_toc_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificPa
         return
 
     if pack == TemplatePackId.executive_minimal:
+        head_ea, head_lat = _heading_fonts(deck)
         # Suite 3 (PDF #2 P3): Left solid deep panel w/ 3-bar icon + double white edge + Right offset-shadow squares & dotted lines
         add_rect(slide, 0.0, 0.0, 4.22, 7.50, fill_hex=pal.s1, name="L2_toc_left_bg")
         add_line(slide, 4.10, 0.0, 4.10, 7.50, color_hex="#FFFFFF", width_pt=1.5)
         for mi in range(3):
             add_rect(slide, 0.36, 0.36 + mi * 0.09, 0.28, 0.03, fill_hex="#FFFFFF", name=f"L2_toc_menu_{mi}")
-        add_box_text(slide, 0.50, 2.58, 3.10, 1.15, "目录", size_pt=58.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, name="L3_toc_hero", ea_font=ea_f, latin_font=lat_f)
+        add_box_text(slide, 0.50, 2.58, 3.10, 1.15, "目录", size_pt=58.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, name="L3_toc_hero", ea_font=head_ea, latin_font=head_lat)
         add_box_text(slide, 0.50, 4.24, 3.10, 0.44, "C O N T E N T S", size_pt=17.0, bold=False, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, name="L3_toc_en_hero", ea_font=ea_f, latin_font=lat_f)
         if aff_toc:
             _add_vector_crest_mini(slide, 9.64, 0.54, 0.46, pal.s1, mono_toc, ea_f, lat_f)
@@ -686,10 +695,11 @@ def build_v5_toc_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificPa
         return
 
     if pack == TemplatePackId.journal_2026_tabs:
+        head_ea, head_lat = _heading_fonts(deck)
         # Suite 4 (PDF #3 P3): Left solid panel + pale vertical trim + Vertical 目录/CONTENTS + Right crisp white outlined pill bars
         add_rect(slide, 0.0, 0.0, 3.34, 7.50, fill_hex=pal.s1, name="L2_toc_left_bg")
         add_rect(slide, 3.34, 0.0, 0.14, 7.50, fill_hex=blend_with_white(pal.s1, 0.62), name="L2_toc_trim")
-        add_box_text(slide, 0.68, 2.24, 1.30, 3.00, "目\n录", size_pt=64.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, line_spacing=1.05, name="L3_toc_hero", ea_font=ea_f, latin_font=lat_f)
+        add_box_text(slide, 0.68, 2.24, 1.30, 3.00, "目\n录", size_pt=64.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, line_spacing=1.05, name="L3_toc_hero", ea_font=head_ea, latin_font=head_lat)
         add_box_text(slide, 2.02, 2.38, 0.56, 2.75, "C\nO\nN\nT\nE\nN\nT\nS", size_pt=14.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, line_spacing=1.18, name="L3_toc_en_hero", ea_font=ea_f, latin_font=lat_f)
         if aff_toc:
             _add_vector_crest_mini(slide, 9.64, 0.54, 0.46, pal.s1, mono_toc, ea_f, lat_f)
@@ -709,10 +719,11 @@ def build_v5_toc_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificPa
         return
 
     if pack == TemplatePackId.sidebar_arch_curve:
+        head_ea, head_lat = _heading_fonts(deck)
         # Suite 5 (PDF #4 P3): Left solid deep panel + subtle right accent strip + Right home-plate chevron bars
         add_rect(slide, 0.0, 0.0, 3.48, 7.50, fill_hex=pal.s1, name="L2_toc_left_bg")
         add_rect(slide, 3.54, 0.0, 0.10, 7.50, fill_hex=blend_with_white(pal.s1, 0.72), name="L2_toc_trim")
-        add_box_text(slide, 0.76, 2.24, 1.30, 3.00, "目\n录", size_pt=64.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, line_spacing=1.05, name="L3_toc_hero", ea_font=ea_f, latin_font=lat_f)
+        add_box_text(slide, 0.76, 2.24, 1.30, 3.00, "目\n录", size_pt=64.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, line_spacing=1.05, name="L3_toc_hero", ea_font=head_ea, latin_font=head_lat)
         add_box_text(slide, 2.12, 2.38, 0.56, 2.75, "C\nO\nN\nT\nE\nN\nT\nS", size_pt=14.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, line_spacing=1.18, name="L3_toc_en_hero", ea_font=ea_f, latin_font=lat_f)
         if aff_toc:
             _add_vector_crest_mini(slide, 9.64, 0.54, 0.46, pal.s1, mono_toc, ea_f, lat_f)
@@ -739,13 +750,14 @@ def build_v5_toc_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificPa
         return
 
     # Suite 1 (开题答辩 · 典藏蓝): Reference PDF Page 2 Split-Panel TOC
+    head_ea, head_lat = _heading_fonts(deck)
     sub_tint = blend_with_white(pal.s4, 0.56)
     rule_tint = blend_with_white(pal.s3, 0.42)
     add_rect(slide, 0.0, 0.0, 3.45, 7.50, fill_hex=roles["c1"], name="L2_toc_left_bg")
     _is_defense_toc = any(k in (deck.meta.deck_title or "") for k in ("答辩", "开题", "学位", "博士", "硕士"))
     toc_kicker = "ACADEMIC RESEARCH · THESIS DEFENSE" if _is_defense_toc else (disc_toc.en_kicker or "PRESENTATION · OVERVIEW")
     add_box_text(slide, 0.34, 0.36, 2.82, 0.30, toc_kicker, size_pt=10.5, bold=True, color_hex=sub_tint, align=PP_ALIGN.LEFT, name="L3_toc_tag", ea_font=ea_f, latin_font=lat_f)
-    add_box_text(slide, 0.56, 1.88, 1.10, 2.95, "目\n录", size_pt=72.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, line_spacing=1.02, name="L3_toc_hero", ea_font=ea_f, latin_font=lat_f)
+    add_box_text(slide, 0.56, 1.88, 1.10, 2.95, "目\n录", size_pt=72.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, line_spacing=1.02, name="L3_toc_hero", ea_font=head_ea, latin_font=head_lat)
     tb_en = add_box_text(slide, 1.76, 3.12, 1.60, 0.44, "CONTENTS", size_pt=16.5, bold=True, color_hex=sub_tint, align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, line_spacing=1.0, name="L3_toc_en_hero", ea_font=ea_f, latin_font=lat_f)
     tb_en.rotation = 90.0
     add_box_text(slide, 0.34, 6.02, 2.82, 0.68, deck.meta.deck_title, size_pt=11.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.BOTTOM, line_spacing=1.15, name="L3_footer_left", ea_font=ea_f, latin_font=lat_f)
@@ -910,7 +922,8 @@ def add_v5_header(
                 dot.name = f"L2_rail_dot_{t_i}"
                 add_box_text(slide, nx - lbl_w * 0.5, 0.32, lbl_w, 0.26, cn_lbl, size_pt=11.0, bold=False, color_hex="#94A3B8", align=PP_ALIGN.CENTER, name=f"L3_nav_tab_{t_i}", ea_font=ea_f, latin_font=lat_f)
         add_line(slide, 0.46, 0.61, 12.87, 0.61, color_hex="#E2E8F0", width_pt=0.5)
-        add_box_text(slide, 0.46, 0.70, 10.76, 0.40, sec_raw if is_pdf else sec_heading, size_pt=20.5, bold=True, color_hex=pal.s1, line_spacing=1.02, name="L3_title", ea_font=ea_f, latin_font=lat_f)
+        head_ea, head_lat = _heading_fonts(deck)
+        add_box_text(slide, 0.46, 0.70, 10.76, 0.40, sec_raw if is_pdf else sec_heading, size_pt=20.5, bold=True, color_hex=pal.s1, line_spacing=1.02, name="L3_title", ea_font=head_ea, latin_font=head_lat)
         if not is_pdf:
             add_box_text(
                 slide, 0.46, 1.08, 12.41, 0.34,
@@ -960,7 +973,8 @@ def add_v5_header(
                 name=f"L2_prog_bar_{t_i}",
             )
         add_line(slide, 0.0, 0.58, 13.333, 0.58, color_hex="#E2E8F0", width_pt=0.5)
-        add_box_text(slide, 0.46, 0.70, 10.76, 0.40, sec_raw if is_pdf else sec_heading, size_pt=20.5, bold=True, color_hex=pal.s1, line_spacing=1.02, name="L3_title", ea_font=ea_f, latin_font=lat_f)
+        head_ea, head_lat = _heading_fonts(deck)
+        add_box_text(slide, 0.46, 0.70, 10.76, 0.40, sec_raw if is_pdf else sec_heading, size_pt=20.5, bold=True, color_hex=pal.s1, line_spacing=1.02, name="L3_title", ea_font=head_ea, latin_font=head_lat)
         if not is_pdf:
             add_box_text(
                 slide, 0.46, 1.08, 12.41, 0.34,
@@ -1009,7 +1023,8 @@ def add_v5_header(
                 add_rounded_box(slide, tx, 0.15, pill_w, 0.33, fill_hex=None, border_hex="#CBD5E1", border_pt=0.75, radius=0.50, name=f"L2_tab_pill_{t_i}")
                 add_box_text(slide, tx + 0.04, 0.15, pill_w - 0.08, 0.33, lbl_show, size_pt=p_pt, bold=False, color_hex="#64748B", align=PP_ALIGN.CENTER, name=f"L3_nav_tab_{t_i}", ea_font=ea_f, latin_font=lat_f)
         add_line(slide, 0.46, 0.60, 12.87, 0.60, color_hex="#E2E8F0", width_pt=0.5)
-        add_box_text(slide, 0.46, 0.70, 10.76, 0.40, sec_raw if is_pdf else sec_heading, size_pt=20.5, bold=True, color_hex=pal.s1, line_spacing=1.02, name="L3_title", ea_font=ea_f, latin_font=lat_f)
+        head_ea, head_lat = _heading_fonts(deck)
+        add_box_text(slide, 0.46, 0.70, 10.76, 0.40, sec_raw if is_pdf else sec_heading, size_pt=20.5, bold=True, color_hex=pal.s1, line_spacing=1.02, name="L3_title", ea_font=head_ea, latin_font=head_lat)
         if not is_pdf:
             add_box_text(
                 slide, 0.46, 1.08, 12.41, 0.34,
@@ -1047,7 +1062,8 @@ def add_v5_header(
                 add_box_text(slide, 0.18, ty + 0.06, sb_w - 0.26, 0.24, f"{t_i + 1:02d}", size_pt=10.5, bold=False, color_hex="#CBD5E1", align=PP_ALIGN.LEFT, name=f"L3_nav_num_{t_i}", ea_font=ea_f, latin_font=lat_f)
                 add_box_text(slide, 0.18, ty + 0.30, sb_w - 0.26, 0.36, cn_lbl[:5], size_pt=11.0, bold=False, color_hex="#E2E8F0", align=PP_ALIGN.LEFT, name=f"L3_nav_tab_{t_i}", ea_font=ea_f, latin_font=lat_f)
 
-        add_box_text(slide, 1.62, 0.26, 11.20, 0.46, sec_raw if is_pdf else sec_heading, size_pt=21.0, bold=True, color_hex=pal.s1, line_spacing=1.02, name="L3_title", ea_font=ea_f, latin_font=lat_f)
+        head_ea, head_lat = _heading_fonts(deck)
+        add_box_text(slide, 1.62, 0.26, 11.20, 0.46, sec_raw if is_pdf else sec_heading, size_pt=21.0, bold=True, color_hex=pal.s1, line_spacing=1.02, name="L3_title", ea_font=head_ea, latin_font=head_lat)
         add_line(slide, 1.62, 0.78, 12.87, 0.78, color_hex="#E2E8F0", width_pt=0.5)
         return 0.90
 
@@ -1068,13 +1084,14 @@ def add_v5_header(
     add_box_text(slide, 12.28, 0.14, 0.58, 0.32, disc_mono, size_pt=10.5, bold=True, color_hex="#94A3B8", align=PP_ALIGN.RIGHT, name="L3_nav_crest", ea_font=ea_f, latin_font=lat_f)
     add_line(slide, 0.46, 0.58, 12.87, 0.58, color_hex="#CBD5E1", width_pt=0.5)
 
+    head_ea, head_lat = _heading_fonts(deck)
     if is_pdf:
-        add_box_text(slide, 0.46, 0.70, 10.76, 0.40, sec_raw, size_pt=20.5, bold=True, color_hex=pal.s1, line_spacing=1.02, name="L3_title", ea_font=ea_f, latin_font=lat_f)
+        add_box_text(slide, 0.46, 0.70, 10.76, 0.40, sec_raw, size_pt=20.5, bold=True, color_hex=pal.s1, line_spacing=1.02, name="L3_title", ea_font=head_ea, latin_font=head_lat)
         return 1.16
 
     # Legacy v5_* Row 2 & Row 3 takeaway
     add_rect(slide, 0.40, 0.70, 0.06, 0.24, fill_hex=roles["c1"], name="L2_sec_bar")
-    add_box_text(slide, 0.54, 0.65, 9.20, 0.34, sec_heading, size_pt=18.5, bold=True, color_hex=roles["c1"], line_spacing=1.05, name="L3_title", ea_font=ea_f, latin_font=lat_f)
+    add_box_text(slide, 0.54, 0.65, 9.20, 0.34, sec_heading, size_pt=18.5, bold=True, color_hex=roles["c1"], line_spacing=1.05, name="L3_title", ea_font=head_ea, latin_font=head_lat)
     add_box_text(slide, 9.90, 0.69, 3.03, 0.26, f"{sec_short} · {spec.slide_no:02d} / {total_slides:02d}", size_pt=11.0, bold=False, color_hex="#64748B", align=PP_ALIGN.RIGHT, name="L3_page_num", ea_font=ea_f, latin_font=lat_f)
     add_line(slide, 0.40, 1.01, 12.93, 1.01, color_hex="#CBD5E1", width_pt=0.85)
 

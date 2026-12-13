@@ -21,6 +21,7 @@ from ..figure_factory.palettes import ScientificPalette, blend_with_white, darke
 from ..schemas.deck_spec import CoverTemplateId, DeckSpec, DesignStyle, SlideSpec, TemplatePackId
 from .v5_layouts import (
     _fonts,
+    _heading_fonts,
     _rgb,
     add_box_text,
     add_line,
@@ -383,6 +384,7 @@ def _add_freeform_polygon(slide, pts: List[Tuple[float, float]], fill_hex: str, 
 def _build_cover_hero_band_bottom_bar(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificPalette) -> None:
     """Suite 1 Cover: Editorial alabaster museum stage + architectural inset frame + refined metadata bar."""
     ea_f, lat_f = _fonts(deck)
+    head_ea, head_lat = _heading_fonts(deck)
     disc = get_discipline(getattr(deck.meta, "discipline", None))
     mono = _deck_monogram(deck, disc)
     major_lbl = _deck_major(deck, disc)
@@ -421,7 +423,7 @@ def _build_cover_hero_band_bottom_bar(slide, spec: SlideSpec, deck: DeckSpec, pa
         slide, 0.90, 1.82, 11.53, 1.32,
         title, size_pt=_adaptive_cover_title_pt(title, 38.0), bold=True, color_hex=pal.s1,
         align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, line_spacing=1.18,
-        name="L3_cov_title", ea_font=ea_f, latin_font=lat_f,
+        name="L3_cov_title", ea_font=head_ea, latin_font=head_lat,
     )
     add_line(slide, 4.40, 3.30, 8.93, 3.30, color_hex=pal.s2, width_pt=1.0)
     if subtitle:
@@ -452,6 +454,7 @@ def _build_cover_hero_band_bottom_bar(slide, spec: SlideSpec, deck: DeckSpec, pa
 def _build_cover_floating_rounded_hero_card(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificPalette) -> None:
     """Suite 2 Cover: Matte desaturated base + elevated architectural white card + structured 2x2 metadata."""
     ea_f, lat_f = _fonts(deck)
+    head_ea, head_lat = _heading_fonts(deck)
     disc = get_discipline(getattr(deck.meta, "discipline", None))
     mono = _deck_monogram(deck, disc)
     major_lbl = _deck_major(deck, disc)
@@ -498,7 +501,7 @@ def _build_cover_floating_rounded_hero_card(slide, spec: SlideSpec, deck: DeckSp
         slide, 0.85, 1.88, 11.63, 1.24,
         title, size_pt=_adaptive_cover_title_pt(title, 38.0), bold=True, color_hex=pal.s1,
         align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, line_spacing=1.15,
-        name="L3_cov_title", ea_font=ea_f, latin_font=lat_f,
+        name="L3_cov_title", ea_font=head_ea, latin_font=head_lat,
     )
     if subtitle:
         add_box_text(
@@ -525,6 +528,7 @@ def _build_cover_floating_rounded_hero_card(slide, spec: SlideSpec, deck: DeckSp
 def _build_cover_top_bottom_bands_framed(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificPalette) -> None:
     """Suite 3 Cover: Matte dusty-rosewood top hero w/ architectural inset ivory hairline frame + clean lower metadata."""
     ea_f, lat_f = _fonts(deck)
+    head_ea, head_lat = _heading_fonts(deck)
     disc = get_discipline(getattr(deck.meta, "discipline", None))
     mono = _deck_monogram(deck, disc)
     major_lbl = _deck_major(deck, disc)
@@ -549,7 +553,7 @@ def _build_cover_top_bottom_bands_framed(slide, spec: SlideSpec, deck: DeckSpec,
         slide, 0.90, 2.26, 11.53, 1.24,
         title, size_pt=_adaptive_cover_title_pt(title, 38.0), bold=True, color_hex="#FFFFFF",
         align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, line_spacing=1.15,
-        name="L3_cov_title", ea_font=ea_f, latin_font=lat_f,
+        name="L3_cov_title", ea_font=head_ea, latin_font=head_lat,
     )
     if subtitle:
         add_box_text(
@@ -583,6 +587,7 @@ def _build_cover_top_bottom_bands_framed(slide, spec: SlideSpec, deck: DeckSpec,
 def _build_cover_left_aligned_rounded_panel(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificPalette) -> None:
     """Suite 4 Cover: Magazine editorial cover — crisp white header + matte eucalyptus band w/ soft 2026 watermark."""
     ea_f, lat_f = _fonts(deck)
+    head_ea, head_lat = _heading_fonts(deck)
     disc = get_discipline(getattr(deck.meta, "discipline", None))
     mono = _deck_monogram(deck, disc)
     major_lbl = _deck_major(deck, disc)
@@ -614,13 +619,13 @@ def _build_cover_left_aligned_rounded_panel(slide, spec: SlideSpec, deck: DeckSp
         slide, 0.98, 1.32, 8.20, 2.38,
         title, size_pt=_adaptive_cover_title_pt(title, 36.0), bold=True, color_hex="#FFFFFF",
         align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE, line_spacing=1.18,
-        name="L3_cov_title", ea_font=ea_f, latin_font=lat_f,
+        name="L3_cov_title", ea_font=head_ea, latin_font=head_lat,
     )
     add_box_text(
         slide, 9.30, 2.66, 3.16, 1.08,
         "2026", size_pt=56.0, bold=True, color_hex=blend_with_white(pal.s1, 0.30),
         align=PP_ALIGN.RIGHT, anchor=MSO_ANCHOR.BOTTOM, line_spacing=0.95,
-        name="L3_cov_year", ea_font=ea_f, latin_font=lat_f,
+        name="L3_cov_year", ea_font=head_ea, latin_font=head_lat,
     )
 
     if subtitle:
@@ -646,6 +651,7 @@ def _build_cover_left_aligned_rounded_panel(slide, spec: SlideSpec, deck: DeckSp
 def _build_cover_chevron_v_cut_banner(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificPalette) -> None:
     """Suite 5 Cover: Obsidian-slate curved arch dome w/ warm champagne-bronze rim + clean typographic footer."""
     ea_f, lat_f = _fonts(deck)
+    head_ea, head_lat = _heading_fonts(deck)
     disc = get_discipline(getattr(deck.meta, "discipline", None))
     mono = _deck_monogram(deck, disc)
     major_lbl = _deck_major(deck, disc)
@@ -667,7 +673,7 @@ def _build_cover_chevron_v_cut_banner(slide, spec: SlideSpec, deck: DeckSpec, pa
         slide, 0.90, 2.08, 11.53, 1.24,
         title, size_pt=_adaptive_cover_title_pt(title, 38.0), bold=True, color_hex="#FFFFFF",
         align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, line_spacing=1.15,
-        name="L3_cov_title", ea_font=ea_f, latin_font=lat_f,
+        name="L3_cov_title", ea_font=head_ea, latin_font=head_lat,
     )
     if subtitle:
         add_box_text(
@@ -710,6 +716,7 @@ _COVER_DISPATCH = {
 def _build_cover_swiss_pure_white(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificPalette) -> None:
     """Swiss/Nature pure-white frameless cover — zero solid black banner occlusion, crisp double rules."""
     ea_f, lat_f = _fonts(deck)
+    head_ea, head_lat = _heading_fonts(deck)
     disc = get_discipline(getattr(deck.meta, "discipline", None))
     major_lbl = _deck_major(deck, disc)
     title, subtitle, author, affiliation, advisor, date_str = _cover_meta_fields(spec, deck)
@@ -737,7 +744,7 @@ def _build_cover_swiss_pure_white(slide, spec: SlideSpec, deck: DeckSpec, pal: S
         slide, 0.78, 1.96, 9.60, 1.92,
         title, size_pt=_adaptive_cover_title_pt(title, 38.0), bold=True, color_hex="#0F0F0F",
         align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE, line_spacing=1.22,
-        name="L3_cov_title", ea_font=ea_f, latin_font=lat_f,
+        name="L3_cov_title", ea_font=head_ea, latin_font=head_lat,
     )
     add_line(slide, 0.78, 4.08, 3.40, 4.08, color_hex=accent, width_pt=1.5)
     if subtitle:
@@ -812,6 +819,7 @@ def build_v5_part_divider_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: Sci
         return False
 
     ea_f, lat_f = _fonts(deck)
+    head_ea, head_lat = _heading_fonts(deck)
     roles = pal.slide_roles()
     disc = get_discipline(getattr(deck.meta, "discipline", None))
     aff_div = _resolve_affiliation(deck)
@@ -837,7 +845,7 @@ def build_v5_part_divider_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: Sci
             add_box_text(slide, 9.74, 0.34, 3.22, 0.44, aff_div, size_pt=15.0, bold=True, color_hex=pal.s1, align=PP_ALIGN.LEFT, name="L3_div_affil", ea_font=ea_f, latin_font=lat_f)
 
         add_box_text(slide, 4.35, 2.36, 1.15, 0.90, num_str, size_pt=40.0, bold=True, color_hex=pal.s1, align=PP_ALIGN.LEFT, name="L3_div_num", ea_font=ea_f, latin_font=lat_f)
-        add_box_text(slide, 5.56, 2.36, 7.20, 0.90, clean_div_t, size_pt=_adaptive_cover_title_pt(clean_div_t, 36.0), bold=True, color_hex=pal.s1, align=PP_ALIGN.LEFT, name="L3_div_title", ea_font=ea_f, latin_font=lat_f)
+        add_box_text(slide, 5.56, 2.36, 7.20, 0.90, clean_div_t, size_pt=_adaptive_cover_title_pt(clean_div_t, 36.0), bold=True, color_hex=pal.s1, align=PP_ALIGN.LEFT, name="L3_div_title", ea_font=head_ea, latin_font=head_lat)
         if sub_txt:
             add_box_text(slide, 5.56, 3.30, 7.20, 0.44, sub_txt, size_pt=15.5, bold=False, color_hex=pal.ink, align=PP_ALIGN.LEFT, name="L3_div_sub", ea_font=ea_f, latin_font=lat_f)
         for idx, ch_txt in enumerate(chips):
@@ -856,7 +864,7 @@ def build_v5_part_divider_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: Sci
         add_rect(slide, 0.0, 5.78, 13.333, 0.08, fill_hex=pal.s4, name="L2_div_bot_rim")
 
         add_box_text(slide, 3.50, 1.66, 6.33, 0.90, f"PART {num_str}", size_pt=48.0, bold=False, color_hex=blend_with_white(pal.s3, 0.25), align=PP_ALIGN.CENTER, name="L2_div_watermark_num", ea_font=ea_f, latin_font=lat_f)
-        add_box_text(slide, 1.00, 2.66, 11.33, 1.10, clean_div_t, size_pt=_adaptive_cover_title_pt(clean_div_t, 40.0), bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, name="L3_div_title", ea_font=ea_f, latin_font=lat_f)
+        add_box_text(slide, 1.00, 2.66, 11.33, 1.10, clean_div_t, size_pt=_adaptive_cover_title_pt(clean_div_t, 40.0), bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, name="L3_div_title", ea_font=head_ea, latin_font=head_lat)
         add_box_text(slide, 2.00, 4.02, 9.33, 0.96, div_desc_txt, size_pt=14.5, bold=False, color_hex="#E2E8F0", align=PP_ALIGN.CENTER, line_spacing=1.30, name="L3_div_desc", ea_font=ea_f, latin_font=lat_f)
 
         for idx, ch_txt in enumerate(chips):
@@ -875,7 +883,7 @@ def build_v5_part_divider_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: Sci
         add_box_text(slide, 5.16, 1.12, 3.00, 0.92, num_str, size_pt=54.0, bold=True, color_hex=blend_with_white(pal.s3, 0.46), align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, line_spacing=1.0, name="L2_div_watermark_num", ea_font=ea_f, latin_font=lat_f)
         add_rounded_box(slide, 5.56, 2.20, 2.21, 0.40, fill_hex="#F2F4F7", border_hex=None, radius=0.45, name="L2_div_part_pill")
         add_box_text(slide, 5.56, 2.20, 2.21, 0.40, part_pill_txt, size_pt=14.5, bold=True, color_hex=pal.s1, align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, name="L3_div_part_pill", ea_font=ea_f, latin_font=lat_f)
-        add_box_text(slide, 1.20, 2.86, 10.93, 1.04, clean_div_t, size_pt=_adaptive_cover_title_pt(clean_div_t, 40.0), bold=True, color_hex=pal.s1, align=PP_ALIGN.CENTER, name="L3_div_title", ea_font=ea_f, latin_font=lat_f)
+        add_box_text(slide, 1.20, 2.86, 10.93, 1.04, clean_div_t, size_pt=_adaptive_cover_title_pt(clean_div_t, 40.0), bold=True, color_hex=pal.s1, align=PP_ALIGN.CENTER, name="L3_div_title", ea_font=head_ea, latin_font=head_lat)
         if sub_txt and sub_txt.strip() not in (div_desc_txt or ""):
             add_box_text(slide, 1.80, 4.02, 9.73, 0.42, sub_txt[:68], size_pt=14.0, bold=False, color_hex=pal.s2, align=PP_ALIGN.CENTER, name="L3_div_sub", ea_font=ea_f, latin_font=lat_f)
         for idx, ch_txt in enumerate(chips):
@@ -898,7 +906,7 @@ def build_v5_part_divider_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: Sci
         add_box_text(slide, 5.16, 1.12, 3.00, 0.92, num_str, size_pt=54.0, bold=True, color_hex=blend_with_white(pal.s3, 0.46), align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, line_spacing=1.0, name="L2_div_watermark_num", ea_font=ea_f, latin_font=lat_f)
         add_rounded_box(slide, 5.56, 2.20, 2.21, 0.40, fill_hex="#F2F4F7", border_hex=None, radius=0.45, name="L2_div_part_pill")
         add_box_text(slide, 5.56, 2.20, 2.21, 0.40, part_pill_txt, size_pt=14.5, bold=True, color_hex=pal.s1, align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, name="L3_div_part_pill", ea_font=ea_f, latin_font=lat_f)
-        add_box_text(slide, 1.20, 2.86, 10.93, 1.04, clean_div_t, size_pt=_adaptive_cover_title_pt(clean_div_t, 40.0), bold=True, color_hex=pal.s1, align=PP_ALIGN.CENTER, name="L3_div_title", ea_font=ea_f, latin_font=lat_f)
+        add_box_text(slide, 1.20, 2.86, 10.93, 1.04, clean_div_t, size_pt=_adaptive_cover_title_pt(clean_div_t, 40.0), bold=True, color_hex=pal.s1, align=PP_ALIGN.CENTER, name="L3_div_title", ea_font=head_ea, latin_font=head_lat)
         if sub_txt and sub_txt.strip() not in (div_desc_txt or ""):
             add_box_text(slide, 1.80, 4.02, 9.73, 0.42, sub_txt[:68], size_pt=14.0, bold=False, color_hex=pal.s2, align=PP_ALIGN.CENTER, name="L3_div_sub", ea_font=ea_f, latin_font=lat_f)
         for idx, ch_txt in enumerate(chips):
@@ -924,7 +932,7 @@ def build_v5_part_divider_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: Sci
     add_box_text(slide, 5.36, 1.54, 2.61, 0.74, num_str, size_pt=48.0, bold=True, color_hex=deep_emboss, align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, line_spacing=1.0, name="L2_div_watermark_num", ea_font=ea_f, latin_font=lat_f)
     add_rounded_box(slide, 5.56, 2.38, 2.21, 0.38, fill_hex="#FFFFFF", border_hex=None, radius=0.45, name="L2_div_part_pill")
     add_box_text(slide, 5.56, 2.38, 2.21, 0.38, part_pill_txt, size_pt=14.0, bold=True, color_hex=roles["c1"], align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, line_spacing=1.0, name="L3_div_part_pill", ea_font=ea_f, latin_font=lat_f)
-    add_box_text(slide, 1.20, 2.94, 10.93, 1.04, clean_div_t, size_pt=_adaptive_cover_title_pt(clean_div_t, 40.0), bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, line_spacing=1.10, name="L3_div_title", ea_font=ea_f, latin_font=lat_f)
+    add_box_text(slide, 1.20, 2.94, 10.93, 1.04, clean_div_t, size_pt=_adaptive_cover_title_pt(clean_div_t, 40.0), bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, line_spacing=1.10, name="L3_div_title", ea_font=head_ea, latin_font=head_lat)
     if sub_txt:
         add_box_text(slide, 1.80, 4.04, 9.73, 0.36, sub_txt[:72], size_pt=14.0, bold=False, color_hex=blend_with_white(pal.s5, 0.38), align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, line_spacing=1.05, name="L3_div_sub", ea_font=ea_f, latin_font=lat_f)
     add_line(slide, 4.20, 4.52, 9.13, 4.52, color_hex=chip_border, width_pt=1.0)
@@ -975,6 +983,7 @@ def build_v5_closing_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: Scientif
         tpl = CoverTemplateId.hero_band_bottom_bar
 
     ea_f, lat_f = _fonts(deck)
+    head_ea, head_lat = _heading_fonts(deck)
     disc = get_discipline(getattr(deck.meta, "discipline", None))
     c_title, c_sub, author, affiliation, advisor, date_str = _closing_fields(spec, deck)
     scen_kicker = _SCENARIO_LABELS.get(deck.meta.scenario.value, "汇报演示")
@@ -993,7 +1002,7 @@ def build_v5_closing_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: Scientif
             add_box_text(slide, 9.74, 0.34, 3.22, 0.44, affiliation, size_pt=16.0, bold=True, color_hex=pal.s1, align=PP_ALIGN.LEFT, name="L3_cls_affil", ea_font=ea_f, latin_font=lat_f)
 
         add_box_text(slide, 2.40, 1.54, 8.53, 0.44, scen_kicker, size_pt=17.0, bold=False, color_hex=pal.ink, align=PP_ALIGN.CENTER, name="L3_cls_kicker", ea_font=ea_f, latin_font=lat_f)
-        add_box_text(slide, 1.00, 2.08, 11.33, 1.24, c_title, size_pt=42.0, bold=True, color_hex=pal.s1, align=PP_ALIGN.CENTER, name="L3_cls_title", ea_font=ea_f, latin_font=lat_f)
+        add_box_text(slide, 1.00, 2.08, 11.33, 1.24, c_title, size_pt=42.0, bold=True, color_hex=pal.s1, align=PP_ALIGN.CENTER, name="L3_cls_title", ea_font=head_ea, latin_font=head_lat)
         add_box_text(slide, 1.60, 3.44, 10.13, 0.48, c_sub, size_pt=18.0, bold=True, color_hex=pal.s2, align=PP_ALIGN.CENTER, name="L3_cls_sub", ea_font=ea_f, latin_font=lat_f)
 
         if meta_labels:
@@ -1021,7 +1030,7 @@ def build_v5_closing_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: Scientif
             add_box_text(slide, 9.74, 0.34, 3.22, 0.44, affiliation, size_pt=16.0, bold=True, color_hex=pal.s1, align=PP_ALIGN.LEFT, name="L3_cls_affil", ea_font=ea_f, latin_font=lat_f)
 
         add_box_text(slide, 2.00, 1.48, 9.33, 0.44, scen_kicker, size_pt=18.0, bold=True, color_hex=pal.ink, align=PP_ALIGN.CENTER, name="L3_cls_kicker", ea_font=ea_f, latin_font=lat_f)
-        add_box_text(slide, 0.90, 2.06, 11.53, 1.24, c_title, size_pt=42.0, bold=True, color_hex=pal.s1, align=PP_ALIGN.CENTER, name="L3_cls_title", ea_font=ea_f, latin_font=lat_f)
+        add_box_text(slide, 0.90, 2.06, 11.53, 1.24, c_title, size_pt=42.0, bold=True, color_hex=pal.s1, align=PP_ALIGN.CENTER, name="L3_cls_title", ea_font=head_ea, latin_font=head_lat)
         add_box_text(slide, 1.40, 3.40, 10.53, 0.44, c_sub, size_pt=18.0, bold=True, color_hex=pal.s2, align=PP_ALIGN.CENTER, name="L3_cls_sub", ea_font=ea_f, latin_font=lat_f)
         add_line(slide, 2.75, 4.10, 10.58, 4.10, color_hex=pal.s1, width_pt=1.2)
 
@@ -1041,7 +1050,7 @@ def build_v5_closing_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: Scientif
         if affiliation:
             _add_vector_crest(slide, 6.667, 0.96, 0.96, "#FFFFFF", ea_f=ea_f, lat_f=lat_f, monogram=_deck_monogram(deck, disc), name_prefix="L2_cls_crest")
         add_box_text(slide, 2.00, 1.68, 9.33, 0.44, scen_kicker, size_pt=18.5, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, name="L3_cls_kicker", ea_font=ea_f, latin_font=lat_f)
-        add_box_text(slide, 0.80, 2.26, 11.73, 1.24, c_title, size_pt=42.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, name="L3_cls_title", ea_font=ea_f, latin_font=lat_f)
+        add_box_text(slide, 0.80, 2.26, 11.73, 1.24, c_title, size_pt=42.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, name="L3_cls_title", ea_font=head_ea, latin_font=head_lat)
         add_box_text(slide, 1.40, 3.68, 10.53, 0.44, c_sub, size_pt=18.0, bold=True, color_hex=blend_with_white(pal.s5, 0.45), align=PP_ALIGN.CENTER, name="L3_cls_sub", ea_font=ea_f, latin_font=lat_f)
 
         if meta_labels:
@@ -1060,8 +1069,8 @@ def build_v5_closing_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: Scientif
         if affiliation:
             _add_vector_crest(slide, 9.40, 0.48, 0.50, pal.s1, ea_f=ea_f, lat_f=lat_f, monogram=_deck_monogram(deck, disc), name_prefix="L2_cls_crest")
             add_box_text(slide, 9.74, 0.26, 3.22, 0.44, affiliation, size_pt=16.0, bold=True, color_hex=pal.s1, align=PP_ALIGN.LEFT, name="L3_cls_affil", ea_font=ea_f, latin_font=lat_f)
-        add_box_text(slide, 0.98, 1.38, 7.20, 2.30, c_title, size_pt=40.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.LEFT, name="L3_cls_title", ea_font=ea_f, latin_font=lat_f)
-        add_box_text(slide, 8.32, 2.24, 4.58, 1.90, "2026", size_pt=84.0, bold=True, color_hex=blend_with_white(pal.s1, 0.28), align=PP_ALIGN.RIGHT, anchor=MSO_ANCHOR.BOTTOM, line_spacing=0.95, name="L3_cls_year", ea_font=ea_f, latin_font=lat_f)
+        add_box_text(slide, 0.98, 1.38, 7.20, 2.30, c_title, size_pt=40.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.LEFT, name="L3_cls_title", ea_font=head_ea, latin_font=head_lat)
+        add_box_text(slide, 8.32, 2.24, 4.58, 1.90, "2026", size_pt=84.0, bold=True, color_hex=blend_with_white(pal.s1, 0.28), align=PP_ALIGN.RIGHT, anchor=MSO_ANCHOR.BOTTOM, line_spacing=0.95, name="L3_cls_year", ea_font=head_ea, latin_font=head_lat)
 
         add_rect(slide, 1.02, 4.62, 0.06, 0.84, fill_hex=pal.s1, name="L2_cls_abs_rule")
         add_box_text(slide, 1.24, 4.60, 11.10, 0.90, f"{c_sub}\n欢迎交流与提问。", size_pt=15.0, color_hex=pal.ink, align=PP_ALIGN.LEFT, line_spacing=1.35, name="L3_cls_sub", ea_font=ea_f, latin_font=lat_f)
@@ -1082,7 +1091,7 @@ def build_v5_closing_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: Scientif
     if affiliation:
         _add_vector_crest(slide, 6.667, 0.92, 0.92, "#FFFFFF", ea_f=ea_f, lat_f=lat_f, monogram=_deck_monogram(deck, disc), name_prefix="L2_cls_crest")
     add_box_text(slide, 2.00, 1.56, 9.33, 0.42, scen_kicker, size_pt=18.5, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, name="L3_cls_kicker", ea_font=ea_f, latin_font=lat_f)
-    add_box_text(slide, 0.90, 2.10, 11.53, 1.24, c_title, size_pt=42.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, name="L3_cls_title", ea_font=ea_f, latin_font=lat_f)
+    add_box_text(slide, 0.90, 2.10, 11.53, 1.24, c_title, size_pt=42.0, bold=True, color_hex="#FFFFFF", align=PP_ALIGN.CENTER, name="L3_cls_title", ea_font=head_ea, latin_font=head_lat)
     add_box_text(slide, 1.40, 3.46, 10.53, 0.44, c_sub, size_pt=18.0, bold=True, color_hex=blend_with_white(pal.s5, 0.45), align=PP_ALIGN.CENTER, name="L3_cls_sub", ea_font=ea_f, latin_font=lat_f)
 
     if meta_labels:

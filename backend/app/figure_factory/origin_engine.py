@@ -28,17 +28,21 @@ from ..mpl_lock import MPL_LOCK
 
 
 def _configure_origin_rcparams(latin_font: str = "Inter", ea_font: str = "Noto Sans SC") -> None:
+    from ..qa.font_resolver import configure_matplotlib_cjk_fonts
+
+    chain = configure_matplotlib_cjk_fonts(latin_font=latin_font, ea_font=ea_font)
+    primary_lat = chain[0]
     plt.rcParams.update({
-        "font.family": "sans-serif" if ("Times" not in latin_font and "Serif" not in latin_font) else "serif",
-        "font.sans-serif": [latin_font, ea_font, "Noto Sans CJK SC", "Inter", "Liberation Sans", "DejaVu Sans"],
-        "font.serif": [latin_font, ea_font, "Noto Serif CJK SC", "Liberation Serif", "DejaVu Serif"],
+        "font.family": chain,
+        "font.sans-serif": chain,
+        "font.serif": chain,
         "font.weight": "normal",
         "axes.labelweight": "normal",
         "axes.titleweight": "normal",
         "mathtext.fontset": "custom",
-        "mathtext.rm": latin_font,
-        "mathtext.it": f"{latin_font}:italic",
-        "mathtext.bf": f"{latin_font}:bold",
+        "mathtext.rm": primary_lat,
+        "mathtext.it": f"{primary_lat}:italic",
+        "mathtext.bf": primary_lat,
         "axes.unicode_minus": False,
         "font.size": 9.5,
         "axes.titlesize": 10.5,

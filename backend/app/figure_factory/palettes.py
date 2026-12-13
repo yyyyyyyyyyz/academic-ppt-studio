@@ -661,8 +661,9 @@ def generate_palette_reference_card(output_path: Path | str) -> Path:
     out = Path(output_path)
     out.parent.mkdir(parents=True, exist_ok=True)
 
-    plt.rcParams["font.sans-serif"] = ["Noto Sans CJK SC", "Noto Sans SC", "WenQuanYi Zen Hei", "Inter", "Liberation Sans", "DejaVu Sans"]
-    plt.rcParams["axes.unicode_minus"] = False
+    from ..qa.font_resolver import configure_matplotlib_cjk_fonts
+
+    configure_matplotlib_cjk_fonts()
 
     items = list(PALETTES.values())
     fig, ax = plt.subplots(figsize=(14, 10.5), dpi=220)

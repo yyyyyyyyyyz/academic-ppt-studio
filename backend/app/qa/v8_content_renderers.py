@@ -112,11 +112,11 @@ def render_content_06_keynote(
                 draw = draw_glass_card(cv, cx, cy, cw, ch, fill_hex="#FFFFFF", fill_alpha=220, border_hex="#FFFFFF", border_alpha=248, radius_in=0.14, shadow=True, shadow_alpha=10)
                 draw = ImageDraw.Draw(cv)
             if show_l3:
-                draw_rich_text(draw, cx + 0.18, cy + 0.16, cw - 1.15, 0.30, ins.heading, pt=11.5, bold=True, color=tok.primary)
+                draw_rich_text(draw, cx + 0.18, cy + 0.16, cw - 1.15, 0.30, ins.heading, pt=11.5, bold=True, role="heading", color=tok.primary)
                 if ins.highlight:
                     draw = draw_tag_pills(cv, cx + cw - 1.05, cy + 0.14, 0.92, [ins.highlight], pt=7.8, fill_hex=tok.tint, text_hex=tok.primary, pill_h_in=0.25)
                     draw = ImageDraw.Draw(cv)
-                draw_rich_text(draw, cx + 0.18, cy + 0.56, cw - 0.36, ch - 0.70, _clean_text(ins.body), pt=9.4, color=tok.ink, line_spacing=1.34, auto_fit=True)
+                draw_rich_text(draw, cx + 0.18, cy + 0.56, cw - 0.36, ch - 0.70, _clean_text(ins.body), pt=9.8, role="body", color=tok.ink, line_spacing=1.38, auto_fit=True)
         # Bottom left telemetry bar
         tel_y, tel_h = y0 + 2 * (ch + 0.16), y_bot - (y0 + 2 * (ch + 0.16))
         if show_l2:
@@ -155,9 +155,9 @@ def render_content_06_keynote(
                 draw = draw_glass_card(cv, kx, y0, kw, kh, fill_hex="#FFFFFF", fill_alpha=222, border_hex="#FFFFFF", radius_in=0.14, shadow=True, shadow_alpha=10)
                 draw = ImageDraw.Draw(cv)
             if show_l3:
-                draw_rich_text(draw, kx + 0.22, y0 + 0.16, kw - 0.44, 0.24, kl, pt=9.2, color=tok.muted)
-                draw_rich_text(draw, kx + 0.22, y0 + 0.48, kw - 1.55, 0.58, kv, pt=25.0, bold=True, mono_latin=True, color=tok.primary)
-                draw_rich_text(draw, kx + 0.22, y0 + 1.24, kw - 0.44, 0.28, ks, pt=8.6, color=tok.ink)
+                draw_rich_text(draw, kx + 0.22, y0 + 0.16, kw - 0.44, 0.24, kl, pt=9.2, role="body", color=tok.muted)
+                draw_rich_text(draw, kx + 0.22, y0 + 0.48, kw - 1.55, 0.58, kv, pt=25.0, bold=True, role="display", color=tok.primary)
+                draw_rich_text(draw, kx + 0.22, y0 + 1.24, kw - 0.44, 0.28, ks, pt=8.8, role="body", color=tok.ink)
             if show_l2 or show_l1:
                 gx = kx + kw - 1.38
                 if gtype == "spark":
@@ -183,8 +183,8 @@ def render_content_06_keynote(
                 draw = ImageDraw.Draw(cv)
                 draw.rectangle([px(cx + 0.22), px(cy + 0.20), px(cx + 0.28), px(cy + 0.50)], fill=rgba(bar_c))
             if show_l3:
-                draw_rich_text(draw, cx + 0.40, cy + 0.18, col_w - 0.60, 0.34, hdr_t, pt=13.0, bold=True, color=tok.ink)
-                draw_bullet_list(draw, cx + 0.22, cy + 0.62, col_w - 0.44, 1.15, [f"**{ins.heading}**：{_clean_text(ins.body).splitlines()[0]}" for ins in pts[:2]], pt=9.2, color=tok.ink, bold_color=tok.ink, marker_color=bar_c, item_gap_in=0.06)
+                draw_rich_text(draw, cx + 0.40, cy + 0.18, col_w - 0.60, 0.34, hdr_t, pt=13.0, bold=True, role="heading", color=tok.ink)
+                draw_bullet_list(draw, cx + 0.22, cy + 0.62, col_w - 0.44, 1.15, [f"**{ins.heading}**：{_clean_text(ins.body).splitlines()[0]}" for ins in pts[:2]], pt=9.5, color=tok.ink, bold_color=tok.ink, marker_color=bar_c, item_gap_in=0.06)
                 for bi, (bl, bv, bf) in enumerate(b_data):
                     draw_progress_bar_row(draw, cx + 0.22, cy + 1.88 + bi * 0.44, col_w - 0.44, bl, bv, bf, bar_hex=bar_c, track_hex="#E2E9F5", label_hex=tok.muted, val_hex=bar_c, pt=8.6)
                 draw = draw_tag_pills(cv, cx + 0.22, cy + ch - 0.44, col_w - 0.44, pills, pt=8.0, fill_hex=tok.tint if ci == 1 else "#F1F5F9", text_hex=tok.primary if ci == 1 else "#475569", pill_h_in=0.26)
@@ -214,12 +214,12 @@ def render_content_06_keynote(
                 draw_lucide_icon(draw, rx0 + 0.37, sy + 0.35, icons[si % len(icons)], r_in=0.12, color="#FFFFFF")
                 if si < 2:
                     draw_arrow_connector(draw, rx0 + lw * 0.42, sy + card_h + 0.02, rx0 + lw * 0.42, sy + card_h + gap_y - 0.02, color=tok.primary, width_pt=1.0)
-                    draw_rich_text(draw, rx0 + lw * 0.42 + 0.12, sy + card_h + 0.02, 1.80, 0.22, flow_lbls[si], pt=8.0, bold=True, color=tok.primary, valign="middle", auto_fit=False)
+                    draw_rich_text(draw, rx0 + lw * 0.42 + 0.12, sy + card_h + 0.02, 1.80, 0.22, flow_lbls[si], pt=8.0, bold=True, role="mono", tracking=0.03, color=tok.primary, valign="middle", auto_fit=False)
             if show_l3:
-                draw_rich_text(draw, rx0 + 0.68, sy + 0.18, lw - 2.10, 0.32, ins.heading, pt=11.5, bold=True, color=tok.ink, valign="middle")
+                draw_rich_text(draw, rx0 + 0.68, sy + 0.18, lw - 2.10, 0.32, ins.heading, pt=11.5, bold=True, role="heading", color=tok.ink, valign="middle")
                 draw = draw_tag_pills(cv, rx0 + lw - 1.45, sy + 0.18, 1.32, [ins.highlight or lat_badges[si]], pt=7.8, fill_hex=tok.tint, text_hex=tok.primary, pill_h_in=0.26)
                 draw = ImageDraw.Draw(cv)
-                draw_rich_text(draw, rx0 + 0.22, sy + 0.66, lw - 0.44, card_h - 0.76, _clean_text(ins.body), pt=9.2, color=tok.ink, line_spacing=1.32, auto_fit=True)
+                draw_rich_text(draw, rx0 + 0.22, sy + 0.66, lw - 0.44, card_h - 0.76, _clean_text(ins.body), pt=9.6, role="body", color=tok.ink, line_spacing=1.36, auto_fit=True)
         # Right column: architecture diagram + 2 telemetry mini glass cards
         diag_h = 3.56
         if assets:
@@ -249,8 +249,8 @@ def render_content_06_keynote(
             draw_donut_gauge(draw, rx0 + 0.95, gy + row_gh * 0.45, 0.42, 0.10, gf, track_hex="#E2EBF8", fill_hex=tok.primary)
             draw = ImageDraw.Draw(cv)
             if show_l3:
-                draw_rich_text(draw, rx0 + 1.58, gy + 0.22, lw - 1.76, 0.44, gv, pt=20.0, bold=True, mono_latin=True, color=tok.primary)
-                draw_rich_text(draw, rx0 + 1.58, gy + 0.68, lw - 1.76, 0.34, gl, pt=10.0, bold=True, color=tok.ink)
+                draw_rich_text(draw, rx0 + 1.58, gy + 0.22, lw - 1.76, 0.44, gv, pt=21.0, bold=True, role="display", color=tok.primary)
+                draw_rich_text(draw, rx0 + 1.58, gy + 0.68, lw - 1.76, 0.34, gl, pt=10.2, bold=True, role="heading", color=tok.ink)
             if gi < 2 and show_l2:
                 draw_dashed_line(draw, rx0 + 0.24, gy + row_gh - 0.04, rx0 + lw - 0.24, gy + row_gh - 0.04, color=tok.rule, width_pt=0.8)
         n_r = len(insights)
@@ -262,11 +262,11 @@ def render_content_06_keynote(
                     draw = draw_glass_card(cv, rx_r, cy, r_w, ch, fill_hex="#FFFFFF", fill_alpha=222, border_hex="#FFFFFF", radius_in=0.14, shadow=True, shadow_alpha=10)
                     draw = ImageDraw.Draw(cv)
                 if show_l3:
-                    draw_rich_text(draw, rx_r + 0.22, cy + 0.22, r_w - 1.55, 0.34, f"0{idx + 1}  {ins.heading}", pt=12.5, bold=True, color=tok.primary)
+                    draw_rich_text(draw, rx_r + 0.22, cy + 0.22, r_w - 1.55, 0.34, f"0{idx + 1}  {ins.heading}", pt=12.5, bold=True, role="heading", color=tok.primary)
                     if ins.highlight:
                         draw = draw_tag_pills(cv, rx_r + r_w - 1.32, cy + 0.20, 1.15, [ins.highlight], pt=8.0, fill_hex=tok.tint, text_hex=tok.primary, pill_h_in=0.26)
                         draw = ImageDraw.Draw(cv)
-                    draw_rich_text(draw, rx_r + 0.22, cy + 0.66, r_w - 0.44, ch - 0.80, _clean_text(ins.body), pt=9.8, color=tok.ink, line_spacing=1.35, auto_fit=True)
+                    draw_rich_text(draw, rx_r + 0.22, cy + 0.66, r_w - 0.44, ch - 0.80, _clean_text(ins.body), pt=10.0, role="body", color=tok.ink, line_spacing=1.38, auto_fit=True)
         else:
             cw2 = (r_w - 0.18) * 0.5
             ch2 = (bh - 0.18) * 0.5
@@ -472,12 +472,12 @@ def render_content_07_journal(
             draw = draw_soft_card(cv, rx_d, by, rw_d, bot_h - 0.96, fill=tok.primary, border=None, radius_in=0.10)
             draw = draw_soft_card(cv, rx_d, by + bot_h - 0.82, rw_d, 0.82, fill=tok.tint, border=tok.accent, border_pt=0.9, radius_in=0.08)
             draw = ImageDraw.Draw(cv)
-        if show_l3:
-            draw_rich_text(draw, rx_d + 0.24, by + 0.24, rw_d - 0.48, 0.28, "CAUSAL SYNTHESIS · 核心结论", pt=9.0, bold=True, color="#F3C1AE")
-            for ki, kp in enumerate(kpis[:2]):
-                kv, kl = _kpi_pair(kp)
-                draw_rich_text(draw, rx_d + 0.24, by + 0.66 + ki * 0.98, rw_d - 0.48, 0.44, kv, pt=21.0, bold=True, mono_latin=True, color="#FFFFFF")
-                draw_rich_text(draw, rx_d + 0.24, by + 1.10 + ki * 0.98, rw_d - 0.48, 0.28, kl, pt=9.0, color="#DCE6F3")
+            if show_l3:
+                draw_rich_text(draw, rx_d + 0.24, by + 0.24, rw_d - 0.48, 0.28, "CAUSAL SYNTHESIS · 核心结论", pt=8.6, bold=True, role="mono", tracking=0.09, color="#F3C1AE")
+                for ki, kp in enumerate(kpis[:2]):
+                    kv, kl = _kpi_pair(kp)
+                    draw_rich_text(draw, rx_d + 0.24, by + 0.66 + ki * 0.98, rw_d - 0.48, 0.44, kv, pt=22.0, bold=True, role="display", color="#FFFFFF")
+                    draw_rich_text(draw, rx_d + 0.24, by + 1.10 + ki * 0.98, rw_d - 0.48, 0.28, kl, pt=9.2, role="body", color="#DCE6F3")
             draw_rich_text(draw, rx_d + 0.20, by + bot_h - 0.72, rw_d - 0.40, 0.62, "三线互证共同证明 H3Q5dop—NLRP3 轴构成神经免疫正反馈。", pt=9.2, bold=True, color=tok.accent, valign="middle", auto_fit=True)
         return
 
@@ -628,18 +628,18 @@ def render_content_08_lookbook(
         lw = 4.08
         if show_l3:
             h2 = str(dd.get("heading_two_line") or spec.title)
-            draw_rich_text(draw, rx0, 0.64, lw, 1.24, h2, pt=25.0, bold=True, serif=True, color=tok.dark_anchor, line_spacing=1.18, auto_fit=True)
+            draw_rich_text(draw, rx0, 0.64, lw, 1.24, h2, pt=25.0, bold=True, role="display", color=tok.dark_anchor, line_spacing=1.20, auto_fit=True)
         if show_l2:
             draw.line([px(rx0), px(2.04), px(rx0 + lw), px(2.04)], fill=rgba(tok.rule), width=2)
         if show_l3:
-            draw_bullet_list(draw, rx0, 2.22, lw, 1.38, [f"**{ins.heading}**：{_clean_text(ins.body)}" for ins in insights[:3]], pt=9.5, serif=False, color=tok.ink, bold_color=tok.dark_anchor, marker_color=tok.accent, item_gap_in=0.10)
+            draw_bullet_list(draw, rx0, 2.22, lw, 1.38, [f"**{ins.heading}**：{_clean_text(ins.body)}" for ins in insights[:3]], pt=9.8, role="body", color=tok.ink, bold_color=tok.dark_anchor, marker_color=tok.accent, item_gap_in=0.10, line_spacing=1.42)
         if show_l2:
             draw.rectangle([px(rx0), px(3.86), px(rx0 + 0.06), px(4.68)], fill=rgba(tok.accent))
             draw.line([px(rx0), px(5.06), px(rx0 + lw), px(5.06)], fill=rgba(tok.rule), width=2)
         if show_l3:
             pq = str(dd.get("pull_quote") or f"“{spec.takeaway}”")
-            draw_rich_text(draw, rx0 + 0.22, 3.84, lw - 0.24, 0.96, pq, pt=10.5, serif=True, color=tok.ink, line_spacing=1.38, auto_fit=True)
-            draw_rich_text(draw, rx0, 5.18, lw, 0.22, "自然色盘色标 · BOTANICAL PALETTE", pt=8.2, bold=True, color=tok.muted)
+            draw_rich_text(draw, rx0 + 0.22, 3.84, lw - 0.24, 0.96, pq, pt=11.0, role="quote", color=tok.ink, line_spacing=1.44, auto_fit=True)
+            draw_rich_text(draw, rx0, 5.18, lw, 0.22, "自然色盘色标 · BOTANICAL PALETTE", pt=8.0, bold=True, role="mono", tracking=0.07, color=tok.muted)
         sws = list(dd.get("swatches") or tok.swatches)[:4]
         if show_l2 or show_l3:
             draw_color_swatches(draw, rx0 + 0.08, 5.52, sws, r_in=0.14, gap_in=0.98, text_hex=tok.muted)
@@ -660,12 +660,12 @@ def render_content_08_lookbook(
                 paste_cover_crop(cv, ap, tx, ty, sw_t, th, radius_in=0.04, crop_box_frac=_crop_frac(focus), border_hex=tok.rule, border_pt=0.9)
                 draw = ImageDraw.Draw(cv)
             if show_l3:
-                draw_rich_text(draw, tx, ty + th + 0.12, sw_t, 0.24, cap, pt=8.8, bold=True, color=tok.ink, align="center", auto_fit=False)
+                draw_rich_text(draw, tx, ty + th + 0.12, sw_t, 0.24, cap, pt=8.6, bold=True, role="mono", tracking=0.04, color=tok.ink, align="center", auto_fit=False)
         if show_l2:
             draw = draw_soft_card(cv, 10.02, 6.18, 2.68, 0.46, fill=tok.accent, border=None, radius_in=0.04)
             draw = ImageDraw.Draw(cv)
         if show_l3:
-            draw_rich_text(draw, 10.06, 6.22, 2.60, 0.38, str(dd.get("edition_badge") or f"BOTANICAL EDITION · {spec.slide_no:02d}/20"), pt=8.4, bold=True, mono_latin=True, color="#FFFFFF", align="center", valign="middle", auto_fit=False)
+            draw_rich_text(draw, 10.06, 6.22, 2.60, 0.38, str(dd.get("edition_badge") or f"BOTANICAL EDITION · {spec.slide_no:02d}/20"), pt=8.0, bold=True, role="mono", tracking=0.06, color="#FFFFFF", align="center", valign="middle", auto_fit=False)
         return
 
     # 2) editorial_bleed_essay -> Large Left Painting + Overlapping Green Title Box + Right Big Callouts & Hairlines
@@ -679,18 +679,18 @@ def render_content_08_lookbook(
             draw = draw_soft_card(cv, 3.12, 6.28, 1.62, 0.38, fill=tok.accent, border=None, radius_in=0.04)
             draw = ImageDraw.Draw(cv)
         if show_l3:
-            draw_rich_text(draw, 0.78, 0.70, 2.72, 0.76, str(dd.get("badge_title") or "Naturalism\n植萃工艺志"), pt=13.0, bold=True, serif=True, color="#FFFFFF", align="center", valign="middle", line_spacing=1.22, auto_fit=True)
-            draw_rich_text(draw, 0.86, 6.32, 2.15, 0.28, str(dd.get("plate_label") or f"PLATE {spec.slide_no:02d} · ARCHIVE"), pt=8.2, bold=True, mono_latin=True, color=tok.muted, valign="middle")
-            draw_rich_text(draw, 3.16, 6.30, 1.54, 0.34, str(dd.get("archive_tag") or "ESSENCE ARCHIVE"), pt=8.0, bold=True, mono_latin=True, color="#FFFFFF", align="center", valign="middle", auto_fit=False)
+            draw_rich_text(draw, 0.78, 0.70, 2.72, 0.76, str(dd.get("badge_title") or "Naturalism\n植萃工艺志"), pt=14.0, bold=True, role="display", color="#FFFFFF", align="center", valign="middle", line_spacing=1.22, auto_fit=True)
+            draw_rich_text(draw, 0.86, 6.32, 2.15, 0.28, str(dd.get("plate_label") or f"PLATE {spec.slide_no:02d} · ARCHIVE"), pt=8.0, bold=True, role="mono", tracking=0.06, color=tok.muted, valign="middle")
+            draw_rich_text(draw, 3.16, 6.30, 1.54, 0.34, str(dd.get("archive_tag") or "ESSENCE ARCHIVE"), pt=7.8, bold=True, role="mono", tracking=0.06, color="#FFFFFF", align="center", valign="middle", auto_fit=False)
 
             rx_r, rw_r = 5.26, 7.45
-            draw_rich_text(draw, rx_r, 0.64, rw_r, 0.56, spec.title, pt=21.5, bold=True, serif=True, color=tok.dark_anchor, auto_fit=True)
+            draw_rich_text(draw, rx_r, 0.64, rw_r, 0.56, spec.title, pt=22.0, bold=True, role="display", color=tok.dark_anchor, auto_fit=True)
             highs = list(dd.get("highlights") or [("18 °C", "低温静置冷榨"), ("24 H", "陶罐避光醇熟"), ("16 味", "东方草本精粹")])[:3]
             hw = rw_r / max(1, len(highs))
             for hi, (hv, hl) in enumerate(highs):
                 hx = rx_r + hi * hw
-                draw_rich_text(draw, hx, 1.38, hw - 0.16, 0.52, hv, pt=25.0, bold=True, serif=True, color=tok.accent if hi == 1 else tok.primary)
-                draw_rich_text(draw, hx, 1.94, hw - 0.16, 0.28, hl, pt=9.2, color=tok.muted)
+                draw_rich_text(draw, hx, 1.38, hw - 0.16, 0.52, hv, pt=26.0, bold=True, role="display", color=tok.accent if hi == 1 else tok.primary)
+                draw_rich_text(draw, hx, 1.94, hw - 0.16, 0.28, hl, pt=9.5, role="body", color=tok.muted)
                 if hi > 0 and show_l2:
                     draw.line([px(hx - 0.14), px(1.42), px(hx - 0.14), px(2.22)], fill=rgba(tok.rule), width=2)
             if show_l2:
@@ -700,9 +700,9 @@ def render_content_08_lookbook(
                 ny = 2.72 + ni * 1.48
                 if show_l2:
                     draw.rectangle([px(rx_r), px(ny + 0.06), px(rx_r + 0.06), px(ny + 1.04)], fill=rgba(tok.accent if ni == 1 else tok.primary))
-                draw_rich_text(draw, rx_r + 0.22, ny, rw_r - 0.26, 0.34, nh, pt=13.5, bold=True, serif=True, color=tok.dark_anchor)
-                draw_rich_text(draw, rx_r + 0.22, ny + 0.42, rw_r - 0.26, 0.88, nb, pt=10.2, color=tok.ink, line_spacing=1.42, auto_fit=True)
-            draw_rich_text(draw, rx_r, 5.74, rw_r, 0.88, f"“{spec.takeaway}”", pt=11.0, serif=True, color=tok.primary, line_spacing=1.40)
+                draw_rich_text(draw, rx_r + 0.22, ny, rw_r - 0.26, 0.34, nh, pt=13.5, bold=True, role="heading", color=tok.dark_anchor)
+                draw_rich_text(draw, rx_r + 0.22, ny + 0.42, rw_r - 0.26, 0.88, nb, pt=10.5, role="body", color=tok.ink, line_spacing=1.46, auto_fit=True)
+            draw_rich_text(draw, rx_r, 5.74, rw_r, 0.88, f"“{spec.takeaway}”", pt=11.5, role="quote", color=tok.primary, line_spacing=1.44)
         return
 
     # 3) dual_spread_contrast -> Open-Book Left Light Editorial + Inset vs Right Dark Forest Pine Monograph
@@ -710,12 +710,12 @@ def render_content_08_lookbook(
         ap = get_pack_artwork(tok.pack_key, str(dd.get("artwork_slot") or "still_life"))
         lw, rw_c = 5.72, 6.08
         if show_l3:
-            draw_rich_text(draw, rx0, 0.56, lw, 0.24, str(dd.get("left_theme") or "BOTANICAL MONOGRAPH"), pt=8.8, bold=True, mono_latin=True, color=tok.accent)
-            draw_rich_text(draw, rx0, 0.84, lw, 0.78, spec.title, pt=18.5, bold=True, serif=True, color=tok.dark_anchor, auto_fit=True)
+            draw_rich_text(draw, rx0, 0.56, lw, 0.24, str(dd.get("left_theme") or "BOTANICAL MONOGRAPH"), pt=8.4, bold=True, role="mono", tracking=0.09, color=tok.accent)
+            draw_rich_text(draw, rx0, 0.84, lw, 0.78, spec.title, pt=19.0, bold=True, role="display", color=tok.dark_anchor, auto_fit=True)
         if show_l2:
             draw.rectangle([px(rx0), px(1.86), px(rx0 + 0.06), px(2.78)], fill=rgba(tok.accent))
         if show_l3:
-            draw_rich_text(draw, rx0 + 0.22, 1.84, lw - 0.24, 1.00, str(dd.get("left_quote") or spec.takeaway), pt=10.8, serif=True, color=tok.ink, line_spacing=1.42, auto_fit=True)
+            draw_rich_text(draw, rx0 + 0.22, 1.84, lw - 0.24, 1.00, str(dd.get("left_quote") or spec.takeaway), pt=11.2, role="quote", color=tok.ink, line_spacing=1.46, auto_fit=True)
         if show_l1 and ap:
             paste_cover_crop(cv, ap, rx0, 3.16, lw, 3.52, radius_in=0.06, border_hex=tok.rule, border_pt=0.9)
             draw = ImageDraw.Draw(cv)
@@ -901,8 +901,8 @@ def render_content_10_journal(
         lw = 4.18
         if show_l3:
             h2 = str(dd.get("heading_two_line") or spec.title)
-            draw_rich_text(draw, rx0, 0.62, lw, 1.18, h2, pt=22.5, bold=True, color=tok.primary, line_spacing=1.20, auto_fit=True)
-            draw_bullet_list(draw, rx0, 1.94, lw, 1.85, [f"**{ins.heading}**：{_clean_text(ins.body)}" for ins in insights[:3]], pt=9.5, color=tok.ink, bold_color=tok.ink, marker_color=tok.primary, item_gap_in=0.08)
+            draw_rich_text(draw, rx0, 0.62, lw, 1.18, h2, pt=22.5, bold=True, role="display", color=tok.primary, line_spacing=1.20, auto_fit=True)
+            draw_bullet_list(draw, rx0, 1.94, lw, 1.85, [f"**{ins.heading}**：{_clean_text(ins.body)}" for ins in insights[:3]], pt=9.8, role="body", color=tok.ink, bold_color=tok.ink, marker_color=tok.primary, item_gap_in=0.08, line_spacing=1.42)
         ap = get_pack_artwork(tok.pack_key, str(dd.get("artwork_slot") or "window"))
         ix, iy, iw, ih = 5.36, 0.86, 7.18, 4.74
         if show_l2:
@@ -924,15 +924,15 @@ def render_content_10_journal(
             draw = draw_soft_card(cv, lx, ly, lw_l, lh_l, fill="#FFFFFF", border="#E2D8C0", border_pt=0.85, radius_in=0.08, shadow=True, shadow_alpha=12)
             draw = ImageDraw.Draw(cv)
         if show_l3:
-            draw_rich_text(draw, lx + 0.18, ly + 0.16, lw_l - 0.36, 0.26, str(dd.get("log_title") or "FIELD LOG · 追踪节奏"), pt=8.6, bold=True, mono_latin=True, color=tok.primary)
+            draw_rich_text(draw, lx + 0.18, ly + 0.16, lw_l - 0.36, 0.26, str(dd.get("log_title") or "FIELD LOG · 追踪节奏"), pt=10.8, bold=True, role="accent", color=tok.primary)
             for li, (d_tag, d_txt) in enumerate(list(dd.get("field_log") or [])[:3]):
                 dy = ly + 0.56 + li * 0.48
                 if show_l2:
                     r = px(0.055)
                     draw.ellipse([px(lx + 0.24) - r, px(dy + 0.12) - r, px(lx + 0.24) + r, px(dy + 0.12) + r], fill=rgba(tok.primary))
-                draw_rich_text(draw, lx + 0.38, dy, 0.72, 0.24, d_tag, pt=8.2, bold=True, mono_latin=True, color=tok.ink)
-                draw_rich_text(draw, lx + 1.08, dy, lw_l - 1.22, 0.38, d_txt, pt=8.4, color=tok.muted, auto_fit=True)
-            draw = draw_tag_pills(cv, lx + 0.18, ly + lh_l - 0.44, lw_l - 0.36, list(dd.get("log_pills") or ["晨昏漫游", "水彩笔记"])[:2], pt=8.0, fill_hex="#E4F0FA", text_hex=tok.primary, pill_h_in=0.26)
+                draw_rich_text(draw, lx + 0.38, dy, 0.72, 0.24, d_tag, pt=10.5, bold=True, role="accent", color=tok.ink)
+                draw_rich_text(draw, lx + 1.08, dy, lw_l - 1.22, 0.38, d_txt, pt=8.8, role="body", color=tok.muted, auto_fit=True)
+            draw = draw_tag_pills(cv, lx + 0.18, ly + lh_l - 0.44, lw_l - 0.36, list(dd.get("log_pills") or ["晨昏漫游", "水彩笔记"])[:2], pt=8.0, role="heading", fill_hex="#E4F0FA", text_hex=tok.primary, pill_h_in=0.26)
             draw = ImageDraw.Draw(cv)
 
         # Overlapping ruled butterscotch sticky note at center
@@ -946,16 +946,16 @@ def render_content_10_journal(
             draw = draw_washi_tape(cv, sx + sw_s * 0.5, sy - 0.02, 1.08, 0.26, angle_deg=-2.0, fill_hex="#A8CBE3", alpha=185)
             draw = ImageDraw.Draw(cv)
         if show_l3:
-            draw_rich_text(draw, sx + 0.24, sy + 0.24, sw_s - 0.48, 0.28, str(dd.get("sticky_title") or "手账批注"), pt=9.2, bold=True, color=tok.primary)
-            draw_rich_text(draw, sx + 0.24, sy + 0.68, sw_s - 0.48, 1.12, str(dd.get("sticky_body") or spec.takeaway), pt=9.4, color=tok.ink, line_spacing=1.42, auto_fit=True)
-            draw_rich_text(draw, sx + 0.24, sy + sh_s - 0.34, sw_s - 0.48, 0.24, str(dd.get("sticky_badge") or "COASTAL NOTE"), pt=8.4, bold=True, color=tok.primary, align="right")
+            draw_rich_text(draw, sx + 0.24, sy + 0.24, sw_s - 0.48, 0.28, str(dd.get("sticky_title") or "手账批注"), pt=11.5, bold=True, role="accent", color=tok.primary)
+            draw_rich_text(draw, sx + 0.24, sy + 0.68, sw_s - 0.48, 1.12, str(dd.get("sticky_body") or spec.takeaway), pt=10.0, role="body", color=tok.ink, line_spacing=1.44, auto_fit=True)
+            draw_rich_text(draw, sx + 0.24, sy + sh_s - 0.34, sw_s - 0.48, 0.24, str(dd.get("sticky_badge") or "COASTAL NOTE"), pt=10.5, bold=True, role="accent", color=tok.primary, align="right")
         return
 
     # 2) day_itinerary_journal -> Horizontal Dotted Path with 5 Time Nodes + Bottom Taped Panorama + Memo
     if mode == "day_itinerary_journal":
         if show_l3:
-            draw_rich_text(draw, rx0, 0.54, rw, 0.48, spec.title, pt=20.0, bold=True, color=tok.primary, auto_fit=True)
-            draw_rich_text(draw, rx0, 1.04, rw, 0.28, spec.takeaway, pt=10.0, color=tok.muted)
+            draw_rich_text(draw, rx0, 0.54, rw, 0.48, spec.title, pt=20.0, bold=True, role="display", color=tok.primary, auto_fit=True)
+            draw_rich_text(draw, rx0, 1.04, rw, 0.28, spec.takeaway, pt=10.2, role="body", color=tok.muted)
         items = list(dd.get("itinerary") or [])[:5]
         cw5 = (rw - 0.64) / max(1, len(items))
         node_y = 1.68
@@ -972,8 +972,8 @@ def render_content_10_journal(
                 draw = ImageDraw.Draw(cv)
             if show_l3:
                 draw_rich_text(draw, mx - 0.36, node_y - 0.14, 0.72, 0.28, tm, pt=7.8, bold=True, mono_latin=True, color="#FFFFFF", align="center", valign="middle", auto_fit=False)
-                draw_rich_text(draw, cx + 0.14, 2.16, cw5 - 0.28, 0.30, hd, pt=11.0, bold=True, color=tok.accent if is_hi else tok.primary)
-                draw_rich_text(draw, cx + 0.14, 2.52, cw5 - 0.28, 1.28, bd, pt=8.9, color=tok.ink, line_spacing=1.32, auto_fit=True)
+                draw_rich_text(draw, cx + 0.14, 2.16, cw5 - 0.28, 0.30, hd, pt=11.0, bold=True, role="heading", color=tok.accent if is_hi else tok.primary)
+                draw_rich_text(draw, cx + 0.14, 2.52, cw5 - 0.28, 1.28, bd, pt=9.2, role="body", color=tok.ink, line_spacing=1.36, auto_fit=True)
         # Bottom wide taped painting + yellow sticky memo
         ap = get_pack_artwork(tok.pack_key, str(dd.get("artwork_slot") or "cover"))
         if show_l2:
@@ -988,16 +988,16 @@ def render_content_10_journal(
             draw = draw_washi_tape(cv, 10.42, 4.26, 1.05, 0.24, angle_deg=3.0, fill_hex="#DFC797", alpha=195)
             draw = ImageDraw.Draw(cv)
         if show_l3:
-            draw_rich_text(draw, 8.38, 4.56, 4.08, 0.28, "FIELD NOTE · 手账贴士", pt=9.2, bold=True, color=tok.primary)
-            draw_rich_text(draw, 8.38, 4.96, 4.08, 1.48, str(dd.get("memo") or spec.takeaway), pt=10.2, color=tok.ink, line_spacing=1.42, auto_fit=True)
+            draw_rich_text(draw, 8.38, 4.56, 4.08, 0.28, "FIELD NOTE · 手账贴士", pt=11.5, bold=True, role="accent", color=tok.primary)
+            draw_rich_text(draw, 8.38, 4.96, 4.08, 1.48, str(dd.get("memo") or spec.takeaway), pt=10.5, role="body", color=tok.ink, line_spacing=1.44, auto_fit=True)
         return
 
     # 3) postcard_gallery_4spot -> 4 Taped Watercolor Polaroid Postcards
     if mode == "postcard_gallery_4spot":
         if show_l3:
-            draw_rich_text(draw, rx0, 0.54, 8.80, 0.48, spec.title, pt=20.0, bold=True, color=tok.primary, auto_fit=True)
-            draw_rich_text(draw, rx0, 1.04, rw, 0.28, spec.takeaway, pt=10.0, color=tok.muted)
-            draw = draw_tag_pills(cv, 9.40, 0.56, 3.35, list(dd.get("tags") or ["和纸胶带", "300g 水彩卡"])[:2], pt=8.0, fill_hex="#E2F0FA", text_hex=tok.primary, pill_h_in=0.26)
+            draw_rich_text(draw, rx0, 0.54, 8.80, 0.48, spec.title, pt=20.0, bold=True, role="display", color=tok.primary, auto_fit=True)
+            draw_rich_text(draw, rx0, 1.04, rw, 0.28, spec.takeaway, pt=10.2, role="body", color=tok.muted)
+            draw = draw_tag_pills(cv, 9.40, 0.56, 3.35, list(dd.get("tags") or ["和纸胶带", "300g 水彩卡"])[:2], pt=8.2, role="heading", fill_hex="#E2F0FA", text_hex=tok.primary, pill_h_in=0.26)
             draw = ImageDraw.Draw(cv)
         posts = list(dd.get("postcards") or [])[:4]
         pw4 = (rw - 0.54) / 4.0
@@ -1016,17 +1016,17 @@ def render_content_10_journal(
                 draw = draw_washi_tape(cv, px_i + pw4 * 0.5, py_i - 0.04, 0.96, 0.24, angle_deg=-4.0 if pi % 2 == 0 else 4.0, fill_hex="#B8D6EC" if pi % 2 == 0 else "#DFC797", alpha=190)
                 draw = ImageDraw.Draw(cv)
             if show_l3:
-                draw = draw_tag_pills(cv, px_i + 0.16, py_i + 3.44, pw4 - 0.32, [pbadge], pt=7.8, fill_hex="#FFF4D9" if pi % 2 == 1 else "#E2F0FA", text_hex=tok.accent if pi % 2 == 1 else tok.primary, pill_h_in=0.24)
+                draw = draw_tag_pills(cv, px_i + 0.16, py_i + 3.44, pw4 - 0.32, [pbadge], pt=9.6, role="accent", fill_hex="#FFF4D9" if pi % 2 == 1 else "#E2F0FA", text_hex=tok.accent if pi % 2 == 1 else tok.primary, pill_h_in=0.26)
                 draw = ImageDraw.Draw(cv)
-                draw_rich_text(draw, px_i + 0.16, py_i + 3.78, pw4 - 0.32, 0.32, ptitle, pt=11.5, bold=True, color=tok.ink)
-                draw_rich_text(draw, px_i + 0.16, py_i + 4.16, pw4 - 0.32, 0.78, pdesc, pt=9.2, color=tok.muted, line_spacing=1.34, auto_fit=True)
+                draw_rich_text(draw, px_i + 0.16, py_i + 3.78, pw4 - 0.32, 0.32, ptitle, pt=11.5, bold=True, role="heading", color=tok.ink)
+                draw_rich_text(draw, px_i + 0.16, py_i + 4.16, pw4 - 0.32, 0.78, pdesc, pt=9.6, role="body", color=tok.muted, line_spacing=1.38, auto_fit=True)
         return
 
     # 4) four_seasons_notes -> 2x2 Pastel Seasonal Notes Grid + Right Taped Watercolor & Sticky Note
     if mode == "four_seasons_notes":
         if show_l3:
-            draw_rich_text(draw, rx0, 0.54, rw, 0.48, spec.title, pt=20.0, bold=True, color=tok.primary, auto_fit=True)
-            draw_rich_text(draw, rx0, 1.04, rw, 0.28, spec.takeaway, pt=10.0, color=tok.muted)
+            draw_rich_text(draw, rx0, 0.54, rw, 0.48, spec.title, pt=20.0, bold=True, role="display", color=tok.primary, auto_fit=True)
+            draw_rich_text(draw, rx0, 1.04, rw, 0.28, spec.takeaway, pt=10.2, role="body", color=tok.muted)
         lw = 7.05
         cw2, ch2 = (lw - 0.20) * 0.5, 2.48
         for si, (st_t, st_b, st_bg, st_fg) in enumerate(list(dd.get("seasons") or [])[:4]):
@@ -1037,8 +1037,8 @@ def render_content_10_journal(
                 draw = draw_washi_tape(cv, cx + cw2 - 0.55, cy + 0.04, 0.78, 0.20, angle_deg=12.0, fill_hex="#DFC797", alpha=170)
                 draw = ImageDraw.Draw(cv)
             if show_l3:
-                draw_rich_text(draw, cx + 0.22, cy + 0.24, cw2 - 0.44, 0.34, st_t, pt=13.0, bold=True, color=st_fg)
-                draw_rich_text(draw, cx + 0.22, cy + 0.68, cw2 - 0.44, ch2 - 0.84, st_b, pt=9.8, color=tok.ink, line_spacing=1.40, auto_fit=True)
+                draw_rich_text(draw, cx + 0.22, cy + 0.24, cw2 - 0.44, 0.34, st_t, pt=13.0, bold=True, role="heading", color=st_fg)
+                draw_rich_text(draw, cx + 0.22, cy + 0.68, cw2 - 0.44, ch2 - 0.84, st_b, pt=10.2, role="body", color=tok.ink, line_spacing=1.42, auto_fit=True)
         rx_r, rw_r = rx0 + lw + 0.26, rw - lw - 0.26
         ap = get_pack_artwork(tok.pack_key, str(dd.get("artwork_slot") or "window"))
         if show_l2:
@@ -1071,10 +1071,10 @@ def render_content_10_journal(
             draw = draw_washi_tape(cv, rx0 + lw - 0.45, 0.68, 1.05, 0.26, angle_deg=15.0, fill_hex="#DFC797", alpha=190)
             draw = ImageDraw.Draw(cv)
         if show_l3:
-            draw_rich_text(draw, rx0 + 0.20, 5.98, lw - 0.40, 0.50, "SKETCHBOOK ESSENTIALS · 轻装水彩工具包实景", pt=9.2, bold=True, color=tok.primary, align="center", valign="middle")
+            draw_rich_text(draw, rx0 + 0.20, 5.98, lw - 0.40, 0.50, "SKETCHBOOK ESSENTIALS · 轻装水彩工具包实景", pt=10.8, bold=True, role="accent", color=tok.primary, align="center", valign="middle")
             rx_r, rw_r = rx0 + lw + 0.34, rw - lw - 0.34
-            draw_rich_text(draw, rx_r, 0.62, rw_r, 0.50, spec.title, pt=18.5, bold=True, color=tok.primary, auto_fit=True)
-            draw_rich_text(draw, rx_r, 1.14, rw_r, 0.30, spec.takeaway, pt=9.5, color=tok.muted)
+            draw_rich_text(draw, rx_r, 0.62, rw_r, 0.50, spec.title, pt=18.5, bold=True, role="display", color=tok.primary, auto_fit=True)
+            draw_rich_text(draw, rx_r, 1.14, rw_r, 0.30, spec.takeaway, pt=9.8, role="body", color=tok.muted)
         items = list(dd.get("gear_items") or [])[:5]
         for gi, (gh, gb) in enumerate(items):
             gy = 1.66 + gi * 1.02
@@ -1085,15 +1085,15 @@ def render_content_10_journal(
                 draw.ellipse([px(rx0 + lw + 0.64) - r_c, px(gy + 0.44) - r_c, px(rx0 + lw + 0.64) + r_c, px(gy + 0.44) + r_c], fill=rgba(tok.accent if gi % 2 == 1 else tok.primary))
             if show_l3:
                 draw_rich_text(draw, rx0 + lw + 0.49, gy + 0.28, 0.30, 0.30, f"{gi+1}", pt=9.0, bold=True, color="#FFFFFF", align="center", valign="middle", auto_fit=False)
-                draw_rich_text(draw, rx0 + lw + 0.94, gy + 0.14, rw - lw - 1.10, 0.28, gh, pt=11.0, bold=True, color=tok.ink)
-                draw_rich_text(draw, rx0 + lw + 0.94, gy + 0.44, rw - lw - 1.10, 0.34, gb, pt=9.0, color=tok.muted, auto_fit=True)
+                draw_rich_text(draw, rx0 + lw + 0.94, gy + 0.14, rw - lw - 1.10, 0.28, gh, pt=11.0, bold=True, role="heading", color=tok.ink)
+                draw_rich_text(draw, rx0 + lw + 0.94, gy + 0.44, rw - lw - 1.10, 0.34, gb, pt=9.4, role="body", color=tok.muted, auto_fit=True)
         return
 
     # 6) coastal_pyramid_pledge -> REAL 3-Tier Centered Stepped Trapezoid Pyramid + 3 Taped Ribbon Badges
     if mode == "coastal_pyramid_pledge":
         if show_l3:
-            draw_rich_text(draw, rx0, 0.54, rw, 0.48, spec.title, pt=20.0, bold=True, color=tok.primary, auto_fit=True)
-            draw_rich_text(draw, rx0, 1.04, rw, 0.28, spec.takeaway, pt=10.0, color=tok.muted)
+            draw_rich_text(draw, rx0, 0.54, rw, 0.48, spec.title, pt=20.0, bold=True, role="display", color=tok.primary, auto_fit=True)
+            draw_rich_text(draw, rx0, 1.04, rw, 0.28, spec.takeaway, pt=10.2, role="body", color=tok.muted)
         cx_p = rx0 + rw * 0.5
         tiers = list(dd.get("pledge_tiers") or [])[:3]
         geom = [(1.58, 2.60, 4.80, 1.10), (2.78, 5.00, 7.60, 1.16), (4.04, 7.80, 10.40, 1.16)]
@@ -1114,14 +1114,14 @@ def render_content_10_journal(
                 draw = draw_washi_tape(cv, bx + bw3 * 0.5, 5.52, 0.96, 0.22, angle_deg=-3.0 if bi % 2 == 0 else 3.0, fill_hex="#B8D6EC", alpha=185)
                 draw = ImageDraw.Draw(cv)
             if show_l3:
-                draw_rich_text(draw, bx + 0.20, 5.74, bw3 - 0.40, 0.72, bt, pt=12.0, bold=True, color=tok.primary, align="center", valign="middle")
+                draw_rich_text(draw, bx + 0.20, 5.74, bw3 - 0.40, 0.72, bt, pt=12.0, bold=True, role="heading", color=tok.primary, align="center", valign="middle")
         return
 
     # 7) journal_two_ways / memo_pairs_and_checklist / next_trip_checklist
     if mode == "journal_two_ways":
         if show_l3:
-            draw_rich_text(draw, rx0, 0.54, rw, 0.48, spec.title, pt=20.0, bold=True, color=tok.primary, auto_fit=True)
-            draw_rich_text(draw, rx0, 1.04, rw, 0.28, spec.takeaway, pt=10.0, color=tok.muted)
+            draw_rich_text(draw, rx0, 0.54, rw, 0.48, spec.title, pt=20.0, bold=True, role="display", color=tok.primary, auto_fit=True)
+            draw_rich_text(draw, rx0, 1.04, rw, 0.28, spec.takeaway, pt=10.2, role="body", color=tok.muted)
         col_w = (rw - 0.36) * 0.5
         lh = str(dd.get("left_head") or "独行漫步")
         rh = str(dd.get("right_head") or "双人同行")
@@ -1135,19 +1135,19 @@ def render_content_10_journal(
                 draw = draw_washi_tape(cv, cx + col_w * 0.5, 1.52, 1.25, 0.26, angle_deg=-2.0 if ci == 0 else 2.0, fill_hex=tape_c, alpha=190)
                 draw = ImageDraw.Draw(cv)
             if show_l3:
-                draw_rich_text(draw, cx + 0.30, 1.88, col_w - 0.60, 0.38, hdr_t, pt=14.0, bold=True, color=acc_c)
+                draw_rich_text(draw, cx + 0.30, 1.88, col_w - 0.60, 0.38, hdr_t, pt=14.0, bold=True, role="display", color=acc_c)
                 for ri, ins in enumerate(pts):
                     ry = 2.52 + ri * 1.92
                     if ri > 0 and show_l2:
                         draw_dashed_line(draw, cx + 0.30, ry - 0.18, cx + col_w - 0.30, ry - 0.18, color="#DFD2B6", width_pt=1.0)
-                    draw_rich_text(draw, cx + 0.30, ry, col_w - 0.60, 0.34, ins.heading, pt=12.0, bold=True, color=tok.ink)
-                    draw_rich_text(draw, cx + 0.30, ry + 0.42, col_w - 0.60, 1.18, _clean_text(ins.body), pt=10.0, color=tok.muted, line_spacing=1.42, auto_fit=True)
+                    draw_rich_text(draw, cx + 0.30, ry, col_w - 0.60, 0.34, ins.heading, pt=12.0, bold=True, role="heading", color=tok.ink)
+                    draw_rich_text(draw, cx + 0.30, ry + 0.42, col_w - 0.60, 1.18, _clean_text(ins.body), pt=10.2, role="body", color=tok.muted, line_spacing=1.44, auto_fit=True)
         return
 
     if mode == "next_trip_checklist":
         if show_l3:
-            draw_rich_text(draw, rx0, 0.54, rw, 0.48, spec.title, pt=20.0, bold=True, color=tok.primary, auto_fit=True)
-            draw_rich_text(draw, rx0, 1.04, rw, 0.28, spec.takeaway, pt=10.0, color=tok.muted)
+            draw_rich_text(draw, rx0, 0.54, rw, 0.48, spec.title, pt=20.0, bold=True, role="display", color=tok.primary, auto_fit=True)
+            draw_rich_text(draw, rx0, 1.04, rw, 0.28, spec.takeaway, pt=10.2, role="body", color=tok.muted)
         items = list(dd.get("checklist") or [])[:6]
         lw = 7.75
         cw2, ch2 = (lw - 0.18) * 0.5, 1.58
@@ -1172,7 +1172,7 @@ def render_content_10_journal(
             draw = draw_washi_tape(cv, rx_r + rw_r * 0.5, 1.50, 1.05, 0.24, angle_deg=-3.0, fill_hex="#B8D6EC", alpha=190)
             draw = ImageDraw.Draw(cv)
         if show_l3:
-            draw_rich_text(draw, rx_r + 0.18, 5.76, rw_r - 0.36, 0.68, "2027 东岸南延线 · 待盖纪念邮戳", pt=9.5, bold=True, color=tok.primary, align="center", valign="middle")
+            draw_rich_text(draw, rx_r + 0.18, 5.76, rw_r - 0.36, 0.68, "2027 东岸南延线 · 待盖纪念邮戳", pt=10.5, bold=True, role="accent", color=tok.primary, align="center", valign="middle")
         return
 
     # memo_pairs_and_checklist -> Left 3 Paired Reminder Cards + Right Taped Polaroid
@@ -1208,4 +1208,4 @@ def render_content_10_journal(
         draw = draw_washi_tape(cv, rx_r + rw_r * 0.5, 1.52, 1.02, 0.24, angle_deg=-4.0, fill_hex="#DFC797", alpha=190)
         draw = ImageDraw.Draw(cv)
     if show_l3:
-        draw_rich_text(draw, rx_r + 0.18, 5.74, rw_r - 0.36, 0.64, "东岸实景写生留存", pt=9.5, bold=True, color=tok.primary, align="center", valign="middle")
+        draw_rich_text(draw, rx_r + 0.18, 5.74, rw_r - 0.36, 0.64, "东岸实景写生留存", pt=10.5, bold=True, role="accent", color=tok.primary, align="center", valign="middle")

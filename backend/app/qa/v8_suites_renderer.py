@@ -53,7 +53,13 @@ from .typo_engine import (
     px,
     rgba,
     save_2x,
+    use_typo_fonts,
 )
+
+
+def _fonts_cfg(deck: DeckSpec) -> Dict[str, str]:
+    ls = getattr(deck, "locked_standards", None)
+    return dict((ls.fonts if ls else None) or {})
 
 
 V8_SUITE_THEMES = frozenset({"glassmorphism", "morandi_editorial", "bento_grid", "consulting_watermark"})
@@ -272,7 +278,7 @@ def _extract_cover_meta(deck: DeckSpec, spec: SlideSpec) -> Dict[str, Any]:
     tags: List[str] = []
     for sl in deck.slides:
         if sl.slide_type == SlideType.part_divider and sl.section_name:
-            tags.append(sl.section_name.strip()[:10])
+            tags.append(sl.section_name.strip()[:20])
         if len(tags) >= 4:
             break
     if not tags:
@@ -371,14 +377,14 @@ def _draw_chrome_06(canvas: Image.Image, spec: SlideSpec, deck: DeckSpec, tok: V
         if show_l2 and is_act:
             draw.rounded_rectangle([px(px0), px(0.35), px(px0 + pill_w), px(0.69)], radius=px(0.16), fill=rgba(tok.primary))
         if show_l3:
-            draw_rich_text(draw, px0 + 0.06, 0.35, pill_w - 0.12, 0.34, nav_lbl.split("|")[0][:6], pt=8.8, bold=is_act, color="#FFFFFF" if is_act else tok.muted, align="center", valign="middle", auto_fit=False)
+            draw_rich_text(draw, px0 + 0.06, 0.35, pill_w - 0.12, 0.34, nav_lbl.split("|")[0][:6], pt=8.8, bold=is_act, role="heading", color="#FFFFFF" if is_act else tok.muted, align="center", valign="middle", auto_fit=False)
     if show_l3:
-        draw_rich_text(draw, 11.40, 0.35, 1.20, 0.34, f"{spec.slide_no:02d} / {len(deck.slides):02d}", pt=8.8, bold=True, color=tok.primary, align="right", valign="middle", auto_fit=False)
-        draw_rich_text(draw, 0.56, 0.88, 12.20, 0.40, spec.title, pt=19.5, bold=True, color=tok.ink, valign="middle", auto_fit=True)
+        draw_rich_text(draw, 11.40, 0.35, 1.20, 0.34, f"{spec.slide_no:02d} / {len(deck.slides):02d}", pt=8.8, bold=True, role="mono", tracking=0.04, color=tok.primary, align="right", valign="middle", auto_fit=False)
+        draw_rich_text(draw, 0.56, 0.88, 12.20, 0.40, spec.title, pt=20.0, bold=True, role="display", color=tok.ink, valign="middle", auto_fit=True)
         if spec.takeaway:
-            draw_rich_text(draw, 0.56, 1.29, 12.20, 0.28, spec.takeaway, pt=10.2, color=tok.muted, valign="middle", auto_fit=True)
+            draw_rich_text(draw, 0.56, 1.29, 12.20, 0.28, spec.takeaway, pt=10.2, role="body", color=tok.muted, valign="middle", auto_fit=True)
         aff = (deck.meta.affiliation or "").strip() or deck.meta.major_label or ""
-        draw_rich_text(draw, 0.56, 7.04, 10.20, 0.24, f"{aff}  ·  {spec.eyebrow}".strip(" ·"), pt=8.0, color=tok.muted, valign="middle")
+        draw_rich_text(draw, 0.56, 7.04, 10.20, 0.24, f"{aff}  ·  {spec.eyebrow}".strip(" ·"), pt=8.0, role="mono", color=tok.muted, valign="middle")
     return draw
 
 
@@ -395,16 +401,16 @@ def _draw_chrome_07(canvas: Image.Image, spec: SlideSpec, deck: DeckSpec, tok: V
         draw.line([px(0.28), px(3.05), px(sw - 0.28), px(3.05)], fill=rgba("#385884"), width=2)
         draw_lucide_icon(draw, sw * 0.5, 6.92, "layers", r_in=0.14, color="#9BB6D9")
     if show_l3:
-        draw_rich_text(draw, 0.04, 0.42, sw - 0.08, 0.44, sec_num, pt=21.0, bold=True, serif=True, color="#FFFFFF", align="center", valign="middle", auto_fit=False)
-        draw_rich_text(draw, 0.08, 1.24, sw - 0.16, 1.65, "\n".join(list(sec_zh)), pt=11.5, bold=True, serif=True, color="#E2ECF8", align="center", line_spacing=1.35, auto_fit=False)
-        draw_rich_text(draw, 0.04, 3.22, sw - 0.08, 0.28, en_lbl, pt=6.4, bold=True, color="#8AA6CB", align="center", auto_fit=False)
+        draw_rich_text(draw, 0.04, 0.42, sw - 0.08, 0.44, sec_num, pt=21.0, bold=True, role="display", color="#FFFFFF", align="center", valign="middle", auto_fit=False)
+        draw_rich_text(draw, 0.08, 1.24, sw - 0.16, 1.65, "\n".join(list(sec_zh)), pt=11.5, bold=True, role="heading", color="#E2ECF8", align="center", line_spacing=1.35, auto_fit=False)
+        draw_rich_text(draw, 0.04, 3.22, sw - 0.08, 0.28, en_lbl, pt=6.4, bold=True, role="mono", tracking=0.06, color="#8AA6CB", align="center", auto_fit=False)
         if spec.slide_type == SlideType.content:
             ey_c = (spec.eyebrow or "JOURNAL STUDY").strip()[:36].upper()
-            draw_rich_text(draw, 1.24, 0.22, 11.40, 0.22, ey_c, pt=8.4, bold=True, color=tok.accent, auto_fit=False)
-            draw_rich_text(draw, 1.24, 0.44, 11.40, 0.46, spec.title, pt=20.0, bold=True, serif=True, color=tok.primary, auto_fit=True)
+            draw_rich_text(draw, 1.24, 0.22, 11.40, 0.22, ey_c, pt=8.4, bold=True, role="mono", tracking=0.09, color=tok.accent, auto_fit=False)
+            draw_rich_text(draw, 1.24, 0.44, 11.40, 0.46, spec.title, pt=20.0, bold=True, role="display", color=tok.primary, auto_fit=True)
             if spec.takeaway:
-                draw_rich_text(draw, 1.24, 0.90, 11.40, 0.26, spec.takeaway, pt=10.0, color=tok.muted, auto_fit=True)
-            draw_rich_text(draw, 1.24, 7.02, 11.50, 0.22, f"{deck.meta.affiliation or 'Paper Study'}  ·  Page {spec.slide_no:02d} / {len(deck.slides):02d}", pt=8.0, bold=True, color=tok.muted, align="right")
+                draw_rich_text(draw, 1.24, 0.90, 11.40, 0.26, spec.takeaway, pt=10.0, role="body", color=tok.muted, auto_fit=True)
+            draw_rich_text(draw, 1.24, 7.02, 11.50, 0.22, f"{deck.meta.affiliation or 'Paper Study'}  ·  Page {spec.slide_no:02d} / {len(deck.slides):02d}", pt=8.0, bold=True, role="mono", color=tok.muted, align="right")
     return draw
 
 
@@ -414,9 +420,9 @@ def _draw_chrome_08(canvas: Image.Image, spec: SlideSpec, deck: DeckSpec, tok: V
         draw.line([px(0.62), px(6.98), px(12.71), px(6.98)], fill=rgba(tok.rule), width=1)
     if show_l3:
         folio = f"BOTANICAL EDITION  ·  P.{spec.slide_no:02d}"
-        draw_rich_text(draw, 8.80, 0.28, 3.91, 0.24, folio, pt=8.2, bold=True, mono_latin=True, color=tok.muted, align="right", auto_fit=False)
-        draw_rich_text(draw, 0.62, 7.04, 9.00, 0.22, f"{deck.meta.affiliation or 'Botanical Archive'}  ·  {spec.section_name}", pt=8.0, color=tok.muted)
-        draw_rich_text(draw, 10.80, 7.04, 1.91, 0.22, f"{spec.slide_no:02d} / {len(deck.slides):02d}", pt=8.0, bold=True, mono_latin=True, color=tok.primary, align="right")
+        draw_rich_text(draw, 8.80, 0.28, 3.91, 0.24, folio, pt=8.2, bold=True, role="mono", tracking=0.08, color=tok.muted, align="right", auto_fit=False)
+        draw_rich_text(draw, 0.62, 7.04, 9.00, 0.22, f"{deck.meta.affiliation or 'Botanical Archive'}  ·  {spec.section_name}", pt=8.2, role="body", color=tok.muted)
+        draw_rich_text(draw, 10.80, 7.04, 1.91, 0.22, f"{spec.slide_no:02d} / {len(deck.slides):02d}", pt=8.0, bold=True, role="mono", color=tok.primary, align="right")
     return draw
 
 
@@ -432,8 +438,8 @@ def _draw_chrome_10(canvas: Image.Image, spec: SlideSpec, deck: DeckSpec, tok: V
     if show_l2:
         draw = _draw_punch_holes_10(canvas, tok)
     if show_l3:
-        draw_rich_text(draw, 0.92, 7.02, 7.50, 0.22, f"{deck.meta.affiliation or 'Coastal Journal'}  ·  {spec.eyebrow}", pt=8.0, color=tok.muted)
-        draw_rich_text(draw, 9.20, 7.02, 3.52, 0.22, f"Field Journal Layout  ·  Page {spec.slide_no:02d} / {len(deck.slides):02d}", pt=8.2, bold=True, color=tok.muted, align="right")
+        draw_rich_text(draw, 0.92, 7.02, 7.50, 0.22, f"{deck.meta.affiliation or 'Coastal Journal'}  ·  {spec.eyebrow}", pt=8.2, role="body", color=tok.muted)
+        draw_rich_text(draw, 9.20, 7.02, 3.52, 0.22, f"Field Journal  ·  Page {spec.slide_no:02d} / {len(deck.slides):02d}", pt=9.8, bold=True, role="accent", color=tok.muted, align="right")
     return draw
 
 
@@ -445,6 +451,11 @@ def render_v8_cover_preview(spec: SlideSpec, deck: DeckSpec, output_png: Path | 
     theme = is_v8_suite_deck(deck, spec)
     if theme is None:
         return None
+    with use_typo_fonts(_fonts_cfg(deck)):
+        return _render_v8_cover_preview_impl(spec, deck, output_png, theme, layers)
+
+
+def _render_v8_cover_preview_impl(spec: SlideSpec, deck: DeckSpec, output_png: Path | str, theme: str, layers: Sequence[str]) -> Path:
     pal = get_palette(deck.meta.palette_id)
     tok = resolve_v8_tokens(deck, spec, pal)
     meta = _extract_cover_meta(deck, spec)
@@ -464,20 +475,20 @@ def render_v8_cover_preview(spec: SlideSpec, deck: DeckSpec, output_png: Path | 
             badge_txt = f"{meta['mono']}  ·  {(deck.meta.major_label or 'SYSTEM LAUNCH').upper()[:22]}"
             draw = draw_tag_pills(cv, 1.02, 1.02, 5.20, [badge_txt], pt=8.8, fill_hex=tok.tint, text_hex=tok.primary, border_hex="#C6D6EC", pill_h_in=0.32)
             draw = ImageDraw.Draw(cv)
-            draw_rich_text(draw, 1.02, 1.56, 6.75, 1.72, meta["title"], pt=28.0, bold=True, color=tok.ink, line_spacing=1.22, auto_fit=True)
+            draw_rich_text(draw, 1.02, 1.56, 6.75, 1.72, meta["title"], pt=28.0, bold=True, role="display", color=tok.ink, line_spacing=1.22, auto_fit=True)
             if meta["subtitle"]:
-                draw_rich_text(draw, 1.02, 3.42, 6.65, 0.88, meta["subtitle"], pt=11.0, color=tok.muted, line_spacing=1.35, auto_fit=True)
-            draw = draw_tag_pills(cv, 1.02, 4.58, 6.60, meta["tags"], pt=8.6, fill_hex="#F4F7FC", text_hex=tok.primary, border_hex=tok.rule, pill_h_in=0.30, gap_in=0.10)
+                draw_rich_text(draw, 1.02, 3.42, 6.65, 0.88, meta["subtitle"], pt=11.0, role="body", color=tok.muted, line_spacing=1.35, auto_fit=True)
+            draw = draw_tag_pills(cv, 1.02, 4.58, 6.76, meta["tags"], pt=7.8, fill_hex="#F4F7FC", text_hex=tok.primary, border_hex=tok.rule, pill_h_in=0.28, gap_in=0.07, pad_x_in=0.10)
             draw = ImageDraw.Draw(cv)
             meta_line = "  ·  ".join(x for x in (meta["affiliation"], meta["author"], meta["date_str"]) if x)
-            draw_rich_text(draw, 1.02, 5.20, 6.60, 0.30, meta_line, pt=9.0, color=tok.muted)
+            draw_rich_text(draw, 1.02, 5.20, 6.60, 0.30, meta_line, pt=9.0, role="mono", color=tok.muted)
         for ki, (kv, kl) in enumerate(meta["kpis"]):
             kx = 0.62 + ki * 4.10
             if show_l2:
                 draw = draw_glass_card(cv, kx, 5.92, 3.88, 1.08, fill_hex="#FFFFFF", fill_alpha=216, border_hex="#FFFFFF", border_alpha=248, radius_in=0.16, shadow=True, shadow_alpha=10)
                 draw = ImageDraw.Draw(cv)
             if show_l3:
-                draw_rich_text(draw, kx + 0.24, 6.08, 3.40, 0.42, kv, pt=19.0, bold=True, color=tok.primary)
+                draw_rich_text(draw, kx + 0.24, 6.08, 3.40, 0.42, kv, pt=20.0, bold=True, role="display", color=tok.primary)
                 draw_rich_text(draw, kx + 0.24, 6.54, 3.40, 0.30, kl, pt=9.2, color=tok.muted)
         return save_2x(cv, output_png)
 
@@ -538,10 +549,10 @@ def render_v8_cover_preview(spec: SlideSpec, deck: DeckSpec, output_png: Path | 
             draw_color_swatches(draw, 0.84, 5.38, tok.swatches, r_in=0.12, gap_in=1.12, text_hex=tok.muted)
         if show_l3:
             ey = f"{meta['mono']}  ·  BOTANICAL EDITORIAL"
-            draw_rich_text(draw, 0.84, 1.12, 4.40, 0.28, ey, pt=8.8, bold=True, color=tok.accent)
-            draw_rich_text(draw, 0.84, 1.54, 4.44, 1.98, meta["title"], pt=24.0, bold=True, serif=True, color=tok.ink, line_spacing=1.24, auto_fit=True)
+            draw_rich_text(draw, 0.84, 1.12, 4.40, 0.28, ey, pt=8.8, bold=True, role="mono", tracking=0.09, color=tok.accent)
+            draw_rich_text(draw, 0.84, 1.54, 4.44, 1.98, meta["title"], pt=24.0, bold=True, role="display", color=tok.ink, line_spacing=1.24, auto_fit=True)
             if meta["subtitle"]:
-                draw_rich_text(draw, 0.84, 3.68, 4.44, 0.90, meta["subtitle"], pt=10.0, color=tok.muted, line_spacing=1.36, auto_fit=True)
+                draw_rich_text(draw, 0.84, 3.68, 4.44, 0.90, meta["subtitle"], pt=10.2, role="quote", color=tok.muted, line_spacing=1.40, auto_fit=True)
             draw = draw_tag_pills(cv, 0.84, 4.74, 4.44, meta["tags"][:3], pt=8.4, fill_hex=tok.card_soft, text_hex=tok.primary, border_hex=tok.rule, pill_h_in=0.28, gap_in=0.08)
             draw = ImageDraw.Draw(cv)
             meta_line = "  ·  ".join(x for x in (meta["affiliation"], meta["author"], meta["date_str"]) if x)
@@ -567,11 +578,11 @@ def render_v8_cover_preview(spec: SlideSpec, deck: DeckSpec, output_png: Path | 
             draw.line([px(1.02), px(ly), px(5.68), px(ly)], fill=rgba("#E7D8BA"), width=2)
     if show_l3:
         note_top = f"{meta['mono']} · FIELD NOTEBOOK"
-        draw_rich_text(draw, 1.24, 0.84, 4.20, 0.24, note_top, pt=8.4, bold=True, color="#7A561D")
-        draw_rich_text(draw, 1.24, 1.12, 4.20, 0.42, f"{deck.meta.major_label or '手账专题'}  ·  {meta['date_str']}", pt=10.5, bold=True, color=tok.ink)
-        draw_rich_text(draw, 1.02, 1.94, 4.78, 1.62, meta["title"], pt=24.0, bold=True, color=tok.primary, line_spacing=1.24, auto_fit=True)
+        draw_rich_text(draw, 1.24, 0.84, 4.20, 0.24, note_top, pt=10.2, bold=True, role="accent", color="#7A561D")
+        draw_rich_text(draw, 1.24, 1.12, 4.20, 0.42, f"{deck.meta.major_label or '手账专题'}  ·  {meta['date_str']}", pt=10.5, bold=True, role="body", color=tok.ink)
+        draw_rich_text(draw, 1.02, 1.94, 4.78, 1.62, meta["title"], pt=24.0, bold=True, role="display", color=tok.primary, line_spacing=1.24, auto_fit=True)
         if meta["subtitle"]:
-            draw_rich_text(draw, 1.02, 3.84, 4.66, 0.84, meta["subtitle"], pt=10.0, color=tok.muted, line_spacing=1.34, auto_fit=True)
+            draw_rich_text(draw, 1.02, 3.84, 4.66, 0.84, meta["subtitle"], pt=10.2, role="body", color=tok.muted, line_spacing=1.36, auto_fit=True)
         draw_rich_text(draw, 6.42, 5.34, 6.14, 0.30, f"{meta['kpis'][0][0]} · {meta['kpis'][0][1]}   |   {meta['kpis'][1][0]}", pt=8.8, bold=True, color=tok.primary, align="center")
         meta_line = "  ·  ".join(x for x in (meta["affiliation"], meta["author"]) if x)
         draw_rich_text(draw, 1.02, 6.18, 11.60, 0.36, meta_line, pt=9.5, bold=True, color=tok.ink)
@@ -582,6 +593,11 @@ def render_v8_toc_preview(spec: SlideSpec, deck: DeckSpec, output_png: Path | st
     theme = is_v8_suite_deck(deck, spec)
     if theme is None:
         return None
+    with use_typo_fonts(_fonts_cfg(deck)):
+        return _render_v8_toc_preview_impl(spec, deck, output_png, theme, layers)
+
+
+def _render_v8_toc_preview_impl(spec: SlideSpec, deck: DeckSpec, output_png: Path | str, theme: str, layers: Sequence[str]) -> Path:
     pal = get_palette(deck.meta.palette_id)
     tok = resolve_v8_tokens(deck, spec, pal)
     entries = _toc_entries(spec, deck)
@@ -599,8 +615,8 @@ def render_v8_toc_preview(spec: SlideSpec, deck: DeckSpec, output_png: Path | st
             paste_soft_white_blend(cv, art_w, 0.78, 1.85, 3.62, 3.55, white_thresh=248)
             draw = ImageDraw.Draw(cv)
         if show_l3:
-            draw_rich_text(draw, 0.82, 0.52, 6.20, 0.52, "CONTENTS  ·  汇报目录总览", pt=16.5, bold=True, color=tok.ink, valign="middle")
-            draw_rich_text(draw, 9.60, 0.52, 2.90, 0.52, f"{len(deck.slides)} PAGES  |  4 CHAPTERS", pt=9.0, bold=True, color=tok.primary, align="right", valign="middle")
+            draw_rich_text(draw, 0.82, 0.52, 6.20, 0.52, "CONTENTS  ·  汇报目录总览", pt=16.5, bold=True, role="display", color=tok.ink, valign="middle")
+            draw_rich_text(draw, 9.60, 0.52, 2.90, 0.52, f"{len(deck.slides)} PAGES  |  4 CHAPTERS", pt=9.0, bold=True, role="mono", tracking=0.05, color=tok.primary, align="right", valign="middle")
             draw_rich_text(draw, 0.82, 5.60, 3.54, 0.90, deck.meta.deck_title, pt=11.0, bold=True, color=tok.ink, line_spacing=1.35)
         for idx, (num, zh, en, pg) in enumerate(entries[:4]):
             cy = 1.36 + idx * 1.38
@@ -680,10 +696,10 @@ def render_v8_toc_preview(spec: SlideSpec, deck: DeckSpec, output_png: Path | st
             draw = ImageDraw.Draw(cv)
         if show_l3:
             tx = 5.22 if img_on_left else 1.28
-            draw_rich_text(draw, tx, ry + 0.20, 0.72, 0.42, num, pt=18.0, bold=True, color=tok.accent if idx % 2 else tok.primary)
-            draw_rich_text(draw, tx + 0.78, ry + 0.18, 5.40, 0.40, zh, pt=14.0, bold=True, color=tok.ink)
-            draw_rich_text(draw, tx + 0.78, ry + 0.64, 5.40, 0.30, en[:44], pt=9.0, color=tok.muted)
-            draw_rich_text(draw, tx + 6.22, ry + 0.36, 0.96, 0.46, f"P.{pg:02d}", pt=11.5, bold=True, color=tok.primary, align="right")
+            draw_rich_text(draw, tx, ry + 0.20, 0.72, 0.42, num, pt=21.0, bold=True, role="accent", color=tok.accent if idx % 2 else tok.primary)
+            draw_rich_text(draw, tx + 0.78, ry + 0.18, 5.40, 0.40, zh, pt=14.0, bold=True, role="display", color=tok.ink)
+            draw_rich_text(draw, tx + 0.78, ry + 0.64, 5.40, 0.30, en[:44], pt=9.2, role="body", color=tok.muted)
+            draw_rich_text(draw, tx + 6.22, ry + 0.36, 0.96, 0.46, f"P.{pg:02d}", pt=14.0, bold=True, role="accent", color=tok.primary, align="right")
     return save_2x(cv, output_png)
 
 
@@ -691,6 +707,11 @@ def render_v8_divider_preview(spec: SlideSpec, deck: DeckSpec, output_png: Path 
     theme = is_v8_suite_deck(deck, spec)
     if theme is None:
         return None
+    with use_typo_fonts(_fonts_cfg(deck)):
+        return _render_v8_divider_preview_impl(spec, deck, output_png, theme, layers)
+
+
+def _render_v8_divider_preview_impl(spec: SlideSpec, deck: DeckSpec, output_png: Path | str, theme: str, layers: Sequence[str]) -> Path:
     pal = get_palette(deck.meta.palette_id)
     tok = resolve_v8_tokens(deck, spec, pal)
     show_l1, show_l2, show_l3 = "L1" in layers, "L2" in layers, "L3" in layers
@@ -707,8 +728,8 @@ def render_v8_divider_preview(spec: SlideSpec, deck: DeckSpec, output_png: Path 
             paste_soft_white_blend(cv, art_p, 8.15, 1.38, 3.96, 4.74, white_thresh=248)
         draw = ImageDraw.Draw(cv)
         if show_l3:
-            draw_rich_text(draw, 1.42, 1.56, 3.20, 0.72, f"PART {part_no}", pt=15.0, bold=True, color=tok.primary)
-            draw_rich_text(draw, 1.42, 2.38, 6.45, 1.56, spec.title, pt=30.0, bold=True, color=tok.ink, line_spacing=1.22, auto_fit=True)
+            draw_rich_text(draw, 1.42, 1.56, 3.20, 0.72, f"PART {part_no}", pt=14.5, bold=True, role="mono", tracking=0.06, color=tok.primary)
+            draw_rich_text(draw, 1.42, 2.38, 6.45, 1.56, spec.title, pt=30.0, bold=True, role="display", color=tok.ink, line_spacing=1.22, auto_fit=True)
             if spec.takeaway:
                 draw_rich_text(draw, 1.42, 4.18, 6.20, 0.72, spec.takeaway, pt=11.5, color=tok.muted, line_spacing=1.35)
             draw_rich_text(draw, 1.42, 5.56, 6.20, 0.34, f"{deck.meta.deck_title}  ·  Slide {spec.slide_no:02d}", pt=9.2, color=tok.muted)
@@ -768,9 +789,9 @@ def render_v8_divider_preview(spec: SlideSpec, deck: DeckSpec, output_png: Path 
     if show_l3:
         draw = draw_tag_pills(cv, 1.48, 1.84, 3.20, [f"CHAPTER {part_no}"], pt=9.0, fill_hex="#E2F0FA", text_hex=tok.primary, pill_h_in=0.30)
         draw = ImageDraw.Draw(cv)
-        draw_rich_text(draw, 1.48, 2.42, 4.46, 1.72, spec.title, pt=25.0, bold=True, color=tok.primary, line_spacing=1.24, auto_fit=True)
+        draw_rich_text(draw, 1.48, 2.42, 4.46, 1.72, spec.title, pt=25.0, bold=True, role="display", color=tok.primary, line_spacing=1.24, auto_fit=True)
         if spec.takeaway:
-            draw_rich_text(draw, 1.48, 4.38, 4.46, 0.84, spec.takeaway, pt=10.5, color=tok.muted, line_spacing=1.35)
+            draw_rich_text(draw, 1.48, 4.38, 4.46, 0.84, spec.takeaway, pt=10.5, role="body", color=tok.muted, line_spacing=1.35)
     return save_2x(cv, output_png)
 
 
@@ -778,6 +799,11 @@ def render_v8_closing_preview(spec: SlideSpec, deck: DeckSpec, output_png: Path 
     theme = is_v8_suite_deck(deck, spec)
     if theme is None:
         return None
+    with use_typo_fonts(_fonts_cfg(deck)):
+        return _render_v8_closing_preview_impl(spec, deck, output_png, theme, layers)
+
+
+def _render_v8_closing_preview_impl(spec: SlideSpec, deck: DeckSpec, output_png: Path | str, theme: str, layers: Sequence[str]) -> Path:
     pal = get_palette(deck.meta.palette_id)
     tok = resolve_v8_tokens(deck, spec, pal)
     show_l1, show_l2, show_l3 = "L1" in layers, "L2" in layers, "L3" in layers
@@ -793,8 +819,8 @@ def render_v8_closing_preview(spec: SlideSpec, deck: DeckSpec, output_png: Path 
             paste_soft_white_blend(cv, art_w, 9.05, 2.05, 2.80, 2.80, white_thresh=248)
         draw = ImageDraw.Draw(cv)
         if show_l3:
-            draw_rich_text(draw, 1.62, 1.88, 7.20, 0.40, "THANK YOU  ·  Q & A", pt=12.0, bold=True, color=tok.primary)
-            draw_rich_text(draw, 1.62, 2.52, 7.20, 1.56, cls_title, pt=28.0, bold=True, color=tok.ink, line_spacing=1.22, auto_fit=True)
+            draw_rich_text(draw, 1.62, 1.88, 7.20, 0.40, "THANK YOU  ·  Q & A", pt=12.0, bold=True, role="mono", tracking=0.08, color=tok.primary)
+            draw_rich_text(draw, 1.62, 2.52, 7.20, 1.56, cls_title, pt=28.0, bold=True, role="display", color=tok.ink, line_spacing=1.22, auto_fit=True)
             draw_rich_text(draw, 1.62, 4.32, 7.20, 0.72, cls_sub, pt=11.0, color=tok.muted)
         return save_2x(cv, output_png)
 
@@ -838,8 +864,8 @@ def render_v8_closing_preview(spec: SlideSpec, deck: DeckSpec, output_png: Path 
         draw = draw_washi_tape(cv, 9.28, 1.14, 0.96, 0.32, fill_hex=tok.tint, alpha=198, angle_deg=-4.0)
         draw = ImageDraw.Draw(cv)
     if show_l3:
-        draw_rich_text(draw, 1.54, 1.98, 5.28, 0.36, "THANK YOU · SEE YOU NEXT TIDE", pt=10.0, bold=True, color=tok.accent)
-        draw_rich_text(draw, 1.54, 2.58, 5.28, 1.56, cls_title, pt=25.0, bold=True, color=tok.primary, line_spacing=1.24, auto_fit=True)
+        draw_rich_text(draw, 1.54, 1.98, 5.28, 0.36, "THANK YOU · SEE YOU NEXT TIDE", pt=13.0, bold=True, role="accent", color=tok.accent)
+        draw_rich_text(draw, 1.54, 2.58, 5.28, 1.56, cls_title, pt=25.0, bold=True, role="display", color=tok.primary, line_spacing=1.24, auto_fit=True)
         draw_rich_text(draw, 1.54, 4.44, 5.28, 0.80, cls_sub, pt=10.5, color=tok.muted)
     return save_2x(cv, output_png)
 
@@ -889,21 +915,22 @@ def render_v8_content_preview(spec: SlideSpec, deck: DeckSpec, output_png: Path 
         render_content_10_journal,
     )
 
-    if theme == "glassmorphism":
-        cv = _new_canvas_06(tok)
-        draw = _draw_chrome_06(cv, spec, deck, tok, show_l2=show_l2, show_l3=show_l3)
-        render_content_06_keynote(cv, draw, spec, tok, show_l1=show_l1, show_l2=show_l2, show_l3=show_l3)
-    elif theme == "morandi_editorial":
-        cv = Image.new("RGBA", (W_SS, H_SS), rgba(tok.bg))
-        draw = _draw_chrome_07(cv, spec, deck, tok, show_l2=show_l2, show_l3=show_l3)
-        render_content_07_journal(cv, draw, spec, tok, show_l1=show_l1, show_l2=show_l2, show_l3=show_l3)
-    elif theme == "bento_grid":
-        cv = Image.new("RGBA", (W_SS, H_SS), rgba(tok.bg))
-        draw = _draw_chrome_08(cv, spec, deck, tok, show_l2=show_l2, show_l3=show_l3)
-        render_content_08_lookbook(cv, draw, spec, tok, show_l1=show_l1, show_l2=show_l2, show_l3=show_l3)
-    else:
-        cv = Image.new("RGBA", (W_SS, H_SS), rgba(tok.bg))
-        draw = _draw_chrome_10(cv, spec, deck, tok, show_l2=show_l2, show_l3=show_l3)
-        render_content_10_journal(cv, draw, spec, tok, show_l1=show_l1, show_l2=show_l2, show_l3=show_l3)
+    with use_typo_fonts(_fonts_cfg(deck)):
+        if theme == "glassmorphism":
+            cv = _new_canvas_06(tok)
+            draw = _draw_chrome_06(cv, spec, deck, tok, show_l2=show_l2, show_l3=show_l3)
+            render_content_06_keynote(cv, draw, spec, tok, show_l1=show_l1, show_l2=show_l2, show_l3=show_l3)
+        elif theme == "morandi_editorial":
+            cv = Image.new("RGBA", (W_SS, H_SS), rgba(tok.bg))
+            draw = _draw_chrome_07(cv, spec, deck, tok, show_l2=show_l2, show_l3=show_l3)
+            render_content_07_journal(cv, draw, spec, tok, show_l1=show_l1, show_l2=show_l2, show_l3=show_l3)
+        elif theme == "bento_grid":
+            cv = Image.new("RGBA", (W_SS, H_SS), rgba(tok.bg))
+            draw = _draw_chrome_08(cv, spec, deck, tok, show_l2=show_l2, show_l3=show_l3)
+            render_content_08_lookbook(cv, draw, spec, tok, show_l1=show_l1, show_l2=show_l2, show_l3=show_l3)
+        else:
+            cv = Image.new("RGBA", (W_SS, H_SS), rgba(tok.bg))
+            draw = _draw_chrome_10(cv, spec, deck, tok, show_l2=show_l2, show_l3=show_l3)
+            render_content_10_journal(cv, draw, spec, tok, show_l1=show_l1, show_l2=show_l2, show_l3=show_l3)
 
     return save_2x(cv, output_png)

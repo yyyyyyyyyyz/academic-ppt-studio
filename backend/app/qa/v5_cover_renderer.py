@@ -100,7 +100,9 @@ def render_v5_cover_preview(
     mono = _deck_monogram(deck, disc)
     fonts = deck.locked_standards.fonts or {}
     ea_f = fonts.get("ea", "Noto Sans SC")
+    heading_ea = fonts.get("heading_ea") or ea_f
     lat_f = fonts.get("latin", "Inter")
+    heading_lat = fonts.get("heading_latin") or lat_f
     show_l2, show_l3 = "L2" in layers, "L3" in layers
 
     title, subtitle, author, affiliation, advisor, date_str = _cover_meta_fields(spec, deck)
@@ -132,7 +134,7 @@ def render_v5_cover_preview(
             _draw_text_box(draw, 0.78, 0.92, 5.20, 0.38, scen_txt, size_pt=14.0, bold=True, color_hex=accent, align="left", ea_font=ea_f, latin_font=lat_f)
             if affiliation:
                 _draw_text_box(draw, 6.40, 0.92, 6.15, 0.38, affiliation, size_pt=14.0, color_hex="#4A4A46", align="right", ea_font=ea_f, latin_font=lat_f)
-            _draw_text_box(draw, 0.78, 1.96, 9.60, 1.92, title, size_pt=_adaptive_cover_title_pt(title, 38.0), bold=True, color_hex="#0F0F0F", align="left", line_spacing=1.22, ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 0.78, 1.96, 9.60, 1.92, title, size_pt=_adaptive_cover_title_pt(title, 38.0), bold=True, color_hex="#0F0F0F", align="left", line_spacing=1.22, ea_font=heading_ea, latin_font=heading_lat)
             if subtitle:
                 _draw_text_box(draw, 0.78, 4.30, 9.20, 0.86, subtitle, size_pt=15.0, color_hex="#4A4A46", align="left", valign="top", line_spacing=1.35, ea_font=ea_f, latin_font=lat_f)
             if meta_labels:
@@ -163,7 +165,7 @@ def render_v5_cover_preview(
             if univ_en:
                 _draw_text_box(draw, 9.58, 0.70, 3.16, 0.24, univ_en, size_pt=9.5, color_hex="#64748B", align="left", valign="top", ea_font=ea_f, latin_font=lat_f)
             _draw_text_box(draw, 2.40, 1.24, 8.53, 0.38, scen_txt, size_pt=14.5, bold=True, color_hex=pal.s2, align="center", ea_font=ea_f, latin_font=lat_f)
-            _draw_text_box(draw, 0.90, 1.82, 11.53, 1.32, title, size_pt=_adaptive_cover_title_pt(title, 38.0), bold=True, color_hex=pal.s1, align="center", line_spacing=1.18, ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 0.90, 1.82, 11.53, 1.32, title, size_pt=_adaptive_cover_title_pt(title, 38.0), bold=True, color_hex=pal.s1, align="center", line_spacing=1.18, ea_font=heading_ea, latin_font=heading_lat)
             if subtitle:
                 _draw_text_box(draw, 1.60, 3.48, 10.13, 0.68, subtitle, size_pt=14.0, color_hex="#5A6577", align="center", valign="top", line_spacing=1.24, ea_font=ea_f, latin_font=lat_f)
 
@@ -196,7 +198,7 @@ def render_v5_cover_preview(
             if univ_en:
                 _draw_text_box(draw, 9.58, 0.66, 3.24, 0.24, univ_en, size_pt=9.5, color_hex="#64748B", align="left", valign="top", ea_font=ea_f, latin_font=lat_f)
             _draw_text_box(draw, 2.00, 1.32, 9.33, 0.42, scen_txt, size_pt=16.5, bold=True, color_hex=pal.s2, align="center", ea_font=ea_f, latin_font=lat_f)
-            _draw_text_box(draw, 0.85, 1.88, 11.63, 1.24, title, size_pt=_adaptive_cover_title_pt(title, 38.0), bold=True, color_hex=pal.s1, align="center", line_spacing=1.15, ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 0.85, 1.88, 11.63, 1.24, title, size_pt=_adaptive_cover_title_pt(title, 38.0), bold=True, color_hex=pal.s1, align="center", line_spacing=1.15, ea_font=heading_ea, latin_font=heading_lat)
             if subtitle:
                 _draw_text_box(draw, 1.20, 3.24, 10.93, 0.42, subtitle, size_pt=14.0, color_hex="#5A6577", align="center", ea_font=ea_f, latin_font=lat_f)
 
@@ -219,7 +221,7 @@ def render_v5_cover_preview(
             _draw_crest(draw, 6.667, 1.06, 0.88, "#FFFFFF", ea_f, lat_f, monogram=mono, show_l2=show_l2, show_l3=show_l3)
         if show_l3:
             _draw_text_box(draw, 2.00, 1.72, 9.33, 0.42, scen_txt, size_pt=17.0, color_hex=blend_with_white(pal.s1, 0.85), align="center", ea_font=ea_f, latin_font=lat_f)
-            _draw_text_box(draw, 0.90, 2.26, 11.53, 1.24, title, size_pt=_adaptive_cover_title_pt(title, 38.0), bold=True, color_hex="#FFFFFF", align="center", line_spacing=1.15, ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 0.90, 2.26, 11.53, 1.24, title, size_pt=_adaptive_cover_title_pt(title, 38.0), bold=True, color_hex="#FFFFFF", align="center", line_spacing=1.15, ea_font=heading_ea, latin_font=heading_lat)
             if subtitle:
                 _draw_text_box(draw, 1.40, 3.68, 10.53, 0.42, subtitle[:64], size_pt=14.0, color_hex=blend_with_white(pal.s1, 0.78), align="center", ea_font=ea_f, latin_font=lat_f)
             aff_line_s3 = f"{affiliation}  |  {univ_en}" if (affiliation and univ_en) else (affiliation or univ_en)
@@ -252,8 +254,8 @@ def render_v5_cover_preview(
                 _draw_text_box(draw, 9.58, 0.22 if univ_en else 0.26, 3.24, 0.36 if univ_en else 0.44, affiliation, size_pt=14.5 if univ_en else 15.0, bold=True, color_hex=pal.s1, align="left", ea_font=ea_f, latin_font=lat_f)
             if univ_en:
                 _draw_text_box(draw, 9.58, 0.58, 3.24, 0.24, univ_en, size_pt=9.5, color_hex="#64748B", align="left", valign="top", ea_font=ea_f, latin_font=lat_f)
-            _draw_text_box(draw, 0.98, 1.32, 8.20, 2.38, title, size_pt=_adaptive_cover_title_pt(title, 36.0), bold=True, color_hex="#FFFFFF", align="left", line_spacing=1.18, ea_font=ea_f, latin_font=lat_f)
-            _draw_text_box(draw, 9.30, 2.66, 3.16, 1.08, "2026", size_pt=56.0, bold=True, color_hex=blend_with_white(pal.s1, 0.30), align="right", valign="bottom", line_spacing=0.95, ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 0.98, 1.32, 8.20, 2.38, title, size_pt=_adaptive_cover_title_pt(title, 36.0), bold=True, color_hex="#FFFFFF", align="left", line_spacing=1.18, ea_font=heading_ea, latin_font=heading_lat)
+            _draw_text_box(draw, 9.30, 2.66, 3.16, 1.08, "2026", size_pt=56.0, bold=True, color_hex=blend_with_white(pal.s1, 0.30), align="right", valign="bottom", line_spacing=0.95, ea_font=heading_ea, latin_font=heading_lat)
             if subtitle:
                 _draw_text_box(draw, 1.24, 4.64, 11.10, 0.96, subtitle, size_pt=14.5, color_hex="#334155", align="left", line_spacing=1.35, ea_font=ea_f, latin_font=lat_f)
         if meta_labels:
@@ -272,7 +274,7 @@ def render_v5_cover_preview(
             _draw_crest(draw, 6.667, 0.94, 0.88, "#FFFFFF", ea_f, lat_f, monogram=mono, show_l2=show_l2, show_l3=show_l3)
         if show_l3:
             _draw_text_box(draw, 2.00, 1.58, 9.33, 0.42, scen_txt, size_pt=17.0, color_hex=blend_with_white(pal.s1, 0.82), align="center", ea_font=ea_f, latin_font=lat_f)
-            _draw_text_box(draw, 0.90, 2.08, 11.53, 1.24, title, size_pt=_adaptive_cover_title_pt(title, 38.0), bold=True, color_hex="#FFFFFF", align="center", line_spacing=1.15, ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 0.90, 2.08, 11.53, 1.24, title, size_pt=_adaptive_cover_title_pt(title, 38.0), bold=True, color_hex="#FFFFFF", align="center", line_spacing=1.15, ea_font=heading_ea, latin_font=heading_lat)
             if subtitle:
                 _draw_text_box(draw, 1.40, 3.44, 10.53, 0.42, subtitle[:64], size_pt=14.0, color_hex=blend_with_white(pal.s1, 0.78), align="center", ea_font=ea_f, latin_font=lat_f)
         if meta_labels:
@@ -324,7 +326,9 @@ def render_v5_part_divider_preview(
     clean_div_t = _clean_div_title(spec.title)
     fonts = deck.locked_standards.fonts or {}
     ea_f = fonts.get("ea", "Noto Sans SC")
+    heading_ea = fonts.get("heading_ea") or ea_f
     lat_f = fonts.get("latin", "Inter")
+    heading_lat = fonts.get("heading_latin") or lat_f
     show_l2, show_l3 = "L2" in layers, "L3" in layers
 
     p_num = _parse_part_number(spec)
@@ -349,8 +353,8 @@ def render_v5_part_divider_preview(
             _draw_text_box(draw, 0.25, 2.50, 2.95, 2.50, f"PART\n{part_pill_txt.split()[-1]}", size_pt=38.0, bold=True, color_hex=pal.s1, align="center", line_spacing=1.22, ea_font=ea_f, latin_font=lat_f)
             if aff_div:
                 _draw_text_box(draw, 9.74, 0.34, 3.22, 0.44, aff_div, size_pt=15.0, bold=True, color_hex=pal.s1, align="left", ea_font=ea_f, latin_font=lat_f)
-            _draw_text_box(draw, 4.35, 2.36, 1.15, 0.90, num_str, size_pt=40.0, bold=True, color_hex=pal.s1, align="left", ea_font=ea_f, latin_font=lat_f)
-            _draw_text_box(draw, 5.56, 2.36, 7.20, 0.90, clean_div_t, size_pt=_adaptive_cover_title_pt(clean_div_t, 36.0), bold=True, color_hex=pal.s1, align="left", ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 4.35, 2.36, 1.15, 0.90, num_str, size_pt=40.0, bold=True, color_hex=pal.s1, align="left", ea_font=heading_ea, latin_font=heading_lat)
+            _draw_text_box(draw, 5.56, 2.36, 7.20, 0.90, clean_div_t, size_pt=_adaptive_cover_title_pt(clean_div_t, 36.0), bold=True, color_hex=pal.s1, align="left", ea_font=heading_ea, latin_font=heading_lat)
             if sub_txt:
                 _draw_text_box(draw, 5.56, 3.30, 7.20, 0.44, sub_txt, size_pt=15.5, color_hex=pal.ink, align="left", ea_font=ea_f, latin_font=lat_f)
             for idx, ch_txt in enumerate(chips):
@@ -367,7 +371,7 @@ def render_v5_part_divider_preview(
         if show_l3:
             if aff_div:
                 _draw_text_box(draw, 9.74, 0.34, 3.22, 0.44, aff_div, size_pt=15.0, bold=True, color_hex=pal.s1, align="left", ea_font=ea_f, latin_font=lat_f)
-            _draw_text_box(draw, 1.00, 2.66, 11.33, 1.10, clean_div_t, size_pt=_adaptive_cover_title_pt(clean_div_t, 40.0), bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 1.00, 2.66, 11.33, 1.10, clean_div_t, size_pt=_adaptive_cover_title_pt(clean_div_t, 40.0), bold=True, color_hex="#FFFFFF", align="center", ea_font=heading_ea, latin_font=heading_lat)
             _draw_text_box(draw, 2.00, 4.02, 9.33, 0.96, div_desc_txt, size_pt=14.5, color_hex="#E2E8F0", align="center", line_spacing=1.30, ea_font=ea_f, latin_font=lat_f)
             for idx, ch_txt in enumerate(chips):
                 _draw_text_box(draw, 2.65 + idx * 2.85, 6.26, 2.60, 0.46, f"•  {ch_txt}", size_pt=16.0, bold=True, color_hex=pal.s1, align="center", ea_font=ea_f, latin_font=lat_f)
@@ -386,7 +390,7 @@ def render_v5_part_divider_preview(
             if aff_div:
                 _draw_text_box(draw, 9.74, 0.34, 3.22, 0.44, aff_div, size_pt=15.0, bold=True, color_hex=pal.s1, align="left", ea_font=ea_f, latin_font=lat_f)
             _draw_text_box(draw, 5.56, 2.20, 2.21, 0.40, part_pill_txt, size_pt=14.5, bold=True, color_hex=pal.s1, align="center", ea_font=ea_f, latin_font=lat_f)
-            _draw_text_box(draw, 1.20, 2.86, 10.93, 1.04, clean_div_t, size_pt=_adaptive_cover_title_pt(clean_div_t, 40.0), bold=True, color_hex=pal.s1, align="center", ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 1.20, 2.86, 10.93, 1.04, clean_div_t, size_pt=_adaptive_cover_title_pt(clean_div_t, 40.0), bold=True, color_hex=pal.s1, align="center", ea_font=heading_ea, latin_font=heading_lat)
             if sub_txt and sub_txt.strip() not in (div_desc_txt or ""):
                 _draw_text_box(draw, 1.80, 4.02, 9.73, 0.42, sub_txt[:68], size_pt=14.0, color_hex=pal.s2, align="center", ea_font=ea_f, latin_font=lat_f)
             for idx, ch_txt in enumerate(chips):
@@ -407,7 +411,7 @@ def render_v5_part_divider_preview(
             if aff_div:
                 _draw_text_box(draw, 9.74, 0.34, 3.22, 0.44, aff_div, size_pt=15.0, bold=True, color_hex=pal.s1, align="left", ea_font=ea_f, latin_font=lat_f)
             _draw_text_box(draw, 5.56, 2.20, 2.21, 0.40, part_pill_txt, size_pt=14.5, bold=True, color_hex=pal.s1, align="center", ea_font=ea_f, latin_font=lat_f)
-            _draw_text_box(draw, 1.20, 2.86, 10.93, 1.04, clean_div_t, size_pt=_adaptive_cover_title_pt(clean_div_t, 40.0), bold=True, color_hex=pal.s1, align="center", ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 1.20, 2.86, 10.93, 1.04, clean_div_t, size_pt=_adaptive_cover_title_pt(clean_div_t, 40.0), bold=True, color_hex=pal.s1, align="center", ea_font=heading_ea, latin_font=heading_lat)
             if sub_txt and sub_txt.strip() not in (div_desc_txt or ""):
                 _draw_text_box(draw, 1.80, 4.02, 9.73, 0.42, sub_txt[:68], size_pt=14.0, color_hex=pal.s2, align="center", ea_font=ea_f, latin_font=lat_f)
             for idx, ch_txt in enumerate(chips):
@@ -431,7 +435,7 @@ def render_v5_part_divider_preview(
             draw.line([_px(4.20), _px(4.52), _px(9.13), _px(4.52)], fill=hex_to_rgb(chip_border), width=2)
         if show_l3:
             _draw_text_box(draw, 5.56, 2.38, 2.21, 0.38, part_pill_txt, size_pt=14.0, bold=True, color_hex=roles["c1"], align="center", ea_font=ea_f, latin_font=lat_f)
-            _draw_text_box(draw, 1.20, 2.94, 10.93, 1.04, clean_div_t, size_pt=_adaptive_cover_title_pt(clean_div_t, 40.0), bold=True, color_hex="#FFFFFF", align="center", line_spacing=1.10, ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 1.20, 2.94, 10.93, 1.04, clean_div_t, size_pt=_adaptive_cover_title_pt(clean_div_t, 40.0), bold=True, color_hex="#FFFFFF", align="center", line_spacing=1.10, ea_font=heading_ea, latin_font=heading_lat)
             if sub_txt:
                 _draw_text_box(draw, 1.80, 4.04, 9.73, 0.36, sub_txt[:72], size_pt=14.0, color_hex=blend_with_white(pal.s5, 0.38), align="center", ea_font=ea_f, latin_font=lat_f)
         chip_w, gap = 2.24, 0.36
@@ -478,7 +482,9 @@ def render_v5_closing_preview(
     disc = get_discipline(getattr(deck.meta, "discipline", None))
     fonts = deck.locked_standards.fonts or {}
     ea_f = fonts.get("ea", "Noto Sans SC")
+    heading_ea = fonts.get("heading_ea") or ea_f
     lat_f = fonts.get("latin", "Inter")
+    heading_lat = fonts.get("heading_latin") or lat_f
     show_l2, show_l3 = "L2" in layers, "L3" in layers
 
     c_title, c_sub, author, affiliation, advisor, date_str = _closing_fields(spec, deck)
@@ -555,7 +561,7 @@ def render_v5_closing_preview(
             _draw_crest(draw, 6.667, 0.96, 0.96, "#FFFFFF", ea_f, lat_f, monogram=_deck_monogram(deck, disc), show_l2=show_l2, show_l3=show_l3)
         if show_l3:
             _draw_text_box(draw, 2.00, 1.68, 9.33, 0.44, scen_kicker, size_pt=18.5, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
-            _draw_text_box(draw, 0.80, 2.26, 11.73, 1.24, c_title, size_pt=42.0, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 0.80, 2.26, 11.73, 1.24, c_title, size_pt=42.0, bold=True, color_hex="#FFFFFF", align="center", ea_font=heading_ea, latin_font=heading_lat)
             _draw_text_box(draw, 1.40, 3.68, 10.53, 0.44, c_sub, size_pt=18.0, bold=True, color_hex=blend_with_white(pal.s5, 0.45), align="center", ea_font=ea_f, latin_font=lat_f)
         if meta_labels:
             cw = min(2.90, 11.40 / len(meta_labels))
@@ -578,8 +584,8 @@ def render_v5_closing_preview(
         if show_l3:
             if affiliation:
                 _draw_text_box(draw, 9.74, 0.26, 3.22, 0.44, affiliation, size_pt=16.0, bold=True, color_hex=pal.s1, align="left", ea_font=ea_f, latin_font=lat_f)
-            _draw_text_box(draw, 0.98, 1.38, 7.20, 2.30, c_title, size_pt=40.0, bold=True, color_hex="#FFFFFF", align="left", ea_font=ea_f, latin_font=lat_f)
-            _draw_text_box(draw, 8.32, 2.24, 4.58, 1.90, "2026", size_pt=84.0, bold=True, color_hex=blend_with_white(pal.s1, 0.28), align="right", valign="bottom", line_spacing=0.95, ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 0.98, 1.38, 7.20, 2.30, c_title, size_pt=40.0, bold=True, color_hex="#FFFFFF", align="left", ea_font=heading_ea, latin_font=heading_lat)
+            _draw_text_box(draw, 8.32, 2.24, 4.58, 1.90, "2026", size_pt=84.0, bold=True, color_hex=blend_with_white(pal.s1, 0.28), align="right", valign="bottom", line_spacing=0.95, ea_font=heading_ea, latin_font=heading_lat)
             _draw_text_box(draw, 1.24, 4.60, 11.10, 0.90, f"{c_sub}\n欢迎交流与提问。", size_pt=15.0, color_hex=pal.ink, align="left", line_spacing=1.35, ea_font=ea_f, latin_font=lat_f)
         if meta_labels:
             pw = min(2.48, (11.2 - max(0, len(meta_labels) - 1) * 0.24) / len(meta_labels))
@@ -600,7 +606,7 @@ def render_v5_closing_preview(
             _draw_crest(draw, 6.667, 0.92, 0.92, "#FFFFFF", ea_f, lat_f, monogram=_deck_monogram(deck, disc), show_l2=show_l2, show_l3=show_l3)
         if show_l3:
             _draw_text_box(draw, 2.00, 1.56, 9.33, 0.42, scen_kicker, size_pt=18.5, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
-            _draw_text_box(draw, 0.90, 2.10, 11.53, 1.24, c_title, size_pt=42.0, bold=True, color_hex="#FFFFFF", align="center", ea_font=ea_f, latin_font=lat_f)
+            _draw_text_box(draw, 0.90, 2.10, 11.53, 1.24, c_title, size_pt=42.0, bold=True, color_hex="#FFFFFF", align="center", ea_font=heading_ea, latin_font=heading_lat)
             _draw_text_box(draw, 1.40, 3.46, 10.53, 0.44, c_sub, size_pt=18.0, bold=True, color_hex=blend_with_white(pal.s5, 0.45), align="center", ea_font=ea_f, latin_font=lat_f)
         if meta_labels:
             pw = min(2.48, (11.2 - max(0, len(meta_labels) - 1) * 0.24) / len(meta_labels))

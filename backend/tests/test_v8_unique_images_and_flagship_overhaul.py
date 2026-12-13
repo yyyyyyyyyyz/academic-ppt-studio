@@ -51,7 +51,7 @@ def test_all_10_packs_unique_layouts_zero_forbidden_and_zero_shared_media(tmp_pa
     packs = list_template_packs()
     assert len(packs) == 10
 
-    cache_root = tmp_path / "slot_cache_v820"
+    cache_root = tmp_path / "slot_cache_v830"
     layout_tuples_01_05: list[tuple[str, ...]] = []
     pack_media_hashes: dict[str, set[str]] = {}
 
@@ -151,3 +151,98 @@ def test_user_deck_has_zero_demo_copy_leak() -> None:
     dump_str = json.dumps(deck.model_dump(mode="json"), ensure_ascii=False)
     for leaked in ("SCFA", "XS-14", "LUMINA OS", "MCC950", "素屿", "海屿海岸", "Coastal Journal"):
         assert leaked not in dump_str, f"Demo copy {leaked!r} leaked into user deck!"
+
+
+def test_bundled_ofl_fonts_distinct_and_10_packs_differentiated() -> None:
+    import numpy as np
+    from PIL import Image, ImageDraw
+    from app.qa.font_resolver import BUNDLED_FONTS_DIR, resolve_pil_font
+
+    expected_ttfs = [
+        "LXGWNeoXiHei.ttf",
+        "ZCOOLXiaoWei-Regular.ttf",
+        "LXGWWenKaiLite-Regular.ttf",
+        "LXGWWenKaiLite-Medium.ttf",
+        "SmileySans-Oblique.ttf",
+        "LXGWMarkerGothic-Regular.ttf",
+        "Inter[opsz,wght].ttf",
+        "PlusJakartaSans[wght].ttf",
+        "SpaceGrotesk[wght].ttf",
+        "SourceSerif4[opsz,wght].ttf",
+        "CormorantGaramond[wght].ttf",
+        "CormorantGaramond-Italic[wght].ttf",
+        "Quicksand[wght].ttf",
+        "Caveat[wght].ttf",
+        "JetBrainsMono[wght].ttf",
+        "IBMPlexMono-Regular.ttf",
+        "IBMPlexMono-SemiBold.ttf",
+    ]
+    for fname in expected_ttfs:
+        fp = BUNDLED_FONTS_DIR / fname
+        assert fp.is_file(), f"Missing bundled OFL font: {fp}"
+
+    cjk_voices = [
+        "Noto Sans SC",
+        "Noto Serif SC",
+        "LXGW Neo XiHei",
+        "ZCOOL XiaoWei",
+        "LXGW WenKai Lite",
+        "Smiley Sans",
+        "LXGW Marker Gothic",
+    ]
+    rendered_arrays: dict[str, np.ndarray] = {}
+    sample_text = "靶向蛋白降解机制"
+    for family in cjk_voices:
+        fnt = resolve_pil_font(42, is_cjk=True, weight=600, ea_font=family)
+        img = Image.new("L", (460, 72), color=255)
+        draw = ImageDraw.Draw(img)
+        draw.text((12, 12), sample_text, font=fnt, fill=0)
+        rendered_arrays[family] = np.asarray(img, dtype=np.float32)
+
+    for i, fa in enumerate(cjk_voices):
+        for fb in cjk_voices[i + 1 :]:
+            mean_diff = float(np.mean(np.abs(rendered_arrays[fa] - rendered_arrays[fb])))
+            assert mean_diff > 4.0, f"Fonts {fa!r} and {fb!r} look nearly identical (diff={mean_diff:.2f})"
+
+    packs = list_template_packs()
+    assert len(packs) == 10
+    typo_tuples: list[tuple[str, str, str, str]] = []
+    for pack in packs:
+        deck = build_template_skeleton_deck(pack.id)
+        fonts = (deck.locked_standards.fonts if deck.locked_standards else None) or {}
+        tup = (
+            fonts.get("heading_ea") or fonts.get("ea", ""),
+            fonts.get("ea", ""),
+            fonts.get("heading_latin") or fonts.get("latin", ""),
+            fonts.get("latin", ""),
+        )
+        typo_tuples.append(tup)
+
+    assert len(set(typo_tuples)) >= 7, f"Expected >=7 distinct pack font pairings, got {len(set(typo_tuples))}: {typo_tuples}"
+    for idx in range(len(typo_tuples) - 1):
+        assert typo_tuples[idx] != typo_tuples[idx + 1], (
+            f"Consecutive packs {packs[idx].id.value} and {packs[idx+1].id.value} share identical font tuple {typo_tuples[idx]}"
+        )
+
+
+def test_matplotlib_origin_and_vector_mech_zero_cjk_glyph_warnings(tmp_path: Path) -> None:
+    import warnings
+    from app.figure_factory.origin_engine import render_origin_plot
+
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        render_origin_plot(
+            "kinetics_spline",
+            tmp_path / "k.png",
+            plot_data={"title": "靶向蛋白降解动力学曲线", "x_label": "时间 (h)", "y_label": "抑制率 (%)"},
+            latin_font="Inter",
+            ea_font="Noto Sans SC",
+            dpi=150,
+        )
+
+    bad = [
+        str(w.message)
+        for w in caught
+        if "missing from font" in str(w.message) or "Font family" in str(w.message)
+    ]
+    assert not bad, f"Unexpected Matplotlib CJK font warnings: {bad}"

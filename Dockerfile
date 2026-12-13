@@ -36,6 +36,10 @@ COPY backend/ /app/backend/
 COPY skill/ /app/skill/
 COPY --from=frontend-builder /build/frontend/dist /app/frontend/dist
 
+RUN mkdir -p /usr/local/share/fonts/custom \
+    && cp /app/backend/app/assets/fonts/*.ttf /usr/local/share/fonts/custom/ 2>/dev/null || true \
+    && fc-cache -fv
+
 RUN useradd -m -u 1000 appuser \
     && mkdir -p /app/artifacts/decks /app/data /tmp/mpl_academic_ppt \
     && chown -R 1000:1000 /app /tmp/mpl_academic_ppt
