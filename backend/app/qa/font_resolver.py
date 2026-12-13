@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 from pathlib import Path
-from typing import Dict, List, Tuple
+from typing import Dict, List, Optional, Tuple
 
 from PIL import ImageFont
 
@@ -53,8 +53,25 @@ def _find_font_file(filename: str) -> str | None:
 
 
 @lru_cache(maxsize=512)
-def _load_cached_font(path_str: str, size_px: int, weight: int = 400) -> ImageFont.FreeTypeFont:
-    font = ImageFont.truetype(path_str, size=size_px)
+def _load_cached_font(
+    path_str: str,
+    size_px: int,
+    weight: int = 460,
+    prefer_sc: bool = True,
+) -> ImageFont.FreeTypeFont:
+    font: Optional[ImageFont.FreeTypeFont] = None
+    if path_str.lower().endswith(".ttc") and prefer_sc:
+        for idx in range(6):
+            try:
+                cand = ImageFont.truetype(path_str, size=size_px, index=idx)
+                fam = " ".join(str(x) for x in cand.getname()) if hasattr(cand, "getname") else ""
+                if "sc" in fam.lower() or "hans" in fam.lower():
+                    font = cand
+                    break
+            except Exception:
+                continue
+    if font is None:
+        font = ImageFont.truetype(path_str, size=size_px)
     try:
         axes = font.get_variation_axes()
         if axes:
@@ -158,6 +175,7 @@ def _candidate_filenames(*, is_cjk: bool, bold: bool, ea_font: str, latin_font: 
             "Inter-Bold.ttf",
             "Inter-SemiBold.otf",
             "Inter.ttc",
+            "segoeuib.ttf",
             "LiberationSans-Bold.ttf",
             "DejaVuSans-Bold.ttf",
             "NotoSansCJK-Bold.ttc",
@@ -168,6 +186,7 @@ def _candidate_filenames(*, is_cjk: bool, bold: bool, ea_font: str, latin_font: 
         else [
             "Inter-Regular.ttf",
             "Inter.ttc",
+            "segoeui.ttf",
             "LiberationSans-Regular.ttf",
             "DejaVuSans.ttf",
             "NotoSansCJK-Regular.ttc",
@@ -182,23 +201,24 @@ def resolve_pil_font_info(
     *,
     is_cjk: bool,
     bold: bool = False,
+    weight: Optional[int] = None,
     ea_font: str = "Noto Sans SC",
     latin_font: str = "Inter",
 ) -> Tuple[ImageFont.FreeTypeFont, Dict[str, str]]:
     """Resolve a TrueType font cleanly and return `(font, diagnostic_meta)`."""
     px = max(10, int(size_px))
-    weight = 700 if bold else 400
+    eff_weight = int(weight) if weight is not None else (710 if bold else 460)
     cands = _candidate_filenames(is_cjk=is_cjk, bold=bold, ea_font=ea_font, latin_font=latin_font)
     for fn in cands:
         found = _find_font_file(fn)
         if found:
             try:
-                fnt = _load_cached_font(found, px, weight=weight)
+                fnt = _load_cached_font(found, px, weight=eff_weight, prefer_sc=is_cjk)
                 fam = str(fnt.getname()[0]) if hasattr(fnt, "getname") else fn
-                return fnt, {"path": found, "family": fam, "weight": str(weight)}
+                return fnt, {"path": found, "family": fam, "weight": str(eff_weight)}
             except Exception:
                 continue
-    return ImageFont.load_default(), {"path": "default", "family": "default", "weight": str(weight)}
+    return ImageFont.load_default(), {"path": "default", "family": "default", "weight": str(eff_weight)}
 
 
 def resolve_pil_font(
@@ -206,6 +226,7 @@ def resolve_pil_font(
     *,
     is_cjk: bool,
     bold: bool = False,
+    weight: Optional[int] = None,
     ea_font: str = "Noto Sans SC",
     latin_font: str = "Inter",
 ) -> ImageFont.FreeTypeFont:
@@ -214,6 +235,7 @@ def resolve_pil_font(
         size_px,
         is_cjk=is_cjk,
         bold=bold,
+        weight=weight,
         ea_font=ea_font,
         latin_font=latin_font,
     )

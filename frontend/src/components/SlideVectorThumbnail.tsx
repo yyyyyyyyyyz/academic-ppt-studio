@@ -558,59 +558,75 @@ export const TemplateVectorThumbnail: React.FC<{
         <>
           <defs>
             <linearGradient id="auroraBgThumb" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stopColor="#DCE6FF" />
-              <stop offset="55%" stopColor="#ECE2FF" />
-              <stop offset="100%" stopColor="#D7F3FC" />
+              <stop offset="0%" stopColor="#EEF4FC" />
+              <stop offset="55%" stopColor="#E6EEFA" />
+              <stop offset="100%" stopColor="#F6F8FC" />
             </linearGradient>
           </defs>
           <rect x="0" y="0" width="240" height="135" fill="url(#auroraBgThumb)" />
-          <rect x="14" y="16" width="144" height="103" rx="7" fill="rgba(255,255,255,0.84)" stroke="#FFFFFF" strokeWidth="1.2" />
-          <rect x="24" y="27" width="46" height="8" rx="4" fill={c1} />
-          <rect x="24" y="44" width="112" height="7" rx="1.5" fill={ink} />
-          <rect x="24" y="56" width="88" height="4" rx="1" fill={muted} />
-          <rect x="24" y="96" width="96" height="3" rx="1" fill={c1} />
+          <circle cx="195" cy="48" r="32" fill="#7E9AC2" fillOpacity="0.18" />
+          <circle cx="195" cy="48" r="19" fill="none" stroke="#FFFFFF" strokeWidth="3.5" strokeOpacity="0.88" />
+          <rect x="14" y="16" width="144" height="103" rx="8" fill="rgba(255,255,255,0.84)" stroke="#FFFFFF" strokeWidth="1.2" />
+          <rect x="24" y="27" width="52" height="8" rx="4" fill="#2B518F" />
+          <rect x="24" y="44" width="112" height="7" rx="1.5" fill="#132542" />
+          <rect x="24" y="56" width="88" height="4" rx="1" fill="#5D7292" />
+          <rect x="24" y="96" width="96" height="3" rx="1" fill="#2B518F" />
           <rect x="166" y="16" width="60" height="31" rx="6" fill="rgba(255,255,255,0.84)" stroke="#FFFFFF" strokeWidth="1.1" />
-          <text x="174" y="34" fontSize="9.5" fontWeight="700" fill={c1} fontFamily={FONT}>42 ms</text>
+          <text x="174" y="34" fontSize="9.5" fontWeight="700" fill="#2B518F" fontFamily={FONT}>38 ms</text>
           <rect x="166" y="52" width="60" height="31" rx="6" fill="rgba(255,255,255,0.84)" stroke="#FFFFFF" strokeWidth="1.1" />
-          <text x="174" y="70" fontSize="9.5" fontWeight="700" fill={c2} fontFamily={FONT}>99.94%</text>
-          <rect x="166" y="88" width="60" height="31" rx="6" fill="rgba(238,242,255,0.88)" stroke="#FFFFFF" strokeWidth="1.1" />
-          <rect x="174" y="102" width="38" height="3" rx="1" fill={c1} />
+          <text x="174" y="70" fontSize="9.5" fontWeight="700" fill="#2B518F" fontFamily={FONT}>-64%</text>
+          <rect x="166" y="88" width="60" height="31" rx="6" fill="rgba(231,239,249,0.9)" stroke="#FFFFFF" strokeWidth="1.1" />
+          <rect x="174" y="102" width="38" height="3" rx="1" fill="#7E9AC2" />
         </>
       )}
 
-      {/* 07 Bespoke: 高级莫兰迪风 */}
+      {/* 07 V8.1: 顶刊论文精读 · 脊柱导览风 */}
       {v === "morandi_atelier" && (
         <>
-          <rect x="0" y="0" width="240" height="135" fill="#F4F1EC" />
-          <rect x="0" y="0" width="76" height="135" fill="#7C8C7E" />
-          <rect x="61" y="82" width="28" height="37" fill="#C2A69C" />
-          <circle cx="38" cy="42" r="19" fill="none" stroke="#F4F1EC" strokeWidth="1.2" />
-          <line x1="98" y1="24" x2="224" y2="24" stroke="#D6CFC5" strokeWidth="0.9" />
-          <text x="98" y="46" fontSize="10" fontWeight="700" fill="#2B2D2F" fontFamily='"Noto Serif SC", serif'>素屿 · 东方植物</text>
-          <rect x="98" y="56" width="108" height="4" fill="#6E6A64" />
-          <rect x="98" y="65" width="84" height="3" fill="#9E8C7A" />
-          <line x1="98" y1="102" x2="224" y2="102" stroke="#D6CFC5" strokeWidth="0.9" />
-          <rect x="98" y="110" width="72" height="3" fill="#7C8C7E" />
+          <rect x="0" y="0" width="240" height="135" fill="#FAF9F6" />
+          <rect x="0" y="0" width="44" height="135" fill="#132C4E" />
+          <rect x="44" y="0" width="3" height="135" fill="#C86D51" />
+          <text x="14" y="28" fontSize="7" fontWeight="700" fill="#DCE6F3" fontFamily={FONT}>01</text>
+          <line x1="12" y1="36" x2="32" y2="36" stroke="#3B5D8F" strokeWidth="1" />
+          <text x="14" y="52" fontSize="7" fill="#9BB3D4" fontFamily={FONT}>02</text>
+          <text x="14" y="68" fontSize="7" fill="#9BB3D4" fontFamily={FONT}>03</text>
+          <rect x="58" y="16" width="54" height="8" rx="4" fill="#C86D51" />
+          <text x="64" y="22.5" fontSize="5.5" fontWeight="700" fill="#FFFFFF" fontFamily={FONT}>CELL METAB</text>
+          <rect x="58" y="32" width="112" height="7" rx="1" fill="#132C4E" />
+          <rect x="58" y="44" width="90" height="4" rx="1" fill="#5D6B7D" />
+          <rect x="58" y="58" width="100" height="60" rx="4" fill="#FFFFFF" stroke="#DCE2EC" strokeWidth="0.9" />
+          <rect x="65" y="66" width="86" height="4" fill="#132C4E" />
+          <rect x="65" y="75" width="76" height="3" fill="#CBD5E1" />
+          <rect x="65" y="83" width="68" height="3" fill="#CBD5E1" />
+          <rect x="65" y="96" width="42" height="12" rx="2" fill="#F3EAE6" />
+          <rect x="166" y="58" width="60" height="60" rx="5" fill="#EEF3FA" stroke="#C8D6EA" strokeWidth="0.9" />
+          <circle cx="196" cy="84" r="16" fill="#C86D51" fillOpacity="0.22" stroke="#132C4E" strokeWidth="1.2" />
+          <circle cx="196" cy="84" r="6" fill="#132C4E" />
         </>
       )}
 
-      {/* 08 Bespoke: Bento 便当格风 */}
+      {/* 08 V8.1: 森系油画画册 · 博物杂志风 */}
       {v === "bento_grid_pro" && (
         <>
-          <rect x="0" y="0" width="240" height="135" fill="#F2F4F8" />
-          <rect x="12" y="12" width="138" height="86" rx="7" fill="#FFFFFF" stroke="#DCE2EC" strokeWidth="0.9" />
-          <rect x="20" y="21" width="44" height="7" rx="3.5" fill="#DBEAFE" />
-          <rect x="20" y="37" width="108" height="7" rx="1.5" fill="#0F172A" />
-          <rect x="20" y="49" width="82" height="4" rx="1" fill="#64748B" />
-          <rect x="12" y="103" width="138" height="20" rx="5" fill="#FFFFFF" stroke="#DCE2EC" strokeWidth="0.9" />
-          <rect x="156" y="12" width="72" height="53" rx="7" fill="#141923" />
-          <text x="165" y="41" fontSize="13" fontWeight="700" fill="#FFFFFF" fontFamily='"IBM Plex Mono", monospace'>+34.2%</text>
-          <rect x="156" y="70" width="34" height="53" rx="6" fill={c1} />
-          <rect x="194" y="70" width="34" height="53" rx="6" fill="#FFFFFF" stroke="#DCE2EC" strokeWidth="0.9" />
+          <rect x="0" y="0" width="240" height="135" fill="#F5F1E8" />
+          <rect x="14" y="14" width="118" height="107" rx="3" fill="#FFFFFF" stroke="#D9D0C1" strokeWidth="0.9" />
+          <rect x="20" y="20" width="106" height="68" rx="2" fill="#43785B" />
+          <circle cx="52" cy="52" r="22" fill="#8C5620" fillOpacity="0.55" />
+          <circle cx="88" cy="48" r="18" fill="#6BA07D" fillOpacity="0.65" />
+          <rect x="20" y="95" width="72" height="5" fill="#2A342B" />
+          <rect x="20" y="105" width="52" height="3.5" fill="#7D7365" />
+          <rect x="142" y="18" width="42" height="8" rx="4" fill="#43785B" />
+          <text x="142" y="46" fontSize="11" fontWeight="700" fill="#2A342B" fontFamily='"Noto Serif SC", serif'>本草博物长卷</text>
+          <rect x="142" y="55" width="80" height="4" fill="#6F675B" />
+          <rect x="142" y="64" width="64" height="3.5" fill="#9A8F7E" />
+          <rect x="142" y="88" width="14" height="22" rx="1.5" fill="#43785B" />
+          <rect x="160" y="88" width="14" height="22" rx="1.5" fill="#8C5620" />
+          <rect x="178" y="88" width="14" height="22" rx="1.5" fill="#A98C62" />
+          <rect x="196" y="88" width="14" height="22" rx="1.5" fill="#2A342B" />
         </>
       )}
 
-      {/* 09 Flagship: 硕士开题答辩 · 蓝白学术风 (Series C) */}
+      {/* 09 V8.1: 硕士开题答辩 · 蓝白学术风 */}
       {v === "journal_spine_editorial" && (
         <>
           <rect x="0" y="0" width="240" height="135" fill="#173459" />
@@ -623,34 +639,33 @@ export const TemplateVectorThumbnail: React.FC<{
           <rect x="14" y="54" width="3" height="40" fill="#90ADD2" />
           <rect x="24" y="64" width="164" height="8" rx="1" fill="#FFFFFF" />
           <rect x="24" y="77" width="128" height="4" rx="1" fill="#D5E2F1" />
-          <rect x="16" y="106" width="58" height="3.5" rx="1" fill="#49586E" />
-          <rect x="16" y="114" width="46" height="3.5" rx="1" fill="#7D8EA5" />
+          {[0, 1, 2, 3, 4, 5].map((i) => {
+            const ramp = ["#DCE8F7", "#B8D0EE", "#87B0DC", "#5589C2", "#2C5E9B", "#15325B"];
+            return <rect key={i} x={16 + i * 34} y={106} width={30} height={8} rx={1.5} fill={ramp[i]} />;
+          })}
           <circle cx="212" cy="26" r="10" fill="none" stroke="#FFFFFF" strokeOpacity="0.82" strokeWidth="1.2" />
         </>
       )}
 
-      {/* 10 Flagship: 咨询战略 · 思维模型风 */}
+      {/* 10 V8.1: 清新插画手账 · 纪实笔记风 */}
       {v === "consulting_mental_models" && (
         <>
-          <rect x="0" y="0" width="240" height="135" fill="#F8FAFC" />
-          <text x="166" y="64" fontSize="42" fontWeight="800" fill="#E6E9F0" fontFamily={FONT}>05</text>
-          <rect x="16" y="14" width="18" height="3" fill="#A63A3A" />
-          <rect x="38" y="13" width="124" height="7" rx="1" fill="#0F172A" />
-          <rect x="16" y="25" width="96" height="3.5" rx="1" fill="#64748B" />
-          {[0, 1, 2, 3, 4].map((i) => {
-            const x = 18 + i * 38;
-            const y = 92 - i * 11;
-            const fill = i === 4 ? "#A63A3A" : i >= 2 ? "#0F3482" : "#3358A6";
-            return (
-              <g key={i}>
-                <polygon points={`${x},${y} ${x + 30},${y} ${x + 30},${118} ${x},${118}`} fill={fill} opacity={0.92} />
-                <polygon points={`${x},${y} ${x + 6},${y - 5} ${x + 36},${y - 5} ${x + 30},${y}`} fill={fill} opacity={0.68} />
-                <rect x={x + 5} y={y + 6} width="18" height="3" fill="#FFFFFF" />
-              </g>
-            );
-          })}
-          <path d="M 32 48 L 194 48" stroke="#0F3482" strokeWidth="1.2" strokeDasharray="3 2" />
-          <polygon points="198,48 192,44.5 192,51.5" fill="#A63A3A" />
+          <rect x="0" y="0" width="240" height="135" fill="#FCF9F2" />
+          {[32, 67, 102].map((cy) => (
+            <circle key={cy} cx="11" cy={cy} r="4.2" fill="#E6DFCF" stroke="#C8BFA8" strokeWidth="0.9" />
+          ))}
+          <rect x="24" y="12" width="44" height="10" rx="1.5" fill="#1E7CB8" fillOpacity="0.22" transform="rotate(-3 46 17)" />
+          <rect x="26" y="30" width="96" height="7" rx="1.5" fill="#1F3A52" />
+          <rect x="26" y="42" width="76" height="4" rx="1" fill="#5D7082" />
+          <rect x="26" y="56" width="92" height="58" rx="4" fill="#FFF7DF" stroke="#D8A84E" strokeWidth="1" />
+          <rect x="34" y="66" width="54" height="4" rx="1" fill="#9E6F1D" />
+          <rect x="34" y="76" width="72" height="3" rx="1" fill="#7D6B44" />
+          <rect x="34" y="84" width="64" height="3" rx="1" fill="#7D6B44" />
+          <rect x="130" y="18" width="94" height="96" rx="4" fill="#FFFFFF" stroke="#D5DEC8" strokeWidth="1" />
+          <rect x="136" y="24" width="82" height="62" rx="2.5" fill="#DCEFFB" />
+          <path d="M 136 72 Q 162 56 184 68 T 218 62 L 218 86 L 136 86 Z" fill="#1E7CB8" fillOpacity="0.45" />
+          <circle cx="198" cy="40" r="8" fill="#D8A84E" fillOpacity="0.85" />
+          <rect x="148" y="96" width="58" height="4" rx="1" fill="#1F3A52" />
         </>
       )}
 

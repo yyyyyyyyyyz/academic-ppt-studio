@@ -90,6 +90,11 @@ _MICRO_CHROME_PREFIXES = (
     "L3_pocket_lbl_",
     "L3_crest_",
     "L3_fig_cap_",
+    "L3_pill_",
+    "L3_badge_",
+    "L3_chip_",
+    "L3_meta_",
+    "L3_tbl_",
 )
 
 
@@ -284,8 +289,16 @@ def audit_pptx(pptx_path: Union[Path, str, io.BytesIO], deck_spec: Optional[Deck
         is_editorial_fine = (
             deck_spec is not None
             and (
-                deck_spec.meta.visual_theme == "journal_spine"
-                or deck_spec.meta.template_pack_id == TemplatePackId.journal_spine_editorial
+                (getattr(deck_spec.meta, "visual_theme", "") or "")
+                in {"glassmorphism", "morandi_editorial", "bento_grid", "journal_spine", "consulting_watermark"}
+                or deck_spec.meta.template_pack_id
+                in {
+                    TemplatePackId.glassmorphism_lumen,
+                    TemplatePackId.morandi_atelier,
+                    TemplatePackId.bento_grid_pro,
+                    TemplatePackId.journal_spine_editorial,
+                    TemplatePackId.consulting_mental_models,
+                }
             )
         ) or any(getattr(sh, "name", "") == "L2_series_c_nav" for sh in slide.shapes)
 

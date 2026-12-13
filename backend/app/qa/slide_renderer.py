@@ -155,6 +155,10 @@ def render_slide_preview_png(
             return cls_out
     if spec.slide_type == SlideType.toc and deck.meta.design_style != DesignStyle.zero_fill_frameless:
         return render_v5_toc_preview(spec, deck, output_png, layers=layers)
+    from .v8_suites_renderer import render_v8_content_preview
+    v8_out = render_v8_content_preview(spec, deck, output_png, layers=layers)
+    if v8_out is not None:
+        return v8_out
     if spec.layout_id in V5_LAYOUT_IDS:
         v5_out = render_v5_slide_preview(spec, deck, output_png, layers=layers)
         if v5_out is not None:

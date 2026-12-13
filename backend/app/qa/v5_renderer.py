@@ -783,7 +783,11 @@ def render_v5_toc_preview(
     output_png: Path | str,
     layers: Sequence[str] = ("L1", "L2", "L3"),
 ) -> Path:
-    """Render differentiated TOC layouts at 1920x1080 matching v5_layouts.py / flagship_layouts.py / theme_atelier.py 1-to-1."""
+    """Render differentiated TOC layouts at 1920x1080 matching v5_layouts.py / v8_suites_builder.py / flagship_layouts.py 1-to-1."""
+    from .v8_suites_renderer import render_v8_toc_preview
+    v8_out = render_v8_toc_preview(spec, deck, output_png, layers=layers)
+    if v8_out is not None:
+        return v8_out
     from .flagship_renderer import render_flagship_toc_preview
     fg_out = render_flagship_toc_preview(spec, deck, output_png, layers=layers)
     if fg_out is not None:
@@ -1016,7 +1020,11 @@ def render_v5_slide_preview(
     output_png: Path | str,
     layers: Sequence[str] = ("L1", "L2", "L3"),
 ) -> Optional[Path]:
-    """Render any v5.0 / pdf_* / Atelier content slide at 1920x1080 with theme context cleanup."""
+    """Render any v5.0 / pdf_* / V8.1 Suite / Atelier content slide at 1920x1080 with theme context cleanup."""
+    from .v8_suites_renderer import render_v8_content_preview
+    v8_out = render_v8_content_preview(spec, deck, output_png, layers=layers)
+    if v8_out is not None:
+        return v8_out
     from .theme_atelier_renderer import reset_current_atelier_theme, resolve_atelier_theme, set_current_atelier_theme
 
     v_theme = resolve_atelier_theme(deck, spec)

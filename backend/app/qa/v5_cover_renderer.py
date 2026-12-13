@@ -80,7 +80,11 @@ def render_v5_cover_preview(
     output_png: Path | str,
     layers: Sequence[str] = ("L1", "L2", "L3"),
 ) -> Optional[Path]:
-    """Render any of the 5 theme-adaptive cover templates, Flagship 09/10, or Atelier 06/07/08 at 1920x1080."""
+    """Render any of the 5 theme-adaptive cover templates, V8.1 Suites 06/07/08/10, Flagship 09, or Atelier at 1920x1080."""
+    from .v8_suites_renderer import render_v8_cover_preview
+    v8_out = render_v8_cover_preview(spec, deck, output_png, layers=layers)
+    if v8_out is not None:
+        return v8_out
     from .flagship_renderer import render_flagship_cover_preview
     fg_out = render_flagship_cover_preview(spec, deck, output_png, layers=layers)
     if fg_out is not None:
@@ -297,7 +301,11 @@ def render_v5_part_divider_preview(
     output_png: Path | str,
     layers: Sequence[str] = ("L1", "L2", "L3"),
 ) -> Optional[Path]:
-    """Render all 5 pack-differentiated Part Dividers, Flagship 09/10, or Atelier 06/07/08 at 1920x1080."""
+    """Render all 5 pack-differentiated Part Dividers, V8.1 Suites 06/07/08/10, Flagship 09, or Atelier at 1920x1080."""
+    from .v8_suites_renderer import render_v8_divider_preview
+    v8_out = render_v8_divider_preview(spec, deck, output_png, layers=layers)
+    if v8_out is not None:
+        return v8_out
     from .flagship_renderer import render_flagship_divider_preview
     fg_out = render_flagship_divider_preview(spec, deck, output_png, layers=layers)
     if fg_out is not None:
@@ -447,7 +455,11 @@ def render_v5_closing_preview(
     output_png: Path | str,
     layers: Sequence[str] = ("L1", "L2", "L3"),
 ) -> Optional[Path]:
-    """Render any of the 5 cover-matched Closing slides, Flagship 09/10, or Atelier 06/07/08 at 1920x1080."""
+    """Render any of the 5 cover-matched Closing slides, V8.1 Suites 06/07/08/10, Flagship 09, or Atelier at 1920x1080."""
+    from .v8_suites_renderer import render_v8_closing_preview
+    v8_out = render_v8_closing_preview(spec, deck, output_png, layers=layers)
+    if v8_out is not None:
+        return v8_out
     from .flagship_renderer import render_flagship_closing_preview
     fg_out = render_flagship_closing_preview(spec, deck, output_png, layers=layers)
     if fg_out is not None:

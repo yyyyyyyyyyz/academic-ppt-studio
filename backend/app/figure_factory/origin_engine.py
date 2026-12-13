@@ -225,25 +225,44 @@ def _plot_paired_gain_bar(fig: plt.Figure, palette: ScientificPalette, data: Dic
     ax.tick_params(axis="both", which="major", direction="out", top=False, right=False, length=4.5, width=1.0, colors="#334155", labelsize=14.0)
     ax.tick_params(axis="both", which="minor", top=False, right=False, left=False, bottom=False)
 
-    categories = data.get("categories", ["Aryl-Cl", "Aryl-Br", "Heteroaryl", "Alkyl"])
+    categories = list(data.get("categories") or ["Aryl-Cl", "Aryl-Br", "Heteroaryl", "Alkyl"])
     fmt_cats = [str(c).replace("Fa×Fg", r"$\mathrm{F_a\times F_g}$") for c in categories]
-    ctrl_vals = data.get("control", [42.0, 62.4, 48.5, 51.0])
-    work_vals = data.get("this_work", [87.5, 91.2, 86.0, 84.5])
-    ctrl_label = data.get("control_label", "Conventional")
-    work_label = data.get("work_label", "This Work")
+    raw_ser = [s for s in (data.get("series") or []) if isinstance(s, dict) and s.get("values")]
+    if "control" not in data and "this_work" not in data and raw_ser:
+        if len(raw_ser) == 1:
+            fig.clf()
+            _plot_nature_grouped_bar(fig, palette, data)
+            return
+        ctrl_vals = [float(v) for v in raw_ser[0].get("values", [])]
+        work_vals = [float(v) for v in raw_ser[1].get("values", [])]
+        ctrl_label = str(raw_ser[0].get("name") or data.get("control_label", "Baseline"))
+        work_label = str(raw_ser[1].get("name") or data.get("work_label", "Treated"))
+    else:
+        ctrl_vals = [float(v) for v in data.get("control", [42.0, 62.4, 48.5, 51.0])]
+        work_vals = [float(v) for v in data.get("this_work", [87.5, 91.2, 86.0, 84.5])]
+        ctrl_label = data.get("control_label", "Conventional")
+        work_label = data.get("work_label", "This Work")
+
+    n_cat = max(1, len(categories))
+    ctrl_vals = (ctrl_vals + [0.0] * n_cat)[:n_cat]
+    work_vals = (work_vals + [0.0] * n_cat)[:n_cat]
+
+    custom_cols = data.get("colors") or []
+    ctrl_col = custom_cols[0] if len(custom_cols) >= 1 else palette.s2
+    work_col = custom_cols[1] if len(custom_cols) >= 2 else palette.s1
 
     x = np.arange(len(categories), dtype=np.float64)
     w = 0.32
 
     bars_c = ax.bar(
         x - w / 2 - 0.015, ctrl_vals, width=w,
-        facecolor=blend_with_white(palette.s2, 0.58),
-        edgecolor=palette.s2, linewidth=1.0, hatch="///",
+        facecolor=blend_with_white(ctrl_col, 0.58),
+        edgecolor=ctrl_col, linewidth=1.0, hatch="///",
         label=ctrl_label, zorder=3,
     )
     bars_w = ax.bar(
         x + w / 2 + 0.015, work_vals, width=w,
-        facecolor=palette.s1, edgecolor=palette.s1, linewidth=0.9,
+        facecolor=work_col, edgecolor=work_col, linewidth=0.9,
         label=work_label, zorder=3,
     )
 
@@ -252,7 +271,7 @@ def _plot_paired_gain_bar(fig: plt.Figure, palette: ScientificPalette, data: Dic
     for i, (bc, bw) in enumerate(zip(bars_c, bars_w)):
         vc, vw = ctrl_vals[i], work_vals[i]
         ax.text(bc.get_x() + w / 2, vc + max_v * 0.025, f"{vc:.1f}", ha="center", va="bottom", fontsize=14.0, color="#475569", zorder=4)
-        ax.text(bw.get_x() + w / 2, vw + max_v * 0.025, f"{vw:.1f}", ha="center", va="bottom", fontsize=14.0, fontweight="bold", color=palette.s1, zorder=4)
+        ax.text(bw.get_x() + w / 2, vw + max_v * 0.025, f"{vw:.1f}", ha="center", va="bottom", fontsize=14.0, fontweight="bold", color=work_col, zorder=4)
         rel = vw - vc
         sign = "+" if rel >= 0 else ""
         delta_txt = (deltas_in[i] if deltas_in and i < len(deltas_in) else None) or f"{sign}{rel:.1f}%"
@@ -260,8 +279,8 @@ def _plot_paired_gain_bar(fig: plt.Figure, palette: ScientificPalette, data: Dic
             x[i], max(vc, vw) + max_v * 0.19,
             delta_txt, ha="center", va="bottom",
             fontsize=14.0, fontweight="bold",
-            color=palette.alert if rel < 0 else palette.s1,
-            bbox=dict(boxstyle="round,pad=0.20", facecolor="#FFFFFF", edgecolor=palette.alert if rel < 0 else palette.s1, linewidth=1.05),
+            color=palette.alert if rel < 0 else work_col,
+            bbox=dict(boxstyle="round,pad=0.20", facecolor="#FFFFFF", edgecolor=palette.alert if rel < 0 else work_col, linewidth=1.05),
             zorder=5,
         )
 
@@ -611,6 +630,7 @@ def _plot_nature_grouped_bar(fig: plt.Figure, palette: ScientificPalette, data: 
     total_w = min(0.74, 0.22 * n_ser + 0.18)
     bar_w = total_w / n_ser
     colors = ["#4E79A7", "#E6837A", "#6BA59C", "#E8A864", "#9E84B6", "#8B95A5"]
+    custom_cols = data.get("colors")
 
     all_tops: List[float] = []
     letters = list(data.get("letters") or [])
@@ -621,7 +641,11 @@ def _plot_nature_grouped_bar(fig: plt.Figure, palette: ScientificPalette, data: 
         errs = ser.get("errors")
         err_arr = [float(e) for e in errs[:n_cat]] if isinstance(errs, list) and len(errs) >= n_cat else None
         offset = (s_idx - (n_ser - 1) / 2.0) * bar_w
-        col = colors[s_idx % len(colors)]
+        col = (
+            ser.get("color")
+            or (custom_cols[s_idx] if isinstance(custom_cols, (list, tuple)) and s_idx < len(custom_cols) else None)
+            or colors[s_idx % len(colors)]
+        )
         bars = ax.bar(
             x + offset,
             vals,
@@ -700,7 +724,7 @@ def _plot_nature_step_drop_zoom(fig: plt.Figure, palette: ScientificPalette, dat
 
     n = len(values)
     x = np.arange(n, dtype=float)
-    bar_cols = [palette.s1, palette.s2, palette.s3, palette.alert, palette.s4, palette.s5]
+    bar_cols = list(data.get("colors") or [palette.s1, palette.s2, palette.s3, palette.alert, palette.s4, palette.s5])
     colors = [bar_cols[i % len(bar_cols)] for i in range(n)]
     max_v = max(values) if values else 50.0
     has_inset = n >= 5 and max(values[-2:]) < max_v * 0.25
@@ -803,7 +827,13 @@ def _plot_nature_horizontal_ranked(fig: plt.Figure, palette: ScientificPalette, 
     stars = list(data.get("stars") or (["ns", "*", "**", "***", "****"][:n_items]))
 
     y = np.arange(len(labels), dtype=float)
-    bar_cols = [blend_with_white(palette.s1, 0.45)] * max(0, len(labels) - 1) + [palette.s1]
+    custom_cols = list(data.get("colors") or [])
+    if len(custom_cols) >= len(labels):
+        bar_cols = custom_cols[: len(labels)]
+    elif len(custom_cols) >= 1:
+        bar_cols = [blend_with_white(custom_cols[0], 0.45)] * max(0, len(labels) - 1) + [custom_cols[0]]
+    else:
+        bar_cols = [blend_with_white(palette.s1, 0.45)] * max(0, len(labels) - 1) + [palette.s1]
     ax.barh(y, values, height=0.60, color=bar_cols, edgecolor=palette.ink, linewidth=0.85, zorder=3)
     ax.errorbar(values, y, xerr=errors, fmt="none", ecolor=palette.ink, elinewidth=1.0, capsize=3.0, zorder=4)
 

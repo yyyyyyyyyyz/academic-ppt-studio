@@ -49,7 +49,7 @@ from app.schemas.deck_spec import (
 )
 
 
-SHOWCASE_SPECIMEN_VERSION = "v641_editorial_typog"
+SHOWCASE_SPECIMEN_VERSION = "v810_flagship"
 
 
 # Curated museum-grade landing specimen definition for each of the 6 disciplines

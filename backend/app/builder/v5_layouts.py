@@ -604,7 +604,10 @@ def add_polygon(
 # ---------------------------------------------------------------------------
 
 def build_v5_toc_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: ScientificPalette) -> None:
-    """Build differentiated TOC suites matching academic defense PDFs, Flagship 09/10, + Atelier 06/07/08."""
+    """Build differentiated TOC suites matching academic defense PDFs, V8.1 Suites 06/07/08/10, Flagship 09, + Atelier."""
+    from .v8_suites_builder import build_v8_toc_slide
+    if build_v8_toc_slide(slide, spec, deck, pal):
+        return
     from .flagship_layouts import build_flagship_toc_slide
     if build_flagship_toc_slide(slide, spec, deck, pal):
         return
@@ -2426,7 +2429,10 @@ def build_v5_content_slide(
     total_slides: int,
     figure_renderer: Callable,
 ) -> bool:
-    """Build any of the v5.0+, pdf_*, and Flagship 09/10 elevated layouts cleanly. Returns True if handled."""
+    """Build any of the v5.0+, pdf_*, V8.1 Suites 06/07/08/10, and Flagship 09 elevated layouts cleanly. Returns True if handled."""
+    from .v8_suites_builder import build_v8_content_slide
+    if build_v8_content_slide(slide, spec, deck, pal, total_slides, figure_renderer):
+        return True
     from ..schemas.deck_spec import FLAGSHIP_LAYOUT_IDS
     if spec.layout_id in FLAGSHIP_LAYOUT_IDS:
         from .flagship_layouts import build_flagship_content_slide

@@ -683,30 +683,58 @@ def build_series_c_content_slide(
             ("体内评价", ["药代参数半衰期", "小鼠移植瘤药效学", "脏器毒性与耐受性"]),
             ("机制闭环", ["共晶复合物建模", "构效关系回归优化", "候选药物综合评估"]),
         ])[:6]
+        milestones = list(dd.get("milestones") or [])[:3]
+        ramp = [
+            ("#DCE8F7", "#C6DCF3", tok["navy_deep"]),
+            ("#B8D0EE", "#9EC0E6", tok["navy_deep"]),
+            ("#87B0DC", "#6B98CC", tok["white"]),
+            ("#5589C2", "#3E73AE", tok["white"]),
+            ("#2C5E9B", "#1F497F", tok["white"]),
+            ("#15325B", "#0E2242", tok["white"]),
+        ]
         col_w, gap, x_start = 1.92, 0.13, 0.58
+        box_top = 1.84
+        box_h = 4.44 if milestones else 4.98
         _add_fg_marker(slide, lid, 0.58, 1.24, tok["navy"])
         for i in range(6):
-            st_lbl = str(lanes[i][0])[:8]
-            steps = list(lanes[i][1])[:4]
+            lane = lanes[i]
+            st_lbl = str(lane[0])[:12]
+            steps = list(lane[1])[:4]
+            deliv = str(lane[3])[:18] if len(lane) > 3 else ""
             cx = x_start + i * (col_w + gap)
-            c1, c2 = (tok["navy_mid"], tok["navy"]) if i % 2 == 0 else (tok["steel"], tok["navy_mid"])
+            c1, c2, h_txt_col = ramp[i]
             _add_grad_rect(slide, cx, 1.24, col_w, 0.48, c1, c2, horizontal=True, radius=0.04, name=f"L2_fg_sw_h_{i}")
-            add_box_text(slide, cx + 0.06, 1.24, col_w - 0.12, 0.48, st_lbl, size_pt=11.0, bold=True, color_hex=tok["white"], align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, name=f"L3_fg_sw_h_{i}", ea_font=heading_ea, latin_font=lat_f)
-            _add_dashed_box(slide, cx, 1.84, col_w, 4.98, fill_hex=tok["white"], border_hex="#8FA6C3", border_pt=0.9, name=f"L2_fg_sw_box_{i}")
-            _add_micro_dots(slide, cx + col_w - 0.10, 6.70, tok["navy"], prefix=f"L2_fg_sw_d_{i}")
+            add_box_text(slide, cx + 0.06, 1.24, col_w - 0.12, 0.48, st_lbl, size_pt=10.6, bold=True, color_hex=h_txt_col, align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, name=f"L3_fg_sw_h_{i}", ea_font=heading_ea, latin_font=lat_f)
+            _add_dashed_box(slide, cx, box_top, col_w, box_h, fill_hex=tok["white"], border_hex="#8FA6C3", border_pt=0.9, name=f"L2_fg_sw_box_{i}")
+            if not deliv:
+                _add_micro_dots(slide, cx + col_w - 0.10, box_top + box_h - 0.12, tok["navy"], prefix=f"L2_fg_sw_d_{i}")
             if i < 5:
-                _add_tri_right(slide, cx + col_w + gap * 0.5, 4.25, color_hex=tok["navy"], name=f"L2_fg_sw_a_{i}")
+                _add_tri_right(slide, cx + col_w + gap * 0.5, box_top + box_h * 0.5, color_hex=tok["navy"], name=f"L2_fg_sw_a_{i}")
             n_st = max(1, len(steps))
-            card_h = 1.56 if n_st == 1 else (1.35 if n_st <= 2 else (1.20 if n_st == 3 else 0.94))
-            step_gap = 1.48 if n_st <= 3 else 1.12
+            deliv_y = box_top + box_h - 0.48
+            avail_h = ((deliv_y - 0.12) if deliv else (box_top + box_h - 0.16)) - 2.00
+            gap_y = 0.11 if n_st <= 3 else 0.08
+            card_h = min(1.38, max(0.74, (avail_h - (n_st - 1) * gap_y) / n_st))
+            step_gap = card_h + gap_y
             for si, st_txt in enumerate(steps):
-                sy = 2.04 + si * step_gap
+                sy = 2.00 + si * step_gap
                 add_rounded_box(slide, cx + 0.12, sy, col_w - 0.24, card_h, fill_hex=tok["mist"], border_hex=None, radius=0.04, name=f"L2_fg_sw_c_{i}_{si}")
                 _add_sc_head_body(
-                    slide, cx + 0.22, sy + 0.10, col_w - 0.44, card_h - 0.16,
-                    heading=f"STEP {i + 1}.{si + 1}", body=str(st_txt)[:34], head_pt=9.0, body_pt=9.2,
-                    head_color=tok["steel"], body_color=tok["ink"], head_font=ea_f, body_font=ea_f, latin_font=mono_f, space_after_pt=2.0, line_spacing=1.28, name=f"L3_fg_sw_t_{i}_{si}",
+                    slide, cx + 0.20, sy + 0.07, col_w - 0.40, max(0.56, card_h - 0.10),
+                    heading=f"STEP {i + 1}.{si + 1}", body=str(st_txt)[:34], head_pt=8.4, body_pt=8.9,
+                    head_color=tok["steel"], body_color=tok["ink"], head_font=ea_f, body_font=ea_f, latin_font=mono_f, space_after_pt=1.5, line_spacing=1.22, name=f"L3_fg_sw_t_{i}_{si}",
                 )
+            if deliv:
+                add_rounded_box(slide, cx + 0.12, deliv_y, col_w - 0.24, 0.36, fill_hex=tok["ice_light"], border_hex=tok["rule"], border_pt=0.6, radius=0.04, name=f"L2_fg_sw_deliv_bg_{i}")
+                add_box_text(slide, cx + 0.16, deliv_y + 0.02, col_w - 0.32, 0.32, deliv, size_pt=8.2, bold=True, color_hex=tok["navy"], align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, name=f"L3_badge_sw_deliv_{i}", ea_font=ea_f, latin_font=mono_f)
+        if milestones:
+            pw = (12.17 - 0.18 * (len(milestones) - 1)) / len(milestones)
+            for mi, m_item in enumerate(milestones):
+                mk, mv = (str(m_item[0]), str(m_item[1])) if isinstance(m_item, (list, tuple)) and len(m_item) >= 2 else (f"里程碑 {mi + 1}", str(m_item))
+                mx = 0.58 + mi * (pw + 0.18)
+                add_rounded_box(slide, mx, 6.42, pw, 0.42, fill_hex=tok["ice_light"], border_hex=tok["rule"], border_pt=0.7, radius=0.04, name=f"L2_fg_sw_ms_bg_{mi}")
+                add_rect(slide, mx, 6.42, 0.07, 0.42, fill_hex=tok["navy"], border_hex=None, border_pt=0.0, name=f"L2_fg_sw_ms_bar_{mi}")
+                add_box_text(slide, mx + 0.16, 6.43, pw - 0.26, 0.40, f"{mk}：{mv}"[:36], size_pt=9.2, bold=True, color_hex=tok["navy_deep"], align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE, name=f"L3_pill_sw_ms_{mi}", ea_font=ea_f, latin_font=lat_f)
         return True
 
     # 5) fg_dual_branch_tree (#09)

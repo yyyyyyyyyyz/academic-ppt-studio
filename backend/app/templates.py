@@ -529,85 +529,11 @@ def _content_blueprint(
     return slots
 
 
-_EDITORIAL_LAYOUTS = [
-    LayoutId.pdf_summary_left2_rightfig,
-    LayoutId.pdf_butterfly_vs,
-    LayoutId.pdf_dual_header_fig_cards,
-    LayoutId.pdf_donut_3sector_right,
-    LayoutId.pdf_radial_4corner_ring,
-    LayoutId.pdf_banner_dualfig_bottom,
-    LayoutId.pdf_center_fig_dual_wings,
-    LayoutId.pdf_left_hero_fig_right_3stack,
-    LayoutId.pdf_summary_left2_rightfig,
-    LayoutId.pdf_tri_column_fig_cards,
-    LayoutId.pdf_left_hero_fig_right_3stack,
-    LayoutId.pdf_gantt_5yr_matrix,
-    LayoutId.pdf_ascending_4step_timeline,
-]
-
-_MODULAR_LAYOUTS = [
-    LayoutId.pdf_dual_header_fig_cards,
-    LayoutId.pdf_butterfly_vs,
-    LayoutId.pdf_summary_left2_rightfig,
-    LayoutId.pdf_donut_3sector_right,
-    LayoutId.pdf_radial_4corner_ring,
-    LayoutId.pdf_center_fig_dual_wings,
-    LayoutId.pdf_banner_dualfig_bottom,
-    LayoutId.pdf_left_hero_fig_right_3stack,
-    LayoutId.pdf_dual_header_fig_cards,
-    LayoutId.pdf_tri_column_fig_cards,
-    LayoutId.pdf_left_hero_fig_right_3stack,
-    LayoutId.pdf_gantt_5yr_matrix,
-    LayoutId.pdf_ascending_4step_timeline,
-]
-
-_EXECUTIVE_LAYOUTS = [
-    LayoutId.pdf_left_hero_fig_right_3stack,
-    LayoutId.pdf_butterfly_vs,
-    LayoutId.pdf_dual_header_fig_cards,
-    LayoutId.pdf_donut_3sector_right,
-    LayoutId.pdf_radial_4corner_ring,
-    LayoutId.pdf_summary_left2_rightfig,
-    LayoutId.pdf_banner_dualfig_bottom,
-    LayoutId.pdf_center_fig_dual_wings,
-    LayoutId.pdf_summary_left2_rightfig,
-    LayoutId.pdf_tri_column_fig_cards,
-    LayoutId.pdf_left_hero_fig_right_3stack,
-    LayoutId.pdf_gantt_5yr_matrix,
-    LayoutId.pdf_ascending_4step_timeline,
-]
-
-_JOURNAL_2026_LAYOUTS = [
-    LayoutId.pdf_banner_dualfig_bottom,
-    LayoutId.pdf_butterfly_vs,
-    LayoutId.pdf_summary_left2_rightfig,
-    LayoutId.pdf_donut_3sector_right,
-    LayoutId.pdf_radial_4corner_ring,
-    LayoutId.pdf_dual_header_fig_cards,
-    LayoutId.pdf_left_hero_fig_right_3stack,
-    LayoutId.pdf_center_fig_dual_wings,
-    LayoutId.pdf_summary_left2_rightfig,
-    LayoutId.pdf_tri_column_fig_cards,
-    LayoutId.pdf_left_hero_fig_right_3stack,
-    LayoutId.pdf_gantt_5yr_matrix,
-    LayoutId.pdf_ascending_4step_timeline,
-]
-
-_SIDEBAR_ARCH_LAYOUTS = [
-    LayoutId.pdf_center_fig_dual_wings,
-    LayoutId.pdf_butterfly_vs,
-    LayoutId.pdf_dual_header_fig_cards,
-    LayoutId.pdf_donut_3sector_right,
-    LayoutId.pdf_radial_4corner_ring,
-    LayoutId.pdf_banner_dualfig_bottom,
-    LayoutId.pdf_summary_left2_rightfig,
-    LayoutId.pdf_left_hero_fig_right_3stack,
-    LayoutId.pdf_dual_header_fig_cards,
-    LayoutId.pdf_tri_column_fig_cards,
-    LayoutId.pdf_left_hero_fig_right_3stack,
-    LayoutId.pdf_gantt_5yr_matrix,
-    LayoutId.pdf_ascending_4step_timeline,
-]
+_EDITORIAL_LAYOUTS = [sl.layout_id for sl in get_demo_document_for_pack(TemplatePackId.editorial_precision).slides]
+_MODULAR_LAYOUTS = [sl.layout_id for sl in get_demo_document_for_pack(TemplatePackId.modular_defense).slides]
+_EXECUTIVE_LAYOUTS = [sl.layout_id for sl in get_demo_document_for_pack(TemplatePackId.executive_minimal).slides]
+_JOURNAL_2026_LAYOUTS = [sl.layout_id for sl in get_demo_document_for_pack(TemplatePackId.journal_2026_tabs).slides]
+_SIDEBAR_ARCH_LAYOUTS = [sl.layout_id for sl in get_demo_document_for_pack(TemplatePackId.sidebar_arch_curve).slides]
 
 
 TEMPLATE_PACKS: Dict[TemplatePackId, TemplatePackProfile] = {
@@ -718,16 +644,16 @@ TEMPLATE_PACKS: Dict[TemplatePackId, TemplatePackProfile] = {
     ),
     TemplatePackId.glassmorphism_lumen: TemplatePackProfile(
         id=TemplatePackId.glassmorphism_lumen,
-        name="玻璃拟态光感风 · 极光透叠",
-        short_title="玻璃拟态",
-        subtitle="弥散极光柔光渐变 · 84% 磨砂透叠卡片 · 1px 高光描边 · 科技产品发布",
-        description="基于弥散渐变光源与 84% 不透明度磨砂玻璃图层构建，搭配微光胶囊顶栏与低密度核心指标大字，专为前沿软件与系统架构发布设计。",
+        name="06 冰瓷磨砂玻璃 · 极光发布风",
+        short_title="冰瓷磨砂",
+        subtitle="浅色冰瓷基底 · 3D 磨砂水晶雕塑 · 84% 磨砂透叠卡片 · 冰川钴蓝定色",
+        description="通透轻盈的浅色冰瓷画布配专属 3D 晶透环面雕塑，搭载 84% 不透明度磨砂玻璃卡片、协议分级标签与静谧冰川钴蓝定量图表，专为科技新品与系统架构发布打造。",
         cover_template=CoverTemplateId.cover_glass_aurora,
         header_variant="glass_capsule",
         design_style=DesignStyle.defense_modular,
-        recommended_palette_id="custom_4F6BED_7C5CFF",
-        canvas_bg_hex="#EEF2FF",
-        theme_tags=["84% 磨砂卡片", "弥散柔光渐变", "产品发布首选"],
+        recommended_palette_id="custom_2B518F_7E9AC2",
+        canvas_bg_hex="#F6F8FC",
+        theme_tags=["冰瓷磨砂", "84% 透叠", "3D 水晶雕塑", "高定 20 页"],
         content_layouts=[sl.layout_id for sl in get_demo_document_for_pack(TemplatePackId.glassmorphism_lumen).slides],
         blueprint=_blueprint_from_demo_doc(
             get_demo_document_for_pack(TemplatePackId.glassmorphism_lumen),
@@ -739,52 +665,52 @@ TEMPLATE_PACKS: Dict[TemplatePackId, TemplatePackProfile] = {
     ),
     TemplatePackId.morandi_atelier: TemplatePackProfile(
         id=TemplatePackId.morandi_atelier,
-        name="高级莫兰迪风 · 杂志留白",
-        short_title="莫兰迪风",
-        subtitle="燕麦暖纸基底 · 鼠尾草绿×灰粉双色 · Noto Serif 衬线标题 · 品牌策略提案",
-        description="采用低饱和燕麦色画布、鼠尾草绿与玫瑰灰粉非对称杂志切割，配合原生 Noto Serif SC 衬线标题与大留白呼吸节奏，凸显品牌与设计提案质感。",
+        name="07 顶刊论文精读 · 脊柱导览风",
+        short_title="论文精读",
+        subtitle="深海藏青竖排脊柱 · 水彩脑环路与细胞图谱 · 陶土珊瑚焦点 · 极细三线表",
+        description="复刻顶尖科学期刊论文精读视觉规范：左侧深藏青竖排导航脊柱配柔和灰蓝白画布，嵌合神经突触水彩插画、ChemDraw + 3D 探针构象与极细刊线实证三线表。",
         cover_template=CoverTemplateId.cover_morandi_editorial,
         header_variant="morandi_journal",
         design_style=DesignStyle.consulting_editorial,
-        recommended_palette_id="custom_5F7062_C2A69C",
-        canvas_bg_hex="#F4F1EC",
-        theme_tags=["Noto Serif 衬线", "燕麦鼠尾草色板", "品牌提案首选"],
+        recommended_palette_id="custom_132C4E_C86D51",
+        canvas_bg_hex="#F7F9FC",
+        theme_tags=["脊柱导览", "水彩细胞图", "Noto Serif 衬线", "高定 20 页"],
         content_layouts=[sl.layout_id for sl in get_demo_document_for_pack(TemplatePackId.morandi_atelier).slides],
         blueprint=_blueprint_from_demo_doc(
             get_demo_document_for_pack(TemplatePackId.morandi_atelier),
-            cover_eyebrow="SUYU 2026 BRAND STRATEGY",
+            cover_eyebrow="SYNTHETIC PAPER BREAKDOWN",
         ),
         visual_theme="morandi_editorial",
         fonts={"ea": "Noto Sans SC", "heading_ea": "Noto Serif SC", "latin": "Inter", "mono": "IBM Plex Mono"},
-        domain_tag="品牌策略",
+        domain_tag="文献精读",
     ),
     TemplatePackId.bento_grid_pro: TemplatePackProfile(
         id=TemplatePackId.bento_grid_pro,
-        name="Bento 便当格风 · 精密仪表",
-        short_title="Bento 网格",
-        subtitle="精密圆角模块拼装 · 深墨指标锚点 · IBM Plex Mono 数值 · 季度经营复盘",
-        description="将每页组织为严谨圆角 Bento 模块网格，辅以深色高对比 KPI 主砖、轻量状态徽章与等宽统计数字，清晰呈现增长归因与经营指标。",
+        name="08 森系油画画册 · 博物杂志风",
+        short_title="森系画册",
+        subtitle="暖羊皮纸画布 · 哑光松绿×烤赭色 · 原创植物油画长卷 · 博物色卡丝带",
+        description="温润羊皮宣纸底色承载专属森林溪谷与植物静物厚涂油画，融合色板标尺丝带、深松绿 KPI 锚点、(+)-儿茶素分子图谱与双色曲线，适合品牌画册与博物提案。",
         cover_template=CoverTemplateId.cover_bento_mosaic,
         header_variant="bento_pills",
         design_style=DesignStyle.defense_modular,
-        recommended_palette_id="custom_2563EB_059669",
-        canvas_bg_hex="#F2F4F8",
-        theme_tags=["Bento 模块拼装", "深墨数据锚点", "经营复盘首选"],
+        recommended_palette_id="custom_43785B_8C5620",
+        canvas_bg_hex="#F9F4E6",
+        theme_tags=["原创油画", "森系色板", "博物杂志", "高定 20 页"],
         content_layouts=[sl.layout_id for sl in get_demo_document_for_pack(TemplatePackId.bento_grid_pro).slides],
         blueprint=_blueprint_from_demo_doc(
             get_demo_document_for_pack(TemplatePackId.bento_grid_pro),
-            cover_eyebrow="Q4 BUSINESS REVIEW",
+            cover_eyebrow="BOTANICAL NATURALISM 2026",
         ),
         visual_theme="bento_grid",
-        fonts={"ea": "Noto Sans SC", "latin": "Inter", "mono": "IBM Plex Mono"},
-        domain_tag="经营复盘",
+        fonts={"ea": "Noto Sans SC", "heading_ea": "Noto Serif SC", "latin": "Inter", "mono": "IBM Plex Mono"},
+        domain_tag="画册品牌",
     ),
     TemplatePackId.journal_spine_editorial: TemplatePackProfile(
         id=TemplatePackId.journal_spine_editorial,
         name="09 硕士开题答辩 · 蓝白学术风",
         short_title="蓝白开题风",
-        subtitle="深蓝学术导航顶栏 · 出版级精细字阶 · ChemDraw + 3D PBR + OriginPro 实景图谱",
-        description="经典高校硕士开题答辩蓝白静态视觉体系：6 栏顶导、无框柔灰卡片、细虚线工艺与 13 套学术逻辑骨架，内嵌 ChemDraw 2D、Studio PBR 3D 与 OriginPro 定量图表。",
+        subtitle="深蓝学术导航顶栏 · 渐进六阶段泳道 · ChemDraw + 3D PBR + OriginPro 实景图谱",
+        description="经典高校硕士开题答辩蓝白静态视觉体系：6 栏顶导、轻深渐进六阶段泳道、无框柔灰卡片、细虚线工艺与 13 套学术逻辑骨架，内嵌 XS-14 ChemDraw 2D、Studio PBR 3D 与 OriginPro 定量图表。",
         cover_template=CoverTemplateId.cover_journal_spine,
         header_variant="journal_spine",
         design_style=DesignStyle.defense_modular,
@@ -802,24 +728,24 @@ TEMPLATE_PACKS: Dict[TemplatePackId, TemplatePackProfile] = {
     ),
     TemplatePackId.consulting_mental_models: TemplatePackProfile(
         id=TemplatePackId.consulting_mental_models,
-        name="10 咨询战略 · 思维模型风",
-        short_title="战略模型风",
-        subtitle="浅灰巨号水印 · 钴蓝砖红对比 · 13 套经典咨询战略模型骨架",
-        description="融合 150pt 浅灰编号水印与高结构决策框架（等距五步阶梯、SWOT 风车、波特五力、U 型破局、AARRR 漏斗、3D 金字塔），适配商业战略与管培汇报。",
+        name="10 清新插画手账 · 纪实笔记风",
+        short_title="插画手账",
+        subtitle="暖奶油活页打孔纸 · 晴空天蓝×黄油便签 · 透叠和纸胶带 · 海岸手绘水彩",
+        description="手工暖奶油活页手账版式搭配左侧打孔装订孔环、半透明和纸胶带、黄油色便利贴与专属海湾灯塔水彩插画，适合田野调查、读书笔记与轻量专题纪实分享。",
         cover_template=CoverTemplateId.cover_consulting_model,
         header_variant="consulting_watermark",
         design_style=DesignStyle.consulting_editorial,
-        recommended_palette_id="custom_0F3482_A63A3A",
-        canvas_bg_hex="#FFFFFF",
-        theme_tags=["巨号水印", "思维模型", "战略咨询", "高定 20 页"],
+        recommended_palette_id="custom_1E7CB8_D8A84E",
+        canvas_bg_hex="#FCF4E1",
+        theme_tags=["活页手账", "水彩插画", "和纸胶带", "高定 20 页"],
         content_layouts=list(CONSULTING_MODEL_LAYOUT_ROTATION),
         blueprint=_blueprint_from_demo_doc(
             get_demo_document_for_pack(TemplatePackId.consulting_mental_models),
-            cover_eyebrow="STRATEGY & MENTAL MODELS",
+            cover_eyebrow="COASTAL FIELD JOURNAL 2026",
         ),
         visual_theme="consulting_watermark",
         fonts={"ea": "Noto Sans SC", "latin": "Inter", "mono": "IBM Plex Mono"},
-        domain_tag="战略咨询",
+        domain_tag="手账纪实",
     ),
 }
 
@@ -1125,10 +1051,10 @@ def _render_template_visual_asset(
 
 
 def _slot_cache_dir(cache_root: Path) -> Path:
-    if cache_root.name in ("slot_cache_v690", "slot_cache_v680", "slot_cache_v670", "slot_cache_v662"):
-        p = cache_root.parent / "slot_cache_v690"
+    if cache_root.name in ("slot_cache_v810", "slot_cache_v690", "slot_cache_v680", "slot_cache_v670", "slot_cache_v662"):
+        p = cache_root.parent / "slot_cache_v810"
     else:
-        p = cache_root / "slot_cache_v690"
+        p = cache_root / "slot_cache_v810"
     p.mkdir(parents=True, exist_ok=True)
     return p
 
@@ -1146,9 +1072,15 @@ def _render_demo_visual_to_cache(
 ) -> Tuple[str, EngineType, ArchetypeId]:
     """Render a deterministic demo/recovery visual into content-hash cache (no re-render on cache hit)."""
     cache_dir.mkdir(parents=True, exist_ok=True)
+    if fig_kind == "artwork":
+        from .assets.artwork_registry import get_pack_artwork
+        pack_key = (fig_data or {}).get("pack_id", "")
+        art_p = get_pack_artwork(pack_key, fig_param or "cover")
+        if art_p is not None and art_p.is_file():
+            return str(art_p), EngineType.uploaded_image, ArchetypeId.A03
     sig_payload = json.dumps(
         {
-            "v": "v690",
+            "v": "v810",
             "pal": palette_id,
             "kind": fig_kind,
             "param": fig_param,

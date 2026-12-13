@@ -385,7 +385,7 @@ class PlannerAgent:
             '"title": str (<=22 chars), "takeaway": str (<=40 chars, 1 sentence), '
             '"kpis": [{"value": str, "label": str, "color_token": "s1"|"s2"|"s3"|"alert"}], '
             '"insights": [{"index": "01", "heading": str, "body": str (2 concise lines "短标题：结论\\n短标题：指标", <=64 chars), "highlight": str (2-10 chars)}], '
-            '"visual_plan": {"mode": "origin_real_data"|"vector_mech"|"chemdraw_2d"|"pymol_3d"|"mechanism_3d_pathway"|"blender_3d_ai", '
+            '"visual_plan": {"mode": "origin_real_data"|"vector_mech"|"chemdraw_2d"|"pymol_3d"|"chemdraw_and_3d"|"multi_panel_chem_origin"|"mechanism_3d_pathway"|"blender_3d_ai", '
             f'"origin_preset": "{presets_str}|origin_bar_swarm_stat|origin_dual_y_axis|origin_violin_box|origin_3d_surface|origin_dose_response|origin_multi_panel_word", "mech_mode": "{mechs_str}", '
             '"blender_scene": "nanocatalyst_slab"|"lipid_nanoparticle_cutaway"|"layered_heterojunction"|"neural_transformer_tower"|"microfluidic_reactor_3d"|"multiscale_framework_3d", '
             '"compound_name": str, "smiles": str, "chem_style": "nature_burgundy"|"shaded_scaffold"|"jacs_terracotta"|"reactive_spot"|"minimal_mono"|"acs1996", '
@@ -405,14 +405,18 @@ class PlannerAgent:
         usr_p = f"Title: {doc.title}\nScenario: {scenario.value}\nDocument:\n{doc.raw_text[:14000]}{extra_context}"
         res = self.provider.generate_json(sys_p, usr_p, timeout=55.0)
         if isinstance(res, dict) and isinstance(res.get("slides"), list) and len(res["slides"]) >= 1:
+            from rdkit import Chem
             for item in res["slides"]:
                 if isinstance(item, dict) and isinstance(item.get("visual_plan"), dict):
                     vp = item["visual_plan"]
                     raw_smi = str(vp.get("smiles") or vp.get("compound_name") or "").strip()
                     if raw_smi:
                         resolved = resolve_compound_smiles(raw_smi, allow_pubchem=True)
-                        if resolved:
+                        if resolved and Chem.MolFromSmiles(resolved) is not None:
                             vp["smiles"] = resolved
+                        else:
+                            vp.pop("smiles", None)
+                            vp["smiles_warning"] = f"Invalid SMILES filtered: {raw_smi}"
             return res["slides"]
         return None
 

@@ -627,6 +627,10 @@ def _build_content_slide(slide, spec: SlideSpec, deck: DeckSpec, pal: Scientific
     def _scaled_fig_renderer(sld, fspec, palette, override_box=None, ea_font=ea_font, latin_font=latin_font):
         _render_figure_layer(sld, fspec, palette, override_box=override_box, ea_font=ea_font, latin_font=latin_font, figure_scale=fig_scale)
 
+    from .v8_suites_builder import build_v8_content_slide
+    if build_v8_content_slide(slide, spec, deck, pal, total_slides, _scaled_fig_renderer):
+        return
+
     if spec.layout_id == LayoutId.three_line_table:
         use_v5_hdr = deck.meta.design_style != DesignStyle.zero_fill_frameless
         if use_v5_hdr:
@@ -956,7 +960,10 @@ def compile_deck_to_pptx(
             else:
                 _build_content_slide(slide, spec, effective_deck, pal, total_slides)
 
-            if (getattr(effective_deck.meta, "visual_theme", "") or "classic_white") in (
+            from ..qa.v8_suites_renderer import is_v8_suite_deck
+            if not is_v8_suite_deck(effective_deck, spec) and (
+                getattr(effective_deck.meta, "visual_theme", "") or "classic_white"
+            ) in (
                 "glassmorphism",
                 "morandi_editorial",
                 "bento_grid",

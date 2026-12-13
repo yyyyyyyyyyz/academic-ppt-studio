@@ -550,6 +550,13 @@ class ArtDirectorAgent:
             arch = ArchetypeId.A05
         elif vp_mode == "pymol_3d":
             arch = ArchetypeId.A04
+        elif vp_mode == "chemdraw_and_3d":
+            arch = ArchetypeId.A05
+        elif vp_mode == "multi_panel_chem_origin":
+            arch = ArchetypeId.A05
+            if isinstance(vp.get("chart_data"), dict) and (vp["chart_data"].get("categories") or vp["chart_data"].get("labels")) and not is_proposal:
+                custom_plot_data = dict(vp["chart_data"])
+                preset = str(vp.get("origin_preset") or preset or "nature_grouped_bar")
         elif vp_mode == "mechanism_3d_pathway":
             arch = ArchetypeId.A10
             mech_mode = "molecular_3d_pathway"
@@ -686,6 +693,44 @@ class ArtDirectorAgent:
             origin_preset=preset,
             is_proposal=is_proposal,
         )
+        if vp_mode == "chemdraw_and_3d" and smiles:
+            fig_spec.visual_story_scale = "chemdraw_and_studio_3d"
+            fig_spec.assets = [
+                FigureAsset(
+                    asset_id=f"fig_{slide.slide_no:02d}_cd2d",
+                    engine=EngineType.chemdraw_rdkit,
+                    smiles=smiles,
+                    label="ChemDraw ACS-1996 2D",
+                    chem_style=chem_style or "acs1996",
+                    highlight_rings=True,
+                ),
+                FigureAsset(
+                    asset_id=f"fig_{slide.slide_no:02d}_pbr3d",
+                    engine=EngineType.cylview_3d,
+                    smiles=smiles,
+                    label="Studio PBR 3D",
+                    style_3d=str(vp.get("style_3d") or "ball_stick"),
+                ),
+            ]
+        elif vp_mode == "multi_panel_chem_origin" and smiles and custom_plot_data and not is_proposal:
+            fig_spec.visual_story_scale = "chem_and_origin_multi_panel"
+            fig_spec.assets = [
+                FigureAsset(
+                    asset_id=f"fig_{slide.slide_no:02d}_cd2d",
+                    engine=EngineType.chemdraw_rdkit,
+                    smiles=smiles,
+                    label="ChemDraw ACS-1996 2D",
+                    chem_style=chem_style or "acs1996",
+                    highlight_rings=True,
+                ),
+                FigureAsset(
+                    asset_id=f"fig_{slide.slide_no:02d}_origin",
+                    engine=EngineType.origin_plot,
+                    preset=preset or "nature_grouped_bar",
+                    plot_data=custom_plot_data,
+                    data_verified=True,
+                ),
+            ]
         if fig_spec.assets:
             primary = fig_spec.assets[0]
             if mech_mode:
@@ -694,6 +739,11 @@ class ArtDirectorAgent:
                 primary.mech_data = custom_mech_data
             if custom_plot_data and primary.engine == EngineType.origin_plot:
                 primary.plot_data = custom_plot_data
+            from ..figure_factory.palettes import get_palette as _get_pal
+            _pal_cols = list(_get_pal(palette_id).slide_roles().get("accents") or [])
+            for ast in fig_spec.assets:
+                if ast.engine == EngineType.origin_plot and isinstance(ast.plot_data, dict) and not ast.plot_data.get("colors") and _pal_cols:
+                    ast.plot_data = {**ast.plot_data, "colors": _pal_cols}
             if custom_scene_desc and primary.engine == EngineType.sci3d_art:
                 primary.scene_description = custom_scene_desc
             if chem_style:
