@@ -24,7 +24,7 @@ from ..builder.v5_covers import (
 )
 from ..figure_factory.palettes import ScientificPalette, blend_with_white, darken_hex, get_palette, hex_to_rgb
 from ..schemas.deck_spec import DeckSpec, LayoutId, SlideSpec, TableData
-from .font_resolver import resolve_pil_font_info
+from .font_resolver import font_has_char, resolve_pil_font_info
 
 DPI_SS = 288.0  # 13.333 x 7.5 in @ 288 px/in = 3840 x 2160 -> LANCZOS -> 1920 x 1080
 W_SS, H_SS = 3840, 2160
@@ -55,8 +55,8 @@ def series_c_tokens(pal: Optional[ScientificPalette] = None) -> Dict[str, str]:
             "mist_alt": "#EDF2F8",
             "rule": "#CEDAE8",
             "ink": "#19283D",
-            "body": "#49586E",
-            "muted": "#7D8EA5",
+            "body": "#374151",
+            "muted": "#64748B",
             "white": "#FFFFFF",
         }
     steel = pal.s2 if (pal and pal.s2.upper() != s1.upper()) else "#5B7FAE"
@@ -71,8 +71,8 @@ def series_c_tokens(pal: Optional[ScientificPalette] = None) -> Dict[str, str]:
         "mist_alt": "#EDF2F8",
         "rule": "#CEDAE8",
         "ink": "#19283D",
-        "body": "#49586E",
-        "muted": "#7D8EA5",
+        "body": "#374151",
+        "muted": "#64748B",
         "white": "#FFFFFF",
     }
 
@@ -106,11 +106,12 @@ def _is_cjk_char(ch: str) -> bool:
 
 
 def _get_font(pt: float, *, bold: bool = False, serif: bool = False, cjk: bool = True) -> ImageFont.FreeTypeFont:
-    ea = "Noto Serif SC" if serif else "Noto Sans SC"
+    ea = "Noto Serif SC" if serif else "HarmonyOS Sans SC"
     fnt, _ = resolve_pil_font_info(
         _pt_px(pt),
-        is_cjk=cjk,
+        is_cjk=True if (not serif and cjk) else cjk,
         bold=bold,
+        weight=680 if bold else 420,
         ea_font=ea,
         latin_font="Inter",
     )
@@ -119,12 +120,13 @@ def _get_font(pt: float, *, bold: bool = False, serif: bool = False, cjk: bool =
 
 def _segment_text(text: str, pt: float, bold: bool, serif: bool) -> List[Tuple[str, ImageFont.FreeTypeFont]]:
     f_cjk = _get_font(pt, bold=bold, serif=serif, cjk=True)
+    cjk_path = str(getattr(f_cjk, "path", ""))
     f_lat = _get_font(pt, bold=bold, serif=serif, cjk=False)
     segs: List[Tuple[str, ImageFont.FreeTypeFont]] = []
     buf = ""
     cur_cjk: Optional[bool] = None
     for ch in text:
-        flag = _is_cjk_char(ch)
+        flag = _is_cjk_char(ch) or ((not serif) and bool(cjk_path) and font_has_char(cjk_path, ch))
         if cur_cjk is None:
             cur_cjk = flag
             buf = ch
@@ -564,7 +566,7 @@ def _paste_fit_rgba(canvas: Image.Image, png_path: str | Path, x_in: float, y_in
         rgba = im.convert("RGBA")
         sc = min(bw / max(1, rgba.width), bh / max(1, rgba.height))
         nw, nh = max(2, int(round(rgba.width * sc))), max(2, int(round(rgba.height * sc)))
-        resized = rgba.resize((nw, nh), Image.Resampling.LANCZOS)
+        resized = rgba.resize((nw, nh), Image.Resampling.BICUBIC)
         canvas.alpha_composite(resized, (bx + (bw - nw) // 2, by + (bh - nh) // 2))
     return True
 
@@ -594,12 +596,12 @@ def _draw_engine_frame(
         _paste_fit_rgba(canvas, png_path, x_in, y_in + 0.04, w_in, max(0.4, h_in - cap_h - 0.06), pad_in=pad_in)
         draw = ImageDraw.Draw(canvas)
     if show_l3 and caption:
-        draw_text(draw, x_in + 0.12, y_in + h_in - 0.28, w_in - 0.56, 0.22, caption, pt=8.5, bold=True, color=tok["navy_mid"], valign="middle", line_spacing=1.1)
+        draw_text(draw, x_in + 0.12, y_in + h_in - 0.28, w_in - 0.56, 0.22, caption, pt=9.5, bold=True, color=tok["navy_mid"], valign="middle", line_spacing=1.1)
     return draw
 
 
 def _save_2x(canvas: Image.Image, output_png: Path | str) -> Path:
-    out_img = canvas.convert("RGB").resize((W_OUT, H_OUT), Image.Resampling.LANCZOS)
+    out_img = canvas.convert("RGB").resize((W_OUT, H_OUT), Image.Resampling.BICUBIC)
     out_p = Path(output_png)
     out_p.parent.mkdir(parents=True, exist_ok=True)
     out_img.save(str(out_p), format="PNG")
@@ -837,9 +839,9 @@ def _build_series_c_content_canvas(
                 draw.rectangle([_px(5.72), _px(ry), _px(5.80), _px(ry + 1.72)], fill=_rgba(tok["navy"]))
                 draw_micro_dots(draw, 12.60, ry + 1.56, dark=tok["navy"])
             if show_l3:
-                draw_text(draw, 6.00, ry + 0.18, 0.56, 0.42, f"0{idx + 1}", pt=18.0, bold=True, color=tok["navy"])
-                draw_text(draw, 6.62, ry + 0.22, 5.90, 0.34, hd[:22], pt=12.0, bold=True, serif=True, color=tok["navy"])
-                draw_text(draw, 6.62, ry + 0.64, 5.90, 0.90, _clean_prose(bd)[:96], pt=10.0, color=tok["body"], line_spacing=1.42)
+                draw_text(draw, 6.00, ry + 0.16, 0.56, 0.42, f"0{idx + 1}", pt=19.0, bold=True, color=tok["navy"])
+                draw_text(draw, 6.62, ry + 0.18, 5.90, 0.36, hd[:22], pt=14.0, bold=True, serif=True, color=tok["navy"])
+                draw_text(draw, 6.62, ry + 0.60, 5.90, 0.98, _clean_prose(bd)[:96], pt=12.4, color=tok["body"], line_spacing=1.38)
 
     # 2) fg_academic_venn_wings (#05 Venn + Left & Right Wings)
     elif lid == LayoutId.fg_academic_venn_wings:
@@ -873,10 +875,10 @@ def _build_series_c_content_canvas(
             draw_text(draw, 9.87, 1.48, 2.74, 0.36, right_t, pt=13.5, bold=True, serif=True, color=tok["navy"], align="right")
             for idx in range(3):
                 ry = 2.10 + idx * 1.48
-                draw_text(draw, 0.72, ry, 2.74, 0.28, f"0{idx + 1}", pt=11.0, bold=True, color=tok["steel"])
-                draw_text(draw, 0.72, ry + 0.30, 2.74, 0.94, str(left_rows[idx])[:48], pt=10.0, color=tok["body"], line_spacing=1.42)
-                draw_text(draw, 9.87, ry, 2.74, 0.28, f"0{idx + 1}", pt=11.0, bold=True, color=tok["steel"], align="right")
-                draw_text(draw, 9.87, ry + 0.30, 2.74, 0.94, str(right_rows[idx])[:48], pt=10.0, color=tok["body"], align="right", line_spacing=1.42)
+                draw_text(draw, 0.72, ry, 2.74, 0.28, f"0{idx + 1}", pt=12.0, bold=True, color=tok["steel"])
+                draw_text(draw, 0.72, ry + 0.30, 2.74, 0.98, str(left_rows[idx])[:48], pt=12.0, color=tok["body"], line_spacing=1.36)
+                draw_text(draw, 9.87, ry, 2.74, 0.28, f"0{idx + 1}", pt=12.0, bold=True, color=tok["steel"], align="right")
+                draw_text(draw, 9.87, ry + 0.30, 2.74, 0.98, str(right_rows[idx])[:48], pt=12.0, color=tok["body"], align="right", line_spacing=1.36)
             draw_text(draw, 4.12, 3.42, 1.72, 0.88, vl, pt=12.5, bold=True, serif=True, color=tok["white"], align="center", valign="middle", line_spacing=1.25)
             draw_text(draw, 6.08, 3.52, 1.14, 0.72, "协同\n交集", pt=10.5, bold=True, color=tok["white"], align="center", valign="middle", line_spacing=1.18)
             draw_text(draw, 7.46, 3.42, 1.72, 0.88, vr, pt=12.5, bold=True, serif=True, color=tok["white"], align="center", valign="middle", line_spacing=1.25)
@@ -1032,12 +1034,12 @@ def _build_series_c_content_canvas(
                     draw.rectangle([_px(sx), _px(3.16), _px(sx + 2.91), _px(3.22)], fill=_rgba(tok["navy"]))
                     draw_micro_dots(draw, sx + 2.75, 5.50, dark=tok["navy"])
                 if show_l3:
-                    draw_text(draw, sx + 0.18, 3.36, 2.55, 0.38, str(sh)[:16], pt=11.5, bold=True, serif=True, color=tok["navy"])
-                    draw_text(draw, sx + 0.18, 3.84, 2.55, 1.50, sb_txt[:80], pt=9.8, color=tok["body"], line_spacing=1.46)
+                    draw_text(draw, sx + 0.18, 3.34, 2.55, 0.38, str(sh)[:16], pt=13.2, bold=True, serif=True, color=tok["navy"])
+                    draw_text(draw, sx + 0.18, 3.80, 2.55, 1.56, sb_txt[:80], pt=11.8, color=tok["body"], line_spacing=1.38)
             if show_l2:
                 draw = draw_soft_card(canvas, bx, 5.84, bw, 0.96, fill=tok["white"], border=tok["steel"], border_pt=0.9, radius_in=0.05)
             if show_l3:
-                draw_text(draw, bx + 0.24, 5.96, bw - 0.48, 0.72, f"阶段里程碑：{str(br.get('summary', ''))[:52]}", pt=10.5, bold=True, color=tok["navy"], align="center", valign="middle")
+                draw_text(draw, bx + 0.24, 5.96, bw - 0.48, 0.72, f"阶段里程碑：{str(br.get('summary', ''))[:52]}", pt=12.2, bold=True, color=tok["navy"], align="center", valign="middle")
 
     # 6) fg_semicircle_3sector (#10 ChemDraw + 3D PBR + Right 3-Sector Research Content)
     elif lid == LayoutId.fg_semicircle_3sector:
@@ -1062,8 +1064,8 @@ def _build_series_c_content_canvas(
                 draw_micro_dots(draw, 12.60, ry + 1.58, dark=tok["navy"])
             if show_l3:
                 draw_text(draw, 6.16, ry + 0.55, 0.64, 0.64, f"0{idx + 1}", pt=13.0, bold=True, color=tok["white"], align="center", valign="middle")
-                draw_text(draw, 7.06, ry + 0.24, 5.45, 0.34, hd[:20], pt=12.0, bold=True, serif=True, color=tok["navy"])
-                draw_text(draw, 7.06, ry + 0.66, 5.45, 0.90, _clean_prose(bd)[:92], pt=10.0, color=tok["body"], line_spacing=1.42)
+                draw_text(draw, 7.06, ry + 0.20, 5.45, 0.36, hd[:20], pt=13.8, bold=True, serif=True, color=tok["navy"])
+                draw_text(draw, 7.06, ry + 0.62, 5.45, 0.96, _clean_prose(bd)[:92], pt=12.2, color=tok["body"], line_spacing=1.38)
 
     # 7) fg_spine_multi_panel_data (#12 ChemDraw + PBR 3D + OriginPro Multi-Panel Results)
     elif lid == LayoutId.fg_spine_multi_panel_data:
@@ -1090,8 +1092,8 @@ def _build_series_c_content_canvas(
             raw_sum = _clean_prose(insights[0][1]) if insights else "结构修饰后分子在酶学和细胞层面均展现显著选择性优势。"
             sum_parts = [p.strip() for p in raw_sum.split("；") if p.strip()]
             sum_txt = "；".join(sum_parts[:2]) if len("；".join(sum_parts[:2])) <= 96 else raw_sum[:96]
-            draw_text(draw, 6.90, 5.52, 5.65, 0.34, f"核心量化发现：{k0_l} ({k0_v})  ·  {k1_l} ({k1_v})", pt=11.5, bold=True, serif=True, color=tok["navy"])
-            draw_text(draw, 6.90, 5.92, 5.65, 0.86, sum_txt, pt=9.8, color=tok["body"], line_spacing=1.42)
+            draw_text(draw, 6.90, 5.50, 5.65, 0.36, f"核心量化发现：{k0_l} ({k0_v})  ·  {k1_l} ({k1_v})", pt=13.0, bold=True, serif=True, color=tok["navy"])
+            draw_text(draw, 6.90, 5.90, 5.65, 0.92, sum_txt, pt=11.8, color=tok["body"], line_spacing=1.38)
 
     # 8) fg_dual_result_compare (#13 Large OriginPro Plot + 3 Right Evidence Cards)
     elif lid == LayoutId.fg_dual_result_compare:
@@ -1108,8 +1110,8 @@ def _build_series_c_content_canvas(
                 draw.rectangle([_px(7.48), _px(ry), _px(7.56), _px(ry + 1.74)], fill=_rgba(tok["navy"] if idx == 0 else tok["steel"]))
                 draw_micro_dots(draw, 12.60, ry + 1.58, dark=tok["navy"])
             if show_l3:
-                draw_text(draw, 7.76, ry + 0.22, 4.82, 0.34, f"0{idx + 1} · {hd[:18]}", pt=12.0, bold=True, serif=True, color=tok["navy"])
-                draw_text(draw, 7.76, ry + 0.64, 4.82, 0.92, bd[:82], pt=10.0, color=tok["body"], line_spacing=1.42)
+                draw_text(draw, 7.76, ry + 0.18, 4.82, 0.36, f"0{idx + 1} · {hd[:18]}", pt=13.8, bold=True, serif=True, color=tok["navy"])
+                draw_text(draw, 7.76, ry + 0.60, 4.82, 0.98, bd[:82], pt=12.2, color=tok["body"], line_spacing=1.38)
 
     # 9) fg_mechanism_4step_strip (#14 4-Step Flow Top + OriginPro Paired Gain Bottom-Left + 4 Cards Bottom-Right)
     elif lid == LayoutId.fg_mechanism_4step_strip:
@@ -1138,8 +1140,8 @@ def _build_series_c_content_canvas(
                 draw = draw_soft_card(canvas, 7.04, ry, 5.74, 1.12, fill=tok["mist"], border=None, radius_in=0.05)
                 draw_micro_dots(draw, 12.60, ry + 0.98, dark=tok["navy"])
             if show_l3:
-                draw_text(draw, 7.26, ry + 0.14, 5.30, 0.30, f"0{idx + 1} · {hd[:18]}", pt=11.0, bold=True, serif=True, color=tok["navy"])
-                draw_text(draw, 7.26, ry + 0.48, 5.30, 0.54, bd[:64], pt=9.5, color=tok["body"], line_spacing=1.36)
+                draw_text(draw, 7.26, ry + 0.12, 5.30, 0.32, f"0{idx + 1} · {hd[:18]}", pt=12.5, bold=True, serif=True, color=tok["navy"])
+                draw_text(draw, 7.26, ry + 0.46, 5.30, 0.58, bd[:64], pt=11.0, color=tok["body"], line_spacing=1.30)
 
     # 10) fg_spine_three_line_table (#15 Academic 3-Line Table + Right Methodology Notes)
     elif lid == LayoutId.fg_spine_three_line_table:
@@ -1176,15 +1178,15 @@ def _build_series_c_content_canvas(
                     draw.rectangle([_px(tx), _px(ry0 + 0.02), _px(tx + tw), _px(ry0 + row_h - 0.02)], fill=_rgba("#F9FBFD"))
         if show_l3:
             for c_i, htxt in enumerate(td.headers):
-                draw_text(draw, tx + c_i * col_w + 0.14, ty + 0.06, col_w - 0.28, hdr_h - 0.12, str(htxt), pt=11.0, bold=True, serif=True, color=tok["navy"], align="left" if c_i == 0 else "center", valign="middle")
+                draw_text(draw, tx + c_i * col_w + 0.14, ty + 0.06, col_w - 0.28, hdr_h - 0.12, str(htxt), pt=12.4, bold=True, serif=True, color=tok["navy"], align="left" if c_i == 0 else "center", valign="middle")
             for r_i, row in enumerate(td.rows):
                 ry0 = ty + hdr_h + r_i * row_h
                 for c_i in range(n_cols):
                     val = str(row[c_i] if c_i < len(row) else "")
                     is_b = (r_i, c_i) in best_set
-                    draw_text(draw, tx + c_i * col_w + 0.14, ry0 + 0.04, col_w - 0.28, row_h - 0.08, val, pt=10.5, bold=is_b, color=tok["navy"] if is_b else tok["ink"], align="left" if c_i == 0 else "center", valign="middle")
+                    draw_text(draw, tx + c_i * col_w + 0.14, ry0 + 0.04, col_w - 0.28, row_h - 0.08, val, pt=11.8, bold=is_b, color=tok["navy"] if is_b else tok["ink"], align="left" if c_i == 0 else "center", valign="middle")
             if td.caption:
-                draw_text(draw, tx, ty + tbl_h + 0.14, tw, 0.34, td.caption, pt=9.5, color=tok["muted"])
+                draw_text(draw, tx, ty + tbl_h + 0.14, tw, 0.34, td.caption, pt=10.8, color=tok["muted"])
 
         # Bottom 3 summary insight mist cards
         for idx, (hd, bd, _) in enumerate(insights[:3]):
@@ -1194,8 +1196,8 @@ def _build_series_c_content_canvas(
                 draw = draw_soft_card(canvas, bx, by, 3.88, 1.66, fill=tok["mist"], border=None, radius_in=0.05)
                 draw_micro_dots(draw, bx + 3.72, by + 1.50, dark=tok["navy"])
             if show_l3:
-                draw_text(draw, bx + 0.20, by + 0.18, 3.48, 0.32, f"0{idx + 1} · {hd[:14]}", pt=11.0, bold=True, serif=True, color=tok["navy"])
-                draw_text(draw, bx + 0.20, by + 0.56, 3.48, 0.94, bd[:66], pt=9.5, color=tok["body"], line_spacing=1.38)
+                draw_text(draw, bx + 0.20, by + 0.16, 3.48, 0.34, f"0{idx + 1} · {hd[:14]}", pt=12.8, bold=True, serif=True, color=tok["navy"])
+                draw_text(draw, bx + 0.20, by + 0.54, 3.48, 0.98, bd[:66], pt=11.6, color=tok["body"], line_spacing=1.34)
 
     # 11) fg_quadrant_cross_4box (#17 2x2 Key Technical Problems Quadrant Matrix)
     elif lid == LayoutId.fg_quadrant_cross_4box:
@@ -1211,8 +1213,8 @@ def _build_series_c_content_canvas(
                 draw_micro_dots(draw, qx + cw - 0.16, qy + ch - 0.14, dark=tok["navy"])
             if show_l3:
                 draw_text(draw, qx + 0.26, qy + 0.26, 0.72, 0.48, f"Q{idx + 1}", pt=18.0, bold=True, color=tok["navy"])
-                draw_text(draw, qx + 1.02, qy + 0.30, cw - 1.32, 0.38, hd[:20], pt=12.5, bold=True, serif=True, color=tok["navy"])
-                draw_text(draw, qx + 0.26, qy + 0.88, cw - 0.52, 1.56, bd[:96], pt=10.0, color=tok["body"], line_spacing=1.45)
+                draw_text(draw, qx + 1.02, qy + 0.28, cw - 1.32, 0.40, hd[:20], pt=14.2, bold=True, serif=True, color=tok["navy"])
+                draw_text(draw, qx + 0.26, qy + 0.86, cw - 0.52, 1.60, bd[:96], pt=12.4, color=tok["body"], line_spacing=1.40)
 
     # 12) fg_z_zigzag_route (#18 Expected Outcomes Top Strip + 3 Future Outlook Columns)
     elif lid == LayoutId.fg_z_zigzag_route:
@@ -1224,8 +1226,8 @@ def _build_series_c_content_canvas(
                 draw.rectangle([_px(bx), _px(1.26), _px(bx + 3.88), _px(1.34)], fill=_rgba(tok["navy"] if idx % 2 == 0 else tok["steel"]))
                 draw_micro_dots(draw, bx + 3.72, 3.64, dark=tok["navy"])
             if show_l3:
-                draw_text(draw, bx + 0.22, 1.48, 3.44, 0.36, f"预期成果 0{idx + 1} · {hd[:12]}", pt=11.5, bold=True, serif=True, color=tok["navy"])
-                draw_text(draw, bx + 0.22, 1.96, 3.44, 1.54, bd[:80], pt=9.8, color=tok["body"], line_spacing=1.42)
+                draw_text(draw, bx + 0.22, 1.46, 3.44, 0.38, f"预期成果 0{idx + 1} · {hd[:12]}", pt=13.2, bold=True, serif=True, color=tok["navy"])
+                draw_text(draw, bx + 0.22, 1.94, 3.44, 1.60, bd[:80], pt=12.0, color=tok["body"], line_spacing=1.38)
 
         if show_l2:
             draw_dashed_line(draw, 0.56, 4.04, 12.77, 4.04, color=tok["rule"], width_pt=0.9)
@@ -1247,8 +1249,8 @@ def _build_series_c_content_canvas(
                 draw = draw_soft_card(canvas, bx, 4.86, 3.88, 1.98, fill=tok["white"], border=tok["rule"], border_pt=0.8, radius_in=0.05)
                 draw_micro_dots(draw, bx + 3.72, 6.70, dark=tok["navy"])
             if show_l3:
-                draw_text(draw, bx + 0.16, 4.26, 3.56, 0.52, str(oh)[:18], pt=11.5, bold=True, serif=True, color=tok["white"], align="center", valign="middle")
-                draw_text(draw, bx + 0.22, 5.06, 3.44, 1.56, str(ob)[:72], pt=10.0, color=tok["body"], line_spacing=1.44)
+                draw_text(draw, bx + 0.16, 4.26, 3.56, 0.52, str(oh)[:18], pt=13.2, bold=True, serif=True, color=tok["white"], align="center", valign="middle")
+                draw_text(draw, bx + 0.22, 5.04, 3.44, 1.62, str(ob)[:72], pt=12.2, color=tok["body"], line_spacing=1.40)
 
     # 13) fg_spine_synthesis_card (#19 Research Features & Innovations 3-Row Left Pill + Right Academic Card)
     elif lid == LayoutId.fg_spine_synthesis_card:
@@ -1264,8 +1266,8 @@ def _build_series_c_content_canvas(
                 draw_text(draw, 0.72, ry + 0.26, 2.80, 0.40, f"INNOVATION 0{idx + 1}", pt=9.5, bold=True, color=tok["ice_light"], align="center")
                 draw_text(draw, 0.72, ry + 0.70, 2.80, 0.68, hd[:14], pt=13.5, bold=True, serif=True, color=tok["white"], align="center", valign="middle")
                 tag_str = f"核心亮点：{_clean_prose(hl)}" if hl else "理论机制与化学空间创新"
-                draw_text(draw, 4.22, ry + 0.22, 8.30, 0.34, tag_str[:38], pt=11.0, bold=True, serif=True, color=tok["navy"])
-                draw_text(draw, 4.22, ry + 0.62, 8.30, 0.88, _clean_prose(bd)[:110], pt=10.0, color=tok["body"], line_spacing=1.44)
+                draw_text(draw, 4.22, ry + 0.20, 8.30, 0.36, tag_str[:38], pt=13.2, bold=True, serif=True, color=tok["navy"])
+                draw_text(draw, 4.22, ry + 0.62, 8.30, 0.92, _clean_prose(bd)[:110], pt=12.4, color=tok["body"], line_spacing=1.40)
     else:
         return None
 
@@ -1293,7 +1295,7 @@ def composite_series_c_content_onto(
     res = _build_series_c_content_canvas(spec, deck, layers=layers)
     if res is None:
         return False
-    out_rgba = res.resize((W_OUT, H_OUT), Image.Resampling.LANCZOS)
+    out_rgba = res.resize((W_OUT, H_OUT), Image.Resampling.BICUBIC)
     if target_canvas.mode == "RGBA":
         target_canvas.paste(out_rgba, (0, 0), out_rgba)
     else:

@@ -49,7 +49,7 @@ from app.schemas.deck_spec import (
 )
 
 
-SHOWCASE_SPECIMEN_VERSION = "v840_flagship"
+SHOWCASE_SPECIMEN_VERSION = "v900_flagship"
 
 
 # Curated museum-grade landing specimen definition for each of the 6 disciplines

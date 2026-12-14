@@ -23,6 +23,7 @@ from ..figure_factory.palettes import hex_to_rgb
 from .font_resolver import (
     font_has_char,
     is_single_weight_display_font,
+    is_unified_cjk_latin_font,
     latin_optical_scale,
     optical_bold_stroke_px,
     resolve_pil_font_info,
@@ -212,7 +213,7 @@ def _parse_rich_spans(text: str, base_bold: bool, base_color: str, bold_color: s
 
 
 _SCI_ATOM_RE = re.compile(
-    r"(?:p\s*[<≤>≥=]\s*0?\.\d+|[nN]\s*=\s*\d+|[+-]?\d+(?:\.\d+)?\s*(?:°C|°F|μm|um|nm|ms|MB/s|GB|KB|MB|wt%|%|mM|nM|uM|h|s|x|×)|\(/[^)\s]{1,10}\))"
+    r"(?:[A-Za-z]+-\d+[A-Za-z0-9αβγδ]*|p\s*[<≤>≥=]\s*0?\.\d+|[nN]\s*=\s*\d+|[+-]?\d+(?:\.\d+)?\s*(?:°C|°F|μm|um|nm|ms|MB/s|GB|KB|MB|wt%|%|mM|nM|uM|h|s|x|×)|\(/[^)\s]{1,10}\))"
 )
 
 
@@ -272,8 +273,27 @@ def _tok_font_info(
     is_cjk: bool,
     sample_text: str = "",
 ) -> Tuple[ImageFont.FreeTypeFont, str]:
-    w = bold_weight if is_bold else regular_weight
-    _, resolved_lat = _resolve_role_fonts(role, serif, mono_latin, False)
+    resolved_ea, resolved_lat = _resolve_role_fonts(role, serif, mono_latin, False)
+    eff_reg = 435 if (regular_weight == 400 and "noto sans" in resolved_ea.lower()) else regular_weight
+    w = bold_weight if is_bold else eff_reg
+    if (
+        (not is_cjk)
+        and (not mono_latin)
+        and (not serif)
+        and (role or "").lower() in ("body", "heading")
+        and is_unified_cjk_latin_font(resolved_ea)
+    ):
+        u_fnt, u_path = _get_font_with_path(
+            pt,
+            bold=is_bold,
+            weight=w,
+            serif=serif,
+            mono_latin=mono_latin,
+            role=role,
+            cjk=True,
+        )
+        if u_path and (not sample_text or all(font_has_char(u_path, ch) for ch in sample_text if not ch.isspace())):
+            return u_fnt, u_path
     lat_override: Optional[str] = None
     if (
         (not is_cjk)
@@ -1535,7 +1555,7 @@ def draw_mini_table(
     draw.line([px(x_in), px(y_in), px(x_in + w_in), px(y_in)], fill=rgba(head_fg), width=3)
     for ci in range(min(n_cols, len(headers))):
         draw_rich_text(
-            draw, xs[ci] + 0.06, y_in, widths[ci] - 0.12, row_h_in,
+            draw, xs[ci] + 0.08, y_in, max(0.20, widths[ci] - 0.16), row_h_in,
             headers[ci], pt=pt, bold=True, role="heading", color=head_fg,
             align="left" if ci == 0 else "right", valign="middle", auto_fit=True,
         )
@@ -1547,9 +1567,9 @@ def draw_mini_table(
             is_acc = (ci == accent_col)
             col_c = accent_hex if is_acc else (ink_hex if ci == 0 else muted_hex)
             draw_rich_text(
-                draw, xs[ci] + 0.06, cur_y, widths[ci] - 0.12, row_h_in,
+                draw, xs[ci] + 0.08, cur_y, max(0.20, widths[ci] - 0.16), row_h_in,
                 str(row[ci]), pt=pt, bold=(ci == 0 or is_acc), role="body" if ci == 0 else "mono", color=col_c,
-                align="left" if ci == 0 else "right", valign="middle", auto_fit=False,
+                align="left" if ci == 0 else "right", valign="middle", auto_fit=True,
             )
         cur_y += row_h_in
         draw.line(
@@ -1727,8 +1747,76 @@ def paste_soft_white_blend(
     return canvas
 
 
+def draw_tag_value_row(
+    canvas: Image.Image,
+    draw: ImageDraw.ImageDraw,
+    x_in: float,
+    y_in: float,
+    tag_w_in: float,
+    total_w_in: float,
+    row_h_in: float,
+    tag: str,
+    body: str,
+    *,
+    tag_fill: str,
+    tag_text: str,
+    body_color: str = "#374151",
+    bold_color: str = "#111827",
+    tag_pt: float = 10.8,
+    body_pt: float = 12.2,
+    line_spacing: float = 1.30,
+) -> ImageDraw.ImageDraw:
+    """Draw a structured tag-badge + readable body copy row eliminating empty gaps."""
+    badge_h = min(0.32, max(0.24, row_h_in * 0.62))
+    by = y_in + max(0.02, (row_h_in - badge_h) * 0.42)
+    draw_soft_card(canvas, x_in, by, tag_w_in, badge_h, fill=tag_fill, border=None, radius_in=0.06, shadow=False)
+    draw = ImageDraw.Draw(canvas)
+    draw_rich_text(
+        draw, x_in + 0.03, by, tag_w_in - 0.06, badge_h, tag,
+        pt=tag_pt, bold=True, role="body", color=tag_text, align="center", valign="middle", auto_fit=True,
+    )
+    draw_rich_text(
+        draw, x_in + tag_w_in + 0.13, y_in, max(0.4, total_w_in - tag_w_in - 0.13), row_h_in, body,
+        pt=body_pt, role="body", color=body_color, bold_color=bold_color, line_spacing=line_spacing, valign="middle", auto_fit=True,
+    )
+    return draw
+
+
+def draw_conclusion_strip(
+    canvas: Image.Image,
+    draw: ImageDraw.ImageDraw,
+    x_in: float,
+    y_in: float,
+    w_in: float,
+    h_in: float,
+    badge_text: str,
+    conclusion_text: str,
+    *,
+    badge_fill: str,
+    bar_fill: str,
+    bar_border: str,
+    text_color: str = "#111827",
+    badge_pt: float = 12.2,
+    text_pt: float = 13.0,
+) -> ImageDraw.ImageDraw:
+    """Draw a full-width bottom assertion/takeaway ribbon anchored by a solid theme badge."""
+    draw_soft_card(canvas, x_in, y_in, w_in, h_in, fill=bar_fill, border=bar_border, border_pt=0.9, radius_in=0.07, shadow=False)
+    bw = min(1.30, max(0.95, w_in * 0.11))
+    draw_soft_card(canvas, x_in + 0.09, y_in + 0.06, bw, h_in - 0.12, fill=badge_fill, border=None, radius_in=0.05, shadow=False)
+    draw = ImageDraw.Draw(canvas)
+    draw_rich_text(
+        draw, x_in + 0.11, y_in + 0.06, bw - 0.04, h_in - 0.12, badge_text,
+        pt=badge_pt, bold=True, role="body", color="#FFFFFF", align="center", valign="middle", auto_fit=True,
+    )
+    draw_rich_text(
+        draw, x_in + bw + 0.22, y_in + 0.04, max(1.0, w_in - bw - 0.34), h_in - 0.08, conclusion_text,
+        pt=text_pt, bold=True, role="body", color=text_color, bold_color=badge_fill, valign="middle", auto_fit=True,
+    )
+    return draw
+
+
 def save_2x(canvas: Image.Image, output_png: Path | str) -> Path:
-    out_img = canvas.convert("RGB").resize((W_OUT, H_OUT), Image.Resampling.LANCZOS)
+    out_img = canvas.convert("RGB").resize((W_OUT, H_OUT), Image.Resampling.BICUBIC)
     out_p = Path(output_png)
     out_p.parent.mkdir(parents=True, exist_ok=True)
     out_img.save(str(out_p), format="PNG")

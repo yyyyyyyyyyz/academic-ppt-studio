@@ -37,7 +37,7 @@ COPY skill/ /app/skill/
 COPY --from=frontend-builder /build/frontend/dist /app/frontend/dist
 
 RUN mkdir -p /usr/local/share/fonts/custom \
-    && cp /app/backend/app/assets/fonts/*.ttf /usr/local/share/fonts/custom/ 2>/dev/null || true \
+    && cp /app/backend/app/assets/fonts/*.ttf /app/backend/app/assets/fonts/*.otf /usr/local/share/fonts/custom/ 2>/dev/null || true \
     && fc-cache -fv
 
 RUN useradd -m -u 1000 appuser \

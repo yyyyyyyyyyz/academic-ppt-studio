@@ -556,7 +556,7 @@ TEMPLATE_PACKS: Dict[TemplatePackId, TemplatePackProfile] = {
             cover_eyebrow="GRADUATE THESIS DEFENSE",
         ),
         visual_theme="classic_white",
-        fonts={"ea": "Noto Sans SC", "heading_ea": "Noto Serif SC", "latin": "Inter", "heading_latin": "Source Serif 4", "mono": "IBM Plex Mono"},
+        fonts={"ea": "HarmonyOS Sans SC", "heading_ea": "Noto Serif SC", "latin": "Inter", "heading_latin": "Source Serif 4", "mono": "IBM Plex Mono"},
         domain_tag="研究生答辩",
     ),
     TemplatePackId.modular_defense: TemplatePackProfile(
@@ -577,7 +577,7 @@ TEMPLATE_PACKS: Dict[TemplatePackId, TemplatePackProfile] = {
             cover_eyebrow="PHARMA THESIS PROPOSAL",
         ),
         visual_theme="classic_white",
-        fonts={"ea": "LXGW Neo XiHei", "heading_ea": "LXGW Neo XiHei", "latin": "Plus Jakarta Sans", "heading_latin": "Plus Jakarta Sans", "mono": "JetBrains Mono"},
+        fonts={"ea": "HarmonyOS Sans SC", "heading_ea": "HarmonyOS Sans SC", "latin": "Plus Jakarta Sans", "heading_latin": "Plus Jakarta Sans", "mono": "JetBrains Mono"},
         domain_tag="医药开题",
     ),
     TemplatePackId.executive_minimal: TemplatePackProfile(
@@ -598,7 +598,7 @@ TEMPLATE_PACKS: Dict[TemplatePackId, TemplatePackProfile] = {
             cover_eyebrow="MATERIALS MILESTONE REVIEW",
         ),
         visual_theme="classic_white",
-        fonts={"ea": "LXGW WenKai Lite", "heading_ea": "ZCOOL XiaoWei", "quote_ea": "LXGW WenKai Lite", "latin": "Source Serif 4", "heading_latin": "Cormorant Garamond", "mono": "IBM Plex Mono"},
+        fonts={"ea": "HarmonyOS Sans SC", "heading_ea": "ZCOOL XiaoWei", "quote_ea": "HarmonyOS Sans SC", "latin": "Source Serif 4", "heading_latin": "Cormorant Garamond", "mono": "IBM Plex Mono"},
         domain_tag="材料进展",
     ),
     TemplatePackId.journal_2026_tabs: TemplatePackProfile(
@@ -640,7 +640,7 @@ TEMPLATE_PACKS: Dict[TemplatePackId, TemplatePackProfile] = {
             cover_eyebrow="ENGINEERING PROJECT CLOSING",
         ),
         visual_theme="classic_white",
-        fonts={"ea": "LXGW WenKai Lite", "heading_ea": "Noto Serif SC", "quote_ea": "LXGW WenKai Lite", "latin": "Inter", "heading_latin": "Cormorant Garamond", "mono": "IBM Plex Mono"},
+        fonts={"ea": "Noto Sans SC", "heading_ea": "Noto Serif SC", "quote_ea": "Noto Sans SC", "latin": "Inter", "heading_latin": "Cormorant Garamond", "mono": "IBM Plex Mono"},
         domain_tag="工科结题",
     ),
     TemplatePackId.glassmorphism_lumen: TemplatePackProfile(
@@ -661,7 +661,7 @@ TEMPLATE_PACKS: Dict[TemplatePackId, TemplatePackProfile] = {
             cover_eyebrow="LUMINA OS 3.0 LAUNCH",
         ),
         visual_theme="glassmorphism",
-        fonts={"ea": "LXGW Neo XiHei", "heading_ea": "LXGW Neo XiHei", "latin": "Plus Jakarta Sans", "heading_latin": "Space Grotesk", "mono": "JetBrains Mono"},
+        fonts={"ea": "HarmonyOS Sans SC", "heading_ea": "HarmonyOS Sans SC", "latin": "Plus Jakarta Sans", "heading_latin": "Space Grotesk", "mono": "JetBrains Mono"},
         domain_tag="科技发布",
     ),
     TemplatePackId.morandi_atelier: TemplatePackProfile(
@@ -682,7 +682,7 @@ TEMPLATE_PACKS: Dict[TemplatePackId, TemplatePackProfile] = {
             cover_eyebrow="SYNTHETIC PAPER BREAKDOWN",
         ),
         visual_theme="morandi_editorial",
-        fonts={"ea": "Noto Sans SC", "heading_ea": "Noto Serif SC", "latin": "Inter", "heading_latin": "Source Serif 4", "mono": "IBM Plex Mono"},
+        fonts={"ea": "HarmonyOS Sans SC", "heading_ea": "Noto Serif SC", "latin": "Inter", "heading_latin": "Source Serif 4", "mono": "IBM Plex Mono"},
         domain_tag="文献精读",
     ),
     TemplatePackId.bento_grid_pro: TemplatePackProfile(
@@ -703,7 +703,7 @@ TEMPLATE_PACKS: Dict[TemplatePackId, TemplatePackProfile] = {
             cover_eyebrow="BOTANICAL NATURALISM 2026",
         ),
         visual_theme="bento_grid",
-        fonts={"ea": "LXGW WenKai Lite", "heading_ea": "ZCOOL XiaoWei", "quote_ea": "LXGW WenKai Lite", "latin": "Cormorant Garamond", "heading_latin": "Cormorant Garamond", "mono": "IBM Plex Mono"},
+        fonts={"ea": "HarmonyOS Sans SC", "heading_ea": "Noto Serif SC", "quote_ea": "HarmonyOS Sans SC", "latin": "Cormorant Garamond", "heading_latin": "Cormorant Garamond", "mono": "IBM Plex Mono"},
         domain_tag="画册品牌",
     ),
     TemplatePackId.journal_spine_editorial: TemplatePackProfile(
@@ -724,7 +724,7 @@ TEMPLATE_PACKS: Dict[TemplatePackId, TemplatePackProfile] = {
             cover_eyebrow="THESIS PROPOSAL",
         ),
         visual_theme="journal_spine",
-        fonts={"ea": "Noto Sans SC", "heading_ea": "Noto Serif SC", "latin": "Inter", "heading_latin": "Inter", "mono": "IBM Plex Mono"},
+        fonts={"ea": "Noto Sans SC", "heading_ea": "HarmonyOS Sans SC", "latin": "Inter", "heading_latin": "Inter", "mono": "IBM Plex Mono"},
         domain_tag="开题答辩",
     ),
     TemplatePackId.consulting_mental_models: TemplatePackProfile(
@@ -745,7 +745,7 @@ TEMPLATE_PACKS: Dict[TemplatePackId, TemplatePackProfile] = {
             cover_eyebrow="COASTAL FIELD JOURNAL 2026",
         ),
         visual_theme="consulting_watermark",
-        fonts={"ea": "LXGW WenKai Lite", "heading_ea": "LXGW Marker Gothic", "quote_ea": "LXGW WenKai Lite", "latin": "Quicksand", "heading_latin": "Quicksand", "accent_latin": "Caveat", "mono": "Quicksand"},
+        fonts={"ea": "ChillRoundGothic", "heading_ea": "ChillRoundGothic", "quote_ea": "ChillRoundGothic", "latin": "Quicksand", "heading_latin": "Quicksand", "accent_latin": "Caveat", "mono": "Quicksand"},
         domain_tag="手账纪实",
     ),
 }
@@ -1052,10 +1052,10 @@ def _render_template_visual_asset(
 
 
 def _slot_cache_dir(cache_root: Path) -> Path:
-    if cache_root.name in ("slot_cache_v840", "slot_cache_v830", "slot_cache_v820", "slot_cache_v810", "slot_cache_v690", "slot_cache_v680", "slot_cache_v670", "slot_cache_v662"):
-        p = cache_root.parent / "slot_cache_v840"
+    if cache_root.name in ("slot_cache_v900", "slot_cache_v840", "slot_cache_v830", "slot_cache_v820", "slot_cache_v810", "slot_cache_v690", "slot_cache_v680", "slot_cache_v670", "slot_cache_v662"):
+        p = cache_root.parent / "slot_cache_v900"
     else:
-        p = cache_root / "slot_cache_v840"
+        p = cache_root / "slot_cache_v900"
     p.mkdir(parents=True, exist_ok=True)
     return p
 
@@ -1081,7 +1081,7 @@ def _render_demo_visual_to_cache(
             return str(art_p), EngineType.uploaded_image, ArchetypeId.A03
     sig_payload = json.dumps(
         {
-            "v": "v840",
+            "v": "v900",
             "pal": palette_id,
             "kind": fig_kind,
             "param": fig_param,

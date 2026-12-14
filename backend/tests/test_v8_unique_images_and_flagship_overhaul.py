@@ -51,7 +51,7 @@ def test_all_10_packs_unique_layouts_zero_forbidden_and_zero_shared_media(tmp_pa
     packs = list_template_packs()
     assert len(packs) == 10
 
-    cache_root = tmp_path / "slot_cache_v840"
+    cache_root = tmp_path / "slot_cache_v900"
     layout_tuples_01_05: list[tuple[str, ...]] = []
     pack_media_hashes: dict[str, set[str]] = {}
 
@@ -159,6 +159,12 @@ def test_bundled_ofl_fonts_distinct_and_10_packs_differentiated() -> None:
     from app.qa.font_resolver import BUNDLED_FONTS_DIR, resolve_pil_font
 
     expected_ttfs = [
+        "HarmonyOS_Sans_SC_Regular.ttf",
+        "HarmonyOS_Sans_SC_Medium.ttf",
+        "HarmonyOS_Sans_SC_Bold.ttf",
+        "ChillRoundGothic_Regular.otf",
+        "ChillRoundGothic_Medium.otf",
+        "ChillRoundGothic_Bold.otf",
         "LXGWNeoXiHei.ttf",
         "ZCOOLXiaoWei-Regular.ttf",
         "LXGWWenKaiLite-Regular.ttf",
@@ -182,6 +188,8 @@ def test_bundled_ofl_fonts_distinct_and_10_packs_differentiated() -> None:
         assert fp.is_file(), f"Missing bundled OFL font: {fp}"
 
     cjk_voices = [
+        "HarmonyOS Sans SC",
+        "ChillRoundGothic",
         "Noto Sans SC",
         "Noto Serif SC",
         "LXGW Neo XiHei",
@@ -321,3 +329,30 @@ def test_v84_kpi_normalization_and_anti_orphan_typography() -> None:
     assert optical_bold_stroke_px(str(BUNDLED_FONTS_DIR / "SmileySans-Oblique.ttf"), 80, is_bold=True, dpi=DPI_SS) == 0
     sz_14pt = int(round(14.0 * DPI_SS / 72.0))
     assert optical_bold_stroke_px(str(BUNDLED_FONTS_DIR / "ZCOOLXiaoWei-Regular.ttf"), sz_14pt, is_bold=True, dpi=DPI_SS) == 0
+
+    from app.qa.font_resolver import is_unified_cjk_latin_font
+    assert is_unified_cjk_latin_font("HarmonyOS Sans SC") is True
+    assert is_unified_cjk_latin_font("ChillRoundGothic") is True
+    assert is_unified_cjk_latin_font("LXGW WenKai Lite") is False
+
+    bio_text = "靶向调控 Caspase-1/NLRP3 炎性小体与 IL-1β 分泌抑制效率提升"
+    for w_in in (3.00, 3.25, 3.55):
+        bio_lines = _layout_rich_lines(
+            draw,
+            bio_text,
+            px(w_in),
+            12.0,
+            base_bold=False,
+            regular_weight=400,
+            bold_weight=700,
+            serif=False,
+            mono_latin=False,
+            role="body",
+            track_px=0.0,
+            base_color="#111111",
+            bold_color="#111111",
+            pangu_px=float(int(round((12.0 * DPI_SS / 72.0) * 0.14))),
+        )
+        assert any("Caspase-1" in "".join(s[0] for s in ln) for ln in bio_lines), (
+            f"'Caspase-1' split across lines at {w_in}in: {[ ''.join(s[0] for s in ln) for ln in bio_lines ]}"
+        )

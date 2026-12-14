@@ -11,6 +11,7 @@ from PIL import ImageFont
 BUNDLED_FONTS_DIR: Path = Path(__file__).resolve().parents[1] / "assets" / "fonts"
 
 MATPLOTLIB_CJK_SANS: List[str] = [
+    "HarmonyOS Sans SC",
     "Noto Sans CJK SC",
     "LXGW Neo XiHei",
     "Noto Sans SC",
@@ -207,15 +208,17 @@ def build_matplotlib_font_chain(latin_font: str = "Inter", ea_font: str = "Noto 
         raw.append(latin_font)
 
     ea_clean = (ea_font or "").strip()
-    if ea_clean == "Noto Sans SC":
-        raw.extend(["Noto Sans CJK SC", "LXGW Neo XiHei"])
+    if ea_clean in ("HarmonyOS Sans SC", "HarmonyOS Sans"):
+        raw.extend(["HarmonyOS Sans SC", "Noto Sans CJK SC", "Noto Sans SC"])
+    elif ea_clean == "Noto Sans SC":
+        raw.extend(["Noto Sans CJK SC", "HarmonyOS Sans SC", "LXGW Neo XiHei"])
     elif ea_clean == "Noto Serif SC":
         raw.extend(["Noto Serif CJK SC", "LXGW WenKai Lite", "ZCOOL XiaoWei"])
     elif ea_clean:
         raw.append(ea_clean)
 
     is_serif = any(k in (latin_font or "") for k in ("Serif", "Garamond", "Times"))
-    raw.extend(["Noto Sans CJK SC", "LXGW Neo XiHei", "LXGW WenKai Lite"])
+    raw.extend(["Noto Sans CJK SC", "HarmonyOS Sans SC", "LXGW Neo XiHei", "LXGW WenKai Lite"])
     if is_serif:
         raw.extend(["Noto Serif CJK SC", "DejaVu Serif"])
     raw.append("DejaVu Sans")
@@ -241,10 +244,46 @@ def configure_matplotlib_cjk_fonts(latin_font: str = "Inter", ea_font: str = "No
     return chain
 
 
+def is_unified_cjk_latin_font(ea_font: str) -> bool:
+    """Return True when the CJK family carries matched ASCII/digits for unified body baseline."""
+    low = (ea_font or "").lower()
+    return any(k in low for k in ("harmony", "鸿蒙", "chill", "寒蝉", "noto sans"))
+
+
 def _candidate_filenames(*, is_cjk: bool, bold: bool, ea_font: str, latin_font: str) -> List[str]:
     ea_low = (ea_font or "").lower()
     lat_low = (latin_font or "").lower()
     if is_cjk:
+        if ("harmony" in ea_low) or ("鸿蒙" in (ea_font or "")):
+            return (
+                [
+                    "HarmonyOS_Sans_SC_Bold.ttf",
+                    "HarmonyOS_Sans_SC_Medium.ttf",
+                    "NotoSansCJK-Bold.ttc",
+                    "NotoSansSC-VF.ttf",
+                ]
+                if bold
+                else [
+                    "HarmonyOS_Sans_SC_Regular.ttf",
+                    "HarmonyOS_Sans_SC_Medium.ttf",
+                    "NotoSansCJK-Regular.ttc",
+                    "NotoSansSC-VF.ttf",
+                ]
+            )
+        if ("chill" in ea_low) or ("寒蝉" in (ea_font or "")):
+            return (
+                [
+                    "ChillRoundGothic_Bold.otf",
+                    "ChillRoundGothic_Medium.otf",
+                    "NotoSansCJK-Bold.ttc",
+                ]
+                if bold
+                else [
+                    "ChillRoundGothic_Regular.otf",
+                    "ChillRoundGothic_Medium.otf",
+                    "NotoSansCJK-Regular.ttc",
+                ]
+            )
         if ("marker" in ea_low) or ("漫黑" in (ea_font or "")):
             return [
                 "LXGWMarkerGothic-Regular.ttf",

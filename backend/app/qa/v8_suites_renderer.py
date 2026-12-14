@@ -371,23 +371,23 @@ def _draw_chrome_06(canvas: Image.Image, spec: SlideSpec, deck: DeckSpec, tok: V
     navs = list(spec.nav_sections or ["产品愿景", "核心架构", "实测表现", "发布路线"])[:4]
     act = int(spec.active_nav_idx or 0) % max(1, len(navs))
     if show_l2:
-        draw_glass_card(canvas, 0.54, 0.28, 12.25, 0.48, fill_hex="#FFFFFF", fill_alpha=222, border_hex="#FFFFFF", border_alpha=248, radius_in=0.24, shadow=True, shadow_alpha=10)
+        draw_glass_card(canvas, 0.54, 0.24, 12.25, 0.44, fill_hex="#FFFFFF", fill_alpha=222, border_hex="#FFFFFF", border_alpha=248, radius_in=0.22, shadow=True, shadow_alpha=10)
         draw = ImageDraw.Draw(canvas)
     pill_w = 1.72
     for i, nav_lbl in enumerate(navs):
         px0 = 0.72 + i * (pill_w + 0.14)
         is_act = i == act
         if show_l2 and is_act:
-            draw.rounded_rectangle([px(px0), px(0.35), px(px0 + pill_w), px(0.69)], radius=px(0.16), fill=rgba(tok.primary))
+            draw.rounded_rectangle([px(px0), px(0.30), px(px0 + pill_w), px(0.62)], radius=px(0.16), fill=rgba(tok.primary))
         if show_l3:
-            draw_rich_text(draw, px0 + 0.06, 0.35, pill_w - 0.12, 0.34, nav_lbl.split("|")[0][:6], pt=8.8, bold=is_act, role="heading", color="#FFFFFF" if is_act else tok.muted, align="center", valign="middle", auto_fit=False)
+            draw_rich_text(draw, px0 + 0.06, 0.30, pill_w - 0.12, 0.32, nav_lbl.split("|")[0][:6], pt=10.2, bold=is_act, role="heading", color="#FFFFFF" if is_act else "#4B5563", align="center", valign="middle", auto_fit=False)
     if show_l3:
-        draw_rich_text(draw, 11.40, 0.35, 1.20, 0.34, f"{spec.slide_no:02d} / {len(deck.slides):02d}", pt=8.8, bold=True, role="mono", tracking=0.04, color=tok.primary, align="right", valign="middle", auto_fit=False)
-        draw_rich_text(draw, 0.56, 0.88, 12.20, 0.40, spec.title, pt=20.0, bold=True, role="display", color=tok.ink, valign="middle", auto_fit=True)
+        draw_rich_text(draw, 11.40, 0.30, 1.20, 0.32, f"{spec.slide_no:02d} / {len(deck.slides):02d}", pt=10.0, bold=True, role="mono", tracking=0.04, color=tok.primary, align="right", valign="middle", auto_fit=False)
+        draw_rich_text(draw, 0.56, 0.78, 12.20, 0.42, spec.title, pt=21.0, bold=True, role="display", color="#111827", valign="middle", auto_fit=True)
         if spec.takeaway:
-            draw_rich_text(draw, 0.56, 1.29, 12.20, 0.28, spec.takeaway, pt=10.2, role="body", color=tok.muted, valign="middle", auto_fit=True)
+            draw_rich_text(draw, 0.56, 1.21, 12.20, 0.32, spec.takeaway, pt=13.2, bold=True, role="body", color="#374151", valign="middle", auto_fit=True)
         aff = (deck.meta.affiliation or "").strip() or deck.meta.major_label or ""
-        draw_rich_text(draw, 0.56, 7.04, 10.20, 0.24, f"{aff}  ·  {spec.eyebrow}".strip(" ·"), pt=8.0, role="mono", color=tok.muted, valign="middle")
+        draw_rich_text(draw, 0.56, 7.14, 10.20, 0.22, f"{aff}  ·  {spec.eyebrow}".strip(" ·"), pt=9.0, role="mono", color=tok.muted, valign="middle")
     return draw
 
 
@@ -405,27 +405,29 @@ def _draw_chrome_07(canvas: Image.Image, spec: SlideSpec, deck: DeckSpec, tok: V
         draw_lucide_icon(draw, sw * 0.5, 6.92, "layers", r_in=0.14, color="#9BB6D9")
     if show_l3:
         draw_rich_text(draw, 0.04, 0.42, sw - 0.08, 0.44, sec_num, pt=21.0, bold=True, role="display", color="#FFFFFF", align="center", valign="middle", auto_fit=False)
-        draw_rich_text(draw, 0.08, 1.24, sw - 0.16, 1.65, "\n".join(list(sec_zh)), pt=11.5, bold=True, role="heading", color="#E2ECF8", align="center", line_spacing=1.35, auto_fit=False)
-        draw_rich_text(draw, 0.04, 3.22, sw - 0.08, 0.28, en_lbl, pt=6.4, bold=True, role="mono", tracking=0.06, color="#8AA6CB", align="center", auto_fit=False)
+        draw_rich_text(draw, 0.08, 1.24, sw - 0.16, 1.65, "\n".join(list(sec_zh)), pt=12.0, bold=True, role="heading", color="#E2ECF8", align="center", line_spacing=1.35, auto_fit=False)
+        draw_rich_text(draw, 0.04, 3.22, sw - 0.08, 0.28, en_lbl, pt=6.8, bold=True, role="mono", tracking=0.06, color="#8AA6CB", align="center", auto_fit=False)
         if spec.slide_type == SlideType.content:
             ey_c = (spec.eyebrow or "JOURNAL STUDY").strip()[:36].upper()
-            draw_rich_text(draw, 1.24, 0.22, 11.40, 0.22, ey_c, pt=8.4, bold=True, role="mono", tracking=0.09, color=tok.accent, auto_fit=False)
-            draw_rich_text(draw, 1.24, 0.44, 11.40, 0.46, spec.title, pt=20.0, bold=True, role="display", color=tok.primary, auto_fit=True)
+            draw_rich_text(draw, 1.14, 0.18, 7.60, 0.22, ey_c, pt=8.8, bold=True, role="mono", tracking=0.08, color=tok.accent, auto_fit=False)
+            draw_rich_text(draw, 9.00, 0.18, 3.84, 0.22, f"{deck.meta.affiliation or 'Paper Study'}  ·  P.{spec.slide_no:02d} / {len(deck.slides):02d}", pt=8.6, bold=True, role="mono", color=tok.muted, align="right")
+            draw_rich_text(draw, 1.14, 0.39, 11.70, 0.44, spec.title, pt=21.0, bold=True, role="display", color=tok.primary, auto_fit=True)
+            if show_l2:
+                draw.line([px(1.14), px(0.84), px(12.84), px(0.84)], fill=rgba(tok.rule), width=2)
             if spec.takeaway:
-                draw_rich_text(draw, 1.24, 0.90, 11.40, 0.26, spec.takeaway, pt=10.0, role="body", color=tok.muted, auto_fit=True)
-            draw_rich_text(draw, 1.24, 7.02, 11.50, 0.22, f"{deck.meta.affiliation or 'Paper Study'}  ·  Page {spec.slide_no:02d} / {len(deck.slides):02d}", pt=8.0, bold=True, role="mono", color=tok.muted, align="right")
+                draw_rich_text(draw, 1.14, 0.88, 11.70, 0.32, spec.takeaway, pt=13.8, bold=True, role="body", color="#111827", bold_color=tok.accent, valign="middle", auto_fit=True)
     return draw
 
 
 def _draw_chrome_08(canvas: Image.Image, spec: SlideSpec, deck: DeckSpec, tok: V8PaletteTokens, *, show_l2: bool, show_l3: bool) -> ImageDraw.ImageDraw:
     draw = ImageDraw.Draw(canvas)
     if show_l2:
-        draw.line([px(0.62), px(6.98), px(12.71), px(6.98)], fill=rgba(tok.rule), width=1)
+        draw.line([px(0.62), px(6.96), px(12.71), px(6.96)], fill=rgba(tok.rule), width=1)
     if show_l3:
         folio = f"BOTANICAL EDITION  ·  P.{spec.slide_no:02d}"
-        draw_rich_text(draw, 8.80, 0.28, 3.91, 0.24, folio, pt=8.2, bold=True, role="mono", tracking=0.08, color=tok.muted, align="right", auto_fit=False)
-        draw_rich_text(draw, 0.62, 7.04, 9.00, 0.22, f"{deck.meta.affiliation or 'Botanical Archive'}  ·  {spec.section_name}", pt=8.2, role="body", color=tok.muted)
-        draw_rich_text(draw, 10.80, 7.04, 1.91, 0.22, f"{spec.slide_no:02d} / {len(deck.slides):02d}", pt=8.0, bold=True, role="mono", color=tok.primary, align="right")
+        draw_rich_text(draw, 8.80, 0.24, 3.91, 0.24, folio, pt=9.5, bold=True, role="mono", tracking=0.06, color=tok.muted, align="right", auto_fit=False)
+        draw_rich_text(draw, 0.62, 7.02, 9.00, 0.24, f"{deck.meta.affiliation or 'Botanical Archive'}  ·  {spec.section_name}", pt=10.2, role="body", color=tok.muted)
+        draw_rich_text(draw, 10.80, 7.02, 1.91, 0.24, f"{spec.slide_no:02d} / {len(deck.slides):02d}", pt=10.0, bold=True, role="mono", color=tok.primary, align="right")
     return draw
 
 
@@ -441,8 +443,8 @@ def _draw_chrome_10(canvas: Image.Image, spec: SlideSpec, deck: DeckSpec, tok: V
     if show_l2:
         draw = _draw_punch_holes_10(canvas, tok)
     if show_l3:
-        draw_rich_text(draw, 0.92, 7.02, 7.50, 0.22, f"{deck.meta.affiliation or 'Coastal Journal'}  ·  {spec.eyebrow}", pt=8.2, role="body", color=tok.muted)
-        draw_rich_text(draw, 9.20, 7.02, 3.52, 0.22, f"Field Journal  ·  Page {spec.slide_no:02d} / {len(deck.slides):02d}", pt=9.8, bold=True, role="accent", color=tok.muted, align="right")
+        draw_rich_text(draw, 0.92, 7.02, 7.50, 0.24, f"{deck.meta.affiliation or 'Coastal Journal'}  ·  {spec.eyebrow}", pt=10.0, role="body", color=tok.muted)
+        draw_rich_text(draw, 9.20, 7.02, 3.52, 0.24, f"Field Journal  ·  Page {spec.slide_no:02d} / {len(deck.slides):02d}", pt=10.8, bold=True, role="accent", color=tok.muted, align="right")
     return draw
 
 
