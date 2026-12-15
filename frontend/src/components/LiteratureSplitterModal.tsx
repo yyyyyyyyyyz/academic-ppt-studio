@@ -21,6 +21,7 @@ import type {
 
 interface LiteratureSplitterModalProps {
   open: boolean;
+  embedded?: boolean;
   disciplines: DisciplineInfo[];
   palettes: PaletteInfo[];
   activeDiscipline: DisciplineOptionId;
@@ -55,6 +56,7 @@ const SPLIT_PRESETS: Array<{ id: string; label: string }> = [
 
 export const LiteratureSplitterModal: React.FC<LiteratureSplitterModalProps> = ({
   open,
+  embedded = false,
   disciplines,
   palettes,
   activeDiscipline,
@@ -111,7 +113,7 @@ export const LiteratureSplitterModal: React.FC<LiteratureSplitterModalProps> = (
   const discInfo = disciplines.find((d) => d.id === currentDiscId);
   void palettes;
   const paletteForDisc = activePaletteId || discInfo?.default_palette_id || "npg_classic";
-  const accent = "#0F0F0F";
+  const accent = "#111827";
   const baseCategoryOptions =
     discInfo?.figure_panel_categories && discInfo.figure_panel_categories.length > 0
       ? discInfo.figure_panel_categories
@@ -250,31 +252,18 @@ export const LiteratureSplitterModal: React.FC<LiteratureSplitterModalProps> = (
     }
   }
 
-  return (
-    <div
-      style={{
-        position: "fixed",
-        inset: 0,
-        background: "rgba(15, 23, 42, 0.58)",
-        backdropFilter: "blur(4px)",
-        zIndex: 90,
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        padding: 20,
-      }}
-    >
+  const innerShell = (
       <div
         style={{
           width: "100%",
-          maxWidth: 1080,
-          height: "88vh",
+          maxWidth: embedded ? "100%" : 1100,
+          height: embedded ? "100%" : "88vh",
           display: "flex",
           flexDirection: "column",
           background: "#FFFFFF",
-          borderRadius: 3,
-          border: "1px solid #0F0F0F",
-          boxShadow: "6px 6px 0 rgba(15, 15, 15, 0.08)",
+          borderRadius: embedded ? 0 : 20,
+          border: embedded ? "none" : "1px solid rgba(15, 23, 42, 0.09)",
+          boxShadow: embedded ? "none" : "var(--shadow-lg)",
           overflow: "hidden",
           isolation: "isolate",
         }}
@@ -282,31 +271,32 @@ export const LiteratureSplitterModal: React.FC<LiteratureSplitterModalProps> = (
         {/* Header Bar */}
         <div
           style={{
-            padding: "13px 20px",
-            borderBottom: "1px solid #E5E7EB",
+            padding: embedded ? "12px 24px" : "14px 22px",
+            borderBottom: "1px solid rgba(15, 23, 42, 0.08)",
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
             gap: 12,
             flexShrink: 0,
+            background: "#FFFFFF",
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <span style={{ fontSize: 15.5, fontWeight: 600, color: "#111827", letterSpacing: "-0.015em" }}>
-              组图 / 文献拆图
+            <span style={{ fontSize: 15, fontWeight: 700, color: "#0F172A", letterSpacing: "-0.015em" }}>
+              组图与文献拆图
             </span>
             {!hasActiveSlide && (
               <span
                 style={{
                   fontSize: 11,
                   fontWeight: 500,
-                  padding: "2px 8px",
-                  borderRadius: 6,
-                  background: "#F3F4F6",
-                  color: "#4B5563",
+                  padding: "3px 9px",
+                  borderRadius: 999,
+                  background: "#F1F5F9",
+                  color: "#475569",
                 }}
               >
-                独立快用 · 切完直接导出高清图
+                独立导出高清图
               </span>
             )}
           </div>
@@ -354,20 +344,16 @@ export const LiteratureSplitterModal: React.FC<LiteratureSplitterModalProps> = (
               }}
             />
 
-            <button
-              type="button"
-              onClick={onClose}
-              style={{
-                border: "none",
-                background: "transparent",
-                cursor: "pointer",
-                fontSize: 20,
-                color: "var(--ink-secondary)",
-                padding: "2px 6px",
-              }}
-            >
-              ×
-            </button>
+            {!embedded && (
+              <button
+                type="button"
+                onClick={onClose}
+                className="studio-icon-btn"
+                title="关闭"
+              >
+                ×
+              </button>
+            )}
           </div>
         </div>
 
@@ -406,31 +392,32 @@ export const LiteratureSplitterModal: React.FC<LiteratureSplitterModalProps> = (
                 width: "100%",
                 padding: "44px 32px",
                 background: "var(--surface-pure)",
-                border: "1px dashed #B8B3A8",
-                borderRadius: 2,
+                border: "1.5px dashed rgba(15, 23, 42, 0.18)",
+                borderRadius: 18,
+                boxShadow: "var(--shadow-sm)",
                 cursor: "pointer",
               }}
             >
-              <div className="kicker" style={{ color: "#C4161C", marginBottom: 10 }}>
+              <div className="kicker" style={{ color: "#64748B", marginBottom: 10 }}>
                 FIGURE SPLITTER
               </div>
-              <div style={{ fontSize: 19, fontWeight: 700, color: "#0F0F0F", marginBottom: 8, letterSpacing: "-0.015em" }}>
-                上传 PDF 文献、Word 或多面板组合图
+              <div style={{ fontSize: 19, fontWeight: 700, color: "#0F172A", marginBottom: 8, letterSpacing: "-0.015em" }}>
+                上传 PDF 文献、Word 或组合图
               </div>
-              <div style={{ fontSize: 12.5, color: "#4A4A46", lineHeight: 1.7, marginBottom: 16 }}>
-                自动切分 (a)(b)(c) 独立高清子图，拆完可直接去杂边洗图或导出 PNG / 入页。
+              <div style={{ fontSize: 13, color: "#475569", lineHeight: 1.65, marginBottom: 18 }}>
+                自动识别并切分 (a)–(d) 独立子图，支持去灰噪洗图或导出 PNG / PPT。
               </div>
               <button
                 type="button"
                 className="studio-btn-dark"
                 disabled={extracting}
-                style={{ background: "#0F0F0F", fontSize: 12.5, padding: "0 16px", borderRadius: 2 }}
+                style={{ fontSize: 12.5, padding: "0 18px" }}
                 onClick={(ev) => {
                   ev.stopPropagation();
                   void handleLoadBuiltInSample();
                 }}
               >
-                {extracting ? "正在自动切分示例图..." : "载入 2×2 组合图示例"}
+                {extracting ? "正在切分示例图..." : "载入 2×2 组合图示例"}
               </button>
             </div>
           </div>
@@ -941,13 +928,15 @@ export const LiteratureSplitterModal: React.FC<LiteratureSplitterModalProps> = (
             )}
           </div>
           <div style={{ display: "flex", gap: 10 }}>
-            <button type="button" className="btn-editorial-ghost" onClick={onClose}>
-              关闭
-            </button>
+            {!embedded && (
+              <button type="button" className="studio-btn-ghost" onClick={onClose}>
+                关闭
+              </button>
+            )}
             {session && (
               <button
                 type="button"
-                className="btn-editorial-ghost"
+                className="studio-btn-dark"
                 disabled={busy || collectedPanels.length === 0}
                 onClick={() =>
                   onBuildDeckFromPanels({
@@ -958,14 +947,24 @@ export const LiteratureSplitterModal: React.FC<LiteratureSplitterModalProps> = (
                     selected_panels: collectedPanels,
                   })
                 }
-                style={{ borderColor: accent, color: accent, fontWeight: 600 }}
-                title="使用已选子图新建完整工作台 PPT 工程"
+                title="使用已选子图生成完整 PPT"
               >
-                {busy ? "生成中..." : "生成整套"}
+                {busy ? "生成中..." : "生成文献 PPT →"}
               </button>
             )}
           </div>
         </div>
+      </div>
+  );
+
+  if (embedded) {
+    return innerShell;
+  }
+
+  return (
+    <div className="studio-modal-backdrop" style={{ zIndex: 90 }} onClick={onClose}>
+      <div style={{ width: "100%", maxWidth: 1100 }} onClick={(e) => e.stopPropagation()}>
+        {innerShell}
       </div>
     </div>
   );

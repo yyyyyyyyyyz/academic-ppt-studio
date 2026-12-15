@@ -18,6 +18,9 @@ import type {
 
 interface PaperFigureModalProps {
   open: boolean;
+  embedded?: boolean;
+  hideStudioTabs?: boolean;
+  hideInnerV6Tabs?: boolean;
   disciplines: DisciplineInfo[];
   palettes: PaletteInfo[];
   activeDiscipline: DisciplineOptionId;
@@ -47,6 +50,9 @@ const FALLBACK_PRESETS: PaperFigurePresetInfo[] = [
 
 export const PaperFigureModal: React.FC<PaperFigureModalProps> = ({
   open,
+  embedded = false,
+  hideStudioTabs = false,
+  hideInnerV6Tabs = false,
   disciplines,
   palettes,
   activeDiscipline,
@@ -98,11 +104,11 @@ export const PaperFigureModal: React.FC<PaperFigureModalProps> = ({
         if (res.content) setSkillContent(res.content);
       })
       .catch(() => {});
-  }, [open, activeDiscipline, activePaletteId]);
+  }, [open, initialStudioTab, activeDiscipline, activePaletteId]);
 
   if (!open) return null;
 
-  const accent = "#0F0F0F";
+  const accent = "#111827";
   const journalPalettes = palettes.filter((p) => !p.id.startsWith("sci_"));
 
   const handleGenerate = async (e: React.FormEvent) => {
@@ -141,31 +147,33 @@ export const PaperFigureModal: React.FC<PaperFigureModalProps> = ({
     setTimeout(() => setCopiedId(null), 1800);
   };
 
-  return createPortal(
-    <div className="studio-modal-backdrop" style={{ zIndex: 1000 }} onClick={onClose}>
+  const studioShell = (
+    <>
       <div
-        className="studio-modal-shell"
+        className={embedded ? undefined : "studio-modal-shell"}
         style={{
-          maxWidth: 960,
-          height: "86vh",
+          maxWidth: embedded ? "100%" : 1040,
+          width: "100%",
+          height: embedded ? "100%" : "88vh",
           background: "#FFFFFF",
           backgroundColor: "#FFFFFF",
           opacity: 1,
           isolation: "isolate",
-          border: "1px solid #0F0F0F",
-          borderRadius: 3,
+          display: "flex",
+          flexDirection: "column",
+          overflow: "hidden",
         }}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Top Modal Header */}
-        <div className="studio-modal-header">
+        {/* Top Header */}
+        <div className="studio-modal-header" style={{ padding: embedded ? "12px 24px" : "14px 24px" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <div
               style={{
                 width: 28,
                 height: 28,
-                borderRadius: 2,
-                background: "#0F0F0F",
+                borderRadius: 8,
+                background: "#111827",
                 color: "#FFFFFF",
                 display: "flex",
                 alignItems: "center",
@@ -174,74 +182,78 @@ export const PaperFigureModal: React.FC<PaperFigureModalProps> = ({
             >
               <Sparkles size={14} />
             </div>
-            <div style={{ fontSize: 14.5, fontWeight: 700, color: "var(--ink-primary)", display: "flex", alignItems: "center", gap: 8, whiteSpace: "nowrap" }}>
-              <span>科研绘图工坊</span>
+            <div style={{ fontSize: 15, fontWeight: 700, color: "#0F172A", display: "flex", alignItems: "center", gap: 8, whiteSpace: "nowrap" }}>
+              <span>{studioMode === "paper" ? "论文配图与机制图" : "科研统计绘图与洗图"}</span>
               {!hasActiveSlide && (
                 <span
                   style={{
-                    fontSize: 10.5,
-                    fontWeight: 600,
-                    padding: "2px 8px",
-                    borderRadius: 99,
-                    background: `${accent}14`,
-                    color: accent,
+                    fontSize: 11,
+                    fontWeight: 500,
+                    padding: "3px 9px",
+                    borderRadius: 999,
+                    background: "#F1F5F9",
+                    color: "#475569",
                   }}
                 >
-                  独立快用 · 改完直接导出高清图
+                  独立导出 600 DPI / SVG
                 </span>
               )}
             </div>
           </div>
 
           <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
-            <div style={{ display: "inline-flex", padding: 2, borderRadius: 8, background: "var(--paper-bg)", border: "1px solid var(--rule-hairline)" }}>
-              <button
-                type="button"
-                onClick={() => setStudioMode("v6studio")}
-                style={{
-                  padding: "4px 10px",
-                  fontSize: 11.5,
-                  fontWeight: studioMode === "v6studio" ? 700 : 500,
-                  borderRadius: 6,
-                  border: "none",
-                  cursor: "pointer",
-                  whiteSpace: "nowrap",
-                  background: studioMode === "v6studio" ? "#FFFFFF" : "transparent",
-                  color: studioMode === "v6studio" ? accent : "var(--ink-secondary)",
-                }}
-              >
-                24 图表 &amp; 洗图
-              </button>
-              <button
-                type="button"
-                onClick={() => setStudioMode("paper")}
-                style={{
-                  padding: "4px 10px",
-                  fontSize: 11.5,
-                  fontWeight: studioMode === "paper" ? 700 : 500,
-                  borderRadius: 6,
-                  border: "none",
-                  cursor: "pointer",
-                  whiteSpace: "nowrap",
-                  background: studioMode === "paper" ? "#FFFFFF" : "transparent",
-                  color: studioMode === "paper" ? accent : "var(--ink-secondary)",
-                }}
-              >
-                论文配图 &amp; 源码
-              </button>
-            </div>
+            {!hideStudioTabs && (
+              <div style={{ display: "inline-flex", padding: 3, borderRadius: 10, background: "#F1F5F9", border: "1px solid rgba(15,23,42,0.06)" }}>
+                <button
+                  type="button"
+                  onClick={() => setStudioMode("v6studio")}
+                  style={{
+                    padding: "5px 11px",
+                    fontSize: 12,
+                    fontWeight: studioMode === "v6studio" ? 600 : 500,
+                    borderRadius: 7,
+                    border: "none",
+                    cursor: "pointer",
+                    whiteSpace: "nowrap",
+                    background: studioMode === "v6studio" ? "#FFFFFF" : "transparent",
+                    color: studioMode === "v6studio" ? accent : "#475569",
+                  }}
+                >
+                  OriginPro 绘图 &amp; 洗图
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStudioMode("paper")}
+                  style={{
+                    padding: "5px 11px",
+                    fontSize: 12,
+                    fontWeight: studioMode === "paper" ? 600 : 500,
+                    borderRadius: 7,
+                    border: "none",
+                    cursor: "pointer",
+                    whiteSpace: "nowrap",
+                    background: studioMode === "paper" ? "#FFFFFF" : "transparent",
+                    color: studioMode === "paper" ? accent : "#475569",
+                  }}
+                >
+                  机制图 · Blender / ChemDraw
+                </button>
+              </div>
+            )}
             <button
               type="button"
               className="studio-btn-ghost"
-              style={{ height: 30, fontSize: 11.5, whiteSpace: "nowrap" }}
+              style={{ height: 32, fontSize: 12, whiteSpace: "nowrap" }}
               onClick={() => setSkillOpen((v) => !v)}
             >
               <FileText size={13} />
               {skillOpen ? "收起规范" : "绘图规范"}
             </button>
-            <button type="button" onClick={onClose} className="studio-icon-btn" title="关闭">
-              <X size={16} />
-            </button>
+            {!embedded && (
+              <button type="button" onClick={onClose} className="studio-icon-btn" title="关闭">
+                <X size={16} />
+              </button>
+            )}
           </div>
         </div>
 
@@ -265,6 +277,7 @@ export const PaperFigureModal: React.FC<PaperFigureModalProps> = ({
                 initialWasherRelPath={initialWasherRelPath}
                 hasActiveSlide={hasActiveSlide}
                 layout="wide"
+                hideInnerTabs={hideInnerV6Tabs}
                 onApplyChartToSlide={onApplyV6ChartToSlide}
                 onApplyWashedToSlide={onApplyV6WashedToSlide}
                 onApplyCollageToSlide={onApplyV6CollageToSlide}
@@ -604,9 +617,9 @@ export const PaperFigureModal: React.FC<PaperFigureModalProps> = ({
       {/* 1:1 Zoom Lightbox */}
       {zoomFig?.png_url && (
         <div className="studio-modal-backdrop" style={{ zIndex: 1020 }} onClick={() => setZoomFig(null)}>
-          <div style={{ maxWidth: "88vw", maxHeight: "88vh", background: "#FFFFFF", backgroundColor: "#FFFFFF", opacity: 1, border: "1px solid #0F0F0F", borderRadius: 3, padding: 14, display: "flex", flexDirection: "column", gap: 10 }} onClick={(e) => e.stopPropagation()}>
+          <div style={{ maxWidth: "88vw", maxHeight: "88vh", background: "#FFFFFF", backgroundColor: "#FFFFFF", opacity: 1, border: "1px solid rgba(15, 23, 42, 0.09)", borderRadius: 18, boxShadow: "var(--shadow-lg)", padding: 16, display: "flex", flexDirection: "column", gap: 12 }} onClick={(e) => e.stopPropagation()}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <span style={{ fontSize: 13, fontWeight: 700, color: "#0F0F0F" }}>{zoomFig.title} ({zoomFig.width}×{zoomFig.height})</span>
+              <span style={{ fontSize: 13.5, fontWeight: 700, color: "#0F172A" }}>{zoomFig.title} ({zoomFig.width}×{zoomFig.height})</span>
               <button type="button" className="studio-icon-btn" onClick={() => setZoomFig(null)}>
                 <X size={16} />
               </button>
@@ -615,6 +628,16 @@ export const PaperFigureModal: React.FC<PaperFigureModalProps> = ({
           </div>
         </div>
       )}
+    </>
+  );
+
+  if (embedded) {
+    return studioShell;
+  }
+
+  return createPortal(
+    <div className="studio-modal-backdrop" style={{ zIndex: 1000 }} onClick={onClose}>
+      {studioShell}
     </div>,
     document.body,
   );

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
   BarChart3,
+  Eye,
   FileText,
   FolderOpen,
   LayoutGrid,
@@ -32,6 +33,7 @@ import {
   selectOrRefineFigure,
   syncWordToPptx,
   uploadCustomFigure,
+  type TemplateShowcaseGridItem,
 } from "./api/client";
 import {
   fetchV6Paradigms,
@@ -54,16 +56,12 @@ import {
 import type { ParadigmId, StudioDraftPayload } from "./utils/draftStorage";
 import { collectUniqueCitations, syncDeckReferenceSlide } from "./utils/citationFormatter";
 import {
-  CURATED_EXAMPLES,
-  GALLERY_CATEGORY_TABS,
-  HERO_NPG_SWATCHES,
   NATURE_TEMPLATES_10,
   QUICK_FILL_PROMPTS,
-  type CuratedExampleItem,
-  type GalleryCategory,
   type NatureTemplateItem,
 } from "./data/curatedExamples";
-import { ExampleVectorThumbnail } from "./components/SlideVectorThumbnail";
+import { PortalHomeView, type WorkspaceMode } from "./components/PortalHomeView";
+import { TemplateVectorThumbnail } from "./components/SlideVectorThumbnail";
 import { preloadSlideImage } from "./components/SmoothSlideImage";
 import {
   buildInstitutionBrandingPayload,
@@ -160,11 +158,14 @@ export function App() {
   const [mechModes, setMechModes] = useState<MechModeInfo[]>([]);
   const [paradigms, setParadigms] = useState<V6ParadigmInfo[]>([]);
   const [paradigmPlates, setParadigmPlates] = useState<V6ParadigmPlate[]>([]);
-  const [galleryCategory, setGalleryCategory] = useState<GalleryCategory>("all");
-  const [loadingExampleId, setLoadingExampleId] = useState<string | null>(null);
-  const [instrumentMode, setInstrumentMode] = useState<"doc" | "chart" | "split">("doc");
-  const [heroPlateIdx, setHeroPlateIdx] = useState<0 | 1 | 2>(0);
-  const [heroSwatchId, setHeroSwatchId] = useState<string>("navy");
+  const [activeWorkspace, setActiveWorkspace] = useState<WorkspaceMode>("home");
+  const [splitterSubMode, setSplitterSubMode] = useState<"split" | "washer" | "collage">("split");
+  const [plottingSubMode, setPlottingSubMode] = useState<"v6studio" | "paper">("v6studio");
+  const [showcasePacks, setShowcasePacks] = useState<TemplateShowcaseGridItem[]>([]);
+  const [showcaseLoading, setShowcaseLoading] = useState<boolean>(true);
+  const [galleryInitialTpl, setGalleryInitialTpl] = useState<NatureTemplateItem | null>(null);
+  const [pptTemplateFilter, setPptTemplateFilter] = useState<"all" | "flagship" | "classic">("all");
+  const [brokenCardThumbs, setBrokenCardThumbs] = useState<Record<string, boolean>>({});
   const [activeParadigm, setActiveParadigm] = useState<ParadigmId>("cs_eng");
   const [deckV6, setDeckV6] = useState<Record<string, unknown> | null>(null);
   const [savedDraft, setSavedDraft] = useState<StudioDraftPayload | null>(null);
@@ -242,7 +243,7 @@ export function App() {
     } catch {
       // ignore
     }
-    return "editorial_precision";
+    return "journal_spine_editorial";
   });
   const [hasUserEditedDeck, setHasUserEditedDeck] = useState(false);
   const [selectedPaletteId, setSelectedPaletteId] = useState<string>(() => {
@@ -377,10 +378,13 @@ export function App() {
       if (profileRes.status === "fulfilled" && profileRes.value) {
         setInstitutionProfile(profileRes.value);
       }
-      // Lazily warm universal template gallery cache in background so clicking "模板" is instant
-      window.setTimeout(() => {
-        void fetchTemplateShowcaseGrid("general").catch(() => {});
-      }, 600);
+      // Load real V9.0 rendered template covers & 20-page gallery cache immediately
+      fetchTemplateShowcaseGrid("general")
+        .then((res) => {
+          if (res?.packs?.length) setShowcasePacks(res.packs);
+        })
+        .catch(() => {})
+        .finally(() => setShowcaseLoading(false));
     });
   }, [isAdminRoute]);
 
@@ -575,6 +579,7 @@ export function App() {
       setInspectorOpen(false);
       setOfflineDraftDismissed(true);
       setBuildResult(null);
+      setActiveWorkspace("ppt");
       if (typeof res.billing?.credits_left === "number") {
         setHostedCredits(res.billing.credits_left);
       }
@@ -585,46 +590,6 @@ export function App() {
       throw err;
     } finally {
       setImportBusy(false);
-    }
-  };
-
-  const handleOpenCuratedExample = async (ex: CuratedExampleItem) => {
-    if (loadingExampleId || importBusy) return;
-    setActiveParadigm(ex.paradigm);
-    setActiveLandingDisc(ex.discipline);
-    setLoadingExampleId(ex.id);
-    setErrorMsg(null);
-    try {
-      const res = await planDeck({
-        source_text: ex.sourceMarkdown,
-        deck_title: ex.deckTitle,
-        author: ex.author,
-        affiliation: ex.affiliation,
-        advisor: ex.advisor,
-        date_str: ex.dateStr,
-        scenario: ex.scenario,
-        target_slide_count: 0,
-        palette_id: ex.paletteId,
-        discipline: ex.discipline,
-        is_proposal: false,
-        design_style: ex.designStyle,
-        cover_template: ex.coverTemplate,
-        template_pack_id: ex.templatePackId,
-        include_dividers: false,
-      });
-      setHasUserEditedDeck(false);
-      setDeck(res.deck_spec);
-      setPreviewUrls(res.artifact_urls);
-      setAssetUrls(res.asset_urls);
-      setSelectedSlideNo(res.deck_spec.slides[0]?.slide_no || 1);
-      setImportOpen(false);
-      setInspectorOpen(false);
-      setOfflineDraftDismissed(true);
-      setBuildResult(null);
-    } catch (err) {
-      setErrorMsg(formatFriendlyError(err));
-    } finally {
-      setLoadingExampleId(null);
     }
   };
 
@@ -642,6 +607,7 @@ export function App() {
       setInspectorOpen(false);
       setOfflineDraftDismissed(true);
       setBuildResult(null);
+      setActiveWorkspace("ppt");
       if (typeof res.billing?.credits_left === "number") {
         setHostedCredits(res.billing.credits_left);
       }
@@ -740,7 +706,8 @@ export function App() {
     const nameLower = file.name.toLowerCase();
     if (/\.(png|jpe?g|webp|bmp|tiff?)$/i.test(nameLower)) {
       setSplitterInitialFile(file);
-      setSplitterOpen(true);
+      setSplitterSubMode("split");
+      setActiveWorkspace("splitter");
       return;
     }
     if (/\.(astudio\.json|json)$/i.test(nameLower)) {
@@ -762,7 +729,7 @@ export function App() {
       return;
     }
     trackFunnelEvent("open_studio_or_import");
-    const defaultPack: TemplatePackId = selectedTemplatePackId || "editorial_precision";
+    const defaultPack: TemplatePackId = selectedTemplatePackId || "journal_spine_editorial";
     const defaultPal = selectedPaletteId || landingPaletteId || "custom_3C5488_E64B35";
     const aff = formatAffiliationDisplay(institutionProfile) || "";
     const authorName = institutionProfile.author.trim() || "";
@@ -1219,6 +1186,7 @@ export function App() {
     setInspectorOpen(false);
     setOfflineDraftDismissed(true);
     setBuildResult(null);
+    setActiveWorkspace("ppt");
     if (metaChanged) {
       for (const sl of hydrated.slides) {
         if (sl.slide_type === "cover" || sl.slide_type === "toc" || sl.slide_type === "part_divider" || sl.slide_type === "closing") {
@@ -1526,6 +1494,7 @@ export function App() {
     setOfflineDraftDismissed(true);
     setBuildResult(null);
     setImportOpen(false);
+    setActiveWorkspace("ppt");
   };
 
   const handleSaveProjectFile = () => {
@@ -1568,6 +1537,7 @@ export function App() {
       setOfflineDraftDismissed(true);
       setSettingsDrawerOpen(false);
       setErrorMsg(null);
+      setActiveWorkspace("ppt");
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : String(err));
     }
@@ -1591,6 +1561,7 @@ export function App() {
     setSaveStatus("saved");
     setInspectorOpen(false);
     setOfflineDraftDismissed(true);
+    setActiveWorkspace("ppt");
   };
 
   const handleDismissOnboard = () => {
@@ -1632,6 +1603,7 @@ export function App() {
       setInspectorOpen(false);
       setOfflineDraftDismissed(true);
       setBuildResult(null);
+      setActiveWorkspace("ppt");
       if (typeof res.billing?.credits_left === "number") {
         setHostedCredits(res.billing.credits_left);
       }
@@ -1660,15 +1632,19 @@ export function App() {
   const activeLandingInfo = orderedDisciplines.find((d) => d.id === activeLandingDisc) || orderedDisciplines[0];
   const deckDiscInfo = deck ? disciplines.find((d) => d.id === deck.meta.discipline) : undefined;
   const landingPaletteId = landingPaletteOverride || "custom_3C5488_E64B35";
-  const uiPrimary = "#0F0F0F";
+  const uiPrimary = "#111827";
   const activeSlideSwatch = deck ? resolvePaletteAccent(deck.meta.palette_id, palettes) : "#3C5488";
-  const heroStageExamples: [CuratedExampleItem, CuratedExampleItem, CuratedExampleItem] = [
-    CURATED_EXAMPLES[0], // Fig. 1: 项目季度汇报 (12页)
-    CURATED_EXAMPLES[1], // Fig. 2: 业务数据复盘 (14页)
-    CURATED_EXAMPLES[3], // Fig. 3: 组会进展汇报 (10页)
-  ];
-  const activeHeroExample = heroStageExamples[heroPlateIdx] || CURATED_EXAMPLES[0];
-  const activeHeroSwatch = HERO_NPG_SWATCHES.find((s) => s.id === heroSwatchId) || HERO_NPG_SWATCHES[1];
+
+  const activeSelectedTpl =
+    NATURE_TEMPLATES_10.find((t) => t.backendPackId === selectedTemplatePackId) || NATURE_TEMPLATES_10[8];
+  const showcaseByPackId: Record<string, TemplateShowcaseGridItem> = {};
+  for (const p of showcasePacks) {
+    showcaseByPackId[p.id] = p;
+  }
+  const activeTplMeta = showcaseByPackId[activeSelectedTpl.backendPackId];
+  const activeTplThumbUrl = activeTplMeta?.cover_slide?.thumb_url || activeTplMeta?.cover_slide?.preview_url || "";
+  const flagshipList = NATURE_TEMPLATES_10.filter((t) => t.code >= "06");
+  const classicList = NATURE_TEMPLATES_10.filter((t) => t.code <= "05");
 
   const paradigmList = paradigms.length
     ? paradigms.map((p) => ({
@@ -1680,11 +1656,6 @@ export function App() {
       }))
     : DEFAULT_PARADIGM_META;
 
-  const filteredCuratedExamples =
-    galleryCategory === "all"
-      ? CURATED_EXAMPLES
-      : CURATED_EXAMPLES.filter((item) => item.category === galleryCategory);
-
   const showInlineDraftLink = !deck && Boolean(savedDraft) && !offlineDraftDismissed;
 
   if (isAdminRoute) {
@@ -1692,76 +1663,39 @@ export function App() {
   }
 
   if (isMobileViewport) {
-    return <MobileLandingView plates={paradigmPlates} />;
+    return <MobileLandingView plates={paradigmPlates} showcasePacks={showcasePacks} />;
   }
 
   return (
-    <div style={{ height: "100vh", display: "flex", flexDirection: "column", overflow: "hidden", background: "#F6F6F3" }}>
-      {/* Tier 1: Nature Journal 3px Crimson Masthead Bar (#C4161C) */}
-      <div style={{ height: 3, background: "#C4161C", flexShrink: 0 }} />
-
-      {/* Tier 2: Light Journal Issue Strip (Homepage only) */}
-      {!deck && (
-        <div
-          style={{
-            height: 26,
-            padding: "0 28px",
-            background: "#F6F6F3",
-            borderBottom: "1px solid rgba(15, 15, 15, 0.10)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            fontSize: 10,
-            color: "#85857F",
-            letterSpacing: "0.10em",
-            flexShrink: 0,
-          }}
-          className="font-mono"
-        >
-          <div style={{ display: "inline-flex", alignItems: "center", gap: 10, whiteSpace: "nowrap", overflow: "hidden" }}>
-            <span style={{ color: "#4A4A46", fontWeight: 600 }}>VOL. 06 · ISSUE 04</span>
-            <span>·</span>
-            <span>13.333 × 7.5 IN</span>
-            <span>·</span>
-            <span>NATIVE .PPTX</span>
-          </div>
-          <div style={{ display: "inline-flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
-            <span>NPG PALETTE</span>
-            <span style={{ display: "inline-flex", alignItems: "center", gap: 3 }}>
-              {["#E64B35", "#3C5488", "#00A087", "#4DBBD5"].map((hx) => (
-                <span key={hx} style={{ width: 7, height: 7, background: hx, display: "inline-block" }} title={hx} />
-              ))}
-            </span>
-          </div>
-        </div>
-      )}
-
-      {/* Tier 3: Sticky Primary Navigation Masthead (strictly single-line nowrap) */}
+    <div style={{ height: "100vh", display: "flex", flexDirection: "column", overflow: "hidden", background: "#F7F8FA" }}>
+      {/* Unified Frosted Minimalist Topbar (Apple Graphite Light) */}
       <header
         className="studio-topbar"
         style={{
           position: "sticky",
           top: 0,
           zIndex: 40,
-          height: deck ? 48 : 52,
-          padding: deck ? "0 18px" : "0 28px",
-          background: "#FFFFFF",
-          borderBottom: "1px solid #0F0F0F",
-          display: "flex",
+          height: 58,
+          padding: "0 24px",
+          background: "rgba(255, 255, 255, 0.86)",
+          backdropFilter: "blur(16px)",
+          WebkitBackdropFilter: "blur(16px)",
+          borderBottom: "1px solid rgba(15, 23, 42, 0.08)",
+          display: "grid",
+          gridTemplateColumns: "minmax(0, 1fr) auto minmax(0, 1fr)",
           alignItems: "center",
-          justifyContent: "space-between",
-          flexWrap: "nowrap",
           gap: 12,
           flexShrink: 0,
         }}
       >
-        {/* Left Zone: "academic" serif masthead + STUDIO mono + descriptor/project title */}
-        <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0, flex: "1 1 auto", overflow: "hidden" }}>
+        {/* Left Zone: Brand + Context */}
+        <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0, overflow: "hidden" }}>
           <button
             type="button"
             onClick={() => {
-              setDeck(null);
+              setActiveWorkspace("home");
               setInspectorOpen(false);
+              setSettingsDrawerOpen(false);
               setStyleMenuOpen(false);
               setMoreMenuOpen(false);
             }}
@@ -1771,18 +1705,18 @@ export function App() {
               padding: 0,
               cursor: "pointer",
               display: "inline-flex",
-              alignItems: "baseline",
-              gap: 6,
+              alignItems: "center",
+              gap: 7,
               flexShrink: 0,
             }}
-            title="返回首页"
+            title="返回桌面门户"
           >
             <span
               className="font-masthead"
               style={{
-                fontSize: deck ? 19 : 21,
+                fontSize: 20,
                 fontWeight: 700,
-                color: "#0F0F0F",
+                color: "#111827",
                 letterSpacing: "-0.03em",
                 lineHeight: 1,
                 whiteSpace: "nowrap",
@@ -1793,15 +1727,14 @@ export function App() {
             <span
               className="font-mono"
               style={{
-                fontSize: 9,
+                fontSize: 9.5,
                 fontWeight: 700,
-                letterSpacing: "0.14em",
-                color: "#0F0F0F",
-                border: "1px solid #0F0F0F",
-                borderRadius: 1,
-                padding: "1px 4px",
+                letterSpacing: "0.10em",
+                color: "#FFFFFF",
+                background: "#111827",
+                borderRadius: 6,
+                padding: "2px 6px",
                 lineHeight: 1.15,
-                transform: "translateY(-2px)",
                 display: "inline-block",
               }}
             >
@@ -1809,59 +1742,24 @@ export function App() {
             </span>
           </button>
 
-          {!deck ? (
+          {activeWorkspace === "ppt" && deck ? (
             <>
-              <span style={{ width: 1, height: 14, background: "rgba(15, 15, 15, 0.16)", flexShrink: 0 }} />
-              <span style={{ fontSize: 12, color: "#85857F", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                极简 PPT 排版工具
-              </span>
-            </>
-          ) : (
-            <>
-              <span style={{ width: 1, height: 15, background: "rgba(15, 15, 15, 0.16)", flexShrink: 0 }} />
-              <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0, flex: "1 1 auto", overflow: "hidden" }}>
+              <span style={{ width: 1, height: 14, background: "rgba(15, 23, 42, 0.14)", flexShrink: 0 }} />
+              <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0, overflow: "hidden" }}>
                 <span
                   title={deck.meta.deck_title}
                   style={{
                     fontSize: 13,
                     fontWeight: 600,
-                    color: "#0F0F0F",
+                    color: "#111827",
                     overflow: "hidden",
                     textOverflow: "ellipsis",
                     whiteSpace: "nowrap",
-                    maxWidth: inspectorOpen ? 180 : 320,
+                    maxWidth: inspectorOpen ? 150 : 240,
                   }}
                 >
                   {deck.meta.deck_title}
                 </span>
-                {(() => {
-                  const matchedTpl = activeTemplateVariant
-                    ? NATURE_TEMPLATES_10.find((t) => t.templateVariant === activeTemplateVariant)
-                    : NATURE_TEMPLATES_10.find(
-                        (t) =>
-                          t.backendPackId === deck.meta.template_pack_id &&
-                          t.designStyle === deck.meta.design_style &&
-                          !t.templateVariant,
-                      ) || NATURE_TEMPLATES_10.find((t) => t.backendPackId === deck.meta.template_pack_id && !t.templateVariant);
-                  return matchedTpl ? (
-                    <span
-                      className="font-mono"
-                      title={`当前模板：${matchedTpl.code} ${matchedTpl.name}`}
-                      style={{
-                        fontSize: 10.5,
-                        color: "#4A4A46",
-                        border: "1px solid rgba(15, 15, 15, 0.16)",
-                        borderRadius: 2,
-                        padding: "1px 6px",
-                        background: "#F6F6F3",
-                        whiteSpace: "nowrap",
-                        flexShrink: 0,
-                      }}
-                    >
-                      {matchedTpl.code} {matchedTpl.name}
-                    </span>
-                  ) : null;
-                })()}
                 <span
                   style={{
                     fontSize: 11,
@@ -1871,21 +1769,92 @@ export function App() {
                     fontVariantNumeric: "tabular-nums",
                   }}
                 >
-                  {saveStatus === "saving"
-                    ? "保存中..."
-                    : lastSavedAt
-                      ? formatSavedClock(lastSavedAt)
-                      : ""}
+                  {saveStatus === "saving" ? "保存中..." : lastSavedAt ? formatSavedClock(lastSavedAt) : ""}
                 </span>
               </div>
+            </>
+          ) : (
+            <>
+              <span style={{ width: 1, height: 14, background: "rgba(15, 23, 42, 0.12)", flexShrink: 0 }} />
+              <span style={{ fontSize: 12, color: "#6B7280", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                科研演示与绘图工坊
+              </span>
             </>
           )}
         </div>
 
-        {/* Center/Right Zone */}
-        {deck ? (
-          <>
-            <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0, flexWrap: "nowrap" }}>
+        {/* Center Zone: Segmented 4-View Workspace Switcher */}
+        <nav
+          aria-label="主工作台切换"
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 2,
+            padding: 3,
+            borderRadius: 12,
+            background: "rgba(15, 23, 42, 0.045)",
+            border: "1px solid rgba(15, 23, 42, 0.06)",
+            flexShrink: 0,
+          }}
+        >
+          {(
+            [
+              { id: "home", label: "首页" },
+              { id: "ppt", label: "PPT 制作" },
+              { id: "splitter", label: "洗图拆图" },
+              { id: "plotting", label: "科研绘图" },
+            ] as const
+          ).map((nav) => {
+            const active = activeWorkspace === nav.id;
+            return (
+              <button
+                key={nav.id}
+                type="button"
+                onClick={() => {
+                  setActiveWorkspace(nav.id);
+                  setStyleMenuOpen(false);
+                  setMoreMenuOpen(false);
+                }}
+                style={{
+                  height: 30,
+                  padding: "0 13px",
+                  borderRadius: 9,
+                  border: "none",
+                  background: active ? "#FFFFFF" : "transparent",
+                  color: active ? "#111827" : "#64748B",
+                  fontSize: 12.5,
+                  fontWeight: active ? 600 : 500,
+                  cursor: "pointer",
+                  whiteSpace: "nowrap",
+                  boxShadow: active ? "0 1px 4px rgba(15, 23, 42, 0.08)" : "none",
+                  transition: "all 140ms ease",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 6,
+                }}
+              >
+                <span>{nav.label}</span>
+                {nav.id === "ppt" && deck && (
+                  <span
+                    style={{
+                      width: 6,
+                      height: 6,
+                      borderRadius: 99,
+                      background: "#10B981",
+                      display: "inline-block",
+                    }}
+                    title="当前有正在编辑的 PPT 工程"
+                  />
+                )}
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* Right Zone: Contextual Actions */}
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 6, flexShrink: 0, flexWrap: "nowrap" }}>
+          {activeWorkspace === "ppt" && deck && (
+            <>
               <div ref={styleMenuRef} style={{ position: "relative", display: "inline-flex" }}>
                 <button
                   type="button"
@@ -1910,7 +1879,7 @@ export function App() {
                     style={{
                       position: "absolute",
                       top: "calc(100% + 6px)",
-                      left: 0,
+                      right: 0,
                       width: 220,
                       background: "#FFFFFF",
                       border: "1px solid #E5E7EB",
@@ -1927,6 +1896,7 @@ export function App() {
                       type="button"
                       onClick={() => {
                         setStyleMenuOpen(false);
+                        setGalleryInitialTpl(null);
                         setTemplateGalleryOpen(true);
                       }}
                       style={{ display: "flex", alignItems: "center", gap: 8, textAlign: "left", padding: "8px 10px", fontSize: 12, border: "none", background: "transparent", cursor: "pointer", borderRadius: 8, color: "#111827", fontWeight: 500 }}
@@ -1960,31 +1930,8 @@ export function App() {
                   </div>
                 )}
               </div>
-              {!inspectorOpen ? (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      trackFunnelEvent("open_studio_or_import");
-                      setPaperFigureTab("v6studio");
-                      setPaperFigureV6SubTab("charts");
-                      setPaperFigureOpen(true);
-                    }}
-                    className={`nav-ghost-btn ${paperFigureOpen ? "active" : ""}`}
-                    style={{ fontSize: 12.5, padding: "0 10px" }}
-                  >
-                    绘图
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSplitterOpen(true)}
-                    className={`nav-ghost-btn ${splitterOpen ? "active" : ""}`}
-                    style={{ fontSize: 12.5, padding: "0 10px" }}
-                  >
-                    拆图
-                  </button>
-                </>
-              ) : (
+
+              {inspectorOpen && (
                 <div ref={moreMenuRef} style={{ position: "relative", display: "inline-flex" }}>
                   <button
                     type="button"
@@ -2040,35 +1987,18 @@ export function App() {
                   )}
                 </div>
               )}
-            </div>
 
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 6, flex: "0 0 auto", flexShrink: 0, flexWrap: "nowrap" }}>
-              {!isHostedAiActive(aiConfig) && (
-                <button
-                  type="button"
-                  className="nav-ghost-btn"
-                  style={{ fontSize: 12.5, padding: "0 10px" }}
-                  title="方案与兑换码激活"
-                  onClick={() => {
-                    trackFunnelEvent("click_get_code");
-                    setPricingOpen(true);
-                  }}
-                >
-                  Pro
-                </button>
-              )}
               <button
                 type="button"
                 className="studio-btn-ghost"
                 style={{ height: 32, padding: "0 11px", fontSize: 12, whiteSpace: "nowrap" }}
                 onClick={() => {
-                  trackFunnelEvent("open_studio_or_import");
-                  setImportStartInOutline(false);
-                  setLandingDiscipline(deck.meta.discipline || "auto");
-                  setImportOpen(true);
+                  setInspectorOpen(false);
+                  setDeck(null);
                 }}
+                title="返回新建控制台与模板总览"
               >
-                生成
+                新建
               </button>
               <button
                 type="button"
@@ -2080,79 +2010,39 @@ export function App() {
                 }}
                 style={{ height: 32, padding: "0 14px", fontSize: 12, whiteSpace: "nowrap" }}
               >
-                导出
+                导出 .pptx
               </button>
-              <button
-                type="button"
-                onClick={() => setSettingsDrawerOpen((v) => !v)}
-                className={`nav-ghost-btn ${settingsDrawerOpen ? "active" : ""}`}
-                style={{ fontSize: 12.5, padding: "0 10px" }}
-                title="模型设置、配色、机构署名与工程文件"
-              >
-                <Settings size={13} strokeWidth={1.6} />
-                <span>设置</span>
-                {isCloudAiActive(aiConfig) && (
-                  <span style={{ width: 6, height: 6, borderRadius: 99, background: "#00A087", display: "inline-block" }} />
-                )}
-              </button>
-            </div>
-          </>
-        ) : (
-          /* Homepage Right Nav: 5 unified pure-text ghost buttons (zero boxed capsules) */
-          <nav style={{ display: "flex", alignItems: "center", gap: 2, flexShrink: 0, flexWrap: "nowrap" }}>
+            </>
+          )}
+
+          {!isHostedAiActive(aiConfig) && (
             <button
               type="button"
-              onClick={() => setTemplateGalleryOpen(true)}
-              className={`nav-ghost-btn ${templateGalleryOpen ? "active" : ""}`}
-            >
-              <span>模板库</span>
-              <span className="font-mono" style={{ fontSize: 10.5, color: "#85857F" }}>10</span>
-            </button>
-            <button
-              type="button"
+              className="nav-ghost-btn"
+              style={{ fontSize: 12.5, padding: "0 10px" }}
+              title="方案与兑换码激活"
               onClick={() => {
-                trackFunnelEvent("open_studio_or_import");
-                setPaperFigureTab("v6studio");
-                setPaperFigureV6SubTab("charts");
-                setPaperFigureOpen(true);
+                trackFunnelEvent("click_get_code");
+                setPricingOpen(true);
               }}
-              className={`nav-ghost-btn ${paperFigureOpen ? "active" : ""}`}
             >
-              绘图
+              Pro
             </button>
-            <button
-              type="button"
-              onClick={() => setSplitterOpen(true)}
-              className={`nav-ghost-btn ${splitterOpen ? "active" : ""}`}
-            >
-              拆图
-            </button>
-            {!isHostedAiActive(aiConfig) && (
-              <button
-                type="button"
-                onClick={() => {
-                  trackFunnelEvent("click_get_code");
-                  setPricingOpen(true);
-                }}
-                className={`nav-ghost-btn ${pricingOpen ? "active" : ""}`}
-                title="方案与兑换码激活"
-              >
-                Pro
-              </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setSettingsDrawerOpen((v) => !v)}
+            className={`nav-ghost-btn ${settingsDrawerOpen ? "active" : ""}`}
+            style={{ fontSize: 12.5, padding: "0 10px" }}
+            title="模型设置、配色、机构署名与工程文件"
+          >
+            <Settings size={13} strokeWidth={1.6} />
+            <span>设置</span>
+            {isCloudAiActive(aiConfig) && (
+              <span style={{ width: 6, height: 6, borderRadius: 99, background: "#00A087", display: "inline-block" }} />
             )}
-            <button
-              type="button"
-              onClick={() => setSettingsDrawerOpen((v) => !v)}
-              className={`nav-ghost-btn ${settingsDrawerOpen ? "active" : ""}`}
-              title="模型设置、默认学科、机构署名与工程文件"
-            >
-              <span>设置</span>
-              {isCloudAiActive(aiConfig) && (
-                <span style={{ width: 5, height: 5, borderRadius: 99, background: "#00A087", display: "inline-block" }} />
-              )}
-            </button>
-          </nav>
-        )}
+          </button>
+        </div>
       </header>
 
       {/* Right-Corner Unified Settings Drawer (pure monochrome Linear shell) */}
@@ -2255,17 +2145,17 @@ export function App() {
                         flexDirection: "column",
                         gap: 2,
                         padding: "9px 12px",
-                        borderRadius: 2,
-                        border: selected ? "1.5px solid #0F0F0F" : "1px solid rgba(15,15,15,0.16)",
-                        background: selected ? "#F6F6F3" : "#FFFFFF",
-                        color: "#0F0F0F",
+                        borderRadius: 10,
+                        border: selected ? "1.5px solid #111827" : "1px solid rgba(15, 23, 42, 0.10)",
+                        background: selected ? "#F8FAFC" : "#FFFFFF",
+                        color: "#111827",
                         cursor: "pointer",
                         textAlign: "left",
                         transition: "border-color 140ms ease, background 140ms ease",
                       }}
                     >
                       <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                        <span className="font-mono" style={{ fontSize: 9.5, fontWeight: 600, padding: "2px 6px", borderRadius: 2, background: selected ? "#0F0F0F" : "#ECECE8", color: selected ? "#FFFFFF" : "#4A4A46" }}>
+                        <span className="font-mono" style={{ fontSize: 9.5, fontWeight: 600, padding: "2px 6px", borderRadius: 6, background: selected ? "#111827" : "#F1F5F9", color: selected ? "#FFFFFF" : "#475569" }}>
                           {p.monogram}
                         </span>
                         <span style={{ fontSize: 12.5, fontWeight: selected ? 600 : 500, color: "#111827" }}>{p.name}</span>
@@ -2322,9 +2212,10 @@ export function App() {
                       setSettingsDrawerOpen(false);
                       setInspectorOpen(false);
                       setDeck(null);
+                      setActiveWorkspace("ppt");
                     }}
                   >
-                    新建项目 / 返回首页
+                    新建项目 / 返回 PPT 控制台
                   </button>
                 )}
               </section>
@@ -2358,8 +2249,208 @@ export function App() {
         </div>
       )}
 
-      {/* Main Content Area: Context-Driven Workspace OR Open-and-Work Homepage */}
-      {deck && currentSlide ? (
+      {/* Main Content Area: 4-View Workspace Router */}
+      {activeWorkspace === "home" ? (
+        <PortalHomeView
+          onEnterWorkspace={(mode) => setActiveWorkspace(mode)}
+          onBrowseTemplates={() => {
+            setGalleryInitialTpl(null);
+            setTemplateGalleryOpen(true);
+          }}
+          savedDraftTitle={showInlineDraftLink && savedDraft ? truncateBalancedTitle(savedDraft.title, 22) : null}
+          onResumeDraft={showInlineDraftLink ? handleResumeDraft : undefined}
+        />
+      ) : activeWorkspace === "splitter" ? (
+        <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", background: "#F7F8FA" }}>
+          <div
+            style={{
+              height: 46,
+              padding: "0 24px",
+              borderBottom: "1px solid rgba(15, 23, 42, 0.08)",
+              background: "#FFFFFF",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 12,
+              flexShrink: 0,
+            }}
+          >
+            <div style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+              <span className="font-mono" style={{ fontSize: 10.5, fontWeight: 700, color: "#64748B", letterSpacing: "0.06em" }}>
+                WORKBENCH 02 ·
+              </span>
+              <span style={{ fontSize: 13, fontWeight: 600, color: "#111827" }}>洗图与组合图拆解工作台</span>
+            </div>
+            <div style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: 3, borderRadius: 10, background: "#F1F5F9" }}>
+              {(
+                [
+                  { id: "split", label: "组合图自动拆解" },
+                  { id: "washer", label: "暗底荧光洗图" },
+                  { id: "collage", label: "多图对比拼板" },
+                ] as const
+              ).map((sm) => {
+                const active = splitterSubMode === sm.id;
+                return (
+                  <button
+                    key={sm.id}
+                    type="button"
+                    onClick={() => setSplitterSubMode(sm.id)}
+                    style={{
+                      height: 28,
+                      padding: "0 12px",
+                      borderRadius: 7,
+                      border: "none",
+                      background: active ? "#111827" : "transparent",
+                      color: active ? "#FFFFFF" : "#475569",
+                      fontSize: 12,
+                      fontWeight: 600,
+                      cursor: "pointer",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    {sm.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "18px 24px" }}>
+            <div style={{ maxWidth: 1280, margin: "0 auto" }}>
+              {splitterSubMode === "split" ? (
+                <LiteratureSplitterModal
+                  open
+                  embedded
+                  disciplines={disciplines}
+                  palettes={palettes}
+                  activeDiscipline={deck?.meta.discipline || activeLandingDisc}
+                  activePaletteId={deck ? deck.meta.palette_id : landingPaletteId}
+                  initialFile={splitterInitialFile}
+                  onConsumeInitialFile={() => setSplitterInitialFile(null)}
+                  hasActiveSlide={Boolean(deck && currentSlide?.figure_spec)}
+                  busy={splitterBusy}
+                  onClose={() => setActiveWorkspace("home")}
+                  onInsertPanelToSlide={handleInsertSplitPanel}
+                  onSendPanelToWasher={(pan) => {
+                    setWasherPreloadRelPath(pan.rel_path);
+                    setSplitterSubMode("washer");
+                  }}
+                  onSendPanelToChartReconstruct={(pan) => {
+                    setWasherPreloadRelPath(pan.rel_path);
+                    setSplitterSubMode("washer");
+                  }}
+                  onSendPanelToCollage={() => setSplitterSubMode("collage")}
+                  onBuildDeckFromPanels={handleBuildFromLiterature}
+                />
+              ) : (
+                <PaperFigureModal
+                  open
+                  embedded
+                  hideStudioTabs
+                  hideInnerV6Tabs
+                  disciplines={disciplines}
+                  palettes={palettes}
+                  activeDiscipline={deck?.meta.discipline || activeLandingDisc}
+                  activePaletteId={deck ? deck.meta.palette_id : landingPaletteId}
+                  activeParadigm={activeParadigm}
+                  initialStudioTab="v6studio"
+                  initialV6SubTab={splitterSubMode}
+                  initialWasherRelPath={washerPreloadRelPath}
+                  hasActiveSlide={Boolean(deck && currentSlide?.figure_spec)}
+                  busy={busy}
+                  onClose={() => setActiveWorkspace("home")}
+                  onInsertFigureToSlide={handleInsertPaperFigure}
+                  onApplyV6ChartToSlide={handleApplyV6ChartToSlide}
+                  onApplyV6WashedToSlide={handleApplyV6WashedToSlide}
+                  onApplyV6CollageToSlide={handleApplyV6CollageToSlide}
+                  onCreditsUpdated={setHostedCredits}
+                />
+              )}
+            </div>
+          </div>
+        </div>
+      ) : activeWorkspace === "plotting" ? (
+        <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", background: "#F7F8FA" }}>
+          <div
+            style={{
+              height: 46,
+              padding: "0 24px",
+              borderBottom: "1px solid rgba(15, 23, 42, 0.08)",
+              background: "#FFFFFF",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 12,
+              flexShrink: 0,
+            }}
+          >
+            <div style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+              <span className="font-mono" style={{ fontSize: 10.5, fontWeight: 700, color: "#64748B", letterSpacing: "0.06em" }}>
+                WORKBENCH 03 ·
+              </span>
+              <span style={{ fontSize: 13, fontWeight: 600, color: "#111827" }}>科研数据图表与机制图工作台</span>
+            </div>
+            <div style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: 3, borderRadius: 10, background: "#F1F5F9" }}>
+              {(
+                [
+                  { id: "v6studio", label: "OriginPro 统计绘图（24 种）" },
+                  { id: "paper", label: "机制图 · Blender / ChemDraw" },
+                ] as const
+              ).map((pm) => {
+                const active = plottingSubMode === pm.id;
+                return (
+                  <button
+                    key={pm.id}
+                    type="button"
+                    onClick={() => setPlottingSubMode(pm.id)}
+                    style={{
+                      height: 28,
+                      padding: "0 12px",
+                      borderRadius: 7,
+                      border: "none",
+                      background: active ? "#111827" : "transparent",
+                      color: active ? "#FFFFFF" : "#475569",
+                      fontSize: 12,
+                      fontWeight: 600,
+                      cursor: "pointer",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    {pm.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "18px 24px" }}>
+            <div style={{ maxWidth: 1280, margin: "0 auto" }}>
+              <PaperFigureModal
+                open
+                embedded
+                hideStudioTabs
+                hideInnerV6Tabs
+                disciplines={disciplines}
+                palettes={palettes}
+                activeDiscipline={deck?.meta.discipline || activeLandingDisc}
+                activePaletteId={deck ? deck.meta.palette_id : landingPaletteId}
+                activeParadigm={activeParadigm}
+                initialStudioTab={plottingSubMode}
+                initialV6SubTab="charts"
+                initialWasherRelPath={washerPreloadRelPath}
+                hasActiveSlide={Boolean(deck && currentSlide?.figure_spec)}
+                busy={busy}
+                onClose={() => setActiveWorkspace("home")}
+                onInsertFigureToSlide={handleInsertPaperFigure}
+                onApplyV6ChartToSlide={handleApplyV6ChartToSlide}
+                onApplyV6WashedToSlide={handleApplyV6WashedToSlide}
+                onApplyV6CollageToSlide={handleApplyV6CollageToSlide}
+                onCreditsUpdated={setHostedCredits}
+              />
+            </div>
+          </div>
+        </div>
+      ) : deck && currentSlide ? (
         <div style={{ flex: 1, display: "flex", overflow: "hidden", position: "relative" }}>
           <DeckOutlinePanel
             slides={deck.slides}
@@ -2487,849 +2578,512 @@ export function App() {
           )}
         </div>
       ) : (
-        <main style={{ flex: 1, overflowY: "auto", overflowX: "hidden", background: "#F6F6F3" }}>
-          <div className="editorial-fade-in" style={{ paddingBottom: 40 }}>
-            {/* 12-Column Asymmetric Hero (Left 5: Pure White Editorial + Sharp Input Instrument | Right 7: Live Plate Stage #ECECE8) */}
-            <div
-              style={{
-                maxWidth: 1320,
-                margin: "0 auto",
-                background: "#FFFFFF",
-                borderLeft: "1px solid rgba(15, 15, 15, 0.10)",
-                borderRight: "1px solid rgba(15, 15, 15, 0.10)",
-                borderBottom: "1px solid #0F0F0F",
-              }}
-            >
-              <section className="swiss-hero-grid">
-                {/* LEFT 5 COLUMNS: Editorial Headline + Sharp Input Instrument */}
-                <div
-                  style={{
-                    padding: "32px 32px 28px",
-                    background: "#FFFFFF",
-                    borderRight: "1px solid rgba(15, 15, 15, 0.12)",
-                    display: "flex",
-                    flexDirection: "column",
-                    justifyContent: "space-between",
-                    gap: 18,
-                    minWidth: 0,
-                  }}
-                >
-                  <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-                    <div className="kicker" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                      <span style={{ width: 6, height: 6, background: "#C4161C", display: "inline-block" }} />
-                      <span>EDITORIAL COMPOSER · ZERO API REQUIRED</span>
-                    </div>
-
-                    <h1
-                      style={{
-                        margin: 0,
-                        fontSize: "clamp(27px, 2.45vw, 35px)",
-                        lineHeight: 1.22,
-                        fontWeight: 700,
-                        letterSpacing: "-0.025em",
-                        color: "#0F0F0F",
-                        textAlign: "left",
-                      }}
-                    >
-                      把零散文稿，整理成纯白极简 PPT
-                      <span style={{ color: "#C4161C" }}>.</span>
-                    </h1>
-
-                    <p
-                      style={{
-                        margin: 0,
-                        fontSize: 13.5,
-                        color: "#4A4A46",
-                        lineHeight: 1.65,
-                        textAlign: "left",
-                      }}
-                    >
-                      粘贴大纲或上传 Word / PDF，无需填 API，直接生成可在 PowerPoint 里自由修改的 .pptx。
-                    </p>
-
-                    {/* Balanced Draft Recovery Strip (Hidden when no draft) */}
-                    {showInlineDraftLink && savedDraft && (
-                      <div
-                        style={{
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "space-between",
-                          gap: 10,
-                          padding: "7px 10px",
-                          background: "#F6F6F3",
-                          border: "1px solid rgba(15, 15, 15, 0.14)",
-                          borderRadius: 2,
-                          fontSize: 11.5,
-                        }}
-                      >
-                        <span style={{ display: "inline-flex", alignItems: "center", gap: 6, minWidth: 0, overflow: "hidden" }} title={savedDraft.title}>
-                          <FileText size={12} strokeWidth={1.6} style={{ color: "#C4161C", flexShrink: 0 }} />
-                          <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: 600, color: "#0F0F0F" }}>
-                            {truncateBalancedTitle(savedDraft.title, 20)}
-                          </span>
-                          <span className="font-mono" style={{ fontSize: 10.5, color: "#85857F", flexShrink: 0 }}>
-                            {formatSavedClock(savedDraft.savedAt)}
-                          </span>
-                        </span>
-                        <div style={{ display: "inline-flex", alignItems: "center", gap: 10, flexShrink: 0 }}>
-                          <button
-                            type="button"
-                            onClick={handleResumeDraft}
-                            style={{ border: "none", background: "transparent", padding: 0, cursor: "pointer", color: "#0F0F0F", fontWeight: 700, fontSize: 11.5 }}
-                          >
-                            继续编辑
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              void clearLatestDraft();
-                              setSavedDraft(null);
-                              setOfflineDraftDismissed(true);
-                            }}
-                            style={{ border: "none", background: "transparent", padding: 0, cursor: "pointer", color: "#85857F", fontSize: 11.5 }}
-                          >
-                            忽略
-                          </button>
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Sharp 1px #0F0F0F Input Instrument + 4px 4px offset shadow */}
-                    <div
-                      className={`swiss-instrument ${quickDragging ? "is-dragging" : ""}`}
-                      onDragOver={(e) => {
-                        e.preventDefault();
-                        setQuickDragging(true);
-                      }}
-                      onDragLeave={() => setQuickDragging(false)}
-                      onDrop={(e) => {
-                        e.preventDefault();
-                        setQuickDragging(false);
-                        const f = e.dataTransfer.files?.[0];
-                        if (f) handleQuickDroppedFile(f);
-                      }}
-                    >
-                      {/* Instrument Mode Bar: 01 | 02 | 03 */}
-                      <div
-                        style={{
-                          display: "grid",
-                          gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
-                          borderBottom: "1px solid rgba(15, 15, 15, 0.14)",
-                          background: "#F6F6F3",
-                        }}
-                      >
-                        {(
-                          [
-                            { id: "doc", num: "01", label: "文稿出 PPT" },
-                            { id: "chart", num: "02", label: "数据画图" },
-                            { id: "split", num: "03", label: "组合拆图" },
-                          ] as const
-                        ).map((t, ti) => {
-                          const active = instrumentMode === t.id;
-                          return (
-                            <button
-                              key={t.id}
-                              type="button"
-                              onClick={() => setInstrumentMode(t.id)}
-                              style={{
-                                height: 34,
-                                padding: "0 6px",
-                                border: "none",
-                                borderRight: ti < 2 ? "1px solid rgba(15, 15, 15, 0.12)" : "none",
-                                borderBottom: active ? "2px solid #C4161C" : "2px solid transparent",
-                                background: active ? "#FFFFFF" : "#F6F6F3",
-                                color: active ? "#0F0F0F" : "#85857F",
-                                fontSize: 11.5,
-                                fontWeight: active ? 600 : 500,
-                                cursor: "pointer",
-                                display: "inline-flex",
-                                alignItems: "center",
-                                justifyContent: "center",
-                                gap: 4,
-                                whiteSpace: "nowrap",
-                              }}
-                            >
-                              <span className="font-mono" style={{ fontSize: 10, color: active ? "#C4161C" : "#85857F" }}>
-                                {t.num}
-                              </span>
-                              <span>{t.label}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-
-                      {instrumentMode === "doc" && (
-                        <>
-                          <div style={{ padding: "12px 14px 10px", display: "flex", flexDirection: "column", gap: 8 }}>
-                            <textarea
-                              rows={6}
-                              value={quickInputText}
-                              onChange={(e) => setQuickInputText(e.target.value)}
-                              onKeyDown={(e) => {
-                                if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
-                                  e.preventDefault();
-                                  void handleQuickDirectGenerate();
-                                }
-                              }}
-                              placeholder={"粘贴汇报提纲、正文或 Markdown 表格（支持 ## 标题与 | 表格 |）…\n也可直接拖入 Word (.docx) 或 PDF 文件，本地解析免费直出。"}
-                              style={{
-                                width: "100%",
-                                border: "none",
-                                outline: "none",
-                                resize: "none",
-                                background: "transparent",
-                                fontSize: 13,
-                                lineHeight: 1.65,
-                                color: "#0F0F0F",
-                                fontFamily: "inherit",
-                                minHeight: 118,
-                              }}
-                            />
-
-                            {quickInputFile && (
-                              <div
-                                style={{
-                                  display: "flex",
-                                  alignItems: "center",
-                                  justifyContent: "space-between",
-                                  gap: 8,
-                                  padding: "6px 10px",
-                                  borderRadius: 2,
-                                  background: "#F6F6F3",
-                                  border: "1px solid rgba(15, 15, 15, 0.16)",
-                                  fontSize: 12,
-                                  color: "#0F0F0F",
-                                }}
-                              >
-                                <span style={{ display: "inline-flex", alignItems: "center", gap: 6, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                                  <FileText size={12} style={{ color: "#4A4A46", flexShrink: 0 }} />
-                                  <span style={{ overflow: "hidden", textOverflow: "ellipsis", fontWeight: 500 }}>{quickInputFile.name}</span>
-                                  <span className="font-mono" style={{ color: "#85857F", fontSize: 10.5 }}>
-                                    {(quickInputFile.size / 1024).toFixed(0)} KB
-                                  </span>
-                                </span>
-                                <button
-                                  type="button"
-                                  aria-label="移除文件"
-                                  onClick={() => setQuickInputFile(null)}
-                                  style={{ border: "none", background: "transparent", color: "#4A4A46", cursor: "pointer", padding: 2, display: "inline-flex" }}
-                                >
-                                  <X size={13} />
-                                </button>
-                              </div>
-                            )}
-
-                            {/* 3 Quick-Fill Sample Buttons */}
-                            <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", paddingTop: 2 }}>
-                              <span className="font-mono" style={{ fontSize: 10, color: "#85857F", letterSpacing: "0.04em" }}>
-                                试填:
-                              </span>
-                              {QUICK_FILL_PROMPTS.map((qp) => (
-                                <button
-                                  key={qp.id}
-                                  type="button"
-                                  onClick={() => {
-                                    setQuickInputText(qp.text);
-                                    setQuickInputFile(null);
-                                  }}
-                                  style={{
-                                    height: 22,
-                                    padding: "0 8px",
-                                    borderRadius: 2,
-                                    border: "1px solid rgba(15, 15, 15, 0.14)",
-                                    background: "#F6F6F3",
-                                    color: "#4A4A46",
-                                    fontSize: 11,
-                                    cursor: "pointer",
-                                    transition: "border-color 120ms ease, color 120ms ease",
-                                  }}
-                                >
-                                  {qp.label}
-                                </button>
-                              ))}
-                            </div>
-                          </div>
-
-                          {/* Instrument Footer Actions */}
-                          <div
-                            style={{
-                              display: "flex",
-                              alignItems: "center",
-                              justifyContent: "space-between",
-                              gap: 8,
-                              padding: "9px 12px",
-                              borderTop: "1px solid rgba(15, 15, 15, 0.12)",
-                              background: "#F6F6F3",
-                              flexWrap: "wrap",
-                            }}
-                          >
-                            <div style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-                              <button
-                                type="button"
-                                className="studio-inline-link"
-                                style={{ fontSize: 11.5, padding: "4px 7px" }}
-                                onClick={() => quickFileInputRef.current?.click()}
-                                title="上传 Word / PDF / Markdown / 工程文件"
-                              >
-                                <Upload size={12.5} strokeWidth={1.6} /> 上传文件
-                              </button>
-                              <button
-                                type="button"
-                                className="studio-inline-link"
-                                style={{ fontSize: 11.5, padding: "4px 7px" }}
-                                onClick={() => setBrandingOpen(true)}
-                              >
-                                署名
-                                {(hasCustomLogo(institutionProfile) || Boolean(institutionProfile.universityZh.trim())) && (
-                                  <span style={{ width: 5, height: 5, background: "#C4161C", display: "inline-block" }} />
-                                )}
-                              </button>
-                            </div>
-
-                            <div style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                              <button
-                                type="button"
-                                className="studio-btn-ghost"
-                                style={{ height: 32, padding: "0 10px", fontSize: 12 }}
-                                onClick={() => {
-                                  const seedText = quickInputText.trim() || (!quickInputFile ? QUICK_FILL_PROMPTS[0].text : "");
-                                  if (!quickInputText.trim() && !quickInputFile) {
-                                    setQuickInputText(seedText);
-                                  }
-                                  setImportInitialText(seedText);
-                                  setImportInitialFile(quickInputFile);
-                                  setImportStartInOutline(true);
-                                  setLandingDiscipline("auto");
-                                  setImportOpen(true);
-                                }}
-                              >
-                                先看大纲
-                              </button>
-                              <button
-                                type="button"
-                                disabled={importBusy || Boolean(loadingExampleId)}
-                                onClick={() => void handleQuickDirectGenerate()}
-                                className="studio-btn-dark"
-                                style={{ height: 32, padding: "0 14px", fontSize: 12 }}
-                              >
-                                {importBusy ? "生成中…" : "立即生成 PPT →"}
-                              </button>
-                            </div>
-                          </div>
-                        </>
-                      )}
-
-                      {instrumentMode === "chart" && (
-                        <div style={{ padding: "22px 16px", display: "flex", flexDirection: "column", gap: 14, minHeight: 204, justifyContent: "space-between" }}>
-                          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                            <div style={{ fontSize: 13.5, fontWeight: 600, color: "#0F0F0F" }}>
-                              24 种统计图表 · 粘贴数据直接出图
-                            </div>
-                            <p style={{ margin: 0, fontSize: 12.5, color: "#4A4A46", lineHeight: 1.6 }}>
-                              支持柱状散点、云雨图、折线误差带、森林图、热图与 4PL 剂量曲线，内置显著性检验（星号 / 字母 / 精确 P 值）与 NPG 色板，可直接下载 PNG / SVG / PDF 或单页 PPTX。
-                            </p>
-                          </div>
-                          <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 8 }}>
-                            <button
-                              type="button"
-                              className="studio-btn-dark"
-                              style={{ height: 34, padding: "0 16px", fontSize: 12.5 }}
-                              onClick={() => {
-                                trackFunnelEvent("open_studio_or_import");
-                                setPaperFigureTab("v6studio");
-                                setPaperFigureV6SubTab("charts");
-                                setPaperFigureOpen(true);
-                              }}
-                            >
-                              <BarChart3 size={13} /> 打开数据绘图工坊 →
-                            </button>
-                          </div>
-                        </div>
-                      )}
-
-                      {instrumentMode === "split" && (
-                        <div style={{ padding: "22px 16px", display: "flex", flexDirection: "column", gap: 14, minHeight: 204, justifyContent: "space-between" }}>
-                          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                            <div style={{ fontSize: 13.5, fontWeight: 600, color: "#0F0F0F" }}>
-                              多合一组合图自动切分与去杂边
-                            </div>
-                            <p style={{ margin: 0, fontSize: 12.5, color: "#4A4A46", lineHeight: 1.6 }}>
-                              直接拖入论文组合图或长截图，自动按空白沟槽切分为 (a)–(d) 独立子图，支持手动框选微调、批量导出高清图或一键生成文献精读 PPT。
-                            </p>
-                          </div>
-                          <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 8 }}>
-                            <button
-                              type="button"
-                              className="studio-btn-ghost"
-                              style={{ height: 34, padding: "0 12px", fontSize: 12 }}
-                              onClick={() => quickFileInputRef.current?.click()}
-                            >
-                              <Upload size={13} /> 选择图片
-                            </button>
-                            <button
-                              type="button"
-                              className="studio-btn-dark"
-                              style={{ height: 34, padding: "0 16px", fontSize: 12.5 }}
-                              onClick={() => setSplitterOpen(true)}
-                            >
-                              <Scissors size={13} /> 打开拆图工具 →
-                            </button>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Subtle keyboard hint line */}
-                  <div className="font-mono" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: 10.5, color: "#85857F" }}>
-                    <span>CTRL + ENTER 快速生成</span>
-                    <span>支持 .DOCX / .PDF / .MD / .PNG</span>
-                  </div>
-
-                  <input
-                    ref={quickFileInputRef}
-                    type="file"
-                    accept=".docx,.pdf,.md,.txt,.png,.jpg,.jpeg,.webp,.json,.astudio.json"
-                    hidden
-                    onChange={(e) => {
-                      const f = e.target.files?.[0];
-                      e.target.value = "";
-                      if (f) handleQuickDroppedFile(f);
-                    }}
-                  />
+        <main className="hero-ambient-bg" style={{ flex: 1, overflowY: "auto", overflowX: "hidden" }}>
+          <div style={{ maxWidth: 1280, margin: "0 auto", padding: "28px 24px 56px", display: "flex", flexDirection: "column", gap: 36 }}>
+            {/* Compact Creation Console */}
+            <section style={{ maxWidth: 860, width: "100%", margin: "0 auto", display: "flex", flexDirection: "column", gap: 14 }}>
+              <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 16, flexWrap: "wrap" }}>
+                <div>
+                  <div className="kicker" style={{ marginBottom: 4 }}>WORKBENCH 01 · PPT COMPOSER</div>
+                  <h1 style={{ margin: 0, fontSize: "clamp(24px, 2.2vw, 30px)", fontWeight: 700, letterSpacing: "-0.025em", color: "#111827" }}>
+                    把文稿与数据整理成科研 PPT
+                  </h1>
                 </div>
+                <span style={{ fontSize: 12, color: "#64748B" }}>
+                  本地解析免费 · 输出可编辑原生 .pptx
+                </span>
+              </div>
 
-                {/* RIGHT 7 COLUMNS: Journal Live Plate Stage (#ECECE8) */}
+              {showInlineDraftLink && savedDraft && (
                 <div
                   style={{
-                    background: "#ECECE8",
-                    padding: "18px 26px 18px",
                     display: "flex",
-                    flexDirection: "column",
+                    alignItems: "center",
                     justifyContent: "space-between",
-                    gap: 14,
-                    minWidth: 0,
+                    gap: 10,
+                    padding: "8px 14px",
+                    background: "#FFFFFF",
+                    border: "1px solid rgba(15, 23, 42, 0.10)",
+                    borderRadius: 12,
+                    fontSize: 12,
+                    boxShadow: "0 2px 8px rgba(15, 23, 42, 0.04)",
                   }}
                 >
-                  {/* Top Architectural Ruler Bar + 4 Live NPG Color Dots */}
-                  <div
-                    className="plate-ruler-bar"
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      gap: 12,
-                      paddingBottom: 9,
-                      borderBottom: "1px solid rgba(15, 15, 15, 0.16)",
-                    }}
-                  >
-                    <span className="font-mono" style={{ fontSize: 10.5, fontWeight: 600, color: "#4A4A46", letterSpacing: "0.08em" }}>
-                      PLATE 0{heroPlateIdx + 1} | 13.333 × 7.5 IN
+                  <span style={{ display: "inline-flex", alignItems: "center", gap: 8, minWidth: 0, overflow: "hidden" }} title={savedDraft.title}>
+                    <FileText size={13} strokeWidth={1.7} style={{ color: "#111827", flexShrink: 0 }} />
+                    <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: 600, color: "#111827" }}>
+                      {truncateBalancedTitle(savedDraft.title, 28)}
                     </span>
-                    <div style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-                      <span className="font-mono" style={{ fontSize: 10, color: "#85857F", letterSpacing: "0.06em" }}>
-                        {activeHeroSwatch.label}
-                      </span>
-                      <div style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                        {HERO_NPG_SWATCHES.map((sw) => {
-                          const active = sw.id === heroSwatchId;
-                          return (
-                            <button
-                              key={sw.id}
-                              type="button"
-                              title={`切换样张数据主色：${sw.label} (${sw.primary})`}
-                              aria-label={`切换样张配色为${sw.label}`}
-                              aria-pressed={active}
-                              onClick={() => {
-                                setHeroSwatchId(sw.id);
-                                setLandingPaletteOverride(sw.paletteId);
-                              }}
-                              style={{
-                                width: 13,
-                                height: 13,
-                                borderRadius: 999,
-                                border: "none",
-                                background: sw.primary,
-                                cursor: "pointer",
-                                padding: 0,
-                                boxShadow: active
-                                  ? "0 0 0 2px #ECECE8, 0 0 0 3.5px #0F0F0F"
-                                  : "0 0 0 1px rgba(15, 15, 15, 0.18)",
-                                transition: "transform 120ms ease, box-shadow 120ms ease",
-                                transform: active ? "scale(1.1)" : "scale(1)",
-                              }}
-                            />
-                          );
-                        })}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Center Floating Pure-White 16:9 Live Slide Plate */}
-                  <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                    <div
-                      onClick={() =>
-                        void handleOpenCuratedExample({
-                          ...activeHeroExample,
-                          paletteId: activeHeroSwatch.paletteId,
-                          primaryColor: activeHeroSwatch.primary,
-                          secondaryColor: activeHeroSwatch.secondary,
-                        })
-                      }
-                      title="点击直接打开该套完整示例进入编辑"
-                      style={{
-                        width: "100%",
-                        aspectRatio: "16 / 9",
-                        background: "#FFFFFF",
-                        border: "1px solid rgba(15, 15, 15, 0.18)",
-                        borderRadius: 2,
-                        overflow: "hidden",
-                        boxShadow: "0 16px 36px -14px rgba(15, 15, 15, 0.22), 3px 3px 0 rgba(15, 15, 15, 0.05)",
-                        cursor: loadingExampleId ? "wait" : "pointer",
-                      }}
-                    >
-                      <ExampleVectorThumbnail
-                        item={activeHeroExample}
-                        overridePrimary={activeHeroSwatch.primary}
-                        overrideSecondary={activeHeroSwatch.secondary}
-                      />
-                    </div>
-
-                    <p style={{ margin: 0, fontSize: 11.5, color: "#4A4A46", lineHeight: 1.55 }}>
-                      <strong className="font-masthead" style={{ fontStyle: "italic", color: "#0F0F0F", fontWeight: 700 }}>
-                        Fig. {heroPlateIdx + 1}
-                      </strong>
-                      <span style={{ color: "#85857F", margin: "0 6px" }}>|</span>
-                      导出样张参考：纯白画布、细线分隔与清晰数据配色，文字和图表均可在本地 PPT 中继续编辑。
-                    </p>
-                  </div>
-
-                  {/* Bottom Plate Selector & Full Outline Link */}
-                  <div
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      gap: 10,
-                      paddingTop: 10,
-                      borderTop: "1px solid rgba(15, 15, 15, 0.14)",
-                    }}
-                  >
-                    <div style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-                      {([0, 1, 2] as const).map((idx) => {
-                        const active = heroPlateIdx === idx;
-                        return (
-                          <button
-                            key={idx}
-                            type="button"
-                            onClick={() => setHeroPlateIdx(idx)}
-                            className="font-mono"
-                            style={{
-                              height: 26,
-                              padding: "0 10px",
-                              borderRadius: 2,
-                              border: active ? "1px solid #0F0F0F" : "1px solid rgba(15, 15, 15, 0.16)",
-                              background: active ? "#0F0F0F" : "#FFFFFF",
-                              color: active ? "#FFFFFF" : "#4A4A46",
-                              fontSize: 11,
-                              fontWeight: active ? 600 : 500,
-                              cursor: "pointer",
-                            }}
-                          >
-                            Fig. {idx + 1}
-                          </button>
-                        );
-                      })}
-                    </div>
-
+                    <span className="font-mono" style={{ fontSize: 11, color: "#64748B", flexShrink: 0 }}>
+                      {formatSavedClock(savedDraft.savedAt)}
+                    </span>
+                  </span>
+                  <div style={{ display: "inline-flex", alignItems: "center", gap: 12, flexShrink: 0 }}>
                     <button
                       type="button"
-                      disabled={Boolean(loadingExampleId) || importBusy}
-                      onClick={() =>
-                        void handleOpenCuratedExample({
-                          ...activeHeroExample,
-                          paletteId: activeHeroSwatch.paletteId,
-                          primaryColor: activeHeroSwatch.primary,
-                          secondaryColor: activeHeroSwatch.secondary,
-                        })
-                      }
-                      style={{
-                        border: "none",
-                        background: "transparent",
-                        padding: "3px 4px",
-                        fontSize: 12,
-                        fontWeight: 600,
-                        color: "#0F0F0F",
-                        cursor: loadingExampleId ? "wait" : "pointer",
-                        display: "inline-flex",
-                        alignItems: "center",
-                        gap: 4,
-                      }}
+                      onClick={handleResumeDraft}
+                      style={{ border: "none", background: "transparent", padding: 0, cursor: "pointer", color: "#111827", fontWeight: 700, fontSize: 12 }}
                     >
-                      {loadingExampleId === activeHeroExample.id
-                        ? "正在生成整套…"
-                        : `查看整套大纲（${activeHeroExample.pageCount} 页）↗`}
+                      继续编辑 →
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void clearLatestDraft();
+                        setSavedDraft(null);
+                        setOfflineDraftDismissed(true);
+                      }}
+                      style={{ border: "none", background: "transparent", padding: 0, cursor: "pointer", color: "#94A3B8", fontSize: 12 }}
+                    >
+                      忽略
                     </button>
                   </div>
                 </div>
-              </section>
+              )}
 
-              {/* 4-Column Restrained Spec Strip */}
               <div
-                className="swiss-specs-4col"
-                style={{
-                  borderTop: "1px solid rgba(15, 15, 15, 0.12)",
-                  background: "#FFFFFF",
+                className={`hero-glass-console ${quickDragging ? "is-dragging" : ""}`}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setQuickDragging(true);
+                }}
+                onDragLeave={() => setQuickDragging(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setQuickDragging(false);
+                  const f = e.dataTransfer.files?.[0];
+                  if (f) handleQuickDroppedFile(f);
                 }}
               >
-                {[
-                  { num: "01", title: "本地解析免费用", sub: "Word / PDF / Markdown 离线拆页" },
-                  { num: "02", title: "纯白无框高留白", sub: "90% 纯白骨架 + 10% NPG 数据色" },
-                  { num: "03", title: "保留原文不乱改", sub: "数字、单位与 Markdown 表格直出" },
-                  { num: "04", title: "导出可编辑 .pptx", sub: "原生文本框、三线表与矢量图表" },
-                ].map((sp, si) => (
-                  <div
-                    key={sp.num}
-                    style={{
-                      padding: "14px 20px",
-                      borderRight: si < 3 ? "1px solid rgba(15, 15, 15, 0.10)" : "none",
-                      display: "flex",
-                      flexDirection: "column",
-                      gap: 3,
+                {/* Current Selected Template Context Bar */}
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: 12,
+                    padding: "10px 16px",
+                    borderBottom: "1px solid rgba(15, 23, 42, 0.08)",
+                    background: "rgba(248, 250, 252, 0.78)",
+                  }}
+                >
+                  <div style={{ display: "inline-flex", alignItems: "center", gap: 10, minWidth: 0 }}>
+                    {activeTplThumbUrl && !brokenCardThumbs[activeSelectedTpl.backendPackId] ? (
+                      <img
+                        src={activeTplThumbUrl}
+                        alt={activeSelectedTpl.name}
+                        onError={() => setBrokenCardThumbs((prev) => ({ ...prev, [activeSelectedTpl.backendPackId]: true }))}
+                        style={{
+                          width: 48,
+                          height: 27,
+                          objectFit: "cover",
+                          borderRadius: 6,
+                          border: "1px solid rgba(15, 23, 42, 0.12)",
+                          flexShrink: 0,
+                        }}
+                      />
+                    ) : (
+                      <div style={{ width: 48, height: 27, borderRadius: 6, overflow: "hidden", border: "1px solid rgba(15, 23, 42, 0.12)", flexShrink: 0 }}>
+                        <TemplateVectorThumbnail tpl={activeSelectedTpl} />
+                      </div>
+                    )}
+                    <div style={{ display: "flex", alignItems: "baseline", gap: 8, minWidth: 0, overflow: "hidden" }}>
+                      <span className="font-mono" style={{ fontSize: 11, fontWeight: 700, color: "#111827" }}>
+                        {activeSelectedTpl.code}
+                      </span>
+                      <span style={{ fontSize: 13, fontWeight: 600, color: "#111827", whiteSpace: "nowrap" }}>
+                        {activeSelectedTpl.name}
+                      </span>
+                      <span style={{ fontSize: 11.5, color: "#64748B", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                        {activeSelectedTpl.desc}
+                      </span>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className="studio-btn-ghost"
+                    style={{ height: 28, padding: "0 10px", fontSize: 12, flexShrink: 0 }}
+                    onClick={() => {
+                      setGalleryInitialTpl(activeSelectedTpl);
+                      setTemplateGalleryOpen(true);
                     }}
                   >
-                    <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
-                      <span className="font-mono" style={{ fontSize: 10, fontWeight: 700, color: "#C4161C" }}>
-                        {sp.num}
-                      </span>
-                      <span style={{ fontSize: 13, fontWeight: 600, color: "#0F0F0F" }}>{sp.title}</span>
-                    </div>
-                    <span style={{ fontSize: 11.5, color: "#85857F", paddingLeft: 21 }}>{sp.sub}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
+                    切换模板 ▾
+                  </button>
+                </div>
 
-            {/* Double-Rule 2-Column Editorial Gallery Wall (Figures a–f, 10–18 pages each) */}
-            <section style={{ maxWidth: 1320, margin: "44px auto 0", padding: "0 28px" }}>
-              <div className="swiss-double-rule" />
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "flex-end",
-                  justifyContent: "space-between",
-                  gap: 16,
-                  padding: "18px 0 22px",
-                  flexWrap: "wrap",
-                }}
-              >
-                <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                  <span className="kicker">FIGURES a–f · FULL SAMPLE DECKS</span>
-                  <div style={{ display: "inline-flex", alignItems: "baseline", gap: 10 }}>
-                    <h2 style={{ margin: 0, fontSize: 20, fontWeight: 700, color: "#0F0F0F", letterSpacing: "-0.02em" }}>
-                      精选完整示例
-                    </h2>
-                    <span className="font-mono" style={{ fontSize: 12, color: "#85857F" }}>
-                      {String(filteredCuratedExamples.length).padStart(2, "0")} / 06 · 每套 10–18 页
-                    </span>
+                {/* Textarea & Drag File Slot */}
+                <div style={{ padding: "14px 16px 10px", display: "flex", flexDirection: "column", gap: 10 }}>
+                  <textarea
+                    rows={5}
+                    value={quickInputText}
+                    onChange={(e) => setQuickInputText(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+                        e.preventDefault();
+                        void handleQuickDirectGenerate();
+                      }
+                    }}
+                    placeholder={"粘贴汇报提纲、正文或 Markdown 表格（支持 ## 标题与 | 表格 |）…\n也可直接拖入 .docx / .pdf 文件，本地解析免费直出。"}
+                    style={{
+                      width: "100%",
+                      border: "none",
+                      outline: "none",
+                      resize: "none",
+                      background: "transparent",
+                      fontSize: 13.5,
+                      lineHeight: 1.65,
+                      color: "#111827",
+                      fontFamily: "inherit",
+                      minHeight: 106,
+                    }}
+                  />
+
+                  {quickInputFile && (
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        gap: 8,
+                        padding: "6px 12px",
+                        borderRadius: 10,
+                        background: "#F8FAFC",
+                        border: "1px solid rgba(15, 23, 42, 0.10)",
+                        fontSize: 12,
+                        color: "#111827",
+                      }}
+                    >
+                      <span style={{ display: "inline-flex", alignItems: "center", gap: 6, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                        <FileText size={13} style={{ color: "#475569", flexShrink: 0 }} />
+                        <span style={{ overflow: "hidden", textOverflow: "ellipsis", fontWeight: 500 }}>{quickInputFile.name}</span>
+                        <span className="font-mono" style={{ color: "#64748B", fontSize: 10.5 }}>
+                          {(quickInputFile.size / 1024).toFixed(0)} KB
+                        </span>
+                      </span>
+                      <button
+                        type="button"
+                        aria-label="移除文件"
+                        onClick={() => setQuickInputFile(null)}
+                        style={{ border: "none", background: "transparent", color: "#64748B", cursor: "pointer", padding: 2, display: "inline-flex" }}
+                      >
+                        <X size={13} />
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Quick-Fill Pills */}
+                  <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                    <span style={{ fontSize: 11, color: "#64748B" }}>试填示例：</span>
+                    {QUICK_FILL_PROMPTS.map((qp) => (
+                      <button
+                        key={qp.id}
+                        type="button"
+                        onClick={() => {
+                          setQuickInputText(qp.text);
+                          setQuickInputFile(null);
+                        }}
+                        style={{
+                          height: 24,
+                          padding: "0 10px",
+                          borderRadius: 99,
+                          border: "1px solid rgba(15, 23, 42, 0.10)",
+                          background: "#F8FAFC",
+                          color: "#334155",
+                          fontSize: 11.5,
+                          fontWeight: 500,
+                          cursor: "pointer",
+                        }}
+                      >
+                        {qp.label}
+                      </button>
+                    ))}
                   </div>
                 </div>
 
-                <div style={{ display: "inline-flex", alignItems: "center", gap: 4, flexWrap: "wrap" }}>
-                  {GALLERY_CATEGORY_TABS.map((tab) => {
-                    const active = galleryCategory === tab.id;
-                    const count =
-                      tab.id === "all"
-                        ? CURATED_EXAMPLES.length
-                        : CURATED_EXAMPLES.filter((e) => e.category === tab.id).length;
+                {/* Console Footer Actions */}
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: 10,
+                    padding: "10px 16px",
+                    borderTop: "1px solid rgba(15, 23, 42, 0.08)",
+                    background: "rgba(248, 250, 252, 0.85)",
+                    flexWrap: "wrap",
+                  }}
+                >
+                  <div style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                    <button
+                      type="button"
+                      className="studio-inline-link"
+                      style={{ fontSize: 12, padding: "4px 8px" }}
+                      onClick={() => quickFileInputRef.current?.click()}
+                      title="上传 Word / PDF / Markdown / 工程文件"
+                    >
+                      <Upload size={13} strokeWidth={1.6} /> 上传文件
+                    </button>
+                    <button
+                      type="button"
+                      className="studio-inline-link"
+                      style={{ fontSize: 12, padding: "4px 8px" }}
+                      onClick={() => setBrandingOpen(true)}
+                    >
+                      机构署名
+                      {(hasCustomLogo(institutionProfile) || Boolean(institutionProfile.universityZh.trim())) && (
+                        <span style={{ width: 6, height: 6, borderRadius: 99, background: "#111827", display: "inline-block" }} />
+                      )}
+                    </button>
+                    <span className="font-mono" style={{ fontSize: 10.5, color: "#94A3B8", marginLeft: 4 }}>
+                      Ctrl + Enter 生成
+                    </span>
+                  </div>
+
+                  <div style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+                    <button
+                      type="button"
+                      className="studio-btn-ghost"
+                      style={{ height: 34, padding: "0 13px", fontSize: 12.5 }}
+                      onClick={() => {
+                        const seedText = quickInputText.trim() || (!quickInputFile ? QUICK_FILL_PROMPTS[0].text : "");
+                        if (!quickInputText.trim() && !quickInputFile) {
+                          setQuickInputText(seedText);
+                        }
+                        setImportInitialText(seedText);
+                        setImportInitialFile(quickInputFile);
+                        setImportStartInOutline(true);
+                        setLandingDiscipline("auto");
+                        setImportOpen(true);
+                      }}
+                    >
+                      先看大纲
+                    </button>
+                    <button
+                      type="button"
+                      disabled={importBusy}
+                      onClick={() => void handleQuickDirectGenerate()}
+                      className="studio-btn-dark"
+                      style={{ height: 34, padding: "0 18px", fontSize: 12.5 }}
+                    >
+                      {importBusy ? "生成中…" : "立即生成 PPT →"}
+                    </button>
+                  </div>
+                </div>
+
+                <input
+                  ref={quickFileInputRef}
+                  type="file"
+                  accept=".docx,.pdf,.md,.txt,.png,.jpg,.jpeg,.webp,.json,.astudio.json"
+                  hidden
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    e.target.value = "";
+                    if (f) handleQuickDroppedFile(f);
+                  }}
+                />
+              </div>
+            </section>
+
+            {/* 5x2 Real V9.0 Template Overview Wall */}
+            <section style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+              <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+                <div>
+                  <div className="kicker" style={{ marginBottom: 4 }}>V9.0 TEMPLATE OVERVIEW · CLICK TO INSPECT 20 PAGES</div>
+                  <h2 style={{ margin: 0, fontSize: 20, fontWeight: 700, color: "#111827", letterSpacing: "-0.02em" }}>
+                    全站 10 套 20 页科研模板总览
+                  </h2>
+                </div>
+
+                <div style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: 3, borderRadius: 10, background: "rgba(15, 23, 42, 0.05)" }}>
+                  {(
+                    [
+                      { id: "all", label: "全部 10" },
+                      { id: "flagship", label: "高定旗舰 06–10" },
+                      { id: "classic", label: "经典学术 01–05" },
+                    ] as const
+                  ).map((f) => {
+                    const active = pptTemplateFilter === f.id;
                     return (
                       <button
-                        key={tab.id}
+                        key={f.id}
                         type="button"
-                        onClick={() => setGalleryCategory(tab.id)}
+                        onClick={() => setPptTemplateFilter(f.id)}
                         style={{
                           height: 28,
-                          padding: "0 11px",
-                          borderRadius: 2,
-                          border: active ? "1px solid #0F0F0F" : "1px solid rgba(15, 15, 15, 0.16)",
-                          background: active ? "#0F0F0F" : "#FFFFFF",
-                          color: active ? "#FFFFFF" : "#4A4A46",
+                          padding: "0 12px",
+                          borderRadius: 7,
+                          border: "none",
+                          background: active ? "#FFFFFF" : "transparent",
+                          color: active ? "#111827" : "#64748B",
                           fontSize: 12,
-                          fontWeight: 500,
+                          fontWeight: 600,
                           cursor: "pointer",
-                          display: "inline-flex",
-                          alignItems: "center",
-                          gap: 5,
+                          boxShadow: active ? "0 1px 3px rgba(15, 23, 42, 0.08)" : "none",
                         }}
                       >
-                        <span>{tab.label}</span>
-                        <span className="font-mono" style={{ fontSize: 10.5, opacity: active ? 0.78 : 0.65 }}>
-                          {String(count).padStart(2, "0")}
-                        </span>
+                        {f.label}
                       </button>
                     );
                   })}
                 </div>
               </div>
 
-              <div className="swiss-gallery-2col">
-                {filteredCuratedExamples.map((ex) => {
-                  const isLoading = loadingExampleId === ex.id;
-                  const disabled = Boolean(loadingExampleId) || importBusy;
-                  return (
-                    <button
-                      key={ex.id}
-                      type="button"
-                      disabled={disabled}
-                      className="gallery-exhibit"
-                      onClick={() => void handleOpenCuratedExample(ex)}
-                      style={{
-                        cursor: isLoading ? "wait" : disabled ? "default" : "pointer",
-                        opacity: disabled && !isLoading ? 0.65 : 1,
-                      }}
-                    >
-                      <div className="gallery-exhibit-frame">
-                        <ExampleVectorThumbnail item={ex} />
-                      </div>
-                      <div
-                        style={{
-                          marginTop: 11,
-                          paddingTop: 8,
-                          borderTop: "1px solid rgba(15, 15, 15, 0.12)",
-                          display: "flex",
-                          alignItems: "baseline",
-                          justifyContent: "space-between",
-                          gap: 12,
-                        }}
-                      >
-                        <span style={{ display: "inline-flex", alignItems: "baseline", gap: 6, minWidth: 0 }}>
-                          <span className="font-masthead" style={{ fontSize: 14, fontWeight: 700, fontStyle: "italic", color: "#C4161C" }}>
-                            {ex.panelLetter}
-                          </span>
-                          <span style={{ color: "rgba(15, 15, 15, 0.25)", fontSize: 12 }}>|</span>
-                          <span style={{ fontSize: 14.5, fontWeight: 600, color: "#0F0F0F", letterSpacing: "-0.01em" }}>
-                            {isLoading ? `${ex.title} · 生成中…` : ex.title}
-                          </span>
-                        </span>
-                        <span className="font-mono" style={{ fontSize: 11, color: "#85857F", whiteSpace: "nowrap", flexShrink: 0 }}>
-                          {ex.pageCount} 页 · {ex.categoryLabel}
-                        </span>
-                      </div>
-                      <span
-                        style={{
-                          marginTop: 3,
-                          fontSize: 12,
-                          color: "#4A4A46",
-                          overflow: "hidden",
-                          textOverflow: "ellipsis",
-                          whiteSpace: "nowrap",
-                        }}
-                      >
-                        {ex.subtitle}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
-
-            {/* Inverted-Black Template Archive CTA Band */}
-            <section style={{ maxWidth: 1320, margin: "44px auto 0", padding: "0 28px" }}>
-              <div
-                style={{
-                  background: "#0F0F0F",
-                  color: "#FFFFFF",
-                  borderRadius: 2,
-                  padding: "26px 32px",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  gap: 20,
-                  flexWrap: "wrap",
-                }}
-              >
-                <div style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 0 }}>
-                  <span className="font-mono" style={{ fontSize: 10, fontWeight: 600, letterSpacing: "0.14em", color: "#E64B35" }}>
-                    TEMPLATE ARCHIVE · 10 SUITES
-                  </span>
-                  <div style={{ fontSize: 18, fontWeight: 600, letterSpacing: "-0.015em", color: "#FFFFFF" }}>
-                    完整保留原有 5 套 20 页经典模板 + 新增 5 套纯白无框模板
+              {(pptTemplateFilter === "all" || pptTemplateFilter === "flagship") && (
+                <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: 12, color: "#475569" }}>
+                    <span style={{ fontWeight: 600, color: "#111827" }}>高定旗舰模板 · V9.0 全新实景配图与差异化排版（06–10）</span>
+                    <span className="font-mono" style={{ fontSize: 11, color: "#64748B" }}>5 SUITES · 20 SLIDES EACH</span>
                   </div>
-                  <div style={{ fontSize: 12.5, color: "rgba(255, 255, 255, 0.68)" }}>
-                    典藏蓝、菱徽极简白、倒梯形顶栏、胶囊页签、拱顶侧栏与 5 套通用/数据专题模板，统一纯白画布秒开预览。
+                  <div className="template-overview-5col">
+                    {flagshipList.map((tpl) => {
+                      const meta = showcaseByPackId[tpl.backendPackId];
+                      const thumbUrl = meta?.cover_slide?.thumb_url || meta?.cover_slide?.preview_url || "";
+                      const isSelected = selectedTemplatePackId === tpl.backendPackId;
+                      return (
+                        <button
+                          key={tpl.id}
+                          type="button"
+                          className={`template-overview-card ${isSelected ? "selected" : ""}`}
+                          onClick={() => {
+                            setActiveTemplateVariant(tpl.templateVariant || "");
+                            persistTemplateChoice(tpl.backendPackId, tpl.paletteId);
+                            setGalleryInitialTpl(tpl);
+                            setTemplateGalleryOpen(true);
+                          }}
+                        >
+                          <div className="template-overview-thumb">
+                            {thumbUrl && !brokenCardThumbs[tpl.backendPackId] ? (
+                              <img
+                                src={thumbUrl}
+                                alt={`${tpl.code} ${tpl.name}`}
+                                loading="lazy"
+                                onError={() => setBrokenCardThumbs((prev) => ({ ...prev, [tpl.backendPackId]: true }))}
+                              />
+                            ) : showcaseLoading ? (
+                              <div className="shimmer-box" style={{ width: "100%", height: "100%" }} />
+                            ) : (
+                              <TemplateVectorThumbnail tpl={tpl} />
+                            )}
+                            <span className="template-inspect-badge">
+                              <Eye size={12} /> 预览 20 页
+                            </span>
+                          </div>
+                          <div style={{ padding: "10px 11px", display: "flex", flexDirection: "column", gap: 3 }}>
+                            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
+                              <span style={{ fontSize: 13, fontWeight: 600, color: "#111827", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                                {tpl.code} {tpl.name}
+                              </span>
+                              <span className="font-mono" style={{ fontSize: 10, color: isSelected ? "#111827" : "#64748B", fontWeight: isSelected ? 700 : 500, flexShrink: 0 }}>
+                                {isSelected ? "已选" : "20页"}
+                              </span>
+                            </div>
+                            <span style={{ fontSize: 11, color: "#64748B", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                              {tpl.desc}
+                            </span>
+                          </div>
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
+              )}
+
+              {(pptTemplateFilter === "all" || pptTemplateFilter === "classic") && (
+                <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: 12, color: "#475569" }}>
+                    <span style={{ fontWeight: 600, color: "#111827" }}>经典科研主题 · 20 页完整骨架（01–05）</span>
+                    <span className="font-mono" style={{ fontSize: 11, color: "#64748B" }}>5 SUITES · 20 SLIDES EACH</span>
+                  </div>
+                  <div className="template-overview-5col">
+                    {classicList.map((tpl) => {
+                      const meta = showcaseByPackId[tpl.backendPackId];
+                      const thumbUrl = meta?.cover_slide?.thumb_url || meta?.cover_slide?.preview_url || "";
+                      const isSelected = selectedTemplatePackId === tpl.backendPackId;
+                      return (
+                        <button
+                          key={tpl.id}
+                          type="button"
+                          className={`template-overview-card ${isSelected ? "selected" : ""}`}
+                          onClick={() => {
+                            setActiveTemplateVariant(tpl.templateVariant || "");
+                            persistTemplateChoice(tpl.backendPackId, tpl.paletteId);
+                            setGalleryInitialTpl(tpl);
+                            setTemplateGalleryOpen(true);
+                          }}
+                        >
+                          <div className="template-overview-thumb">
+                            {thumbUrl && !brokenCardThumbs[tpl.backendPackId] ? (
+                              <img
+                                src={thumbUrl}
+                                alt={`${tpl.code} ${tpl.name}`}
+                                loading="lazy"
+                                onError={() => setBrokenCardThumbs((prev) => ({ ...prev, [tpl.backendPackId]: true }))}
+                              />
+                            ) : showcaseLoading ? (
+                              <div className="shimmer-box" style={{ width: "100%", height: "100%" }} />
+                            ) : (
+                              <TemplateVectorThumbnail tpl={tpl} />
+                            )}
+                            <span className="template-inspect-badge">
+                              <Eye size={12} /> 预览 20 页
+                            </span>
+                          </div>
+                          <div style={{ padding: "10px 11px", display: "flex", flexDirection: "column", gap: 3 }}>
+                            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
+                              <span style={{ fontSize: 13, fontWeight: 600, color: "#111827", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                                {tpl.code} {tpl.name}
+                              </span>
+                              <span className="font-mono" style={{ fontSize: 10, color: isSelected ? "#111827" : "#64748B", fontWeight: isSelected ? 700 : 500, flexShrink: 0 }}>
+                                {isSelected ? "已选" : "20页"}
+                              </span>
+                            </div>
+                            <span style={{ fontSize: 11, color: "#64748B", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                              {tpl.desc}
+                            </span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </section>
+
+            {/* Concise Footer */}
+            <footer
+              style={{
+                paddingTop: 18,
+                borderTop: "1px solid rgba(15, 23, 42, 0.08)",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 12,
+                flexWrap: "wrap",
+                fontSize: 12,
+                color: "#64748B",
+              }}
+            >
+              <div style={{ display: "inline-flex", alignItems: "center", gap: 16 }}>
+                <span style={{ fontWeight: 600, color: "#111827" }}>Academic Studio</span>
                 <button
                   type="button"
-                  onClick={() => setTemplateGalleryOpen(true)}
-                  style={{
-                    height: 38,
-                    padding: "0 20px",
-                    borderRadius: 2,
-                    border: "1px solid #FFFFFF",
-                    background: "#FFFFFF",
-                    color: "#0F0F0F",
-                    fontSize: 13,
-                    fontWeight: 600,
-                    cursor: "pointer",
-                    whiteSpace: "nowrap",
-                    flexShrink: 0,
-                  }}
+                  onClick={() => projectFileInputRef.current?.click()}
+                  style={{ border: "none", background: "transparent", padding: 0, cursor: "pointer", color: "#475569", fontSize: 12, display: "inline-flex", alignItems: "center", gap: 5 }}
                 >
-                  浏览模板库 10 →
+                  <FolderOpen size={12} /> 打开本地工程
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBrandingOpen(true)}
+                  style={{ border: "none", background: "transparent", padding: 0, cursor: "pointer", color: "#475569", fontSize: 12 }}
+                >
+                  机构署名
                 </button>
               </div>
-            </section>
-
-            {/* Editorial Colophon Footer */}
-            <footer style={{ maxWidth: 1320, margin: "36px auto 0", padding: "0 28px" }}>
-              <div className="swiss-double-rule" />
-              <div
-                style={{
-                  paddingTop: 14,
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  flexWrap: "wrap",
-                  gap: 12,
-                  fontSize: 12,
-                  color: "#85857F",
-                }}
-              >
-                <div style={{ display: "inline-flex", alignItems: "center", gap: 16, flexWrap: "wrap" }}>
-                  <span style={{ display: "inline-flex", alignItems: "baseline", gap: 5, color: "#0F0F0F" }}>
-                    <span className="font-masthead" style={{ fontWeight: 700, fontSize: 14 }}>academic</span>
-                    <span className="font-mono" style={{ fontSize: 9, letterSpacing: "0.1em" }}>STUDIO</span>
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => projectFileInputRef.current?.click()}
-                    style={{ border: "none", background: "transparent", padding: 0, cursor: "pointer", color: "#4A4A46", fontSize: 12, display: "inline-flex", alignItems: "center", gap: 5 }}
-                  >
-                    <FolderOpen size={12} strokeWidth={1.6} /> 打开本地工程
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setBrandingOpen(true)}
-                    style={{ border: "none", background: "transparent", padding: 0, cursor: "pointer", color: "#4A4A46", fontSize: 12, display: "inline-flex", alignItems: "center", gap: 5 }}
-                  >
-                    机构署名
-                    {(hasCustomLogo(institutionProfile) || Boolean(institutionProfile.universityZh.trim())) && (
-                      <span style={{ width: 5, height: 5, background: "#C4161C", display: "inline-block" }} />
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setTemplateGalleryOpen(true)}
-                    style={{ border: "none", background: "transparent", padding: 0, cursor: "pointer", color: "#4A4A46", fontSize: 12 }}
-                  >
-                    模板库 10
-                  </button>
-                </div>
-                <span className="font-mono" style={{ fontSize: 10.5 }}>
-                  本地解析免费 · 校徽与草稿仅存浏览器 · VOL. 06 · ISSUE 04
-                </span>
-              </div>
+              <span className="font-mono" style={{ fontSize: 11 }}>
+                13.333 × 7.5 IN · NATIVE .PPTX · CHROMELESS LIGHT
+              </span>
             </footer>
           </div>
         </main>
@@ -3469,8 +3223,13 @@ export function App() {
 
       <TemplateGalleryModal
         open={templateGalleryOpen}
-        onClose={() => setTemplateGalleryOpen(false)}
+        onClose={() => {
+          setTemplateGalleryOpen(false);
+          setGalleryInitialTpl(null);
+        }}
         palettes={palettes}
+        showcasePacks={showcasePacks}
+        initialPreviewTpl={galleryInitialTpl}
         activeDeck={deck}
         activeSlideNo={currentSlide?.slide_no || 1}
         activeTemplateVariant={activeTemplateVariant}
@@ -3480,6 +3239,11 @@ export function App() {
         onTemplateSelected={(packId, palId, tpl) => {
           setActiveTemplateVariant(tpl?.templateVariant || "");
           persistTemplateChoice(packId, palId);
+        }}
+        onSelectForHero={(tpl) => {
+          setActiveTemplateVariant(tpl.templateVariant || "");
+          persistTemplateChoice(tpl.backendPackId, tpl.paletteId);
+          setActiveWorkspace("ppt");
         }}
         onSkeletonLoaded={handleSkeletonLoaded}
         onPackApplied={handlePackApplied}

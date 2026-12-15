@@ -153,7 +153,16 @@ export const V6PricingRedeemModal: React.FC<V6PricingRedeemModalProps> = ({
     <div className="studio-modal-backdrop" style={{ zIndex: 90 }} onClick={onClose}>
       <div
         className="studio-modal-shell"
-        style={{ maxWidth: 860, maxHeight: "90vh", height: "auto", background: "#FFFFFF", isolation: "isolate", border: "1px solid #0F0F0F" }}
+        style={{
+          maxWidth: 860,
+          maxHeight: "90vh",
+          height: "auto",
+          background: "#FFFFFF",
+          isolation: "isolate",
+          border: "1px solid rgba(15, 23, 42, 0.09)",
+          borderRadius: 20,
+          boxShadow: "var(--shadow-lg)",
+        }}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="studio-modal-header">

@@ -414,8 +414,9 @@ export const UniversityBrandingModal: React.FC<UniversityBrandingModalProps> = (
           backgroundColor: "#FFFFFF",
           opacity: 1,
           isolation: "isolate",
-          border: "1px solid #0F0F0F",
-          borderRadius: 3,
+          border: "1px solid rgba(15, 23, 42, 0.09)",
+          borderRadius: 20,
+          boxShadow: "var(--shadow-lg)",
         }}
         onClick={(e) => e.stopPropagation()}
       >
@@ -426,8 +427,8 @@ export const UniversityBrandingModal: React.FC<UniversityBrandingModalProps> = (
               style={{
                 width: 28,
                 height: 28,
-                borderRadius: 7,
-                background: "#0F0F0F",
+                borderRadius: 9,
+                background: "#111827",
                 color: "#FFFFFF",
                 display: "flex",
                 alignItems: "center",
@@ -452,7 +453,7 @@ export const UniversityBrandingModal: React.FC<UniversityBrandingModalProps> = (
               flex: 1,
               overflowY: "auto",
               padding: 20,
-              background: "#F6F6F3",
+              background: "#F8FAFC",
               display: "grid",
               gridTemplateColumns: "minmax(300px, 0.96fr) minmax(320px, 1.04fr)",
               gap: 16,

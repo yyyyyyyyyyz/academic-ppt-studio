@@ -32,9 +32,9 @@ export const DeckOutlinePanel: React.FC<DeckOutlinePanelProps> = ({
   return (
     <aside
       style={{
-        width: 192,
-        background: "#FFFFFF",
-        borderRight: "1px solid #E5E7EB",
+        width: 204,
+        background: "#FAFBFC",
+        borderRight: "1px solid rgba(15, 23, 42, 0.08)",
         display: "flex",
         flexDirection: "column",
         height: "100%",
@@ -44,9 +44,9 @@ export const DeckOutlinePanel: React.FC<DeckOutlinePanelProps> = ({
       {/* Clean Header */}
       <div
         style={{
-          height: 42,
-          padding: "0 10px",
-          borderBottom: "1px solid var(--rule-hairline)",
+          height: 44,
+          padding: "0 12px",
+          borderBottom: "1px solid rgba(15, 23, 42, 0.07)",
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
@@ -92,13 +92,13 @@ export const DeckOutlinePanel: React.FC<DeckOutlinePanelProps> = ({
               key={sl.slide_no}
               onClick={() => onSelectSlide(sl.slide_no)}
               style={{
-                borderRadius: 7,
-                padding: "6px 8px",
+                borderRadius: 10,
+                padding: "7px 9px",
                 cursor: "pointer",
-                border: active ? "1px solid #CBD5E1" : "1px solid transparent",
-                borderLeft: active ? `3px solid ${accentColor}` : "1px solid transparent",
-                background: active ? "#F8FAFC" : "#FFFFFF",
-                boxShadow: active ? "0 1px 2px rgba(15, 23, 42, 0.05)" : "none",
+                border: active ? `1.5px solid ${accentColor}` : "1px solid rgba(15, 23, 42, 0.06)",
+                background: active ? "#F1F5F9" : "#FFFFFF",
+                boxShadow: active ? "0 2px 6px rgba(15, 23, 42, 0.06)" : "none",
+                transition: "all 120ms ease",
               }}
             >
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, marginBottom: 4 }}>
@@ -171,8 +171,8 @@ export const DeckOutlinePanel: React.FC<DeckOutlinePanelProps> = ({
       <div
         style={{
           padding: 10,
-          borderTop: "1px solid #E2E8F0",
-          background: "#F8FAFC",
+          borderTop: "1px solid rgba(15, 23, 42, 0.08)",
+          background: "#FFFFFF",
           display: "flex",
           alignItems: "center",
           gap: 8,

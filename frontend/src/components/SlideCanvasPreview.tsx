@@ -294,7 +294,7 @@ export const SlideCanvasPreview: React.FC<SlideCanvasPreviewProps> = ({
         padding: "12px 14px",
         gap: 10,
         overflowY: "auto",
-        background: "var(--paper-bg)",
+        background: "var(--stage-bg)",
       }}
     >
       {/* Clean Top Controls Bar */}
@@ -308,11 +308,11 @@ export const SlideCanvasPreview: React.FC<SlideCanvasPreviewProps> = ({
           alignItems: "center",
           justifyContent: "space-between",
           gap: 10,
-          padding: "7px 12px",
+          padding: "8px 14px",
           background: "#FFFFFF",
-          borderRadius: 10,
-          border: "1px solid #E5E7EB",
-          boxShadow: "var(--shadow-xs)",
+          borderRadius: 14,
+          border: "1px solid rgba(15, 23, 42, 0.08)",
+          boxShadow: "0 4px 16px rgba(15, 23, 42, 0.04)",
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "nowrap", fontSize: 12, minWidth: 0 }}>
@@ -365,7 +365,7 @@ export const SlideCanvasPreview: React.FC<SlideCanvasPreviewProps> = ({
 
         <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "nowrap", flexShrink: 0 }}>
           {onPrevSlide && onNextSlide && (
-            <div style={{ display: "inline-flex", alignItems: "center", border: "1px solid #E2E8F0", borderRadius: 8, overflow: "hidden", background: "#FFFFFF" }}>
+            <div style={{ display: "inline-flex", alignItems: "center", border: "1px solid rgba(15, 23, 42, 0.12)", borderRadius: 9, overflow: "hidden", background: "#FFFFFF" }}>
               <button
                 type="button"
                 disabled={slide.slide_no <= 1}
@@ -404,11 +404,11 @@ export const SlideCanvasPreview: React.FC<SlideCanvasPreviewProps> = ({
             style={{
               display: "inline-flex",
               alignItems: "center",
-              padding: 2,
+              padding: 3,
               gap: 2,
-              borderRadius: 8,
+              borderRadius: 10,
               background: "#F1F5F9",
-              border: "1px solid #E2E8F0",
+              border: "1px solid rgba(15, 23, 42, 0.06)",
             }}
           >
             {[
@@ -430,13 +430,13 @@ export const SlideCanvasPreview: React.FC<SlideCanvasPreviewProps> = ({
                     height: 26,
                     fontSize: 11.5,
                     padding: "0 11px",
-                    borderRadius: 2,
+                    borderRadius: 7,
                     cursor: "pointer",
                     fontWeight: on ? 600 : 500,
-                    border: on ? "1px solid rgba(15,15,15,0.22)" : "1px solid transparent",
+                    border: "none",
                     background: on ? "#FFFFFF" : "transparent",
-                    color: on ? "#0F0F0F" : "#85857F",
-                    boxShadow: on ? "0 1px 2px rgba(15, 23, 42, 0.06)" : "none",
+                    color: on ? "#111827" : "#64748B",
+                    boxShadow: on ? "0 1px 3px rgba(15, 23, 42, 0.08)" : "none",
                     transition: "all 120ms ease",
                     whiteSpace: "nowrap",
                   }}
@@ -484,9 +484,9 @@ export const SlideCanvasPreview: React.FC<SlideCanvasPreviewProps> = ({
             width: "100%",
             aspectRatio: "16 / 9",
             background: "#ffffff",
-            borderRadius: 2,
-            border: "1px solid #D6D2C8",
-            boxShadow: "0 14px 36px rgba(23, 23, 23, 0.08)",
+            borderRadius: 10,
+            border: "1px solid rgba(15, 23, 42, 0.10)",
+            boxShadow: "0 18px 44px rgba(15, 23, 42, 0.12)",
             overflow: "hidden",
             display: "flex",
             alignItems: "center",

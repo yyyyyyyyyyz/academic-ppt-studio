@@ -223,9 +223,9 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
           overflow: "hidden",
           background: "#FFFFFF",
           isolation: "isolate",
-          borderRadius: 3,
-          border: "1px solid #0F0F0F",
-          boxShadow: "6px 6px 0 rgba(15, 15, 15, 0.08)",
+          borderRadius: 20,
+          border: "1px solid rgba(15, 23, 42, 0.09)",
+          boxShadow: "var(--shadow-lg)",
         }}
       >
         <div
