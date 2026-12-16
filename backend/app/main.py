@@ -40,6 +40,14 @@ from pydantic import BaseModel, Field
 
 from .agents.art_director_agent import build_default_figure_spec
 from .agents.doc_parser import ParsedDocument, ParsedSection, _finalize_section, parse_document_file, parse_scientific_text
+from .agents.mechanism_agent import (
+    MECHANISM_CANVAS_OPTIONS,
+    MECHANISM_FIGURE_TYPES,
+    MECHANISM_QUICK_EXAMPLES,
+    MECHANISM_STYLE_PRESETS,
+    MechanismAgent,
+    normalize_mechanism_blueprint,
+)
 from .agents.outline_agent import OutlineAgent, load_word_outline_skill
 from .agents.paper_figure_agent import PAPER_FIGURE_PRESETS, PaperFigureAgent, load_paper_to_figure_skill
 from .agents.planner_agent import PlannerAgent
@@ -54,6 +62,7 @@ from .entitlements import CODE_PREFIX_PRESETS, FEATURE_TIERS
 from .figure_factory.chem_grounding import resolve_compound_smiles
 from .figure_factory.factory import ScientificFigureFactory
 from .figure_factory.literature_splitter import extract_literature_bundle, resplit_literature_figure
+from .figure_factory.mechanism_studio_engine import render_mechanism_bundle
 from .figure_factory.origin_engine import ORIGIN_PRESET_CATALOG
 from .figure_factory.palettes import get_palette, list_palettes
 from .figure_factory.vector_mech import MECH_MODE_CATALOG
@@ -354,6 +363,8 @@ def _resolve_request_provider(
     hdr_provider = request.headers.get("x-llm-provider", "").strip().lower()
     hdr_key = request.headers.get("x-llm-api-key", "").strip()
     hdr_code = request.headers.get("x-access-code", "").strip()
+    hdr_fig_provider = request.headers.get("x-figure-provider", "").strip().lower()
+    hdr_fig_key = request.headers.get("x-figure-api-key", "").strip()
 
     if hdr_provider == "hosted":
         server_backend = ModelProvider(settings).active_text_backend()
@@ -373,7 +384,17 @@ def _resolve_request_provider(
         except BillingError as exc:
             raise HTTPException(status_code=402, detail=exc.message) from exc
 
-        hosted_settings = replace(settings, figure_provider_mode="local")
+        has_server_fig = settings.figure_provider_mode != "local" and bool(
+            settings.figure_api_key or settings.gemini_api_key or settings.openai_api_key
+        )
+        if hdr_fig_key and hdr_fig_provider in {"gemini", "openai", "auto", ""}:
+            hosted_settings = settings_from_request_headers(
+                settings,
+                {k: v for k, v in request.headers.items() if k.lower().startswith("x-figure-")},
+            )
+        else:
+            hosted_settings = settings if has_server_fig else replace(settings, figure_provider_mode="local")
+
         receipt = {
             "mode": "hosted",
             "code": info["code"],
@@ -383,7 +404,11 @@ def _resolve_request_provider(
         }
         return hosted_settings, ModelProvider(hosted_settings), receipt
 
-    if hdr_key and hdr_provider in {"openai", "gemini", "auto", ""}:
+    if hdr_key and hdr_provider in {"openai", "gemini", "anthropic", "auto", ""}:
+        req_settings = settings_from_request_headers(settings, request.headers)
+        return req_settings, ModelProvider(req_settings), None
+
+    if hdr_fig_key and hdr_fig_provider in {"gemini", "openai", "auto", ""}:
         req_settings = settings_from_request_headers(settings, request.headers)
         return req_settings, ModelProvider(req_settings), None
 
@@ -1322,6 +1347,261 @@ def api_literature_apply_panel(req: LiteratureApplyPanelRequest) -> Dict[str, ob
     }
 
 
+def _serialize_mechanism_version(ver: Dict[str, Any], bust: Optional[str] = None) -> Dict[str, Any]:
+    root = settings.artifacts_root.resolve()
+    png_p = str(ver.get("png_path") or "")
+    rel_p = Path(png_p).resolve().relative_to(root).as_posix() if png_p and Path(png_p).is_file() else ""
+    u = _to_artifact_url(png_p)
+    if bust and u:
+        u = _with_cache_bust(u, bust)
+    src_urls: Dict[str, str] = {}
+    for ext_k, ext_p in (ver.get("sources") or {}).items():
+        if ext_p and Path(ext_p).is_file():
+            eu = _to_artifact_url(str(ext_p))
+            if eu:
+                src_urls[ext_k] = eu
+    return {
+        "version_id": ver.get("version_id"),
+        "version_no": ver.get("version_no", 1),
+        "title": ver.get("title") or "",
+        "rel_path": rel_p,
+        "png_url": u,
+        "width": ver.get("width", 1600),
+        "height": ver.get("height", 900),
+        "engine": ver.get("engine") or "",
+        "source_urls": src_urls,
+        "compiled_prompt": ver.get("compiled_prompt") or "",
+        "qa_notes": ver.get("qa_notes") or [],
+        "created_at": ver.get("created_at") or "",
+    }
+
+
+def _load_mechanism_state(sess_dir: Path) -> Dict[str, Any]:
+    state_p = sess_dir / "mechanism_state.json"
+    if state_p.is_file():
+        try:
+            data = json.loads(state_p.read_text(encoding="utf-8"))
+            if isinstance(data, dict):
+                return data
+        except Exception:
+            pass
+    return {"versions": []}
+
+
+def _save_mechanism_state(sess_dir: Path, state: Dict[str, Any]) -> None:
+    sess_dir.mkdir(parents=True, exist_ok=True)
+    (sess_dir / "mechanism_state.json").write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+class MechanismRenderRequest(BaseModel):
+    session_id: Optional[str] = None
+    blueprint: Dict[str, Any]
+    palette_id: Optional[str] = None
+    render_engine: str = "vector_hybrid"  # vector_hybrid | ai_cloud
+    label_mode: Optional[str] = None
+
+
+class MechanismRefineRequest(BaseModel):
+    session_id: str
+    blueprint: Dict[str, Any]
+    feedback: str = ""
+    base_version_rel_path: Optional[str] = None
+    palette_id: Optional[str] = None
+    render_engine: str = "vector_hybrid"
+    label_mode: Optional[str] = None
+
+
+@app.get("/api/mechanism/presets")
+def api_mechanism_presets() -> Dict[str, object]:
+    return {
+        "figure_types": MECHANISM_FIGURE_TYPES,
+        "style_presets": MECHANISM_STYLE_PRESETS,
+        "canvas_options": MECHANISM_CANVAS_OPTIONS,
+        "quick_examples": MECHANISM_QUICK_EXAMPLES,
+    }
+
+
+@app.post("/api/mechanism/blueprint")
+async def api_mechanism_blueprint(
+    request: Request,
+    file: Optional[UploadFile] = File(default=None),
+    text: str = Form(default=""),
+    title: str = Form(default=""),
+    figure_type: str = Form(default="pathway_mechanism"),
+    style_preset: str = Form(default="biorender_clean"),
+    canvas_aspect: str = Form(default="16:9"),
+    palette_id: str = Form(default="editorial_cool"),
+    audience: str = Form(default="journal review / academic defense"),
+    label_mode: str = Form(default="short_labels"),
+    custom_instruction: str = Form(default=""),
+) -> Dict[str, object]:
+    if (file is None or not file.filename) and not text.strip():
+        raise HTTPException(status_code=400, detail="请先输入科研机制文案，或上传 PDF / Word 文献。")
+
+    session_id = f"mech_{uuid.uuid4().hex[:8]}"
+    sess_dir = _deck_dir(session_id)
+    combined_text = text.strip()
+    inferred_title = title.strip()
+    if file is not None and file.filename:
+        up_p = sess_dir / f"source_{Path(file.filename).name}"
+        _save_upload_limited(file, up_p)
+        parsed = parse_document_file(
+            up_p,
+            image_output_dir=sess_dir / "extracted_images",
+            default_title=inferred_title or Path(file.filename).stem,
+        )
+        if not inferred_title and parsed.title:
+            inferred_title = parsed.title
+        combined_text = f"{parsed.raw_text}\n{combined_text}".strip()
+
+    try:
+        _, provider, billing_info = _resolve_request_provider(request, consume_for_plan=False)
+    except HTTPException:
+        local_cfg = replace(settings, llm_provider_mode="local", figure_provider_mode="local")
+        provider = ModelProvider(local_cfg)
+        billing_info = None
+
+    agent = MechanismAgent(provider=provider)
+    blueprint, engine_used = agent.extract_blueprint(
+        text=combined_text,
+        title=inferred_title,
+        figure_type=figure_type,
+        style_preset=style_preset,
+        canvas_aspect=canvas_aspect,
+        palette_id=palette_id,
+        audience=audience,
+        label_mode=label_mode,
+        custom_instruction=custom_instruction,
+    )
+    _save_mechanism_state(sess_dir, {"blueprint": blueprint, "versions": []})
+    return {
+        "session_id": session_id,
+        "blueprint": blueprint,
+        "engine_used": engine_used,
+        "billing": billing_info,
+    }
+
+
+@app.post("/api/mechanism/render")
+def api_mechanism_render(request: Request, req: MechanismRenderRequest) -> Dict[str, object]:
+    session_id = (req.session_id or "").strip() or f"mech_{uuid.uuid4().hex[:8]}"
+    sess_dir = _deck_dir(session_id)
+    state = _load_mechanism_state(sess_dir)
+    prior_versions = list(state.get("versions") or [])
+    next_ver_no = len(prior_versions) + 1
+
+    bp = normalize_mechanism_blueprint(
+        req.blueprint,
+        palette_id=req.palette_id or req.blueprint.get("palette_id"),
+        label_mode=req.label_mode or req.blueprint.get("label_mode"),
+    )
+
+    charge_hosted = req.render_engine == "ai_cloud"
+    billing_info: Optional[Dict[str, Any]] = None
+    if charge_hosted:
+        _, provider, billing_info = _resolve_request_provider(request, consume_for_plan=True)
+    else:
+        try:
+            _, provider, _ = _resolve_request_provider(request, consume_for_plan=False)
+        except HTTPException:
+            local_cfg = replace(settings, llm_provider_mode="local", figure_provider_mode="local")
+            provider = ModelProvider(local_cfg)
+
+    bust = uuid.uuid4().hex[:6]
+    try:
+        ver_raw = render_mechanism_bundle(
+            output_dir=sess_dir,
+            version_no=next_ver_no,
+            blueprint=bp,
+            render_engine=req.render_engine,
+            provider=provider,
+        )
+    except Exception:
+        if billing_info and billing_info.get("cost"):
+            billing_store.refund(billing_info["code"], amount=billing_info["cost"], detail="mechanism_render_failed")
+        raise
+
+    ser = _serialize_mechanism_version(ver_raw, bust=bust)
+    prior_versions.append(ser)
+    state["blueprint"] = bp
+    state["versions"] = prior_versions
+    _save_mechanism_state(sess_dir, state)
+
+    return {
+        "session_id": session_id,
+        "blueprint": bp,
+        "version": ser,
+        "versions": prior_versions,
+        "billing": billing_info,
+    }
+
+
+@app.post("/api/mechanism/refine")
+def api_mechanism_refine(request: Request, req: MechanismRefineRequest) -> Dict[str, object]:
+    if not (req.feedback or "").strip():
+        raise HTTPException(status_code=400, detail="请输入修改要求（例如：强化抑制红箭头、转无字底图、补充某节点）。")
+    sess_dir = _deck_dir(req.session_id)
+    state = _load_mechanism_state(sess_dir)
+    prior_versions = list(state.get("versions") or [])
+    next_ver_no = len(prior_versions) + 1
+
+    charge_hosted = req.render_engine == "ai_cloud"
+    billing_info: Optional[Dict[str, Any]] = None
+    if charge_hosted:
+        _, provider, billing_info = _resolve_request_provider(request, consume_for_plan=True)
+    else:
+        try:
+            _, provider, _ = _resolve_request_provider(request, consume_for_plan=False)
+        except HTTPException:
+            local_cfg = replace(settings, llm_provider_mode="local", figure_provider_mode="local")
+            provider = ModelProvider(local_cfg)
+
+    ref_img_path: Optional[Path] = None
+    if req.base_version_rel_path:
+        try:
+            ref_img_path = _resolve_artifact_path(req.base_version_rel_path)
+        except HTTPException:
+            ref_img_path = None
+
+    agent = MechanismAgent(provider=provider)
+    updated_bp, refine_engine = agent.apply_refinement_to_blueprint(
+        req.blueprint,
+        req.feedback,
+        palette_id=req.palette_id,
+        label_mode=req.label_mode,
+    )
+
+    bust = uuid.uuid4().hex[:6]
+    try:
+        ver_raw = render_mechanism_bundle(
+            output_dir=sess_dir,
+            version_no=next_ver_no,
+            blueprint=updated_bp,
+            render_engine=req.render_engine,
+            provider=provider,
+            reference_image_path=ref_img_path,
+        )
+    except Exception:
+        if billing_info and billing_info.get("cost"):
+            billing_store.refund(billing_info["code"], amount=billing_info["cost"], detail="mechanism_refine_failed")
+        raise
+
+    ser = _serialize_mechanism_version(ver_raw, bust=bust)
+    prior_versions.append(ser)
+    state["blueprint"] = updated_bp
+    state["versions"] = prior_versions
+    _save_mechanism_state(sess_dir, state)
+
+    return {
+        "session_id": req.session_id,
+        "blueprint": updated_bp,
+        "refine_engine": refine_engine,
+        "version": ser,
+        "versions": prior_versions,
+        "billing": billing_info,
+    }
+
+
 @app.post("/api/literature/build-deck")
 def api_literature_build_deck(req: LiteratureBuildDeckRequest, request: Request) -> Dict[str, object]:
     decks_root = settings.decks_root.resolve()
@@ -1910,6 +2190,261 @@ def api_paper_figure_apply(req: PaperFigureApplyRequest) -> Dict[str, object]:
     return {
         "asset": asset.model_dump(),
         "png_url": _with_cache_bust(_to_artifact_url(str(target)), uuid.uuid4().hex[:6]),
+    }
+
+
+def _serialize_mechanism_version(ver: Dict[str, Any], bust: Optional[str] = None) -> Dict[str, Any]:
+    root = settings.artifacts_root.resolve()
+    png_p = str(ver.get("png_path") or "")
+    rel_p = Path(png_p).resolve().relative_to(root).as_posix() if png_p and Path(png_p).is_file() else ""
+    u = _to_artifact_url(png_p)
+    if bust and u:
+        u = _with_cache_bust(u, bust)
+    src_urls: Dict[str, str] = {}
+    for ext_k, ext_p in (ver.get("sources") or {}).items():
+        if ext_p and Path(ext_p).is_file():
+            eu = _to_artifact_url(str(ext_p))
+            if eu:
+                src_urls[ext_k] = eu
+    return {
+        "version_id": ver.get("version_id"),
+        "version_no": ver.get("version_no", 1),
+        "title": ver.get("title") or "",
+        "rel_path": rel_p,
+        "png_url": u,
+        "width": ver.get("width", 1600),
+        "height": ver.get("height", 900),
+        "engine": ver.get("engine") or "",
+        "source_urls": src_urls,
+        "compiled_prompt": ver.get("compiled_prompt") or "",
+        "qa_notes": ver.get("qa_notes") or [],
+        "created_at": ver.get("created_at") or "",
+    }
+
+
+def _load_mechanism_state(sess_dir: Path) -> Dict[str, Any]:
+    state_p = sess_dir / "mechanism_state.json"
+    if state_p.is_file():
+        try:
+            data = json.loads(state_p.read_text(encoding="utf-8"))
+            if isinstance(data, dict):
+                return data
+        except Exception:
+            pass
+    return {"versions": []}
+
+
+def _save_mechanism_state(sess_dir: Path, state: Dict[str, Any]) -> None:
+    sess_dir.mkdir(parents=True, exist_ok=True)
+    (sess_dir / "mechanism_state.json").write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+class MechanismRenderRequest(BaseModel):
+    session_id: Optional[str] = None
+    blueprint: Dict[str, Any]
+    palette_id: Optional[str] = None
+    render_engine: str = "vector_hybrid"  # vector_hybrid | ai_cloud
+    label_mode: Optional[str] = None
+
+
+class MechanismRefineRequest(BaseModel):
+    session_id: str
+    blueprint: Dict[str, Any]
+    feedback: str = ""
+    base_version_rel_path: Optional[str] = None
+    palette_id: Optional[str] = None
+    render_engine: str = "vector_hybrid"
+    label_mode: Optional[str] = None
+
+
+@app.get("/api/mechanism/presets")
+def api_mechanism_presets() -> Dict[str, object]:
+    return {
+        "figure_types": MECHANISM_FIGURE_TYPES,
+        "style_presets": MECHANISM_STYLE_PRESETS,
+        "canvas_options": MECHANISM_CANVAS_OPTIONS,
+        "quick_examples": MECHANISM_QUICK_EXAMPLES,
+    }
+
+
+@app.post("/api/mechanism/blueprint")
+async def api_mechanism_blueprint(
+    request: Request,
+    file: Optional[UploadFile] = File(default=None),
+    text: str = Form(default=""),
+    title: str = Form(default=""),
+    figure_type: str = Form(default="pathway_mechanism"),
+    style_preset: str = Form(default="biorender_clean"),
+    canvas_aspect: str = Form(default="16:9"),
+    palette_id: str = Form(default="editorial_cool"),
+    audience: str = Form(default="journal review / academic defense"),
+    label_mode: str = Form(default="short_labels"),
+    custom_instruction: str = Form(default=""),
+) -> Dict[str, object]:
+    if (file is None or not file.filename) and not text.strip():
+        raise HTTPException(status_code=400, detail="请先输入科研机制文案，或上传 PDF / Word 文献。")
+
+    session_id = f"mech_{uuid.uuid4().hex[:8]}"
+    sess_dir = _deck_dir(session_id)
+    combined_text = text.strip()
+    inferred_title = title.strip()
+    if file is not None and file.filename:
+        up_p = sess_dir / f"source_{Path(file.filename).name}"
+        _save_upload_limited(file, up_p)
+        parsed = parse_document_file(
+            up_p,
+            image_output_dir=sess_dir / "extracted_images",
+            default_title=inferred_title or Path(file.filename).stem,
+        )
+        if not inferred_title and parsed.title:
+            inferred_title = parsed.title
+        combined_text = f"{parsed.raw_text}\n{combined_text}".strip()
+
+    try:
+        _, provider, billing_info = _resolve_request_provider(request, consume_for_plan=False)
+    except HTTPException:
+        local_cfg = replace(settings, llm_provider_mode="local", figure_provider_mode="local")
+        provider = ModelProvider(local_cfg)
+        billing_info = None
+
+    agent = MechanismAgent(provider=provider)
+    blueprint, engine_used = agent.extract_blueprint(
+        text=combined_text,
+        title=inferred_title,
+        figure_type=figure_type,
+        style_preset=style_preset,
+        canvas_aspect=canvas_aspect,
+        palette_id=palette_id,
+        audience=audience,
+        label_mode=label_mode,
+        custom_instruction=custom_instruction,
+    )
+    _save_mechanism_state(sess_dir, {"blueprint": blueprint, "versions": []})
+    return {
+        "session_id": session_id,
+        "blueprint": blueprint,
+        "engine_used": engine_used,
+        "billing": billing_info,
+    }
+
+
+@app.post("/api/mechanism/render")
+def api_mechanism_render(request: Request, req: MechanismRenderRequest) -> Dict[str, object]:
+    session_id = (req.session_id or "").strip() or f"mech_{uuid.uuid4().hex[:8]}"
+    sess_dir = _deck_dir(session_id)
+    state = _load_mechanism_state(sess_dir)
+    prior_versions = list(state.get("versions") or [])
+    next_ver_no = len(prior_versions) + 1
+
+    bp = normalize_mechanism_blueprint(
+        req.blueprint,
+        palette_id=req.palette_id or req.blueprint.get("palette_id"),
+        label_mode=req.label_mode or req.blueprint.get("label_mode"),
+    )
+
+    charge_hosted = req.render_engine == "ai_cloud"
+    billing_info: Optional[Dict[str, Any]] = None
+    if charge_hosted:
+        _, provider, billing_info = _resolve_request_provider(request, consume_for_plan=True)
+    else:
+        try:
+            _, provider, _ = _resolve_request_provider(request, consume_for_plan=False)
+        except HTTPException:
+            local_cfg = replace(settings, llm_provider_mode="local", figure_provider_mode="local")
+            provider = ModelProvider(local_cfg)
+
+    bust = uuid.uuid4().hex[:6]
+    try:
+        ver_raw = render_mechanism_bundle(
+            output_dir=sess_dir,
+            version_no=next_ver_no,
+            blueprint=bp,
+            render_engine=req.render_engine,
+            provider=provider,
+        )
+    except Exception:
+        if billing_info and billing_info.get("cost"):
+            billing_store.refund(billing_info["code"], amount=billing_info["cost"], detail="mechanism_render_failed")
+        raise
+
+    ser = _serialize_mechanism_version(ver_raw, bust=bust)
+    prior_versions.append(ser)
+    state["blueprint"] = bp
+    state["versions"] = prior_versions
+    _save_mechanism_state(sess_dir, state)
+
+    return {
+        "session_id": session_id,
+        "blueprint": bp,
+        "version": ser,
+        "versions": prior_versions,
+        "billing": billing_info,
+    }
+
+
+@app.post("/api/mechanism/refine")
+def api_mechanism_refine(request: Request, req: MechanismRefineRequest) -> Dict[str, object]:
+    if not (req.feedback or "").strip():
+        raise HTTPException(status_code=400, detail="请输入修改要求（例如：强化抑制红箭头、转无字底图、补充某节点）。")
+    sess_dir = _deck_dir(req.session_id)
+    state = _load_mechanism_state(sess_dir)
+    prior_versions = list(state.get("versions") or [])
+    next_ver_no = len(prior_versions) + 1
+
+    charge_hosted = req.render_engine == "ai_cloud"
+    billing_info: Optional[Dict[str, Any]] = None
+    if charge_hosted:
+        _, provider, billing_info = _resolve_request_provider(request, consume_for_plan=True)
+    else:
+        try:
+            _, provider, _ = _resolve_request_provider(request, consume_for_plan=False)
+        except HTTPException:
+            local_cfg = replace(settings, llm_provider_mode="local", figure_provider_mode="local")
+            provider = ModelProvider(local_cfg)
+
+    ref_img_path: Optional[Path] = None
+    if req.base_version_rel_path:
+        try:
+            ref_img_path = _resolve_artifact_path(req.base_version_rel_path)
+        except HTTPException:
+            ref_img_path = None
+
+    agent = MechanismAgent(provider=provider)
+    updated_bp, refine_engine = agent.apply_refinement_to_blueprint(
+        req.blueprint,
+        req.feedback,
+        palette_id=req.palette_id,
+        label_mode=req.label_mode,
+    )
+
+    bust = uuid.uuid4().hex[:6]
+    try:
+        ver_raw = render_mechanism_bundle(
+            output_dir=sess_dir,
+            version_no=next_ver_no,
+            blueprint=updated_bp,
+            render_engine=req.render_engine,
+            provider=provider,
+            reference_image_path=ref_img_path,
+        )
+    except Exception:
+        if billing_info and billing_info.get("cost"):
+            billing_store.refund(billing_info["code"], amount=billing_info["cost"], detail="mechanism_refine_failed")
+        raise
+
+    ser = _serialize_mechanism_version(ver_raw, bust=bust)
+    prior_versions.append(ser)
+    state["blueprint"] = updated_bp
+    state["versions"] = prior_versions
+    _save_mechanism_state(sess_dir, state)
+
+    return {
+        "session_id": req.session_id,
+        "blueprint": updated_bp,
+        "refine_engine": refine_engine,
+        "version": ser,
+        "versions": prior_versions,
+        "billing": billing_info,
     }
 
 

@@ -108,7 +108,9 @@ def settings_from_request_headers(base: Settings, headers: Mapping[str, str]) ->
     else:
         provider_mode = base.llm_provider_mode
 
-    fig_mode = hdr_fig if hdr_fig in allowed_fig_modes else "local"
+    fig_mode = hdr_fig if hdr_fig in allowed_fig_modes else base.figure_provider_mode
+    if hdr_fig_key and fig_mode == "local":
+        fig_mode = "gemini" if hdr_fig_key.startswith("AIza") else "openai"
     updates: Dict[str, Any] = {
         "llm_provider_mode": provider_mode,
         "figure_provider_mode": fig_mode,
@@ -266,9 +268,17 @@ class ModelProvider:
 
         return None
 
-    def generate_image(self, prompt: str, output_png: Path, timeout: float = 65.0) -> bool:
+    def generate_image(
+        self,
+        prompt: str,
+        output_png: Path,
+        timeout: float = 65.0,
+        aspect_ratio: str = "16:9",
+        reference_image_path: Optional[Path] = None,
+    ) -> bool:
         """Generate a raw studio-white scientific illustration via configured cloud backend.
 
+        Supports aspect ratio selection and optional reference-image iterative refinement.
         Returns True if cloud image written cleanly to output_png; False signals caller to use
         the high-craft local Blender-grade PBR / studio renderer fallback.
         """
@@ -277,6 +287,7 @@ class ModelProvider:
             return False
 
         output_png.parent.mkdir(parents=True, exist_ok=True)
+        has_ref = bool(reference_image_path and Path(reference_image_path).is_file())
 
         try:
             if backend == "gemini":
@@ -286,8 +297,15 @@ class ModelProvider:
                     f"https://generativelanguage.googleapis.com/v1beta/models/"
                     f"{model_id}:generateContent?key={api_key}"
                 )
+                parts: list[Dict[str, Any]] = []
+                if has_ref and reference_image_path is not None:
+                    ref_b64 = base64.b64encode(Path(reference_image_path).read_bytes()).decode("ascii")
+                    parts.append({"inlineData": {"mimeType": "image/png", "data": ref_b64}})
+                    parts.append({"text": f"Refine this scientific mechanism schematic while preserving structural fidelity and clean white background:\n{prompt}"})
+                else:
+                    parts.append({"text": prompt})
                 payload = {
-                    "contents": [{"parts": [{"text": prompt}]}],
+                    "contents": [{"parts": parts}],
                     "generationConfig": {"responseModalities": ["TEXT", "IMAGE"]},
                 }
                 with httpx.Client(timeout=timeout) as client:
@@ -305,15 +323,48 @@ class ModelProvider:
                 api_key = self.settings.figure_api_key or self.settings.openai_api_key
                 base_url = (self.settings.figure_base_url or self.settings.openai_base_url).rstrip("/")
                 model_id = self.settings.figure_model or self.settings.openai_image_model
-                url = f"{base_url}/images/generations"
                 headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
-                payload = {
-                    "model": model_id,
-                    "prompt": prompt,
-                    "n": 1,
-                    "size": "1536x1024" if "gpt-image" in model_id.lower() else "1024x1024",
-                }
+
+                is_gpt_image = "gpt-image" in model_id.lower()
+                if is_gpt_image:
+                    size_str = {"16:9": "1536x1024", "4:3": "1536x1024", "1:1": "1024x1024", "3:4": "1024x1536"}.get(
+                        aspect_ratio, "1536x1024"
+                    )
+                else:
+                    size_str = "1024x1024"
+
                 with httpx.Client(timeout=timeout) as client:
+                    if has_ref and reference_image_path is not None and is_gpt_image:
+                        try:
+                            edit_url = f"{base_url}/images/edits"
+                            with Path(reference_image_path).open("rb") as fp:
+                                resp_edit = client.post(
+                                    edit_url,
+                                    headers=headers,
+                                    data={"model": model_id, "prompt": prompt, "size": size_str},
+                                    files={"image": ("base.png", fp, "image/png")},
+                                )
+                            if resp_edit.status_code == 200:
+                                data = resp_edit.json()
+                                item = data["data"][0]
+                                if "b64_json" in item:
+                                    output_png.write_bytes(base64.b64decode(item["b64_json"]))
+                                    return True
+                                if "url" in item:
+                                    img_resp = client.get(item["url"])
+                                    img_resp.raise_for_status()
+                                    output_png.write_bytes(img_resp.content)
+                                    return True
+                        except Exception:
+                            pass
+
+                    url = f"{base_url}/images/generations"
+                    payload = {
+                        "model": model_id,
+                        "prompt": prompt,
+                        "n": 1,
+                        "size": size_str,
+                    }
                     resp = client.post(url, headers=headers, json=payload)
                     if resp.status_code == 400 and payload["size"] != "1024x1024":
                         payload["size"] = "1024x1024"
