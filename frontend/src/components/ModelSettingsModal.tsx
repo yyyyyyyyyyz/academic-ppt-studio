@@ -254,6 +254,7 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
       }}
     >
       <div
+        className="studio-modal-shell"
         style={{
           width: "100%",
           maxWidth: 720,
@@ -295,6 +296,7 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
         <form onSubmit={handleSave} style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0 }}>
           <div style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "18px 20px 36px", display: "flex", flexDirection: "column", gap: 15 }}>
           <div
+            className="mobile-stack-grid"
             style={{
               display: "grid",
               gridTemplateColumns: "repeat(3, 1fr)",
@@ -379,7 +381,7 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
               <div style={{ fontSize: 11.5, fontWeight: 700, color: "var(--ink-secondary)" }}>
                 选择模型服务商（Key 仅存本地）
               </div>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8 }}>
+              <div className="mobile-stack-grid" style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8 }}>
                 {byokPresets.map((preset) => {
                   const selected = activePreset.id === preset.id;
                   return (
@@ -476,6 +478,7 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
                 </label>
 
                 <div
+                  className="mobile-stack-grid"
                   style={{
                     display: "grid",
                     gridTemplateColumns: draft.provider === "openai" || draft.provider === "anthropic" ? "1.3fr 1fr" : "1fr",
@@ -608,7 +611,7 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
                   </div>
                 </div>
 
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 6 }}>
+                <div className="mobile-stack-grid" style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 6 }}>
                   {(
                     [
                       {

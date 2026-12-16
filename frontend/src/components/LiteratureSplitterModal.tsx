@@ -422,9 +422,10 @@ export const LiteratureSplitterModal: React.FC<LiteratureSplitterModalProps> = (
             </div>
           </div>
         ) : (
-          <div style={{ flex: 1, display: "flex", overflow: "hidden" }}>
+          <div className="splitter-workspace-body" style={{ flex: 1, display: "flex", overflow: "hidden" }}>
             {/* Left Strip: Source Figures */}
             <div
+              className="splitter-left-strip"
               style={{
                 width: 224,
                 borderRight: "1px solid var(--rule-hairline)",
@@ -725,6 +726,7 @@ export const LiteratureSplitterModal: React.FC<LiteratureSplitterModalProps> = (
 
             {/* Right Strip: Split Sub-Panels */}
             <div
+              className="splitter-right-strip"
               style={{
                 width: 300,
                 borderLeft: "1px solid var(--rule-hairline)",

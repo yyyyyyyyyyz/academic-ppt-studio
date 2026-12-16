@@ -31,6 +31,7 @@ export const DeckOutlinePanel: React.FC<DeckOutlinePanelProps> = ({
   }
   return (
     <aside
+      className="deck-outline-aside"
       style={{
         width: 204,
         background: "#FAFBFC",
@@ -62,7 +63,7 @@ export const DeckOutlinePanel: React.FC<DeckOutlinePanelProps> = ({
       </div>
 
       {/* Scrollable Slide List */}
-      <div style={{ flex: 1, overflowY: "auto", padding: 6, display: "flex", flexDirection: "column", gap: 3 }}>
+      <div className="deck-outline-list" style={{ flex: 1, overflowY: "auto", padding: 6, display: "flex", flexDirection: "column", gap: 3 }}>
         {slides.map((sl) => {
           const active = sl.slide_no === selectedSlideNo;
           const fig = sl.figure_spec;
@@ -90,6 +91,7 @@ export const DeckOutlinePanel: React.FC<DeckOutlinePanelProps> = ({
           return (
             <div
               key={sl.slide_no}
+              className="deck-outline-item"
               onClick={() => onSelectSlide(sl.slide_no)}
               style={{
                 borderRadius: 10,

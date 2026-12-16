@@ -14,12 +14,9 @@ import type {
   MechModeInfo,
   OriginPresetInfo,
   PaletteInfo,
-  PaperFigureGenerateResult,
   PaperFigurePresetInfo,
   ScenarioType,
-  ShowcasePlate,
   TemplatePackId,
-  TemplatePackInfo,
   TemplatePreviewPage,
 } from "../types/deckSpec";
 
@@ -233,11 +230,6 @@ export async function fetchHealth(): Promise<HealthInfo> {
   return jsonReq("/api/health", { cache: "no-store" });
 }
 
-export async function fetchShowcasePlates(): Promise<ShowcasePlate[]> {
-  const data = await jsonReq<{ plates: ShowcasePlate[] }>("/api/showcase/plates");
-  return data.plates;
-}
-
 export async function fetchDisciplines(): Promise<{
   disciplines: DisciplineInfo[];
   origin_presets: OriginPresetInfo[];
@@ -285,14 +277,6 @@ export async function summarizeOutlineFromFile(formData: FormData): Promise<Word
     throw new Error(extractApiError(res.status, await res.text()));
   }
   return res.json();
-}
-
-export async function fetchWordOutlineSkill(): Promise<{
-  name: string;
-  version: string;
-  content: string;
-}> {
-  return jsonReq("/api/skills/word-outline");
 }
 
 export async function planDeck(
@@ -645,28 +629,6 @@ export async function exportDeckWordOutline(deck: DeckSpec): Promise<void> {
   window.setTimeout(() => URL.revokeObjectURL(url), 1200);
 }
 
-export async function fetchTemplatePacks(): Promise<TemplatePackInfo[]> {
-  const res = await jsonReq<{ templates: TemplatePackInfo[] }>("/api/templates");
-  return res.templates;
-}
-
-export async function fetchTemplatePoster(
-  template_pack_id: TemplatePackId,
-  palette_id?: string,
-  discipline = "chem_pharma",
-): Promise<{
-  template_pack_id: TemplatePackId;
-  palette_id: string;
-  page_count: number;
-  left_thumbs: TemplatePreviewPage[];
-  hero_slides: TemplatePreviewPage[];
-}> {
-  return jsonReq("/api/templates/poster", {
-    method: "POST",
-    body: JSON.stringify({ template_pack_id, palette_id, discipline }),
-  });
-}
-
 export async function previewTemplatePack(
   template_pack_id: TemplatePackId,
   palette_id?: string,
@@ -770,20 +732,6 @@ export async function fetchPaperFigureSkill(): Promise<{
   presets: PaperFigurePresetInfo[];
 }> {
   return jsonReq("/api/skills/paper-to-figure");
-}
-
-export async function generatePaperFigures(
-  formData: FormData,
-): Promise<PaperFigureGenerateResult & { billing?: BillingReceipt | null }> {
-  const res = await fetch("/api/paper-figure/generate", {
-    method: "POST",
-    headers: buildAiHeaders(loadAiConfig()),
-    body: formData,
-  });
-  if (!res.ok) {
-    throw new Error(extractApiError(res.status, await res.text()));
-  }
-  return res.json();
 }
 
 export async function applyPaperFigureToSlide(payload: {

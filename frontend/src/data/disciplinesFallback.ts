@@ -1,16 +1,5 @@
 import type { DisciplineInfo } from "../types/deckSpec";
 
-export const NIRMATRELVIR_DEMO_OUTLINE = `# 机械化学诱导摩擦催化芳基 C–N 偶联与药物分子构筑
-## 1. 研究背景与绿色原子经济性痛点
-芳基仲胺合成亟需常压空气、无溶剂、丰产 Ni 借氢新路径，破解卤代烃毒性与高盐废瓶颈。
-SMILES: CC1(C)S[C@@H]2[C@H](NC(=O)Cc3ccccc3)C(=O)N2[C@H]1C(=O)O
-## 2. 预期协同催化机理与三维构象
-CYLview 3D 立体构象还原关键配体与底物微界面协同催化中心演化过程。
-SMILES: C[C@@H]1CC[C@H]2[C@@H](C)C(=O)O[C@@H]3O[C@@]4(C)CC[C@@H]1[C@@]23OO4
-## 3. 药物分子骨架偶联与定量突破
-Pd/Ni 双齿配体偶联高效构筑伊马替尼 (Imatinib) 等核心二芳胺药物中间体。
-SMILES: Cc1ccc(NC(=O)c2ccc(CN3CCN(C)CC3)cc2)cc1Nc4nccc(n4)c5cccnc5`;
-
 export const FALLBACK_DISCIPLINES: DisciplineInfo[] = [
   {
     id: "chem_pharma",

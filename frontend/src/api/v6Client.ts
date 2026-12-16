@@ -30,19 +30,6 @@ export interface V6SceneInfo {
   target_slides: string;
 }
 
-export interface V6ParadigmPlate {
-  paradigm_id: ParadigmId;
-  name: string;
-  short_name: string;
-  monogram: string;
-  tagline: string;
-  palette_id: string;
-  template_id: string;
-  exclusive_component_label: string;
-  caption: string;
-  preview_url: string;
-}
-
 export interface V6ChartPurpose {
   id: string;
   name: string;
@@ -241,11 +228,6 @@ export async function fetchV6Paradigms(): Promise<{
   pricing: V6IndiePricingConfig;
 }> {
   return v6Json("/api/v6/paradigms");
-}
-
-export async function fetchV6ParadigmShowcase(): Promise<V6ParadigmPlate[]> {
-  const res = await v6Json<{ plates: V6ParadigmPlate[] }>("/api/v6/showcase/paradigms");
-  return res.plates || [];
 }
 
 export async function fetchV6BillingPlans(): Promise<V6IndiePricingConfig> {
@@ -486,21 +468,4 @@ export async function reconstructChartV6(formData: FormData): Promise<{
   });
   if (!res.ok) throw new Error(await res.text());
   return res.json();
-}
-
-export async function compileDeckV6(payload: {
-  deck_v6: Record<string, unknown>;
-  palette_id?: string;
-  paradigm?: ParadigmId;
-  lang?: string;
-}): Promise<{
-  deck_v6: Record<string, unknown>;
-  pptx_url: string;
-  artifact_urls: Record<string, string>;
-  audit: { passed: boolean; total_slides: number; min_font_pt: number };
-}> {
-  return v6Json("/api/v6/deck/compile", {
-    method: "POST",
-    body: JSON.stringify(payload),
-  });
 }

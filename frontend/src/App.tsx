@@ -37,13 +37,11 @@ import {
 } from "./api/client";
 import {
   fetchV6Paradigms,
-  fetchV6ParadigmShowcase,
   trackFunnelEvent,
 } from "./api/v6Client";
 import { AdminCodesPage } from "./components/AdminCodesPage";
-import { MobileLandingView } from "./components/MobileLandingView";
 import { deriveUniversityMonogram } from "./utils/universitySearch";
-import type { V6ParadigmInfo, V6ParadigmPlate, V6PlanDonePayload } from "./api/v6Client";
+import type { V6ParadigmInfo, V6PlanDonePayload } from "./api/v6Client";
 import {
   clearLatestDraft,
   downloadProjectFile,
@@ -157,7 +155,6 @@ export function App() {
   const [originPresets, setOriginPresets] = useState<OriginPresetInfo[]>([]);
   const [mechModes, setMechModes] = useState<MechModeInfo[]>([]);
   const [paradigms, setParadigms] = useState<V6ParadigmInfo[]>([]);
-  const [paradigmPlates, setParadigmPlates] = useState<V6ParadigmPlate[]>([]);
   const [activeWorkspace, setActiveWorkspace] = useState<WorkspaceMode>("home");
   const [splitterSubMode, setSplitterSubMode] = useState<"split" | "washer" | "collage">("split");
   const [plottingSubMode, setPlottingSubMode] = useState<"v6studio" | "paper">("v6studio");
@@ -347,10 +344,9 @@ export function App() {
       fetchDisciplines(),
       fetchHealth(),
       fetchV6Paradigms(),
-      fetchV6ParadigmShowcase(),
       loadLatestDraft(),
       loadInstitutionProfile(),
-    ]).then(([palsRes, archsRes, discRes, healthRes, v6MetaRes, v6PlatesRes, draftRes, profileRes]) => {
+    ]).then(([palsRes, archsRes, discRes, healthRes, v6MetaRes, draftRes, profileRes]) => {
       if (palsRes.status === "fulfilled") setPalettes(palsRes.value);
       if (archsRes.status === "fulfilled") setArchetypes(archsRes.value);
       if (discRes.status === "fulfilled") {
@@ -361,16 +357,6 @@ export function App() {
       if (healthRes.status === "fulfilled") setHealthInfo(healthRes.value);
       if (v6MetaRes.status === "fulfilled" && v6MetaRes.value.paradigms?.length) {
         setParadigms(v6MetaRes.value.paradigms);
-      }
-      if (v6PlatesRes.status === "fulfilled" && v6PlatesRes.value.length) {
-        setParadigmPlates(v6PlatesRes.value);
-        // Preload all 4 paradigm showcase plates into browser memory for 0ms instant switching (no gray flash)
-        v6PlatesRes.value.forEach((pl) => {
-          if (pl.preview_url) {
-            const img = new Image();
-            img.src = pl.preview_url;
-          }
-        });
       }
       if (draftRes.status === "fulfilled" && draftRes.value && draftRes.value.unexported !== false) {
         setSavedDraft(draftRes.value);
@@ -1662,12 +1648,8 @@ export function App() {
     return <AdminCodesPage />;
   }
 
-  if (isMobileViewport) {
-    return <MobileLandingView plates={paradigmPlates} showcasePacks={showcasePacks} />;
-  }
-
   return (
-    <div style={{ height: "100vh", display: "flex", flexDirection: "column", overflow: "hidden", background: "#F7F8FA" }}>
+    <div className="app-root-shell">
       {/* Unified Frosted Minimalist Topbar (Apple Graphite Light) */}
       <header
         className="studio-topbar"
@@ -1775,8 +1757,8 @@ export function App() {
             </>
           ) : (
             <>
-              <span style={{ width: 1, height: 14, background: "rgba(15, 23, 42, 0.12)", flexShrink: 0 }} />
-              <span style={{ fontSize: 12, color: "#6B7280", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+              <span className="topbar-brand-subtitle" style={{ width: 1, height: 14, background: "rgba(15, 23, 42, 0.12)", flexShrink: 0 }} />
+              <span className="topbar-brand-subtitle" style={{ fontSize: 12, color: "#6B7280", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                 科研演示与绘图工坊
               </span>
             </>
@@ -1786,6 +1768,7 @@ export function App() {
         {/* Center Zone: Segmented 4-View Workspace Switcher */}
         <nav
           aria-label="主工作台切换"
+          className="topbar-nav-switcher"
           style={{
             display: "inline-flex",
             alignItems: "center",
@@ -2262,26 +2245,14 @@ export function App() {
         />
       ) : activeWorkspace === "splitter" ? (
         <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", background: "#F7F8FA" }}>
-          <div
-            style={{
-              height: 46,
-              padding: "0 24px",
-              borderBottom: "1px solid rgba(15, 23, 42, 0.08)",
-              background: "#FFFFFF",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: 12,
-              flexShrink: 0,
-            }}
-          >
+          <div className="workbench-subbar">
             <div style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
               <span className="font-mono" style={{ fontSize: 10.5, fontWeight: 700, color: "#64748B", letterSpacing: "0.06em" }}>
                 WORKBENCH 02 ·
               </span>
               <span style={{ fontSize: 13, fontWeight: 600, color: "#111827" }}>洗图与组合图拆解工作台</span>
             </div>
-            <div style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: 3, borderRadius: 10, background: "#F1F5F9" }}>
+            <div className="workbench-subtabs">
               {(
                 [
                   { id: "split", label: "组合图自动拆解" },
@@ -2315,7 +2286,7 @@ export function App() {
             </div>
           </div>
 
-          <div style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "18px 24px" }}>
+          <div className="workbench-scroll-area" style={{ flex: 1, minHeight: 0, overflowY: "auto" }}>
             <div style={{ maxWidth: 1280, margin: "0 auto" }}>
               {splitterSubMode === "split" ? (
                 <LiteratureSplitterModal
@@ -2376,26 +2347,14 @@ export function App() {
         </div>
       ) : activeWorkspace === "plotting" ? (
         <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", background: "#F7F8FA" }}>
-          <div
-            style={{
-              height: 46,
-              padding: "0 24px",
-              borderBottom: "1px solid rgba(15, 23, 42, 0.08)",
-              background: "#FFFFFF",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: 12,
-              flexShrink: 0,
-            }}
-          >
+          <div className="workbench-subbar">
             <div style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
               <span className="font-mono" style={{ fontSize: 10.5, fontWeight: 700, color: "#64748B", letterSpacing: "0.06em" }}>
                 WORKBENCH 03 ·
               </span>
               <span style={{ fontSize: 13, fontWeight: 600, color: "#111827" }}>科研数据图表与机制图工作台</span>
             </div>
-            <div style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: 3, borderRadius: 10, background: "#F1F5F9" }}>
+            <div className="workbench-subtabs">
               {(
                 [
                   { id: "v6studio", label: "OriginPro 统计绘图（24 种）" },
@@ -2428,7 +2387,7 @@ export function App() {
             </div>
           </div>
 
-          <div style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "18px 24px" }}>
+          <div className="workbench-scroll-area" style={{ flex: 1, minHeight: 0, overflowY: "auto" }}>
             <div style={{ maxWidth: 1280, margin: "0 auto" }}>
               <PaperFigureModal
                 open
@@ -2461,7 +2420,7 @@ export function App() {
           </div>
         </div>
       ) : deck && currentSlide ? (
-        <div style={{ flex: 1, display: "flex", overflow: "hidden", position: "relative" }}>
+        <div className="ppt-editor-shell" style={{ flex: 1, display: "flex", overflow: "hidden", position: "relative" }}>
           <DeckOutlinePanel
             slides={deck.slides}
             selectedSlideNo={currentSlide.slide_no}
@@ -2534,8 +2493,8 @@ export function App() {
             />
           )}
 
-          {/* First-Time 3-Step Skippable Onboarding Bubbles */}
-          {onboardStep > 0 && (
+          {/* First-Time 3-Step Skippable Onboarding Bubbles (desktop only) */}
+          {!isMobileViewport && onboardStep > 0 && (
             <div
               style={{
                 position: "fixed",
@@ -2589,7 +2548,7 @@ export function App() {
         </div>
       ) : (
         <main className="hero-ambient-bg" style={{ flex: 1, overflowY: "auto", overflowX: "hidden" }}>
-          <div style={{ maxWidth: 1280, margin: "0 auto", padding: "28px 24px 56px", display: "flex", flexDirection: "column", gap: 36 }}>
+          <div className="workbench-scroll-area" style={{ maxWidth: 1280, margin: "0 auto", display: "flex", flexDirection: "column", gap: 36 }}>
             {/* Compact Creation Console */}
             <section style={{ maxWidth: 860, width: "100%", margin: "0 auto", display: "flex", flexDirection: "column", gap: 14 }}>
               <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 16, flexWrap: "wrap" }}>

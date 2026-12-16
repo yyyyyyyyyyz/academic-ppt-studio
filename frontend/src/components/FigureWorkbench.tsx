@@ -564,6 +564,7 @@ export const FigureWorkbench: React.FC<FigureWorkbenchProps> = ({
   if (slide.slide_type !== "content") {
     return (
       <aside
+        className="figure-workbench-aside"
         style={{
           width: 302,
           background: "#FFFFFF",
@@ -709,6 +710,7 @@ export const FigureWorkbench: React.FC<FigureWorkbenchProps> = ({
 
   return (
     <aside
+      className="figure-workbench-aside"
       style={{
         width: 302,
         background: "#FFFFFF",

@@ -181,7 +181,7 @@ export const V6PricingRedeemModal: React.FC<V6PricingRedeemModalProps> = ({
 
         <div style={{ padding: 20, overflowY: "auto", display: "flex", flexDirection: "column", gap: 18 }}>
           {/* 3-Tier Indie Pricing Cards — all bottom action buttons strictly aligned */}
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 14, alignItems: "stretch" }}>
+          <div className="mobile-stack-grid" style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 14, alignItems: "stretch" }}>
             {(config?.plans || []).map((plan) => (
               <div
                 key={plan.id}

@@ -25,10 +25,6 @@ function emit(): void {
   listeners.forEach((fn) => fn(snapshot));
 }
 
-export function getCollageTray(): CollageTrayAsset[] {
-  return [...trayItems];
-}
-
 export function addToCollageTray(item: Omit<CollageTrayAsset, "id" | "addedAt">): void {
   const cleanRel = (item.relPath || "").trim();
   if (!cleanRel || !item.url) return;
@@ -44,11 +40,6 @@ export function addToCollageTray(item: Omit<CollageTrayAsset, "id" | "addedAt">)
   } else {
     trayItems = [nextEntry, ...trayItems].slice(0, MAX_TRAY_ITEMS);
   }
-  emit();
-}
-
-export function removeFromCollageTray(id: string): void {
-  trayItems = trayItems.filter((x) => x.id !== id);
   emit();
 }
 

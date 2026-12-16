@@ -1047,7 +1047,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
                 </button>
               </div>
             ) : (
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1.25fr", gap: 12 }}>
+            <div className="mobile-stack-grid" style={{ display: "grid", gridTemplateColumns: "1fr 1.25fr", gap: 12 }}>
               {/* Unlocked Local Deterministic Word / PDF Dropzone (works with ZERO API Key!) */}
               <div
                 onClick={() => fileInputRef.current?.click()}
@@ -1465,7 +1465,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
                   gap: 8,
                 }}
               >
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 6 }}>
+                <div className="mobile-2col-grid" style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 6 }}>
                   {[
                     { idx: 1, label: "① 解析文稿" },
                     { idx: 2, label: "② 规划版式" },

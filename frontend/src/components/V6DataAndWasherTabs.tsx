@@ -525,6 +525,7 @@ export const V6DataAndWasherTabs: React.FC<V6DataAndWasherTabsProps> = ({
       {/* 4-Tab Real-Time Switcher (hidden inside compact workspace drawer to avoid nested 2-layer tabs) */}
       {!hideInnerTabs && (
       <div
+        className="mobile-2col-grid"
         style={{
           display: "grid",
           gridTemplateColumns: "repeat(4, minmax(0, 1fr))",

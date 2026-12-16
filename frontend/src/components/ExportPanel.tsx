@@ -208,7 +208,7 @@ export const ExportPanel: React.FC<ExportPanelProps> = ({
                   <X size={14} />
                 </button>
               </div>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 9 }}>
+              <div className="mobile-stack-grid" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 9 }}>
                 <button
                   type="button"
                   disabled={busy || wordBusy}
@@ -409,6 +409,7 @@ export const ExportPanel: React.FC<ExportPanelProps> = ({
 
               {/* Swiss 2-Column Metric Grid (highlights offending metrics in crimson) */}
               <div
+                className="mobile-stack-grid"
                 style={{
                   display: "grid",
                   gridTemplateColumns: "1fr 1fr",

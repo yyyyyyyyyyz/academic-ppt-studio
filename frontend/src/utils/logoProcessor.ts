@@ -349,20 +349,3 @@ function tintImageDataToDataUrl(base: ImageData, hex: string): string {
   ctx.putImageData(new ImageData(out, w, h), 0, 0);
   return c.toDataURL("image/png");
 }
-
-/**
- * Re-tint an already-processed transparent original PNG DataURL to a new theme primary hex.
- */
-export async function recolorProcessedLogo(originalDataUrl: string, targetHex: string): Promise<string> {
-  if (!originalDataUrl) return "";
-  const img = await loadImage(originalDataUrl);
-  const w = img.naturalWidth || img.width;
-  const h = img.naturalHeight || img.height;
-  const c = document.createElement("canvas");
-  c.width = w;
-  c.height = h;
-  const ctx = c.getContext("2d", { willReadFrequently: true });
-  if (!ctx) return originalDataUrl;
-  ctx.drawImage(img, 0, 0, w, h);
-  return tintImageDataToDataUrl(ctx.getImageData(0, 0, w, h), targetHex);
-}

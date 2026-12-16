@@ -401,7 +401,7 @@ export const MechanismStudioPanel: React.FC<MechanismStudioPanelProps> = ({
       </div>
 
       {/* 3 Mode Switcher */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 10 }}>
+      <div className="mech-mode-grid">
         {(
           [
             {
@@ -471,7 +471,7 @@ export const MechanismStudioPanel: React.FC<MechanismStudioPanelProps> = ({
       </div>
 
       {/* Main Split Workspace */}
-      <div style={{ display: "grid", gridTemplateColumns: "minmax(340px, 430px) minmax(0, 1fr)", gap: 14, alignItems: "start" }}>
+      <div className="mech-split-grid">
         {/* Left Control Column */}
         <div
           style={{
@@ -609,7 +609,7 @@ export const MechanismStudioPanel: React.FC<MechanismStudioPanelProps> = ({
 
           {/* Style, Aspect, Palette, Label Controls */}
           {mode !== "chemdraw_local" && (
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+            <div className="mech-controls-2col">
               <label style={{ display: "flex", flexDirection: "column", gap: 3 }}>
                 <span style={{ fontSize: 11, fontWeight: 600, color: "#475569" }}>视觉风格母版</span>
                 <select
