@@ -38,6 +38,7 @@ from ..qa.font_resolver import configure_matplotlib_cjk_fonts
 from .blender_3d_engine import render_blender_grade_scene, select_blender_scene_for_context
 from .chem_grounding import canonicalize_smiles
 from .chemdraw_engine import render_molecule
+from .mechanism_svg_engine import extract_reaction_conditions
 from .palettes import ScientificPalette, blend_with_white, get_palette
 
 
@@ -794,9 +795,12 @@ def _draw_chemdraw_reaction(
                 zorder=6,
             )
             if label_mode != "unlabeled_overlay":
-                cond_txt = "hν / Ni Cat." if idx == 0 else "SET · Red. Elim."
-                ax.text((ax1 + ax2) * 0.5, mid_y + 0.26, cond_txt, ha="center", va="bottom", fontsize=8.8, fontweight="bold", color=pal.s1, zorder=7)
-                ax.text((ax1 + ax2) * 0.5, mid_y - 0.14, "r.t. · 高收率" if idx == n_st - 2 else "配位活化", ha="center", va="top", fontsize=8.2, color=pal.muted, zorder=7)
+                src_txt = str(blueprint.get("source_text") or blueprint.get("title") or "")
+                top_c, bot_c = extract_reaction_conditions(src_txt)
+                if idx == 0 and top_c:
+                    ax.text((ax1 + ax2) * 0.5, mid_y + 0.26, top_c, ha="center", va="bottom", fontsize=8.8, fontweight="bold", color=pal.s1, linespacing=1.35, zorder=7)
+                if idx == n_st - 2 and bot_c:
+                    ax.text((ax1 + ax2) * 0.5, mid_y - 0.14, bot_c, ha="center", va="top", fontsize=8.4, color=pal.ink, zorder=7)
 
 
 def _draw_blender_delivery(

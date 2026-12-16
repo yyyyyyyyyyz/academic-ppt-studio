@@ -71,6 +71,7 @@ def test_strict_gating_rejects_unconfigured_ai_modes(monkeypatch) -> None:
         data={"mode": "svg_llm", "text": "Perovskite grain boundary passivation diagram"},
     )
     assert svg_resp.status_code == 400
+    assert "DeepSeek、Qwen、Gemini、Claude 或 GPT" in svg_resp.json()["detail"]
 
     img_resp = client.post(
         "/api/mechanism/generate",
@@ -246,3 +247,47 @@ def test_models_list_endpoint_with_mock(monkeypatch) -> None:
     data = resp.json()
     assert data["ok"] is True
     assert "gemini-4-carbon" in data["models"]
+
+
+def test_chemdraw_chinese_parens_nested_smiles_and_real_conditions() -> None:
+    sample = (
+        "在 Fe-N-C 催化下，30 Hz, 90 min 机械球磨反应中，"
+        "氯苯（c1ccccc1Cl）+ 哌啶（C1CCNCC1）→ 1-苯基哌啶（c1ccc(N2CCCCC2)cc1），收率 91.4%。"
+    )
+    resp = client.post(
+        "/api/mechanism/generate",
+        data={
+            "mode": "chemdraw_local",
+            "title": "Fe-N-C 机械球磨 C-N 偶联反应",
+            "text": sample,
+        },
+    )
+    assert resp.status_code == 200
+    body = resp.json()
+    ver = body["version"]
+    assert "已精准识别 3 个化合物" in ver["qa_notes"][0]
+    assert {"svg", "png", "pdf", "cdxml", "pptx"}.issubset(set(ver["source_urls"].keys()))
+
+    svg_dl = client.get(ver["source_urls"]["svg"])
+    assert svg_dl.status_code == 200
+    svg_text = svg_dl.text
+    for expected in ("氯苯", "哌啶", "1-苯基哌啶", "Fe-N-C", "30 Hz", "90 min", "91.4%"):
+        assert expected in svg_text, f"Missing {expected!r} in ChemDraw SVG"
+    assert "Ni Cat" not in svg_text
+    assert "hν" not in svg_text
+
+    # Also test ASCII balanced nested parens and Chinese-adjacent bare SMILES
+    nested = mse.extract_reaction_compounds(
+        "chlorobenzene (c1ccccc1Cl) + piperidine (C1CCNCC1) -> 1-phenylpiperidine (c1ccc(N2CCCCC2)cc1)"
+    )
+    assert [(nm, smi) for nm, smi, _ in nested] == [
+        ("chlorobenzene", "Clc1ccccc1"),
+        ("piperidine", "C1CCNCC1"),
+        ("1-phenylpiperidine", "c1ccc(N2CCCCC2)cc1"),
+    ]
+
+    adj = mse.extract_reaction_compounds("氯苯c1ccccc1Cl与哌啶C1CCNCC1反应")
+    assert [(nm, smi) for nm, smi, _ in adj] == [
+        ("氯苯", "Clc1ccccc1"),
+        ("哌啶", "C1CCNCC1"),
+    ]

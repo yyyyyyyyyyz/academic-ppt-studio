@@ -1,0 +1,127 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 810" width="1440" height="810" style="font-family:'HarmonyOS Sans SC','Noto Sans CJK SC','Inter',sans-serif;background:#FFFFFF;">
+  <defs>
+    <linearGradient id="pvkGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FEF3C7"/>
+      <stop offset="100%" stop-color="#FDE68A"/>
+    </linearGradient>
+    <linearGradient id="nioxGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#E0E7FF"/>
+      <stop offset="100%" stop-color="#C7D2FE"/>
+    </linearGradient>
+    <marker id="blueArr" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0,1 L9,5 L0,9 Z" fill="#2563EB"/>
+    </marker>
+    <marker id="goldArr" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0,1 L9,5 L0,9 Z" fill="#D97706"/>
+    </marker>
+  </defs>
+
+  <rect id="studio_bg" x="0" y="0" width="1440" height="810" fill="#FFFFFF"/>
+  <text x="56" y="52" font-size="22.5" font-weight="700" fill="#0F172A">自组装单分子层（SAM）钝化钙钛矿晶界缺陷与能带对齐传输机理</text>
+  <text x="56" y="78" font-size="13.5" fill="#475569">双向界面偶极子调控 · 未配位 Pb2+ 空位协同钝化 · 反式钙钛矿器件 PCE 22.4% → 25.8%</text>
+  <line x1="56" y1="94" x2="1384" y2="94" stroke="#CBD5E1" stroke-width="1.2"/>
+
+  <!-- Left Panel (a): Device Stack & SAM Anchoring -->
+  <rect x="56" y="116" width="664" height="642" rx="18" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.4"/>
+  <text x="82" y="150" font-size="15.5" font-weight="700" fill="#0F172A">(a) 反式器件叠层与界面锚定钝化结构</text>
+
+  <!-- Stack Layers top to bottom -->
+  <rect x="116" y="182" width="544" height="44" rx="8" fill="#E2E8F0" stroke="#94A3B8"/>
+  <text x="388" y="209" text-anchor="middle" font-size="13" font-weight="700" fill="#1E293B">Ag 顶电极 (Cathode)</text>
+
+  <rect x="116" y="232" width="544" height="40" rx="8" fill="#DCFCE7" stroke="#86EFAC"/>
+  <text x="388" y="257" text-anchor="middle" font-size="12.5" font-weight="700" fill="#166534">C60 / BCP 电子传输层 (ETL)</text>
+
+  <!-- Perovskite Polycrystalline Layer -->
+  <rect x="116" y="278" width="544" height="214" rx="10" fill="url(#pvkGrad)" stroke="#F59E0B" stroke-width="1.6"/>
+  <!-- Grain boundaries -->
+  <path d="M236,278 L250,382 L226,492 M392,278 L374,394 L404,492 M542,278 L556,374 L528,492" stroke="#D97706" stroke-width="2" stroke-dasharray="5 3" fill="none"/>
+  <text x="388" y="342" text-anchor="middle" font-size="17" font-weight="700" fill="#92400E">钙钛矿活性层 (Perovskite)</text>
+  <text x="388" y="368" text-anchor="middle" font-size="12.5" fill="#B45309">CsPbI2Br / 晶界与底部缺陷钝化</text>
+
+  <!-- Pb2+ defect sites healed -->
+  <circle cx="226" cy="480" r="11" fill="#2563EB"/>
+  <text x="226" y="484" text-anchor="middle" font-size="9.5" font-weight="700" fill="#FFFFFF">Pb2+</text>
+  <circle cx="404" cy="480" r="11" fill="#2563EB"/>
+  <text x="404" y="484" text-anchor="middle" font-size="9.5" font-weight="700" fill="#FFFFFF">Pb2+</text>
+  <circle cx="528" cy="480" r="11" fill="#2563EB"/>
+  <text x="528" y="484" text-anchor="middle" font-size="9.5" font-weight="700" fill="#FFFFFF">Pb2+</text>
+
+  <!-- SAM Monolayer Brush Molecules -->
+  <rect x="116" y="496" width="544" height="58" rx="8" fill="#EFF6FF" stroke="#3B82F6" stroke-width="1.5"/>
+  <g stroke="#2563EB" stroke-width="2.2" fill="none">
+    <path d="M168,546 L168,512 L158,502 M168,512 L178,502"/>
+    <path d="M226,546 L226,512 L216,494 M226,512 L236,494"/>
+    <path d="M312,546 L312,512 L302,502 M312,512 L322,502"/>
+    <path d="M404,546 L404,512 L394,494 M404,512 L414,494"/>
+    <path d="M472,546 L472,512 L462,502 M472,512 L482,502"/>
+    <path d="M528,546 L528,512 L518,494 M528,512 L538,494"/>
+    <path d="M604,546 L604,512 L594,502 M604,512 L614,502"/>
+  </g>
+  <text x="388" y="538" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1E40AF">双亲性膦酸 SAM 单分子层（偶极锚定 · 缺陷桥联）</text>
+
+  <!-- NiOx & ITO -->
+  <rect x="116" y="560" width="544" height="62" rx="8" fill="url(#nioxGrad)" stroke="#6366F1" stroke-width="1.5"/>
+  <text x="388" y="597" text-anchor="middle" font-size="14" font-weight="700" fill="#312E81">NiOx 空穴传输层 (HTL)</text>
+
+  <rect x="116" y="628" width="544" height="44" rx="8" fill="#CBD5E1" stroke="#64748B"/>
+  <text x="388" y="655" text-anchor="middle" font-size="13" font-weight="700" fill="#0F172A">ITO 透明导电玻璃衬底</text>
+
+  <!-- Hole Extraction Arrows -->
+  <path d="M294,418 L294,584" stroke="#2563EB" stroke-width="3" marker-end="url(#blueArr)"/>
+  <circle cx="294" cy="408" r="12" fill="#DC2626"/>
+  <text x="294" y="412" text-anchor="middle" font-size="11" font-weight="700" fill="#FFFFFF">h+</text>
+  <text x="314" y="438" font-size="11.5" font-weight="600" fill="#1D4ED8">空穴快速提取</text>
+
+  <rect x="116" y="692" width="544" height="42" rx="10" fill="#FFFFFF" stroke="#BFDBFE"/>
+  <text x="388" y="718" text-anchor="middle" font-size="12.5" font-weight="600" fill="#1E3A8A">膦酸基团键合 NiOx · 顶部氨基/卤代末端配位未配位 Pb2+</text>
+
+  <!-- Right Panel (b): Band Alignment & Performance Boost -->
+  <rect x="744" y="116" width="640" height="642" rx="18" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.4"/>
+  <text x="770" y="150" font-size="15.5" font-weight="700" fill="#0F172A">(b) 界面偶极调控能级对齐与光伏效率跃升</text>
+
+  <!-- Energy Diagram Box -->
+  <rect x="774" y="182" width="580" height="330" rx="14" fill="#FFFFFF" stroke="#CBD5E1"/>
+  <text x="798" y="212" font-size="13.5" font-weight="700" fill="#334155">能带阶梯对齐与非辐射复合抑制</text>
+
+  <!-- Perovskite Band -->
+  <line x1="816" y1="258" x2="966" y2="258" stroke="#D97706" stroke-width="3"/>
+  <text x="891" y="246" text-anchor="middle" font-size="12" font-weight="700" fill="#B45309">CBM (-3.9 eV)</text>
+  <line x1="816" y1="436" x2="966" y2="436" stroke="#D97706" stroke-width="3"/>
+  <text x="891" y="458" text-anchor="middle" font-size="12" font-weight="700" fill="#B45309">VBM (-5.45 eV)</text>
+  <text x="891" y="352" text-anchor="middle" font-size="13" font-weight="700" fill="#92400E">钙钛矿层</text>
+
+  <!-- Recombination suppressed X -->
+  <line x1="992" y1="304" x2="992" y2="394" stroke="#DC2626" stroke-width="2" stroke-dasharray="4 3"/>
+  <circle cx="992" cy="350" r="14" fill="#FEE2E2" stroke="#DC2626" stroke-width="1.8"/>
+  <text x="992" y="355" text-anchor="middle" font-size="13" font-weight="700" fill="#DC2626">×</text>
+  <text x="992" y="416" text-anchor="middle" font-size="10.5" font-weight="600" fill="#B91C1C">界面复合抑制</text>
+
+  <!-- SAM Dipole shift -->
+  <rect x="1038" y="286" width="96" height="176" rx="12" fill="#EFF6FF" stroke="#3B82F6"/>
+  <text x="1086" y="366" text-anchor="middle" font-size="13" font-weight="700" fill="#1E40AF">SAM</text>
+  <text x="1086" y="388" text-anchor="middle" font-size="11.5" fill="#2563EB">偶极调控</text>
+
+  <!-- NiOx shifted VBM -->
+  <line x1="1166" y1="468" x2="1316" y2="468" stroke="#94A3B8" stroke-width="2" stroke-dasharray="5 3"/>
+  <text x="1241" y="486" text-anchor="middle" font-size="11" fill="#64748B">原 NiOx VBM (-5.12 eV)</text>
+  <line x1="1166" y1="432" x2="1316" y2="432" stroke="#2563EB" stroke-width="3.5"/>
+  <text x="1241" y="418" text-anchor="middle" font-size="12" font-weight="700" fill="#1D4ED8">对齐后 VBM (-5.40 eV)</text>
+  <path d="M1241,464 L1241,440" stroke="#2563EB" stroke-width="2.2" marker-end="url(#blueArr)"/>
+  <path d="M976,436 L1158,432" stroke="#2563EB" stroke-width="2.8" marker-end="url(#blueArr)"/>
+
+  <!-- Performance Comparison Card -->
+  <rect x="774" y="534" width="580" height="198" rx="14" fill="#FFFFFF" stroke="#CBD5E1"/>
+  <text x="798" y="566" font-size="14" font-weight="700" fill="#0F172A">器件光电性能对比（Control vs SAM 钝化）</text>
+
+  <!-- Bars -->
+  <text x="802" y="612" font-size="13" font-weight="600" fill="#475569">Control (NiOx)</text>
+  <rect x="936" y="594" width="270" height="26" rx="6" fill="#CBD5E1"/>
+  <text x="1220" y="612" font-size="13.5" font-weight="700" fill="#475569">PCE 22.4%</text>
+
+  <text x="802" y="666" font-size="13" font-weight="700" fill="#1E40AF">NiOx / SAM</text>
+  <rect x="936" y="648" width="328" height="26" rx="6" fill="#2563EB"/>
+  <text x="1278" y="666" font-size="14" font-weight="700" fill="#1D4ED8">PCE 25.8%</text>
+
+  <text x="798" y="712" font-size="12" fill="#047857" font-weight="600">开路电压 Voc 与填充因子 FF 显著增益 · 迟滞效应基本消除</text>
+</svg>

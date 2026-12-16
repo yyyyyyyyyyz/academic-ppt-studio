@@ -1,0 +1,145 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 810" width="1440" height="810" style="font-family:'HarmonyOS Sans SC','Noto Sans CJK SC','Inter',sans-serif;background:#FFFFFF;">
+  <defs>
+    <linearGradient id="bgWash" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#F8FAFC"/>
+      <stop offset="100%" stop-color="#FFFFFF"/>
+    </linearGradient>
+    <linearGradient id="lipidGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#DBEAFE"/>
+      <stop offset="100%" stop-color="#EFF6FF"/>
+    </linearGradient>
+    <linearGradient id="krasGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0F766E"/>
+      <stop offset="100%" stop-color="#14B8A6"/>
+    </linearGradient>
+    <linearGradient id="drugGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#EA580C"/>
+      <stop offset="100%" stop-color="#FB923C"/>
+    </linearGradient>
+    <linearGradient id="nucGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#F1F5F9"/>
+      <stop offset="100%" stop-color="#E2E8F0"/>
+    </linearGradient>
+    <marker id="act" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0,1 L9,5 L0,9 Z" fill="#1D4ED8"/>
+    </marker>
+    <marker id="inh" markerWidth="12" markerHeight="14" refX="6" refY="7" orient="auto">
+      <path d="M6,1 L6,13" stroke="#DC2626" stroke-width="3" stroke-linecap="round"/>
+    </marker>
+  </defs>
+
+  <rect id="studio_bg" x="0" y="0" width="1440" height="810" fill="url(#bgWash)"/>
+
+  <!-- Header -->
+  <text x="56" y="54" font-size="23" font-weight="700" fill="#0F172A">Sotorasib 共价抑制 KRAS G12C 阻断 MAPK 增殖信号通路</text>
+  <text x="56" y="80" font-size="13.5" fill="#475569">Switch-II 口袋共价锁定非活性 GDP 态 · RAF → MEK1/2 → ERK1/2 级联阻断 · G1 期细胞周期阻滞与凋亡</text>
+  <line x1="56" y1="96" x2="1384" y2="96" stroke="#CBD5E1" stroke-width="1.2"/>
+
+  <!-- Cell Membrane Phospholipid Bilayer -->
+  <rect x="56" y="132" width="1328" height="44" rx="22" fill="url(#lipidGrad)" stroke="#93C5FD" stroke-width="1.5"/>
+  <g fill="#3B82F6" opacity="0.45">
+    <circle cx="100" cy="138" r="7"/><circle cx="122" cy="138" r="7"/><circle cx="144" cy="138" r="7"/><circle cx="166" cy="138" r="7"/>
+    <circle cx="188" cy="138" r="7"/><circle cx="210" cy="138" r="7"/><circle cx="232" cy="138" r="7"/><circle cx="360" cy="138" r="7"/>
+    <circle cx="382" cy="138" r="7"/><circle cx="404" cy="138" r="7"/><circle cx="426" cy="138" r="7"/><circle cx="448" cy="138" r="7"/>
+    <circle cx="470" cy="138" r="7"/><circle cx="492" cy="138" r="7"/><circle cx="514" cy="138" r="7"/><circle cx="536" cy="138" r="7"/>
+    <circle cx="558" cy="138" r="7"/><circle cx="580" cy="138" r="7"/><circle cx="602" cy="138" r="7"/><circle cx="624" cy="138" r="7"/>
+    <circle cx="760" cy="138" r="7"/><circle cx="782" cy="138" r="7"/><circle cx="804" cy="138" r="7"/><circle cx="826" cy="138" r="7"/>
+    <circle cx="848" cy="138" r="7"/><circle cx="870" cy="138" r="7"/><circle cx="892" cy="138" r="7"/><circle cx="914" cy="138" r="7"/>
+    <circle cx="1060" cy="138" r="7"/><circle cx="1082" cy="138" r="7"/><circle cx="1104" cy="138" r="7"/><circle cx="1126" cy="138" r="7"/>
+    <circle cx="1148" cy="138" r="7"/><circle cx="1170" cy="138" r="7"/><circle cx="1192" cy="138" r="7"/><circle cx="1214" cy="138" r="7"/>
+    <circle cx="1236" cy="138" r="7"/><circle cx="1258" cy="138" r="7"/><circle cx="1280" cy="138" r="7"/><circle cx="1302" cy="138" r="7"/>
+    <circle cx="1324" cy="138" r="7"/><circle cx="1346" cy="138" r="7"/>
+  </g>
+  <text x="1364" y="159" text-anchor="end" font-size="12" font-weight="600" fill="#1E40AF">细胞质膜 (Plasma Membrane)</text>
+
+  <!-- RTK Receptor & Sotorasib Transmembrane Entry -->
+  <rect x="275" y="106" width="26" height="96" rx="11" fill="#1D4ED8"/>
+  <rect x="307" y="106" width="26" height="96" rx="11" fill="#3B82F6"/>
+  <text x="304" y="220" text-anchor="middle" font-size="12" font-weight="700" fill="#1E3A8A">RTK 二聚体</text>
+
+  <!-- Sotorasib entry -->
+  <rect x="650" y="106" width="128" height="36" rx="18" fill="url(#drugGrad)"/>
+  <text x="714" y="129" text-anchor="middle" font-size="13.5" font-weight="700" fill="#FFFFFF">Sotorasib</text>
+  <path d="M714,144 L714,264" stroke="#EA580C" stroke-width="2.5" stroke-dasharray="6 4" marker-end="url(#act)"/>
+  <text x="730" y="218" font-size="11.5" font-weight="600" fill="#C2410C">穿膜进入胞质</text>
+
+  <!-- Left Panel: Covalent Lock of KRAS G12C -->
+  <rect x="76" y="256" width="468" height="300" rx="18" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.4"/>
+  <text x="100" y="288" font-size="15" font-weight="700" fill="#0F172A">1. Switch-II 口袋共价锁定</text>
+
+  <!-- KRAS G12C protein -->
+  <circle cx="242" cy="406" r="82" fill="url(#krasGrad)" stroke="#0F766E" stroke-width="2"/>
+  <!-- Switch-II notch + covalent Sotorasib -->
+  <path d="M294,352 A82,82 0 0 1 324,412 L286,396 Z" fill="#FFFFFF" opacity="0.25"/>
+  <circle cx="310" cy="378" r="30" fill="url(#drugGrad)" stroke="#FFFFFF" stroke-width="2.5"/>
+  <text x="310" y="383" text-anchor="middle" font-size="11.5" font-weight="700" fill="#FFFFFF">AMG510</text>
+  <line x1="274" y1="392" x2="288" y2="384" stroke="#FDE047" stroke-width="3.2"/>
+  <text x="234" y="398" text-anchor="middle" font-size="17" font-weight="700" fill="#FFFFFF">KRAS</text>
+  <text x="234" y="420" text-anchor="middle" font-size="14" font-weight="600" fill="#CCFBF1">G12C</text>
+
+  <!-- Inactive GDP badge -->
+  <rect x="176" y="458" width="126" height="30" rx="15" fill="#0F172A"/>
+  <text x="239" y="478" text-anchor="middle" font-size="12.5" font-weight="700" fill="#F8FAFC">锁定 GDP 非活性态</text>
+  <text x="372" y="346" font-size="12" font-weight="600" fill="#C2410C">Cys12 共价键</text>
+  <text x="372" y="366" font-size="11.5" fill="#64748B">Switch-II 构象锁死</text>
+  <text x="372" y="386" font-size="11.5" fill="#64748B">阻断 SOS1 鸟苷酸交换</text>
+
+  <!-- T-bar block to RAF -->
+  <path d="M554,406 L640,406" stroke="#DC2626" stroke-width="3.5" stroke-dasharray="7 4" marker-end="url(#inh)"/>
+  <rect x="556" y="366" width="76" height="24" rx="6" fill="#FEE2E2"/>
+  <text x="594" y="383" text-anchor="middle" font-size="12" font-weight="700" fill="#B91C1C">通路阻断</text>
+
+  <!-- Right Panel: Downstream MAPK Cascade Inhibited -->
+  <rect x="652" y="256" width="722" height="300" rx="18" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.4"/>
+  <text x="678" y="288" font-size="15" font-weight="700" fill="#0F172A">2. 下游 MAPK 磷酸化级联抑制</text>
+
+  <!-- RAF Dimer -->
+  <rect x="684" y="348" width="160" height="104" rx="16" fill="#F5F3FF" stroke="#8B5CF6" stroke-width="1.8"/>
+  <text x="764" y="392" text-anchor="middle" font-size="16" font-weight="700" fill="#5B21B6">RAF 二聚体</text>
+  <text x="764" y="418" text-anchor="middle" font-size="12" fill="#6D28D9">激活受阻 (Unphosphorylated)</text>
+  <circle cx="834" cy="356" r="14" fill="#FEE2E2" stroke="#DC2626" stroke-width="1.5"/>
+  <text x="834" y="361" text-anchor="middle" font-size="11" font-weight="700" fill="#DC2626">×P</text>
+
+  <path d="M852,400 L908,400" stroke="#94A3B8" stroke-width="2.6" stroke-dasharray="5 4" marker-end="url(#inh)"/>
+
+  <!-- MEK1/2 -->
+  <rect x="920" y="348" width="168" height="104" rx="16" fill="#EFF6FF" stroke="#3B82F6" stroke-width="1.8"/>
+  <text x="1004" y="392" text-anchor="middle" font-size="16" font-weight="700" fill="#1E40AF">MEK1 / 2</text>
+  <text x="1004" y="418" text-anchor="middle" font-size="12" fill="#2563EB">激酶活性下调</text>
+  <circle cx="1078" cy="356" r="14" fill="#FEE2E2" stroke="#DC2626" stroke-width="1.5"/>
+  <text x="1078" y="361" text-anchor="middle" font-size="11" font-weight="700" fill="#DC2626">×P</text>
+
+  <path d="M1096,400 L1152,400" stroke="#94A3B8" stroke-width="2.6" stroke-dasharray="5 4" marker-end="url(#inh)"/>
+
+  <!-- ERK1/2 -->
+  <rect x="1164" y="348" width="176" height="104" rx="16" fill="#ECFDF5" stroke="#10B981" stroke-width="1.8"/>
+  <text x="1252" y="392" text-anchor="middle" font-size="16" font-weight="700" fill="#065F46">ERK1 / 2</text>
+  <text x="1252" y="418" text-anchor="middle" font-size="12" fill="#047857">核转位终止</text>
+  <circle cx="1330" cy="356" r="14" fill="#FEE2E2" stroke="#DC2626" stroke-width="1.5"/>
+  <text x="1330" y="361" text-anchor="middle" font-size="11" font-weight="700" fill="#DC2626">×P</text>
+
+  <text x="1013" y="514" text-anchor="middle" font-size="12.5" font-weight="600" fill="#475569">p-MEK 与 p-ERK 水平大幅下降，无法驱动细胞核内增殖基因转录</text>
+
+  <!-- Arrow down from ERK into Nucleus (Blocked) -->
+  <path d="M1252,462 L1252,592" stroke="#DC2626" stroke-width="2.8" stroke-dasharray="6 4" marker-end="url(#inh)"/>
+
+  <!-- Nucleus Compartment -->
+  <rect x="76" y="592" width="1298" height="172" rx="24" fill="url(#nucGrad)" stroke="#94A3B8" stroke-width="2" stroke-dasharray="10 5"/>
+  <text x="104" y="624" font-size="14" font-weight="700" fill="#334155">3. 细胞核 (Nucleus) · 转录抑制与细胞表型转归</text>
+
+  <rect x="144" y="646" width="330" height="86" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.3"/>
+  <text x="309" y="682" text-anchor="middle" font-size="15" font-weight="700" fill="#0F172A">MYC / Cyclin D1 激活受阻</text>
+  <text x="309" y="708" text-anchor="middle" font-size="12" fill="#64748B">增殖转录程序关闭</text>
+
+  <path d="M484,689 L554,689" stroke="#1D4ED8" stroke-width="2.8" marker-end="url(#act)"/>
+
+  <rect x="566" y="646" width="320" height="86" rx="14" fill="#FEF3C7" stroke="#F59E0B" stroke-width="1.5"/>
+  <text x="726" y="682" text-anchor="middle" font-size="15" font-weight="700" fill="#92400E">G1 期细胞周期阻滞</text>
+  <text x="726" y="708" text-anchor="middle" font-size="12" fill="#B45309">DNA 复制与有丝分裂停止</text>
+
+  <path d="M896,689 L966,689" stroke="#1D4ED8" stroke-width="2.8" marker-end="url(#act)"/>
+
+  <rect x="978" y="646" width="320" height="86" rx="14" fill="#FEE2E2" stroke="#EF4444" stroke-width="1.5"/>
+  <text x="1138" y="682" text-anchor="middle" font-size="15" font-weight="700" fill="#991B1B">诱导肿瘤细胞凋亡</text>
+  <text x="1138" y="708" text-anchor="middle" font-size="12" fill="#B91C1C">抑制 KRAS G12C 驱动肿瘤生长</text>
+</svg>

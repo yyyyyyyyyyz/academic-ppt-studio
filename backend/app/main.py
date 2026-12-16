@@ -1621,7 +1621,7 @@ async def api_mechanism_generate(
                 billing_store.refund(billing_info["code"], amount=billing_info["cost"], detail="no_image_model")
             raise HTTPException(
                 status_code=400,
-                detail="未配置云端生图模型：请在「设置 → 独立生图通道」接入火山方舟 Seedream 5.5、Gemini Nano Banana 3 或 OpenAI GPT-Image 2.6 后使用。",
+                detail="未配置云端生图模型：请在「设置 → 独立生图通道」接入火山方舟 Seedream、Gemini 或 OpenAI 生图模型后使用。",
             )
         agent = MechanismAgent(provider=provider)
         bp, _ = agent.extract_blueprint(
@@ -1684,7 +1684,7 @@ async def api_mechanism_generate(
             billing_store.refund(billing_info["code"], amount=billing_info["cost"], detail="no_text_model")
         raise HTTPException(
             status_code=400,
-            detail="未配置 AI 大模型：全学科任意文案生成原生矢量机制图需先在「设置」中接入文本/多模态模型（如 Gemini 4、Claude 5.5、GPT-6、DeepSeek V4 或 Qwen 3.8）。",
+            detail="未配置文本大模型：自定义文案生成矢量机制图需先在「设置」中接入 DeepSeek、Qwen、Gemini、Claude 或 GPT 等常见文本模型。",
         )
 
     try:

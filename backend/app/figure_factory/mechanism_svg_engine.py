@@ -541,6 +541,186 @@ def refine_universal_svg_mechanism(
     }
 
 
+_CATALYST_TOKEN_RE = re.compile(
+    r"(?:(?:Fe|Co|Ni|Cu|Mn|Zn|Pt|Pd|Ru|Rh|Ir)-N-C"
+    r"|(?:Pd|Pt|Ru|Rh|Ni)/(?:C|Al2O3|SiO2)"
+    r"|(?:Pd|Ni|Cu|Ir|Ru)\s*\([^()\s]{1,24}\)(?:Cl2|OAc|acac)?"
+    r"|Cu[A-Z][A-Za-z0-9]*(?:\s*\([^()\s]{1,16}\))?"
+    r"|\b\d{3}\s*nm\b|蓝光|可见光|光敏剂|机械球磨|球磨"
+    r"|K2CO3|Cs2CO3|t-BuONa|NaOtBu|KOtBu|DIPEA|Et3N|DMF|DMSO|THF|MeCN|toluene)",
+    flags=re.IGNORECASE,
+)
+_PARAM_TOKEN_RE = re.compile(
+    r"(?:\b\d+(?:\.\d+)?\s*(?:Hz|kHz|min|h|hr|hrs|°C|K|MPa)\b|\d+(?:\.\d+)?\s*(?:小时|分钟)|r\.t\.|室温)",
+    flags=re.IGNORECASE,
+)
+_YIELD_EXPLICIT_RE = re.compile(r"(?:收率|产率|yield)\s*[:：约~]?\s*(\d+(?:\.\d+)?\s*%)", flags=re.IGNORECASE)
+_YIELD_BARE_RE = re.compile(r"(\d+(?:\.\d+)?\s*%)")
+_LABEL_DELIM_RE = re.compile(r"[，,。；;：:\n+＋→➔➡=<>、与和及]")
+_LEADING_VERB_RE = re.compile(
+    r"^(?:高效合成|转化为|氧化加成|发生配位|反应中|合成|生成|得到|制得|采用|使用|同时|以及|其中|将|把|并|与|和|及|在|经|由)\s*"
+)
+
+
+def _extract_label_before(text: str, start_idx: int, fallback_idx: int) -> str:
+    """Extract clean CJK/IUPAC compound label immediately preceding an annotation or bare SMILES."""
+    window = text[max(0, start_idx - 38) : start_idx].rstrip(" \t")
+    if not window:
+        return f"Molecule {fallback_idx}"
+    # Cut at hard punctuation or reaction operators first
+    seg = _LABEL_DELIM_RE.split(window)[-1].strip()
+    # If preceded by spaces + Chinese/English narrative prefix (e.g. '反应中，氯苯' or '90 min 机械球磨 氯苯' or 'with chlorobenzene')
+    if " " in seg:
+        parts = [p.strip() for p in seg.split() if p.strip()]
+        if parts:
+            # Keep compact trailing chemical name tokens
+            candidate = parts[-1]
+            if len(candidate) <= 2 and len(parts) >= 2 and re.match(r"^[A-Za-z0-9\-]+$", parts[-2]):
+                candidate = f"{parts[-2]} {candidate}"
+            seg = candidate
+    for _ in range(3):
+        cleaned = _LEADING_VERB_RE.sub("", seg).strip()
+        if cleaned == seg:
+            break
+        seg = cleaned
+    if not seg or len(seg) > 28:
+        return f"Molecule {fallback_idx}"
+    return seg
+
+
+def _span_overlaps(span: Tuple[int, int], occupied: List[Tuple[int, int]]) -> bool:
+    s, e = span
+    return any(not (e <= os or s >= oe) for os, oe in occupied)
+
+
+def extract_reaction_conditions(text: str) -> Tuple[str, str]:
+    """Extract authentic catalysts, operating params, and yield from reaction text without fabrication."""
+    raw = text or ""
+    cats: List[str] = []
+    for m in _CATALYST_TOKEN_RE.finditer(raw):
+        tok = re.sub(r"\s+", " ", m.group(0)).strip()
+        if tok.lower() not in {c.lower() for c in cats}:
+            cats.append(tok)
+
+    params: List[str] = []
+    for m in _PARAM_TOKEN_RE.finditer(raw):
+        tok = re.sub(r"\s+", " ", m.group(0)).strip()
+        if tok.lower() not in {p.lower() for p in params}:
+            params.append(tok)
+
+    top_lines: List[str] = []
+    if cats:
+        top_lines.append(" · ".join(cats[:2]))
+    if params:
+        top_lines.append(", ".join(params[:3]))
+    top_cond = "\n".join(top_lines)
+
+    bottom_cond = ""
+    ym = _YIELD_EXPLICIT_RE.search(raw) or _YIELD_BARE_RE.search(raw)
+    if ym:
+        y_val = re.sub(r"\s+", "", ym.group(1))
+        has_zh = bool(re.search(r"[\u4e00-\u9fff]", raw))
+        bottom_cond = f"收率 {y_val}" if has_zh else f"Yield: {y_val}"
+    return top_cond, bottom_cond
+
+
+def extract_reaction_compounds(text: str) -> List[Tuple[str, str, int]]:
+    """Extract ordered (label, canonical_smiles, char_pos) from CJK/ASCII parens, SMILES:, drugs, and bare chunks."""
+    raw = text or ""
+    entries: List[Tuple[str, str, int]] = []
+    seen_smiles: set[str] = set()
+    occupied_spans: List[Tuple[int, int]] = []
+
+    def _add_candidate(raw_smi: str, label: str, pos: int, span: Optional[Tuple[int, int]] = None) -> None:
+        cand = re.sub(r"^(?:SMILES\s*[:：]\s*)", "", raw_smi.strip(), flags=re.IGNORECASE)
+        cand = cand.strip(" \t\r\n.;,。；，")
+        if not cand or not cand.isascii():
+            return
+        canon = canonicalize_smiles(cand)
+        if not canon or canon in seen_smiles:
+            return
+        seen_smiles.add(canon)
+        entries.append((label or f"Molecule {len(entries) + 1}", canon, pos))
+        if span:
+            occupied_spans.append(span)
+
+    # Pass 1: Full-width Chinese parentheses `（...）` — inner half-width SMILES parens never collide
+    for m in re.finditer(r"（([^（）]{2,400})）", raw):
+        inner = m.group(1)
+        clean_inner = re.sub(r"^(?:SMILES\s*[:：]\s*)", "", inner.strip(), flags=re.IGNORECASE).strip(" .;。；,，")
+        if canonicalize_smiles(clean_inner):
+            lbl = _extract_label_before(raw, m.start(), len(entries) + 1)
+            _add_candidate(clean_inner, lbl, m.start(), (m.start(), m.end()))
+
+    # Pass 2: Balanced half-width parentheses `(...)` preserving nested SMILES rings/branches
+    depth = 0
+    open_idx = -1
+    in_fullwidth = False
+    for idx, ch in enumerate(raw):
+        if ch == "（":
+            in_fullwidth = True
+        elif ch == "）":
+            in_fullwidth = False
+        elif not in_fullwidth:
+            if ch == "(":
+                if depth == 0:
+                    open_idx = idx
+                depth += 1
+            elif ch == ")" and depth > 0:
+                depth -= 1
+                if depth == 0 and open_idx >= 0:
+                    span = (open_idx, idx + 1)
+                    if not _span_overlaps(span, occupied_spans):
+                        inner = raw[open_idx + 1 : idx]
+                        clean_inner = re.sub(r"^(?:SMILES\s*[:：]\s*)", "", inner.strip(), flags=re.IGNORECASE).strip(" .;。；,，")
+                        if canonicalize_smiles(clean_inner):
+                            lbl = _extract_label_before(raw, open_idx, len(entries) + 1)
+                            _add_candidate(clean_inner, lbl, open_idx, span)
+                    open_idx = -1
+
+    # Pass 3: Bare/Chinese-adjacent SMILES tokens and reaction equations (`>>`, `.`) outside matched spans
+    for m in re.finditer(r"[A-Za-z0-9@+\-\[\]\(\)=#$./\\]{3,320}", raw):
+        if _span_overlaps((m.start(), m.end()), occupied_spans):
+            continue
+        chunk = m.group(0)
+        # Split reaction equations or mixtures cleanly into components
+        sub_offset = 0
+        for part in re.split(r"(?:>>|->|\.)", chunk):
+            p_clean = part.strip(" .;,:+-")
+            p_pos = m.start() + max(0, chunk.find(part, sub_offset))
+            sub_offset += len(part)
+            if len(p_clean) < 3:
+                continue
+            # Require structural SMILES syntax so words/catalysts like `Fe-N-C`, `Hz`, `min`, `CN` aren't parsed as SMILES
+            if not re.search(r"(?:[1-9]|[=#\[\]\(\)]|[cnos])", p_clean):
+                continue
+            if re.fullmatch(r"(?:Fe|Co|Ni|Cu|Mn|Zn|Pd|Pt|Ir|Ru)-[A-Za-z0-9\-]+", p_clean, flags=re.IGNORECASE):
+                continue
+            canon = canonicalize_smiles(p_clean)
+            if canon and canon not in seen_smiles:
+                mol = None
+                try:
+                    from rdkit import Chem
+
+                    mol = Chem.MolFromSmiles(canon)
+                except Exception:
+                    mol = None
+                if mol is not None and mol.GetNumAtoms() >= 3:
+                    lbl = _extract_label_before(raw, p_pos, len(entries) + 1)
+                    _add_candidate(canon, lbl, p_pos, (p_pos, p_pos + len(part)))
+
+    # Pass 4: Known Chinese/English drug names (if no explicit SMILES already added that structure)
+    lowered = raw.lower()
+    for nm, smi in extract_compounds_from_text(raw):
+        canon = canonicalize_smiles(smi)
+        if canon and canon not in seen_smiles:
+            pos = lowered.find(nm.lower())
+            entries.append((nm, canon, pos if pos >= 0 else len(raw) + len(entries)))
+
+    entries.sort(key=lambda item: item[2])
+    return entries
+
+
 def render_chemdraw_deterministic_bundle(
     *,
     output_dir: Path,
@@ -556,43 +736,16 @@ def render_chemdraw_deterministic_bundle(
     v_tag = f"v{version_no:02d}"
     pal = get_palette(palette_id)
 
-    named_smiles = re.findall(
-        r"([A-Za-z0-9\-\(\)\u4e00-\u9fff]{2,20})\s*[（(]\s*SMILES[:：]\s*([A-Za-z0-9@+\-\[\]\(\)=#$./\\]+)\s*[）)]",
-        text or "",
-        flags=re.IGNORECASE,
-    )
-    compounds: List[Tuple[str, str]] = []
-    seen_s: set[str] = set()
-    for nm, sm in named_smiles:
-        canon = canonicalize_smiles(sm)
-        if canon and canon not in seen_s:
-            seen_s.add(canon)
-            clean_nm = re.sub(r"^(?:同时|以及|其中|采用|使用|并|与|在|将)\s*", "", nm.strip()) or nm.strip()
-            compounds.append((clean_nm, canon))
-
-    for nm, sm in extract_compounds_from_text(text):
-        canon = canonicalize_smiles(sm)
-        if canon and canon not in seen_s:
-            seen_s.add(canon)
-            compounds.append((nm, canon))
-
-    # Also allow pure standalone SMILES or reaction scheme pasted directly (e.g. `COc1ccc(Br)cc1.C1COCCN1>>COc1ccc(N2CCOCC2)cc1`)
-    if not compounds:
-        for tok in re.split(r"(?:>>|->|[\s,;，；\n\.]+)", (text or "").strip()):
-            tok = tok.strip()
-            if not tok or not any(ch in tok for ch in ("c", "C", "N", "O", "S", "P", "F", "Cl", "Br", "I", "(", "=")):
-                continue
-            canon = canonicalize_smiles(tok)
-            if canon and canon not in seen_s:
-                seen_s.add(canon)
-                compounds.append((f"Molecule {len(compounds) + 1}", canon))
-
-    if not compounds:
+    extracted = extract_reaction_compounds(text)
+    if not extracted:
         raise ValueError(
-            "NO_COMPOUNDS_FOUND: 未在输入中识别到药物名称（如 Sotorasib / Osimertinib / 吗啉）或有效 SMILES 字符串，请补充后生成。"
+            "NO_COMPOUNDS_FOUND: 未在输入中识别到有效 SMILES（支持中文全角括号 `名称（SMILES）`、半角括号或反应式 `>>`）或已知药物名称，请补充后生成。"
         )
 
-    compounds = compounds[:3]
+    extracted = extracted[:4]
+    compounds = [(nm, smi) for nm, smi, _ in extracted]
+    positions = [pos for _, _, pos in extracted]
+
     sprites: List[Tuple[str, str, Path]] = []
     cdxml_path: Optional[Path] = None
     for idx, (nm, smi) in enumerate(compounds):
@@ -617,6 +770,18 @@ def render_chemdraw_deterministic_bundle(
     pdf_path = out_dir / f"chemdraw_{v_tag}.pdf"
     pptx_path = out_dir / f"chemdraw_{v_tag}.pptx"
 
+    top_cond, bottom_cond = extract_reaction_conditions(text)
+    n_c = len(sprites)
+
+    # Detect canonical A + B -> C reaction flow
+    is_abc_coupling = False
+    if n_c == 3:
+        seg01 = (text or "")[positions[0] : positions[1]] if positions[0] < positions[1] else ""
+        seg12 = (text or "")[positions[1] : positions[2]] if positions[1] < positions[2] else ""
+        has_plus_01 = bool(re.search(r"[+＋与和.]", seg01))
+        has_arrow_12 = bool(re.search(r"(?:→|->|>>|生成|合成|得到|转化)", seg12))
+        is_abc_coupling = has_plus_01 or has_arrow_12
+
     with MPL_LOCK:
         configure_matplotlib_cjk_fonts("Inter", "Noto Sans SC")
         fig, ax = plt.subplots(figsize=(w_in, h_in), dpi=300)
@@ -631,15 +796,20 @@ def render_chemdraw_deterministic_bundle(
         ax.text(0.5, h_in - 0.42, disp_title, ha="left", va="center", fontsize=15.0, fontweight="bold", color=pal.ink)
         ax.plot([0.5, w_in - 0.5], [h_in - 0.72, h_in - 0.72], color=pal.line, lw=1.0)
 
-        n_c = len(sprites)
-        xs = [w_in * 0.5] if n_c == 1 else list(np.linspace(2.2, w_in - 2.2, n_c))
-        box_w = min(4.8, (w_in - 1.6) / max(1, n_c) * 0.80)
-        box_h = min(3.8, h_in - 1.8)
         cy = (h_in - 0.8) * 0.50 + 0.15
-
-        # Extract condition hints like temperature, light wavelength, or yield if present
-        cond_match = re.findall(r"(450\s*nm|蓝光|Ni\([0IV]+\)|Pd\([0IV]+\)|r\.t\.|室温|\d+\s*°C|\d+%)", text or "", flags=re.I)
-        cond_top = " / ".join(dict.fromkeys(cond_match[:2])) if cond_match else "Cat. / Reagents"
+        if n_c == 1:
+            xs = [w_in * 0.5]
+            box_w = min(4.8, w_in * 0.5)
+        elif n_c == 2:
+            xs = [w_in * 0.27, w_in * 0.73]
+            box_w = min(4.1, w_in * 0.31)
+        elif is_abc_coupling and canvas_aspect == "16:9":
+            xs = [2.15, 5.95, 11.10]
+            box_w = 3.25
+        else:
+            xs = list(np.linspace(1.85, w_in - 1.85, n_c))
+            box_w = min(3.4, (w_in - 1.6) / max(1, n_c) * 0.74)
+        box_h = min(3.8, h_in - 1.8)
 
         for idx, ((nm, smi, sp_p), cx) in enumerate(zip(sprites, xs)):
             card = patches.FancyBboxPatch(
@@ -658,23 +828,31 @@ def render_chemdraw_deterministic_bundle(
                 rgba = im.convert("RGBA")
                 iw, ih = rgba.size
                 arr = np.asarray(rgba)
-            sc = min((box_w * 0.84) / max(1, iw), (box_h * 0.64) / max(1, ih))
+            sc = min((box_w * 0.84) / max(1, iw), (box_h * 0.62) / max(1, ih))
             dw, dh = iw * sc, ih * sc
-            ax.imshow(arr, extent=(cx - dw * 0.5, cx + dw * 0.5, (cy + 0.22) - dh * 0.5, (cy + 0.22) + dh * 0.5), aspect="equal", zorder=5)
+            ax.imshow(arr, extent=(cx - dw * 0.5, cx + dw * 0.5, (cy + 0.24) - dh * 0.5, (cy + 0.24) + dh * 0.5), aspect="equal", zorder=5)
 
             ax.text(cx, cy - box_h * 0.34, nm[:24], ha="center", va="center", fontsize=11.0, fontweight="bold", color=pal.ink, zorder=6)
             ax.text(cx, cy - box_h * 0.43, smi[:34] + ("..." if len(smi) > 34 else ""), ha="center", va="center", fontsize=8.0, color=pal.muted, zorder=6)
 
             if idx < n_c - 1:
                 nx = xs[idx + 1]
-                ax.annotate(
-                    "",
-                    xy=(nx - box_w * 0.5 - 0.14, cy + 0.1),
-                    xytext=(cx + box_w * 0.5 + 0.14, cy + 0.1),
-                    arrowprops=dict(arrowstyle="-|>,head_width=0.28,head_length=0.40", lw=2.2, color=pal.s1),
-                    zorder=6,
-                )
-                ax.text((cx + nx) * 0.5, cy + 0.30, cond_top, ha="center", va="bottom", fontsize=9.0, fontweight="bold", color=pal.s1, zorder=7)
+                mid_x = (cx + nx) * 0.5
+                if is_abc_coupling and idx == 0:
+                    ax.text(mid_x, cy + 0.10, "+", ha="center", va="center", fontsize=22.0, fontweight="bold", color=pal.ink, zorder=7)
+                else:
+                    ax.annotate(
+                        "",
+                        xy=(nx - box_w * 0.5 - 0.16, cy + 0.10),
+                        xytext=(cx + box_w * 0.5 + 0.16, cy + 0.10),
+                        arrowprops=dict(arrowstyle="-|>,head_width=0.28,head_length=0.40", lw=2.2, color=pal.s1),
+                        zorder=6,
+                    )
+                    if idx == n_c - 2:
+                        if top_cond:
+                            ax.text(mid_x, cy + 0.30, top_cond, ha="center", va="bottom", fontsize=9.2, fontweight="bold", color=pal.s1, linespacing=1.35, zorder=7)
+                        if bottom_cond:
+                            ax.text(mid_x, cy - 0.14, bottom_cond, ha="center", va="top", fontsize=8.8, fontweight="bold", color=pal.ink, zorder=7)
 
         fig.subplots_adjust(left=0, right=1, top=1, bottom=0)
         fig.savefig(str(png_path), dpi=300, facecolor="#FFFFFF")

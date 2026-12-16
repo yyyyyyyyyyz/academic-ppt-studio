@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 810" width="1440" height="810" style="font-family:'HarmonyOS Sans SC','Noto Sans CJK SC','Inter',sans-serif;background:#FFFFFF;">
+  <defs>
+    <marker id="moeArr" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0,1 L9,5 L0,9 Z" fill="#1D4ED8"/>
+    </marker>
+    <marker id="moeDash" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0,1 L9,5 L0,9 Z" fill="#94A3B8"/>
+    </marker>
+  </defs>
+
+  <rect id="studio_bg" x="0" y="0" width="1440" height="810" fill="#FFFFFF"/>
+  <text x="56" y="52" font-size="22.5" font-weight="700" fill="#0F172A">跨模态稀疏门控混合专家（Sparse MoE）动态路由推理架构</text>
+  <text x="56" y="78" font-size="13.5" fill="#475569">ViT 视觉与语义分词融合 · Top-2 门控稀疏路由 · 负载均衡辅助损失与跨注意力残差聚合</text>
+  <line x1="56" y1="94" x2="1384" y2="94" stroke="#CBD5E1" stroke-width="1.2"/>
+
+  <!-- Column 1: Dual Modality Encoders -->
+  <rect x="64" y="182" width="232" height="176" rx="16" fill="#ECFDF5" stroke="#10B981" stroke-width="1.6"/>
+  <text x="180" y="218" text-anchor="middle" font-size="15.5" font-weight="700" fill="#065F46">视觉编码器 (ViT)</text>
+  <!-- Patch grid -->
+  <g fill="#A7F3D0" stroke="#059669" stroke-width="1.1">
+    <rect x="114" y="238" width="28" height="24" rx="4"/><rect x="148" y="238" width="28" height="24" rx="4"/><rect x="182" y="238" width="28" height="24" rx="4"/><rect x="216" y="238" width="28" height="24" rx="4"/>
+    <rect x="114" y="268" width="28" height="24" rx="4"/><rect x="148" y="268" width="28" height="24" rx="4"/><rect x="182" y="268" width="28" height="24" rx="4"/><rect x="216" y="268" width="28" height="24" rx="4"/>
+  </g>
+  <text x="180" y="330" text-anchor="middle" font-size="12.5" font-weight="600" fill="#047857">Image Patch Tokens</text>
+
+  <rect x="64" y="424" width="232" height="176" rx="16" fill="#EFF6FF" stroke="#3B82F6" stroke-width="1.6"/>
+  <text x="180" y="460" text-anchor="middle" font-size="15.5" font-weight="700" fill="#1E40AF">文本词嵌入层</text>
+  <g fill="#BFDBFE" stroke="#2563EB" stroke-width="1.1">
+    <rect x="98" y="486" width="48" height="32" rx="6"/><rect x="156" y="486" width="48" height="32" rx="6"/><rect x="214" y="486" width="48" height="32" rx="6"/>
+  </g>
+  <text x="180" y="558" text-anchor="middle" font-size="12.5" font-weight="600" fill="#2563EB">Text Semantic Tokens</text>
+
+  <!-- Paths to Router -->
+  <path d="M304,270 C356,270 356,374 402,374" stroke="#10B981" stroke-width="2.8" fill="none" marker-end="url(#moeArr)"/>
+  <path d="M304,512 C356,512 356,410 402,410" stroke="#2563EB" stroke-width="2.8" fill="none" marker-end="url(#moeArr)"/>
+
+  <!-- Column 2: Shared Top-2 Gating Router -->
+  <rect x="414" y="274" width="206" height="236" rx="18" fill="#0F172A"/>
+  <text x="517" y="328" text-anchor="middle" font-size="17" font-weight="700" fill="#FFFFFF">共享门控路由器</text>
+  <rect x="444" y="348" width="146" height="34" rx="17" fill="#2563EB"/>
+  <text x="517" y="370" text-anchor="middle" font-size="13" font-weight="700" fill="#FFFFFF">Top-2 Gating</text>
+  <text x="517" y="416" text-anchor="middle" font-size="12" fill="#CBD5E1">按任务复杂度动态赋权</text>
+  <text x="517" y="442" text-anchor="middle" font-size="12" fill="#93C5FD">g(x) = Softmax(W · x)</text>
+
+  <!-- Auxiliary Load-Balance Loss Badge -->
+  <rect x="414" y="556" width="206" height="68" rx="12" fill="#FEF3C7" stroke="#F59E0B" stroke-width="1.5"/>
+  <text x="517" y="586" text-anchor="middle" font-size="13" font-weight="700" fill="#92400E">负载均衡辅助损失</text>
+  <text x="517" y="608" text-anchor="middle" font-size="11.5" fill="#B45309">L_aux 防止路由坍缩</text>
+  <path d="M517,510 L517,550" stroke="#D97706" stroke-width="2" stroke-dasharray="4 3"/>
+
+  <!-- Column 3: 4 Specialized Experts -->
+  <rect x="720" y="138" width="276" height="106" rx="14" fill="#EFF6FF" stroke="#2563EB" stroke-width="2"/>
+  <text x="858" y="182" text-anchor="middle" font-size="15.5" font-weight="700" fill="#1E40AF">Expert 1 · 视觉定位</text>
+  <text x="858" y="210" text-anchor="middle" font-size="12" fill="#2563EB">Active Route (w₁ = 0.58)</text>
+
+  <rect x="720" y="272" width="276" height="106" rx="14" fill="#F5F3FF" stroke="#7C3AED" stroke-width="2"/>
+  <text x="858" y="316" text-anchor="middle" font-size="15.5" font-weight="700" fill="#5B21B6">Expert 2 · 逻辑推演</text>
+  <text x="858" y="344" text-anchor="middle" font-size="12" fill="#6D28D9">Active Route (w₂ = 0.42)</text>
+
+  <rect x="720" y="406" width="276" height="106" rx="14" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.5"/>
+  <text x="858" y="450" text-anchor="middle" font-size="15.5" font-weight="700" fill="#64748B">Expert 3 · 代码合成</text>
+  <text x="858" y="478" text-anchor="middle" font-size="12" fill="#94A3B8">Masked / Idle</text>
+
+  <rect x="720" y="540" width="276" height="106" rx="14" fill="#ECFDF5" stroke="#10B981" stroke-width="1.8"/>
+  <text x="858" y="584" text-anchor="middle" font-size="15.5" font-weight="700" fill="#065F46">Shared · 通用底座层</text>
+  <text x="858" y="612" text-anchor="middle" font-size="12" fill="#047857">Always Active Residual</text>
+
+  <!-- Routing Wires -->
+  <path d="M624,352 C672,352 672,191 710,191" stroke="#2563EB" stroke-width="3.2" fill="none" marker-end="url(#moeArr)"/>
+  <path d="M624,376 C666,376 666,325 710,325" stroke="#7C3AED" stroke-width="2.8" fill="none" marker-end="url(#moeArr)"/>
+  <path d="M624,412 C672,412 672,459 710,459" stroke="#CBD5E1" stroke-width="2" stroke-dasharray="5 4" fill="none" marker-end="url(#moeDash)"/>
+  <path d="M624,442 C666,442 666,593 710,593" stroke="#10B981" stroke-width="2.4" fill="none" marker-end="url(#moeArr)"/>
+
+  <!-- Column 4: Cross-Attention Residual Fusion & Output -->
+  <rect x="1096" y="256" width="274" height="274" rx="18" fill="#F8FAFC" stroke="#0F172A" stroke-width="1.8"/>
+  <text x="1233" y="314" text-anchor="middle" font-size="16" font-weight="700" fill="#0F172A">跨注意力残差融合</text>
+  <rect x="1132" y="338" width="202" height="58" rx="10" fill="#FFFFFF" stroke="#CBD5E1"/>
+  <text x="1233" y="372" text-anchor="middle" font-size="13" font-weight="600" fill="#334155">Σ wᵢ · Eᵢ(x) + E_shared(x)</text>
+  <rect x="1132" y="424" width="202" height="64" rx="12" fill="#2563EB"/>
+  <text x="1233" y="454" text-anchor="middle" font-size="14.5" font-weight="700" fill="#FFFFFF">多模态结构化决策</text>
+  <text x="1233" y="476" text-anchor="middle" font-size="11.5" fill="#DBEAFE">Structured Decision Output</text>
+
+  <!-- Outputs into Fusion -->
+  <path d="M1002,191 C1048,191 1048,348 1086,348" stroke="#2563EB" stroke-width="2.8" fill="none" marker-end="url(#moeArr)"/>
+  <path d="M1002,325 C1042,325 1042,374 1086,374" stroke="#7C3AED" stroke-width="2.5" fill="none" marker-end="url(#moeArr)"/>
+  <path d="M1002,593 C1048,593 1048,410 1086,410" stroke="#10B981" stroke-width="2.4" fill="none" marker-end="url(#moeArr)"/>
+
+  <!-- Bottom note -->
+  <rect x="64" y="690" width="1306" height="56" rx="12" fill="#F1F5F9"/>
+  <text x="717" y="723" text-anchor="middle" font-size="12.5" font-weight="600" fill="#334155">仅激活约 35% 专家参数即可实现高精度跨模态语义对齐与多步逻辑推理</text>
+</svg>

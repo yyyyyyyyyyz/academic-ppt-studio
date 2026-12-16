@@ -28,35 +28,67 @@ interface MechanismStudioPanelProps {
   onCreditsUpdated?: (credits: number) => void;
 }
 
+interface BuiltInSamplePreview {
+  svgUrl: string;
+  aiUrl: string;
+  title: string;
+  legend_zh: string;
+  legend_en: string;
+}
+
+const BUILT_IN_SAMPLE_PREVIEWS: Record<string, BuiltInSamplePreview> = {
+  kras_sotorasib: {
+    svgUrl: "/mechanism-samples/kras_sotorasib_svg.svg",
+    aiUrl: "/mechanism-samples/kras_sotorasib_ai.jpg",
+    title: "Sotorasib 共价抑制 KRAS G12C 阻断 MAPK 增殖信号",
+    legend_zh: "图注：Sotorasib 共价锁定 KRAS G12C Switch-II 口袋于非活性 GDP 态，阻断 RAF-MEK-ERK 级联磷酸化与核内 MYC/Cyclin D1 转录，诱导 G1 期阻滞与细胞凋亡。",
+    legend_en: "Figure Legend. Sotorasib covalently locks KRAS G12C in its inactive GDP-bound state, suppressing RAF-MEK-ERK signaling and inducing G1 cell-cycle arrest.",
+  },
+  perovskite_passivation: {
+    svgUrl: "/mechanism-samples/perovskite_passivation_svg.svg",
+    aiUrl: "/mechanism-samples/perovskite_passivation_ai.jpg",
+    title: "自组装分子单层钝化钙钛矿晶界缺陷与能带对齐传输机理",
+    legend_zh: "图注：双亲性膦酸 SAM 锚定 NiOx 表面并配位钙钛矿底部未配位 Pb2+ 空位，实现界面能级对齐并抑制非辐射复合，器件 PCE 由 22.4% 提升至 25.8%。",
+    legend_en: "Figure Legend. Amphiphilic phosphonic-acid SAM bridges NiOx and undercoordinated Pb2+ sites, aligning interfacial energy levels and boosting PCE from 22.4% to 25.8%.",
+  },
+  multimodal_moe_arch: {
+    svgUrl: "/mechanism-samples/multimodal_moe_arch_svg.svg",
+    aiUrl: "/mechanism-samples/multimodal_moe_arch_ai.jpg",
+    title: "跨模态稀疏门控混合专家（Sparse MoE）动态路由推理架构",
+    legend_zh: "图注：ViT 视觉与语义 Token 经 Top-2 门控路由器动态分配至专精专家与共享底层，配合负载均衡损失与跨注意力残差融合输出多模态结构化决策。",
+    legend_en: "Figure Legend. Multimodal Sparse MoE architecture using Top-2 dynamic gating, load-balancing auxiliary loss, and cross-attention residual fusion.",
+  },
+};
+
 const DEFAULT_PRESETS: MechanismPreset[] = [
   {
     id: "biorender_clean",
     name: "BioRender 极简矢量",
     tag: "期刊首选",
-    desc: "柔和低饱和医学配色、平滑细胞膜与分子图标、统一线宽与大留白。",
+    desc: "柔和医学配色、平滑细胞膜与统一线宽。",
   },
   {
     id: "blender_3d",
     name: "Blender 3D 剖切",
-    tag: "Cycles 光照",
-    desc: "高硼硅磨砂玻璃、金属催化微球与三点柔光棚拍立体质感。",
+    tag: "立体质感",
+    desc: "磨砂玻璃、晶体层叠与三点柔光棚拍立体感。",
   },
   {
     id: "chemdraw_acs",
     name: "ChemDraw ACS 1996",
     tag: "有机/药化",
-    desc: "标准固定键长化学结构式、杂原子高亮、反应式条件与 CDXML 导出。",
+    desc: "标准固定键长结构式、反应条件与 .cdxml 导出。",
   },
   {
     id: "nature_hybrid",
     name: "Nature Reviews 混合",
     tag: "深蓝细线",
-    desc: "深海蓝细描边、双面板结构对照与发表级中英双语图注规范。",
+    desc: "双面板架构对照与顶刊双语图注规范。",
   },
 ];
 
 const SOURCE_LABELS: Record<string, string> = {
-  svg: "SVG 矢量原图",
+  svg: "SVG 矢量",
   png: "PNG 高清图",
   pdf: "PDF 印刷稿",
   pptx: "单页 .pptx",
@@ -88,6 +120,9 @@ export const MechanismStudioPanel: React.FC<MechanismStudioPanelProps> = ({
   const [labelMode, setLabelMode] = useState<"short_labels" | "unlabeled_overlay">("short_labels");
   const [transparentBg, setTransparentBg] = useState(false);
   const [customInstruction, setCustomInstruction] = useState("");
+
+  const [samplePreviewId, setSamplePreviewId] = useState<string | null>(null);
+  const [showModelGate, setShowModelGate] = useState(false);
 
   const [sessionId, setSessionId] = useState("");
   const [versions, setVersions] = useState<MechanismVersion[]>([]);
@@ -140,14 +175,30 @@ export const MechanismStudioPanel: React.FC<MechanismStudioPanelProps> = ({
     (mode === "svg_llm" && caps !== null && !caps.text_model_ready) ||
     (mode === "ai_image" && caps !== null && !caps.image_model_ready);
 
+  const activeSample =
+    samplePreviewId && mode !== "chemdraw_local"
+      ? BUILT_IN_SAMPLE_PREVIEWS[samplePreviewId] || null
+      : null;
+
   const runGenerate = async (overrideMode?: MechanismRenderMode) => {
     const targetMode = overrideMode || mode;
     if (!sourceText.trim() && !docFile) {
-      setError("请先粘贴机制文案、SMILES 反应式，或上传 Word/PDF/Markdown 文献段落。");
+      setError("请先粘贴机制文案、反应式 SMILES，或上传 Word/PDF/Markdown 文献片段。");
       return;
     }
+
+    if (
+      (targetMode === "svg_llm" && caps !== null && !caps.text_model_ready) ||
+      (targetMode === "ai_image" && caps !== null && !caps.image_model_ready)
+    ) {
+      setError(null);
+      setShowModelGate(true);
+      return;
+    }
+
     setGenerating(true);
     setError(null);
+    setShowModelGate(false);
     setCompiledPromptOnly(null);
     try {
       const fd = new FormData();
@@ -249,7 +300,7 @@ export const MechanismStudioPanel: React.FC<MechanismStudioPanelProps> = ({
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-      {/* Live Capability Honesty Bar */}
+      {/* Compact Capability Status Bar */}
       <div
         style={{
           display: "flex",
@@ -276,8 +327,8 @@ export const MechanismStudioPanel: React.FC<MechanismStudioPanelProps> = ({
             }}
           >
             {caps?.text_model_ready
-              ? `文本/SVG 模型：${caps.text_model || caps.text_backend}`
-              : "文本/SVG 模型：未连接"}
+              ? `文本模型：${caps.text_model || caps.text_backend}`
+              : "文本模型：未配置"}
           </span>
 
           <span
@@ -293,7 +344,7 @@ export const MechanismStudioPanel: React.FC<MechanismStudioPanelProps> = ({
           >
             {caps?.image_model_ready
               ? `生图模型：${caps.image_model || caps.image_backend}`
-              : "独立生图模型：未配置"}
+              : "生图模型：未配置"}
           </span>
 
           <span
@@ -307,14 +358,8 @@ export const MechanismStudioPanel: React.FC<MechanismStudioPanelProps> = ({
               border: "1px solid #CBD5E1",
             }}
           >
-            ChemDraw 本地引擎：{caps?.chemdraw_ready === false ? "未安装 RDKit" : "免费就绪"}
+            ChemDraw：{caps?.chemdraw_ready === false ? "未安装 RDKit" : "免费就绪"}
           </span>
-
-          {caps?.svg_rasterizer && (
-            <span style={{ fontSize: 11, color: "#64748B" }}>
-              光栅器：{caps.svg_rasterizer === "none" ? "仅导出 SVG（线上 Docker 支持 PNG/PDF）" : caps.svg_rasterizer}
-            </span>
-          )}
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -355,29 +400,29 @@ export const MechanismStudioPanel: React.FC<MechanismStudioPanelProps> = ({
         </div>
       </div>
 
-      {/* Mode Switcher */}
+      {/* 3 Mode Switcher */}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 10 }}>
         {(
           [
             {
               id: "svg_llm" as const,
               title: "全学科矢量机制图",
-              badge: caps?.text_model_ready ? "LLM + VLM 自检" : "需配置文本模型",
-              desc: "任意学科长文案 -> 纯净学术 SVG / PDF / PPTX，支持文字无重叠多轮精修",
+              badge: caps?.text_model_ready ? "已就绪" : "需文本模型",
+              desc: "任意学科文案直出可编辑 SVG / PDF / PPTX，支持多轮精修。",
               ready: Boolean(caps?.text_model_ready),
             },
             {
               id: "ai_image" as const,
               title: "高定 AI 机制底图",
-              badge: caps?.image_model_ready ? "Seedream 5.5 / NB3 / GPT-Image" : "需配置生图模型",
-              desc: "BioRender / Blender 3D 光影质感底图与无字结构底板，支持局部对谈修图",
+              badge: caps?.image_model_ready ? "已就绪" : "需生图模型",
+              desc: "一键渲染 BioRender / Blender 3D 质感底图，支持无字底板与局部改图。",
               ready: Boolean(caps?.image_model_ready),
             },
             {
               id: "chemdraw_local" as const,
-              title: "ChemDraw 化学结构与反应",
-              badge: "100% 免费本地",
-              desc: "SMILES / 反应式 (>>) 直出 ACS 1996 矢量 SVG、PNG、PDF、.cdxml",
+              title: "ChemDraw 结构与反应",
+              badge: "免费本地",
+              desc: "支持中文括号 SMILES 与反应式，本地免费直出 ACS 1996 矢量与 .cdxml。",
               ready: caps?.chemdraw_ready !== false,
             },
           ]
@@ -390,6 +435,7 @@ export const MechanismStudioPanel: React.FC<MechanismStudioPanelProps> = ({
               onClick={() => {
                 setMode(m.id);
                 setError(null);
+                setShowModelGate(false);
               }}
               style={{
                 textAlign: "left",
@@ -443,44 +489,60 @@ export const MechanismStudioPanel: React.FC<MechanismStudioPanelProps> = ({
             <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
               <div style={{ fontSize: 11.5, fontWeight: 700, color: "#334155" }}>跨学科一键示例</div>
               <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-                {examples.map((ex) => (
-                  <button
-                    key={ex.id}
-                    type="button"
-                    onClick={() => {
-                      setTitle(ex.title);
-                      setSourceText(ex.text);
-                      setStylePreset(ex.style_preset || "biorender_clean");
-                      if (ex.style_preset === "chemdraw_acs") {
-                        setMode("chemdraw_local");
-                      }
-                      setError(null);
-                    }}
-                    style={{
-                      fontSize: 11,
-                      padding: "4px 9px",
-                      borderRadius: 6,
-                      border: "1px solid #E2E8F0",
-                      background: "#F8FAFC",
-                      color: "#1E293B",
-                      cursor: "pointer",
-                    }}
-                  >
-                    {ex.label}
-                  </button>
-                ))}
+                {examples.map((ex) => {
+                  const selectedEx = samplePreviewId === ex.id;
+                  return (
+                    <button
+                      key={ex.id}
+                      type="button"
+                      onClick={() => {
+                        setTitle(ex.title);
+                        setSourceText(ex.text);
+                        setStylePreset(ex.style_preset || "biorender_clean");
+                        setError(null);
+                        setShowModelGate(false);
+                        setCompiledPromptOnly(null);
+                        if (ex.style_preset === "chemdraw_acs") {
+                          setMode("chemdraw_local");
+                          setSamplePreviewId(null);
+                        } else {
+                          if (mode === "chemdraw_local") {
+                            setMode("svg_llm");
+                          }
+                          setSamplePreviewId(ex.id);
+                        }
+                      }}
+                      style={{
+                        fontSize: 11,
+                        padding: "4px 9px",
+                        borderRadius: 6,
+                        border: selectedEx ? "1px solid #0F172A" : "1px solid #E2E8F0",
+                        background: selectedEx ? "#0F172A" : "#F8FAFC",
+                        color: selectedEx ? "#FFFFFF" : "#1E293B",
+                        fontWeight: selectedEx ? 600 : 500,
+                        cursor: "pointer",
+                      }}
+                    >
+                      {ex.label}
+                    </button>
+                  );
+                })}
               </div>
             </div>
           )}
 
-          {/* File + Text Input */}
+          {/* Title Input */}
           <label style={{ display: "flex", flexDirection: "column", gap: 4 }}>
             <span style={{ fontSize: 11.5, fontWeight: 700, color: "#334155" }}>机制图标题（选填）</span>
             <input
               type="text"
               value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="例如：KRAS-G12C 共价抑制剂阻断 MAPK 信号通路"
+              onChange={(e) => {
+                setTitle(e.target.value);
+                setSamplePreviewId(null);
+                setShowModelGate(false);
+              }}
+              placeholder="例如：Fe-N-C 催化氯苯与哌啶 C–N 偶联机制"
               style={{
                 padding: "8px 10px",
                 borderRadius: 7,
@@ -491,10 +553,11 @@ export const MechanismStudioPanel: React.FC<MechanismStudioPanelProps> = ({
             />
           </label>
 
+          {/* Document / Text Input */}
           <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
               <span style={{ fontSize: 11.5, fontWeight: 700, color: "#334155" }}>
-                {mode === "chemdraw_local" ? "反应式 / SMILES 或文献片段" : "论文机理描述 / 实验方法文案"}
+                {mode === "chemdraw_local" ? "反应式 / SMILES 或文献描述" : "论文机理描述 / 实验方法文案"}
               </span>
               <label
                 style={{
@@ -509,18 +572,26 @@ export const MechanismStudioPanel: React.FC<MechanismStudioPanelProps> = ({
                   type="file"
                   accept=".txt,.md,.docx,.pdf"
                   style={{ display: "none" }}
-                  onChange={(e) => setDocFile(e.target.files?.[0] || null)}
+                  onChange={(e) => {
+                    setDocFile(e.target.files?.[0] || null);
+                    setSamplePreviewId(null);
+                    setShowModelGate(false);
+                  }}
                 />
               </label>
             </div>
             <textarea
               value={sourceText}
-              onChange={(e) => setSourceText(e.target.value)}
+              onChange={(e) => {
+                setSourceText(e.target.value);
+                setSamplePreviewId(null);
+                setShowModelGate(false);
+              }}
               rows={6}
               placeholder={
                 mode === "chemdraw_local"
-                  ? "输入分子 SMILES 或反应式 (>>) ，例如：\nCOc1ccc(Br)cc1.C1COCCN1>>COc1ccc(N2CCOCC2)cc1\n也可直接在文中嵌入 SMILES，系统会自动抽取。"
-                  : "粘贴任意学科论文的机制段落（药物作用机制、钙钛矿界面钝化、催化循环、Transformer/MoE 模型结构等），越具体越好。"
+                  ? "支持中文全角括号 SMILES 或反应式，例如：\n氯苯（c1ccccc1Cl）+ 哌啶（C1CCNCC1）→ 1-苯基哌啶（c1ccc(N2CCCCC2)cc1），Fe-N-C，30 Hz, 90 min，收率 91.4%"
+                  : "粘贴药化通路、钙钛矿钝化、催化循环或 AI 架构等机理段落，逻辑越清晰出图越精准。"
               }
               style={{
                 width: "100%",
@@ -561,9 +632,9 @@ export const MechanismStudioPanel: React.FC<MechanismStudioPanelProps> = ({
                   onChange={(e) => setCanvasAspect(e.target.value as "16:9" | "4:3" | "1:1")}
                   style={{ padding: "6px 8px", borderRadius: 6, border: "1px solid #CBD5E1", fontSize: 12 }}
                 >
-                  <option value="16:9">16:9（汇报/Graphic Abstract）</option>
-                  <option value="4:3">4:3（标准机制版面）</option>
-                  <option value="1:1">1:1（正方形摘要图）</option>
+                  <option value="16:9">16:9 横版汇报</option>
+                  <option value="4:3">4:3 期刊主图</option>
+                  <option value="1:1">1:1 摘要方图</option>
                 </select>
               </label>
 
@@ -583,14 +654,14 @@ export const MechanismStudioPanel: React.FC<MechanismStudioPanelProps> = ({
               </label>
 
               <label style={{ display: "flex", flexDirection: "column", gap: 3 }}>
-                <span style={{ fontSize: 11, fontWeight: 600, color: "#475569" }}>文字标签模式</span>
+                <span style={{ fontSize: 11, fontWeight: 600, color: "#475569" }}>文字标注模式</span>
                 <select
                   value={labelMode}
                   onChange={(e) => setLabelMode(e.target.value as "short_labels" | "unlabeled_overlay")}
                   style={{ padding: "6px 8px", borderRadius: 6, border: "1px solid #CBD5E1", fontSize: 12 }}
                 >
-                  <option value="short_labels">精简专业短标签（推荐）</option>
-                  <option value="unlabeled_overlay">完全无字底图（便于 PPT/AI 自标）</option>
+                  <option value="short_labels">精简专业短标签</option>
+                  <option value="unlabeled_overlay">完全无字底图</option>
                 </select>
               </label>
             </div>
@@ -613,16 +684,45 @@ export const MechanismStudioPanel: React.FC<MechanismStudioPanelProps> = ({
               type="text"
               value={customInstruction}
               onChange={(e) => setCustomInstruction(e.target.value)}
-              placeholder="例如：突出线粒体受损后的 ROS 爆发与细胞焦亡对比"
+              placeholder="例如：突出线粒体损伤后的 ROS 爆发对比"
               style={{ padding: "7px 9px", borderRadius: 7, border: "1px solid #CBD5E1", fontSize: 12 }}
             />
           </label>
 
-          {/* Honest Gating Card OR Action Button */}
-          {isModeBlocked ? (
+          {/* Primary Action Button */}
+          <button
+            type="button"
+            disabled={generating || busy}
+            onClick={() => runGenerate()}
+            style={{
+              padding: "10px 16px",
+              borderRadius: 9,
+              border: "none",
+              background: generating ? "#64748B" : "#0F172A",
+              color: "#FFFFFF",
+              fontSize: 13,
+              fontWeight: 700,
+              cursor: generating ? "wait" : "pointer",
+            }}
+          >
+            {generating
+              ? mode === "svg_llm"
+                ? "正在生成矢量机制图并自检..."
+                : mode === "ai_image"
+                  ? "正在生成高定 AI 机制底图..."
+                  : "正在局部渲染 ACS ChemDraw..."
+              : mode === "svg_llm"
+                ? "生成全学科矢量机制图 (SVG)"
+                : mode === "ai_image"
+                  ? "生成 AI 高定机制底图"
+                  : "生成 ChemDraw 结构与反应 (免费)"}
+          </button>
+
+          {/* Deferred Honest Gate Card (shown on custom action or generate click when unconfigured) */}
+          {isModeBlocked && (showModelGate || !activeSample) && (
             <div
               style={{
-                padding: "13px 14px",
+                padding: "12px 13px",
                 borderRadius: 10,
                 background: "#FFFBEB",
                 border: "1px solid #FCD34D",
@@ -633,13 +733,13 @@ export const MechanismStudioPanel: React.FC<MechanismStudioPanelProps> = ({
             >
               <div style={{ fontSize: 12.5, fontWeight: 700, color: "#92400E" }}>
                 {mode === "svg_llm"
-                  ? "当前未配置文本大模型，无法生成跨学科 SVG 机制图"
-                  : "当前未配置独立生图模型，无法直接渲染 AI 机制底图"}
+                  ? "自定义文案生成需要配置文本模型"
+                  : "自定义生成底图需要配置云端生图模型"}
               </div>
               <div style={{ fontSize: 11.5, color: "#78350F", lineHeight: 1.5 }}>
                 {mode === "svg_llm"
-                  ? "为避免生成失真或套模板的假图，全学科矢量机制图要求连接可用的文本/多模态模型（如 Gemini 4、Claude 5.5、GPT-6、DeepSeek V4.1 或 Qwen3.8）。"
-                  : "高定视觉底图需在「配置模型 / API -> 独立生图通道」中填写 Seedream 5.5 / Nano Banana 3 / GPT-Image 2.6 的 Key。"}
+                  ? "自定义文案生成矢量机制图需连接文本模型（DeepSeek、Qwen、Gemini、Claude 或 GPT 等常见文本模型）。点击上方「跨学科一键示例」可直接浏览预置成品预览。"
+                  : "自定义文案渲染高定底图需在「配置模型 → 独立生图通道」接入云端生图模型，也可免费编译生图 Prompt。"}
               </div>
               <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
                 {onOpenModelSettings && (
@@ -676,12 +776,15 @@ export const MechanismStudioPanel: React.FC<MechanismStudioPanelProps> = ({
                       cursor: generating ? "wait" : "pointer",
                     }}
                   >
-                    仅免费编译生图 Prompt
+                    免费编译生图 Prompt
                   </button>
                 )}
                 <button
                   type="button"
-                  onClick={() => setMode("chemdraw_local")}
+                  onClick={() => {
+                    setMode("chemdraw_local");
+                    setShowModelGate(false);
+                  }}
                   style={{
                     padding: "6px 12px",
                     borderRadius: 7,
@@ -692,38 +795,10 @@ export const MechanismStudioPanel: React.FC<MechanismStudioPanelProps> = ({
                     cursor: "pointer",
                   }}
                 >
-                  切到免费 ChemDraw 本地绘图
+                  切到免费 ChemDraw
                 </button>
               </div>
             </div>
-          ) : (
-            <button
-              type="button"
-              disabled={generating || busy}
-              onClick={() => runGenerate()}
-              style={{
-                padding: "10px 16px",
-                borderRadius: 9,
-                border: "none",
-                background: generating ? "#64748B" : "#0F172A",
-                color: "#FFFFFF",
-                fontSize: 13,
-                fontWeight: 700,
-                cursor: generating ? "wait" : "pointer",
-              }}
-            >
-              {generating
-                ? mode === "svg_llm"
-                  ? "正在构建跨学科矢量机制图并自检..."
-                  : mode === "ai_image"
-                    ? "正在调用 AI 生图引擎..."
-                    : "正在局部渲染 ACS ChemDraw 图形..."
-                : mode === "svg_llm"
-                  ? "生成跨学科矢量机制图 (SVG)"
-                  : mode === "ai_image"
-                    ? "生成 AI 高定机制底图"
-                    : "生成 ChemDraw 分子 / 反应图 (免费)"}
-            </button>
           )}
 
           {error && (
@@ -764,7 +839,7 @@ export const MechanismStudioPanel: React.FC<MechanismStudioPanelProps> = ({
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                 <span style={{ fontSize: 13.5, fontWeight: 700, color: "#0F172A" }}>
-                  已编译科研绘生图 Prompt（可复制到外部 Seedream / Nano Banana / Midjourney）
+                  已编译专业科研生图 Prompt
                 </span>
                 <button
                   type="button"
@@ -799,7 +874,90 @@ export const MechanismStudioPanel: React.FC<MechanismStudioPanelProps> = ({
             </div>
           )}
 
-          {!activeVer && !compiledPromptOnly && (
+          {/* Built-in Sample Finished Preview (instant visual gratification before configuring an API key) */}
+          {!activeVer && !compiledPromptOnly && activeSample && (
+            <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+              <div
+                style={{
+                  display: "flex",
+                  flexWrap: "wrap",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 8,
+                  padding: "8px 12px",
+                  borderRadius: 8,
+                  background: "#F8FAFC",
+                  border: "1px solid #E2E8F0",
+                }}
+              >
+                <span style={{ fontSize: 12, fontWeight: 600, color: "#334155" }}>
+                  示例成品预览 · 配置模型后支持任意自定义文案生成
+                </span>
+                {onOpenModelSettings && (
+                  <button
+                    type="button"
+                    onClick={onOpenModelSettings}
+                    style={{
+                      fontSize: 11.5,
+                      fontWeight: 600,
+                      padding: "4px 10px",
+                      borderRadius: 6,
+                      border: "none",
+                      background: "#0F172A",
+                      color: "#FFFFFF",
+                      cursor: "pointer",
+                    }}
+                  >
+                    配置模型 →
+                  </button>
+                )}
+              </div>
+
+              <div
+                style={{
+                  borderRadius: 10,
+                  border: "1px solid #E2E8F0",
+                  background: "#FAFBFD",
+                  padding: 10,
+                  display: "flex",
+                  justifyContent: "center",
+                  alignItems: "center",
+                  minHeight: 330,
+                }}
+              >
+                <img
+                  src={mode === "ai_image" ? activeSample.aiUrl : activeSample.svgUrl}
+                  alt={activeSample.title}
+                  style={{ maxWidth: "100%", maxHeight: 450, objectFit: "contain", borderRadius: 6 }}
+                />
+              </div>
+
+              <div
+                style={{
+                  padding: 11,
+                  borderRadius: 8,
+                  background: "#F8FAFC",
+                  border: "1px solid #E2E8F0",
+                  fontSize: 12,
+                  color: "#334155",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 5,
+                }}
+              >
+                <div>
+                  <strong>中文图注：</strong>
+                  {activeSample.legend_zh}
+                </div>
+                <div>
+                  <strong>Figure Legend：</strong>
+                  {activeSample.legend_en}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {!activeVer && !compiledPromptOnly && !activeSample && (
             <div
               style={{
                 flex: 1,
@@ -814,10 +972,10 @@ export const MechanismStudioPanel: React.FC<MechanismStudioPanelProps> = ({
               }}
             >
               <div style={{ fontSize: 14, fontWeight: 700, color: "#334155" }}>
-                机制图与分子反应画布就绪
+                机制图与化学反应画布就绪
               </div>
               <div style={{ fontSize: 12, maxWidth: 460, lineHeight: 1.6 }}>
-                左侧支持任一学科论文段落生成纯净 SVG 矢量机制图、Seedream 5.5 / Nano Banana 3 高定底图，或 100% 免费的本地 RDKit ChemDraw ACS 反应式。
+                点击左侧跨学科示例即可浏览示例成品；支持科研文案直出可编辑 SVG 机制图、AI 质感底图，或免费本地 ChemDraw ACS 反应式。
               </div>
             </div>
           )}
@@ -941,7 +1099,7 @@ export const MechanismStudioPanel: React.FC<MechanismStudioPanelProps> = ({
                     type="text"
                     value={refineText}
                     onChange={(e) => setRefineText(e.target.value)}
-                    placeholder="多轮对话微调：例如“把磷酸化修饰符号改为琥珀色”或“放大线粒体箭头与文字间距”"
+                    placeholder="多轮精修：例如“放大线粒体箭头并调整文字间距”"
                     style={{
                       flex: 1,
                       padding: "8px 11px",
