@@ -79,7 +79,7 @@ def extract_json_object(raw_text: str) -> Optional[Dict[str, Any]]:
 
 def _is_reasoning_model(model_name: str) -> bool:
     low = (model_name or "").lower()
-    return any(tok in low for tok in ("reasoner", "deepseek-r1", "qwq", "o1", "o3", "o4-mini"))
+    return any(tok in low for tok in ("reasoner", "deepseek-r1", "deepseek-v4-pro", "qwq", "o1", "o3", "o4-mini"))
 
 
 def settings_from_request_headers(base: Settings, headers: Mapping[str, str]) -> Settings:
@@ -191,6 +191,132 @@ class ModelProvider:
                 return "openai"
         return "local"
 
+    def active_text_model_name(self) -> str:
+        backend = self.active_text_backend()
+        if backend == "anthropic":
+            return self.settings.anthropic_text_model
+        if backend == "gemini":
+            return self.settings.gemini_text_model
+        if backend == "openai":
+            return self.settings.openai_text_model
+        return "local"
+
+    def active_image_model_name(self) -> str:
+        backend = self.active_image_backend()
+        if backend == "gemini":
+            return self.settings.figure_model or self.settings.gemini_image_model
+        if backend == "openai":
+            return self.settings.figure_model or self.settings.openai_image_model
+        return "local"
+
+    def supports_vision_critique(self) -> bool:
+        backend = self.active_text_backend()
+        if backend == "local":
+            return False
+        if backend in ("gemini", "anthropic"):
+            return True
+        low = self.active_text_model_name().lower()
+        if any(t in low for t in ("deepseek-chat", "deepseek-reasoner", "deepseek-v4-pro")):
+            return False
+        return any(
+            t in low
+            for t in (
+                "gpt-6",
+                "gpt-5",
+                "gpt-4o",
+                "deepseek-flash",
+                "qwen3.8",
+                "qwen3.7",
+                "qwen3-vl",
+                "qwen2.5-vl",
+                "glm-5",
+                "glm-4v",
+                "kimi-k3",
+                "doubao-seed",
+                "gemini",
+                "claude",
+                "vision",
+                "-vl",
+            )
+        )
+
+    def generate_text(
+        self,
+        system_prompt: str,
+        user_prompt: str,
+        max_tokens: int = 8192,
+        temperature: float = 0.25,
+        timeout: float = 75.0,
+    ) -> Optional[str]:
+        """Generate free-form text (such as clean raw SVG) via active cloud backend."""
+        backend = self.active_text_backend()
+        if backend == "local":
+            return None
+
+        try:
+            if backend == "anthropic":
+                url = f"{self.settings.anthropic_base_url.rstrip('/')}/messages"
+                headers = {
+                    "x-api-key": self.settings.anthropic_api_key,
+                    "anthropic-version": "2023-06-01",
+                    "content-type": "application/json",
+                }
+                payload: Dict[str, Any] = {
+                    "model": self.settings.anthropic_text_model,
+                    "max_tokens": max_tokens,
+                    "temperature": temperature,
+                    "system": system_prompt,
+                    "messages": [{"role": "user", "content": user_prompt}],
+                }
+                with httpx.Client(timeout=timeout) as client:
+                    resp = client.post(url, headers=headers, json=payload)
+                    resp.raise_for_status()
+                    data = resp.json()
+                    parts = [b.get("text", "") for b in (data.get("content") or []) if isinstance(b, dict) and b.get("type") == "text"]
+                    return "\n".join(parts).strip()
+
+            if backend == "gemini":
+                url = (
+                    f"https://generativelanguage.googleapis.com/v1beta/models/"
+                    f"{self.settings.gemini_text_model}:generateContent?key={self.settings.gemini_api_key}"
+                )
+                payload = {
+                    "systemInstruction": {"parts": [{"text": system_prompt}]},
+                    "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
+                    "generationConfig": {"temperature": temperature, "maxOutputTokens": max_tokens},
+                }
+                with httpx.Client(timeout=timeout) as client:
+                    resp = client.post(url, json=payload)
+                    resp.raise_for_status()
+                    data = resp.json()
+                    parts = data["candidates"][0]["content"]["parts"]
+                    return "\n".join(str(p.get("text") or "") for p in parts).strip()
+
+            if backend == "openai":
+                url = f"{self.settings.openai_base_url.rstrip('/')}/chat/completions"
+                headers = {}
+                if self.settings.openai_api_key:
+                    headers["Authorization"] = f"Bearer {self.settings.openai_api_key}"
+                is_reasoner = _is_reasoning_model(self.settings.openai_text_model)
+                payload = {
+                    "model": self.settings.openai_text_model,
+                    "messages": [
+                        {"role": "system", "content": system_prompt},
+                        {"role": "user", "content": user_prompt},
+                    ],
+                }
+                if not is_reasoner:
+                    payload["temperature"] = temperature
+                with httpx.Client(timeout=timeout) as client:
+                    resp = client.post(url, headers=headers, json=payload)
+                    resp.raise_for_status()
+                    data = resp.json()
+                    return str(data["choices"][0]["message"]["content"] or "").strip()
+        except Exception:
+            return None
+
+        return None
+
     def generate_json(self, system_prompt: str, user_prompt: str, timeout: float = 55.0) -> Optional[Dict[str, Any]]:
         """Attempt structured JSON generation via Anthropic, Gemini, or OpenAI-compatible LLM; returns None on fallback."""
         backend = self.active_text_backend()
@@ -272,15 +398,17 @@ class ModelProvider:
         self,
         prompt: str,
         output_png: Path,
-        timeout: float = 65.0,
+        timeout: float = 75.0,
         aspect_ratio: str = "16:9",
         reference_image_path: Optional[Path] = None,
+        transparent_bg: bool = False,
     ) -> bool:
         """Generate a raw studio-white scientific illustration via configured cloud backend.
 
-        Supports aspect ratio selection and optional reference-image iterative refinement.
-        Returns True if cloud image written cleanly to output_png; False signals caller to use
-        the high-craft local Blender-grade PBR / studio renderer fallback.
+        Supports:
+        - Gemini Nano Banana 3 / Gemini image endpoints (with optional native transparency & inlineData edits)
+        - ByteDance Volcengine Ark Seedream 5.5 / 5.0 Pro / 5.0 Flash (2K resolution + image-to-image refine)
+        - OpenAI GPT-Image 2.6 Sunburst / Flare / compatible relays (/images/generations & /images/edits)
         """
         backend = self.active_image_backend()
         if backend == "local":
@@ -297,13 +425,16 @@ class ModelProvider:
                     f"https://generativelanguage.googleapis.com/v1beta/models/"
                     f"{model_id}:generateContent?key={api_key}"
                 )
+                eff_prompt = prompt
+                if transparent_bg and "transparent" not in eff_prompt.lower():
+                    eff_prompt = f"{eff_prompt}\nBackground: clean isolated transparent background."
                 parts: list[Dict[str, Any]] = []
                 if has_ref and reference_image_path is not None:
                     ref_b64 = base64.b64encode(Path(reference_image_path).read_bytes()).decode("ascii")
                     parts.append({"inlineData": {"mimeType": "image/png", "data": ref_b64}})
-                    parts.append({"text": f"Refine this scientific mechanism schematic while preserving structural fidelity and clean white background:\n{prompt}"})
+                    parts.append({"text": f"Refine this scientific schematic while keeping structural layout consistent:\n{eff_prompt}"})
                 else:
-                    parts.append({"text": prompt})
+                    parts.append({"text": eff_prompt})
                 payload = {
                     "contents": [{"parts": parts}],
                     "generationConfig": {"responseModalities": ["TEXT", "IMAGE"]},
@@ -325,8 +456,15 @@ class ModelProvider:
                 model_id = self.settings.figure_model or self.settings.openai_image_model
                 headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
 
-                is_gpt_image = "gpt-image" in model_id.lower()
-                if is_gpt_image:
+                low_m = model_id.lower()
+                is_seedream = "seedream" in low_m
+                is_gpt_image = "gpt-image" in low_m
+
+                if is_seedream:
+                    size_str = {"16:9": "2048x1152", "4:3": "2048x1536", "1:1": "2048x2048", "3:4": "1536x2048"}.get(
+                        aspect_ratio, "2048x1152"
+                    )
+                elif is_gpt_image:
                     size_str = {"16:9": "1536x1024", "4:3": "1536x1024", "1:1": "1024x1024", "3:4": "1024x1536"}.get(
                         aspect_ratio, "1536x1024"
                     )
@@ -359,15 +497,27 @@ class ModelProvider:
                             pass
 
                     url = f"{base_url}/images/generations"
-                    payload = {
+                    payload: Dict[str, Any] = {
                         "model": model_id,
                         "prompt": prompt,
                         "n": 1,
                         "size": size_str,
                     }
+                    if is_seedream:
+                        payload["response_format"] = "b64_json"
+                        if has_ref and reference_image_path is not None:
+                            ref_b64 = base64.b64encode(Path(reference_image_path).read_bytes()).decode("ascii")
+                            payload["image"] = f"data:image/png;base64,{ref_b64}"
+                    elif is_gpt_image and transparent_bg:
+                        payload["background"] = "transparent"
+
                     resp = client.post(url, headers=headers, json=payload)
-                    if resp.status_code == 400 and payload["size"] != "1024x1024":
-                        payload["size"] = "1024x1024"
+                    if resp.status_code == 400:
+                        payload.pop("background", None)
+                        if is_seedream:
+                            payload.pop("response_format", None)
+                        if payload.get("size") != "1024x1024":
+                            payload["size"] = "1024x1024"
                         resp = client.post(url, headers=headers, json=payload)
                     resp.raise_for_status()
                     data = resp.json()
@@ -566,4 +716,64 @@ class ModelProvider:
                 "model": active_model,
                 "latency_ms": latency,
                 "message": f"连接失败：{self._scrub_secrets(str(exc))[:180]}",
+            }
+
+    def list_available_models(self, *, for_figure: bool = False, timeout: float = 15.0) -> Dict[str, Any]:
+        """Fetch live model IDs from the configured provider's /models endpoint."""
+        backend = self.active_image_backend() if for_figure else self.active_text_backend()
+        if backend == "local":
+            return {"ok": False, "provider": "local", "models": [], "message": "未配置 API Key"}
+
+        try:
+            models: list[str] = []
+            with httpx.Client(timeout=timeout) as client:
+                if backend == "gemini":
+                    api_key = (self.settings.figure_api_key or self.settings.gemini_api_key) if for_figure else self.settings.gemini_api_key
+                    url = f"https://generativelanguage.googleapis.com/v1beta/models?key={api_key}"
+                    resp = client.get(url)
+                    resp.raise_for_status()
+                    data = resp.json()
+                    for m in data.get("models") or []:
+                        name = str(m.get("name") or "").replace("models/", "").strip()
+                        if name:
+                            models.append(name)
+                elif backend == "anthropic":
+                    url = f"{self.settings.anthropic_base_url.rstrip('/')}/models"
+                    headers = {
+                        "x-api-key": self.settings.anthropic_api_key,
+                        "anthropic-version": "2023-06-01",
+                    }
+                    resp = client.get(url, headers=headers)
+                    resp.raise_for_status()
+                    data = resp.json()
+                    for m in data.get("data") or []:
+                        mid = str(m.get("id") or "").strip()
+                        if mid:
+                            models.append(mid)
+                elif backend == "openai":
+                    api_key = (self.settings.figure_api_key or self.settings.openai_api_key) if for_figure else self.settings.openai_api_key
+                    base_url = ((self.settings.figure_base_url or self.settings.openai_base_url) if for_figure else self.settings.openai_base_url).rstrip("/")
+                    url = f"{base_url}/models"
+                    headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
+                    resp = client.get(url, headers=headers)
+                    resp.raise_for_status()
+                    data = resp.json()
+                    for m in data.get("data") or []:
+                        mid = str(m.get("id") or "").strip()
+                        if mid:
+                            models.append(mid)
+
+            deduped = list(dict.fromkeys(models))
+            return {
+                "ok": True,
+                "provider": backend,
+                "models": deduped,
+                "message": f"已实时获取 {len(deduped)} 个可用模型",
+            }
+        except Exception as exc:
+            return {
+                "ok": False,
+                "provider": backend,
+                "models": [],
+                "message": f"拉取模型列表失败：{self._scrub_secrets(str(exc))[:160]}",
             }

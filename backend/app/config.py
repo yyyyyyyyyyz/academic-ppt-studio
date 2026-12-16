@@ -43,21 +43,21 @@ class Settings:
     figure_provider_mode: str = os.environ.get("FIGURE_PROVIDER_MODE", "auto").strip().lower()
     llm_provider_mode: str = os.environ.get("LLM_PROVIDER_MODE", "auto").strip().lower()
 
-    # Gemini
+    # Gemini 4 + Nano Banana 3
     gemini_api_key: str = os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY") or ""
-    gemini_text_model: str = os.environ.get("GEMINI_TEXT_MODEL", "gemini-2.5-flash")
-    gemini_image_model: str = os.environ.get("GEMINI_IMAGE_MODEL", "gemini-2.5-flash-image-preview")
+    gemini_text_model: str = os.environ.get("GEMINI_TEXT_MODEL", "gemini-4-neon")
+    gemini_image_model: str = os.environ.get("GEMINI_IMAGE_MODEL", "gemini-nano-banana-3")
 
-    # OpenAI-compatible (OpenAI, DeepSeek, Qwen, Kimi, GLM, Doubao, OpenRouter, SiliconFlow, Ollama)
+    # OpenAI-compatible (OpenAI GPT-6, DeepSeek V4, Qwen 3.8, GLM-5.3, Kimi K3.1, Doubao Seed 2.1, Seedream 5.5, OpenRouter, Ollama)
     openai_api_key: str = os.environ.get("OPENAI_API_KEY", "")
     openai_base_url: str = os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1").rstrip("/")
-    openai_text_model: str = os.environ.get("OPENAI_TEXT_MODEL", "gpt-4o-mini")
-    openai_image_model: str = os.environ.get("OPENAI_IMAGE_MODEL", "gpt-image-1")
+    openai_text_model: str = os.environ.get("OPENAI_TEXT_MODEL", "gpt-6.2-sol")
+    openai_image_model: str = os.environ.get("OPENAI_IMAGE_MODEL", "gpt-image-2.6-sunburst")
 
-    # Native Anthropic Claude Messages API
+    # Native Anthropic Claude 5.x Messages API
     anthropic_api_key: str = os.environ.get("ANTHROPIC_API_KEY", "")
     anthropic_base_url: str = os.environ.get("ANTHROPIC_BASE_URL", "https://api.anthropic.com/v1").rstrip("/")
-    anthropic_text_model: str = os.environ.get("ANTHROPIC_TEXT_MODEL", "claude-sonnet-4-5")
+    anthropic_text_model: str = os.environ.get("ANTHROPIC_TEXT_MODEL", "claude-sonnet-5-5")
 
     # Optional independent Image Generation provider overrides (decoupled from text LLM)
     figure_api_key: str = os.environ.get("FIGURE_API_KEY", "")

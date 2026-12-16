@@ -88,7 +88,7 @@ MECHANISM_CANVAS_OPTIONS: List[Dict[str, str]] = [
 MECHANISM_QUICK_EXAMPLES: List[Dict[str, str]] = [
     {
         "id": "kras_sotorasib",
-        "label": "KRAS 通路阻断",
+        "label": "药化 · KRAS 通路",
         "title": "Sotorasib 共价抑制 KRAS G12C 阻断 MAPK 增殖信号",
         "figure_type": "pathway_mechanism",
         "style_preset": "biorender_clean",
@@ -100,42 +100,42 @@ MECHANISM_QUICK_EXAMPLES: List[Dict[str, str]] = [
         ),
     },
     {
-        "id": "lnp_sirna_3d",
-        "label": "脂质体 3D 递送",
-        "title": "pH 响应型脂质纳米粒（LNP）靶向递送 siRNA 逆转耐药",
+        "id": "perovskite_passivation",
+        "label": "材料 · 钙钛矿钝化",
+        "title": "自组装分子单层钝化钙钛矿晶界缺陷与能带对齐传输机理",
         "figure_type": "blender_delivery",
         "style_preset": "blender_3d",
         "canvas_aspect": "16:9",
         "text": (
-            "表面修饰靶向配体的 pH 响应型脂质纳米粒（LNP）包载治疗性 siRNA；经肿瘤细胞受体介导内吞进入内涵体后，"
-            "酸性微环境触发可电离脂质质子化与膜融合，实现内涵体逃逸并在胞质释放 siRNA，与 RISC 复合物结合降解耐药基因 MDR1 mRNA，"
-            "恢复肿瘤细胞对阿霉素的化疗敏感性。"
+            "双亲性膦酸锚定分子（SAM）化学键合于 NiOx 空穴传输层表面并桥联钙钛矿活性层底部未配位 Pb2+ 空位，"
+            "形成双向界面偶极子场，将价带顶向上拉平与钙钛矿能级对齐，显著抑制界面非辐射复合损失并加速空穴高效提取，"
+            "使反式钙钛矿电池光电转换效率（PCE）从 22.4% 提升至 25.8%。"
+        ),
+    },
+    {
+        "id": "multimodal_moe_arch",
+        "label": "AI · 多模态 MoE",
+        "title": "跨模态稀疏门控混合专家（Sparse MoE）动态路由推理架构",
+        "figure_type": "experimental_workflow",
+        "style_preset": "nature_hybrid",
+        "canvas_aspect": "16:9",
+        "text": (
+            "视觉编码器（ViT）与文本词嵌入（Text Tokenizer）分别抽取 Patch Token 与语义 Token 后送入共享门控路由器（Top-2 Gating），"
+            "按复杂度自适应分发至专精推理专家（Expert 1 视觉定位 / Expert 2 逻辑推演 / Expert 3 代码合成 / Shared 通用层），"
+            "通过负载均衡辅助损失与跨注意力残差融合输出多模态结构化决策。"
         ),
     },
     {
         "id": "cn_coupling_chemdraw",
-        "label": "ChemDraw 交叉偶联",
+        "label": "化学 · ChemDraw 偶联",
         "title": "可见光 / 镍双催化芳基溴与吗啉 C–N 交叉偶联反应机理",
         "figure_type": "chemdraw_reaction",
         "style_preset": "chemdraw_acs",
         "canvas_aspect": "16:9",
         "text": (
             "在可见光（450 nm 蓝光）照射与 Ni(II)/光敏剂双催化体系下，4-溴苯甲醚（SMILES: COc1ccc(Br)cc1）氧化加成至 Ni(0) 中心，"
-            "同时吗啉（SMILES: C1COCCN1）发生配位与光氧化还原单电子转移（SET）促进 Ni(III) 还原消除，"
-            "高效构建 C(sp2)–N 键合成 4-(4-甲氧基苯基)吗啉（SMILES: COc1ccc(N2CCOCC2)cc1），分离收率达 92%。"
-        ),
-    },
-    {
-        "id": "tme_pd1_compare",
-        "label": "肿瘤免疫双面板",
-        "title": "缺氧肿瘤微环境中 M2 巨噬细胞极化与抗 PD-1 联合重塑",
-        "figure_type": "review_multipanel",
-        "style_preset": "nature_hybrid",
-        "canvas_aspect": "16:9",
-        "text": (
-            "对比两组机制：a 组（缺氧对照组）中，肿瘤微环境缺氧激活 HIF-1α 并分泌 CCL2/CSF1 招募单核细胞，诱导 M2 巨噬细胞极化并高表达 PD-L1，"
-            "抑制 CD8+ 效应 T 细胞功能导致免疫耗竭；b 组（靶向联合干预组）利用抗 PD-1 抗体联合 HIF-1α 抑制剂重极化巨噬细胞为 M1 表型，"
-            "显著恢复颗粒酶 B 释放与肿瘤杀伤活性。"
+            "吗啉（SMILES: C1COCCN1）发生配位与单电子转移（SET）促进还原消除，"
+            "高效合成 4-(4-甲氧基苯基)吗啉（SMILES: COc1ccc(N2CCOCC2)cc1），收率 92%。"
         ),
     },
 ]

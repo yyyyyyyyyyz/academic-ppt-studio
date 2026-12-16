@@ -19,6 +19,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     fonts-noto-cjk \
     fonts-liberation \
     fonts-dejavu-core \
+    librsvg2-bin \
     pymol \
     && (apt-get install -y --no-install-recommends fonts-ibm-plex || true) \
     && (apt-get install -y --no-install-recommends fonts-inter || true) \

@@ -1,176 +1,126 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
+import type {
+  GeneratedPaperFigure,
+  PaletteInfo,
+} from "../types/deckSpec";
 import {
-  Check,
-  Copy,
-  Download,
-  Loader2,
-  Maximize2,
-  Plus,
-  RefreshCw,
-  Sparkles,
-  Trash2,
-  Upload,
-  Wand2,
-  X,
-} from "lucide-react";
-import {
-  extractMechanismBlueprint,
+  fetchMechanismCapabilities,
   fetchMechanismPresets,
-  refineMechanismFigure,
-  renderMechanismFigure,
-  type MechanismBlueprint,
-  type MechanismEdge,
-  type MechanismEdgeKind,
-  type MechanismEmphasis,
-  type MechanismIconType,
-  type MechanismNode,
-  type MechanismPresetsPayload,
-  type MechanismRenderedVersion,
+  generateMechanismStudio,
+  refineMechanismStudio,
 } from "../api/mechanismClient";
-import { MORANDI_EDITORIAL_PRESETS, type GeneratedPaperFigure, type PaletteInfo } from "../types/deckSpec";
-import { StudioSelect } from "./StudioSelect";
+import type {
+  MechanismCapabilities,
+  MechanismPreset,
+  MechanismQuickExample,
+  MechanismRenderMode,
+  MechanismVersion,
+} from "../api/mechanismClient";
 
 interface MechanismStudioPanelProps {
   palettes: PaletteInfo[];
   activePaletteId?: string;
   hasActiveSlide: boolean;
-  busy?: boolean;
-  onInsertFigureToSlide?: (fig: GeneratedPaperFigure) => Promise<void>;
+  busy: boolean;
+  aiConfigSignature?: string;
+  onOpenModelSettings?: () => void;
+  onInsertFigureToSlide?: (fig: GeneratedPaperFigure, caption?: string) => Promise<void>;
   onCreditsUpdated?: (credits: number) => void;
 }
 
-const FALLBACK_MECH_PRESETS: MechanismPresetsPayload = {
-  figure_types: [
-    { id: "pathway_mechanism", name: "信号通路与机制图", tag: "分区 · 箭头", desc: "胞外 → 膜受体 → 胞质 → 核内级联" },
-    { id: "chemdraw_reaction", name: "ChemDraw 反应机理", tag: "ACS 1996", desc: "RDKit 固定键长化学式与条件箭头" },
-    { id: "blender_delivery", name: "Blender 3D 载体/催化", tag: "PBR 剖切", desc: "3D 物理渲染主图 + 清晰引线标注" },
-    { id: "review_multipanel", name: "双面板机制对比", tag: "a vs b", desc: "对照组（a）与干预逆转组（b）" },
-    { id: "experimental_workflow", name: "实验技术路线图", tag: "多步流程", desc: "样本建模 → 干预制备 → 表征验证" },
-  ],
-  style_presets: [
-    { id: "biorender_clean", name: "BioRender 极简矢量", tag: "矢量", desc: "清晰分子/膜结构与柔和低饱和色" },
-    { id: "blender_3d", name: "Blender 3D 剖切", tag: "Cycles", desc: "磨砂玻璃与金属立体质感" },
-    { id: "chemdraw_acs", name: "ChemDraw ACS 1996", tag: "结构式", desc: "标准化学键长 + CDXML" },
-    { id: "nature_hybrid", name: "Nature Reviews 混合", tag: "深蓝线", desc: "深海蓝细线与规范图注" },
-  ],
-  canvas_options: [
-    { id: "16:9", name: "16:9", desc: "PPT / 横版" },
-    { id: "4:3", name: "4:3", desc: "期刊正文" },
-    { id: "1:1", name: "1:1", desc: "图形摘要" },
-    { id: "3:4", name: "3:4", desc: "竖版插图" },
-  ],
-  quick_examples: [
-    {
-      id: "kras_sotorasib",
-      label: "KRAS 通路阻断",
-      title: "Sotorasib 共价抑制 KRAS G12C 阻断 MAPK 增殖信号",
-      figure_type: "pathway_mechanism",
-      style_preset: "biorender_clean",
-      canvas_aspect: "16:9",
-      text: "小分子抑制剂 Sotorasib 穿透肿瘤细胞膜并共价结合突变体 KRAS G12C 开关-II 口袋，将其锁定于非活性 GDP 结合态，抑制 RAF 二聚化及下游 MEK1/2 → ERK1/2 磷酸化级联，阻断核内转录因子 MYC 与 Cyclin D1 激活，最终导致 G1 期细胞周期阻滞并诱导肿瘤细胞凋亡。",
-    },
-    {
-      id: "lnp_sirna_3d",
-      label: "脂质体 3D 递送",
-      title: "pH 响应型脂质纳米粒（LNP）靶向递送 siRNA 逆转耐药",
-      figure_type: "blender_delivery",
-      style_preset: "blender_3d",
-      canvas_aspect: "16:9",
-      text: "表面修饰靶向配体的 pH 响应型脂质纳米粒（LNP）包载治疗性 siRNA；经肿瘤细胞受体介导内吞进入内涵体后，酸性微环境触发可电离脂质质子化与膜融合，实现内涵体逃逸并在胞质释放 siRNA，与 RISC 复合物结合降解耐药基因 MDR1 mRNA，恢复肿瘤细胞对阿霉素的化疗敏感性。",
-    },
-    {
-      id: "cn_coupling_chemdraw",
-      label: "ChemDraw 偶联",
-      title: "可见光 / 镍双催化芳基溴与吗啉 C–N 交叉偶联反应机理",
-      figure_type: "chemdraw_reaction",
-      style_preset: "chemdraw_acs",
-      canvas_aspect: "16:9",
-      text: "在可见光（450 nm 蓝光）照射与 Ni(II)/光敏剂双催化体系下，4-溴苯甲醚（SMILES: COc1ccc(Br)cc1）氧化加成至 Ni(0) 中心，同时吗啉（SMILES: C1COCCN1）发生配位与光氧化还原单电子转移（SET）促进 Ni(III) 还原消除，高效构建 C(sp2)–N 键合成 4-(4-甲氧基苯基)吗啉（SMILES: COc1ccc(N2CCOCC2)cc1），分离收率达 92%。",
-    },
-    {
-      id: "tme_pd1_compare",
-      label: "肿瘤免疫双面板",
-      title: "缺氧肿瘤微环境中 M2 巨噬细胞极化与抗 PD-1 联合重塑",
-      figure_type: "review_multipanel",
-      style_preset: "nature_hybrid",
-      canvas_aspect: "16:9",
-      text: "对比两组机制：a 组（缺氧对照组）中，肿瘤微环境缺氧激活 HIF-1α 并分泌 CCL2/CSF1 招募单核细胞，诱导 M2 巨噬细胞极化并高表达 PD-L1，抑制 CD8+ 效应 T 细胞功能导致免疫耗竭；b 组（靶向联合干预组）利用抗 PD-1 抗体联合 HIF-1α 抑制剂重极化巨噬细胞为 M1 表型，显著恢复颗粒酶 B 释放与肿瘤杀伤活性。",
-    },
-  ],
+const DEFAULT_PRESETS: MechanismPreset[] = [
+  {
+    id: "biorender_clean",
+    name: "BioRender 极简矢量",
+    tag: "期刊首选",
+    desc: "柔和低饱和医学配色、平滑细胞膜与分子图标、统一线宽与大留白。",
+  },
+  {
+    id: "blender_3d",
+    name: "Blender 3D 剖切",
+    tag: "Cycles 光照",
+    desc: "高硼硅磨砂玻璃、金属催化微球与三点柔光棚拍立体质感。",
+  },
+  {
+    id: "chemdraw_acs",
+    name: "ChemDraw ACS 1996",
+    tag: "有机/药化",
+    desc: "标准固定键长化学结构式、杂原子高亮、反应式条件与 CDXML 导出。",
+  },
+  {
+    id: "nature_hybrid",
+    name: "Nature Reviews 混合",
+    tag: "深蓝细线",
+    desc: "深海蓝细描边、双面板结构对照与发表级中英双语图注规范。",
+  },
+];
+
+const SOURCE_LABELS: Record<string, string> = {
+  svg: "SVG 矢量原图",
+  png: "PNG 高清图",
+  pdf: "PDF 印刷稿",
+  pptx: "单页 .pptx",
+  cdxml: "ChemDraw (.cdxml)",
 };
-
-const ICON_OPTIONS: Array<{ value: MechanismIconType; label: string }> = [
-  { value: "small_molecule", label: "小分子 / SMILES" },
-  { value: "receptor", label: "膜受体" },
-  { value: "protein", label: "信号蛋白 / 激酶" },
-  { value: "nanoparticle", label: "纳米载体 / LNP" },
-  { value: "antibody", label: "抗体" },
-  { value: "dna_rna", label: "DNA / RNA / 转录" },
-  { value: "mitochondria", label: "线粒体 / ROS" },
-  { value: "catalyst", label: "催化剂 / 晶格" },
-  { value: "cell", label: "细胞" },
-  { value: "assay", label: "检测表征" },
-  { value: "outcome", label: "表型结局" },
-];
-
-const EMPHASIS_OPTIONS: Array<{ value: MechanismEmphasis; label: string }> = [
-  { value: "normal", label: "常规" },
-  { value: "primary", label: "核心枢纽" },
-  { value: "inhibitor", label: "药物 / 抑制" },
-  { value: "alert", label: "关键警示 / 结局" },
-];
-
-const EDGE_KIND_OPTIONS: Array<{ value: MechanismEdgeKind; label: string }> = [
-  { value: "activation", label: "激活 / 促进 →" },
-  { value: "inhibition", label: "抑制 / 阻断 ⊣" },
-  { value: "transport", label: "跨膜 / 转运 ⇄" },
-  { value: "indirect", label: "间接 / 虚线 ⇢" },
-];
-
-const QUICK_REFINE_CHIPS = [
-  "精简节点文字标签",
-  "强化抑制节点与红色 T 棒",
-  "切换为双面板对比 (a vs b)",
-  "转为无字底图方便后期排版",
-];
 
 export const MechanismStudioPanel: React.FC<MechanismStudioPanelProps> = ({
   palettes,
   activePaletteId,
   hasActiveSlide,
-  busy = false,
+  busy,
+  aiConfigSignature,
+  onOpenModelSettings,
   onInsertFigureToSlide,
   onCreditsUpdated,
 }) => {
-  const fileRef = useRef<HTMLInputElement | null>(null);
-  const [presets, setPresets] = useState<MechanismPresetsPayload>(FALLBACK_MECH_PRESETS);
+  const [caps, setCaps] = useState<MechanismCapabilities | null>(null);
+  const [capsLoading, setCapsLoading] = useState(false);
+  const [presets, setPresets] = useState<MechanismPreset[]>(DEFAULT_PRESETS);
+  const [examples, setExamples] = useState<MechanismQuickExample[]>([]);
 
-  const [mechText, setMechText] = useState<string>(FALLBACK_MECH_PRESETS.quick_examples[0].text);
-  const [mechTitle, setMechTitle] = useState<string>(FALLBACK_MECH_PRESETS.quick_examples[0].title);
-  const [sourceFile, setSourceFile] = useState<File | null>(null);
-  const [figureType, setFigureType] = useState<string>("pathway_mechanism");
-  const [stylePreset, setStylePreset] = useState<string>("biorender_clean");
-  const [canvasAspect, setCanvasAspect] = useState<string>("16:9");
-  const [paletteId, setPaletteId] = useState<string>(activePaletteId || "editorial_cool");
-  const [renderEngine, setRenderEngine] = useState<"vector_hybrid" | "ai_cloud">("vector_hybrid");
+  const [mode, setMode] = useState<Exclude<MechanismRenderMode, "prompt_only">>("svg_llm");
+  const [title, setTitle] = useState("");
+  const [sourceText, setSourceText] = useState("");
+  const [docFile, setDocFile] = useState<File | null>(null);
+  const [stylePreset, setStylePreset] = useState("biorender_clean");
+  const [canvasAspect, setCanvasAspect] = useState<"16:9" | "4:3" | "1:1">("16:9");
+  const [paletteId, setPaletteId] = useState(activePaletteId || palettes[0]?.id || "nature_editorial");
   const [labelMode, setLabelMode] = useState<"short_labels" | "unlabeled_overlay">("short_labels");
+  const [transparentBg, setTransparentBg] = useState(false);
+  const [customInstruction, setCustomInstruction] = useState("");
 
-  const [sessionId, setSessionId] = useState<string | null>(null);
-  const [blueprint, setBlueprint] = useState<MechanismBlueprint | null>(null);
-  const [versions, setVersions] = useState<MechanismRenderedVersion[]>([]);
-  const [activeVerNo, setActiveVerNo] = useState<number>(0);
+  const [sessionId, setSessionId] = useState("");
+  const [versions, setVersions] = useState<MechanismVersion[]>([]);
+  const [selectedVerIdx, setSelectedVerIdx] = useState<number>(-1);
+  const [compiledPromptOnly, setCompiledPromptOnly] = useState<{
+    prompt: string;
+    legend_zh: string;
+    legend_en: string;
+  } | null>(null);
 
-  const [stageTab, setStageTab] = useState<"preview" | "blueprint" | "prompt">("preview");
-  const [refineFeedback, setRefineFeedback] = useState<string>("");
-  const [workingStep, setWorkingStep] = useState<null | "blueprint" | "render" | "refine">(null);
-  const [errMsg, setErrMsg] = useState<string | null>(null);
-  const [zoomOpen, setZoomOpen] = useState<boolean>(false);
-  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [refineText, setRefineText] = useState("");
+  const [generating, setGenerating] = useState(false);
+  const [refining, setRefining] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [copiedMsg, setCopiedMsg] = useState<string | null>(null);
+
+  const refreshCapabilities = useCallback(() => {
+    setCapsLoading(true);
+    fetchMechanismCapabilities()
+      .then((c) => setCaps(c))
+      .catch(() => {})
+      .finally(() => setCapsLoading(false));
+  }, []);
+
+  useEffect(() => {
+    refreshCapabilities();
+  }, [refreshCapabilities, aiConfigSignature]);
 
   useEffect(() => {
     fetchMechanismPresets()
       .then((res) => {
-        if (res?.figure_types?.length) setPresets(res);
+        if (res.style_presets?.length) setPresets(res.style_presets);
+        if (res.quick_examples?.length) setExamples(res.quick_examples);
       })
       .catch(() => {});
   }, []);
@@ -179,1118 +129,919 @@ export const MechanismStudioPanel: React.FC<MechanismStudioPanelProps> = ({
     if (activePaletteId) setPaletteId(activePaletteId);
   }, [activePaletteId]);
 
-  const journalPalettes = palettes.filter((p) => !p.id.startsWith("sci_"));
-  const currentVersion =
-    versions.find((v) => v.version_no === activeVerNo) || versions[versions.length - 1] || null;
+  const activeVer: MechanismVersion | null =
+    selectedVerIdx >= 0 && selectedVerIdx < versions.length
+      ? versions[selectedVerIdx]
+      : versions.length > 0
+        ? versions[versions.length - 1]
+        : null;
 
-  const buildForm = () => {
-    const fd = new FormData();
-    if (sourceFile) fd.append("file", sourceFile);
-    fd.append("text", mechText.trim());
-    fd.append("title", mechTitle.trim());
-    fd.append("figure_type", figureType);
-    fd.append("style_preset", stylePreset);
-    fd.append("canvas_aspect", canvasAspect);
-    fd.append("palette_id", paletteId);
-    fd.append("label_mode", labelMode);
-    return fd;
-  };
+  const isModeBlocked =
+    (mode === "svg_llm" && caps !== null && !caps.text_model_ready) ||
+    (mode === "ai_image" && caps !== null && !caps.image_model_ready);
 
-  const handleExtractOnly = async () => {
-    if (!sourceFile && !mechText.trim()) {
-      setErrMsg("请先输入科研机制文案或上传 PDF / Word 文献。");
+  const runGenerate = async (overrideMode?: MechanismRenderMode) => {
+    const targetMode = overrideMode || mode;
+    if (!sourceText.trim() && !docFile) {
+      setError("请先粘贴机制文案、SMILES 反应式，或上传 Word/PDF/Markdown 文献段落。");
       return;
     }
-    setWorkingStep("blueprint");
-    setErrMsg(null);
+    setGenerating(true);
+    setError(null);
+    setCompiledPromptOnly(null);
     try {
-      const res = await extractMechanismBlueprint(buildForm());
+      const fd = new FormData();
+      if (docFile) fd.append("file", docFile);
+      fd.append("mode", targetMode);
+      fd.append("text", sourceText);
+      fd.append("title", title.trim());
+      fd.append("style_preset", stylePreset);
+      fd.append("canvas_aspect", canvasAspect);
+      fd.append("palette_id", paletteId);
+      fd.append("label_mode", labelMode);
+      fd.append("transparent_bg", transparentBg ? "true" : "false");
+      fd.append("custom_instruction", customInstruction.trim());
+
+      const res = await generateMechanismStudio(fd);
+      if (typeof res.billing?.remaining === "number") {
+        onCreditsUpdated?.(res.billing.remaining);
+      }
       setSessionId(res.session_id);
-      setBlueprint(res.blueprint);
-      setStageTab("blueprint");
-      if (typeof res.billing?.credits_left === "number") {
-        onCreditsUpdated?.(res.billing.credits_left);
+      if (res.mode === "prompt_only") {
+        setCompiledPromptOnly({
+          prompt: res.compiled_prompt || "",
+          legend_zh: res.legend_zh || "",
+          legend_en: res.legend_en || "",
+        });
+      } else if (res.version) {
+        const list = res.versions?.length ? res.versions : [res.version];
+        setVersions(list);
+        setSelectedVerIdx(list.length - 1);
       }
     } catch (err) {
-      setErrMsg(err instanceof Error ? err.message : String(err));
+      setError(String(err));
     } finally {
-      setWorkingStep(null);
+      setGenerating(false);
     }
   };
 
-  const handleGenerateOneClick = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!sourceFile && !mechText.trim()) {
-      setErrMsg("请先输入科研机制文案或上传 PDF / Word 文献。");
-      return;
-    }
-    setWorkingStep("blueprint");
-    setErrMsg(null);
+  const handleRefine = async () => {
+    if (!sessionId || !activeVer || !refineText.trim()) return;
+    if (activeVer.mode !== "svg_llm" && activeVer.mode !== "ai_image") return;
+    setRefining(true);
+    setError(null);
     try {
-      const bpRes = await extractMechanismBlueprint(buildForm());
-      setSessionId(bpRes.session_id);
-      setBlueprint(bpRes.blueprint);
-      setWorkingStep("render");
-      const rRes = await renderMechanismFigure({
-        session_id: bpRes.session_id,
-        blueprint: bpRes.blueprint,
-        palette_id: paletteId,
-        render_engine: renderEngine,
-        label_mode: labelMode,
-      });
-      setSessionId(rRes.session_id);
-      setBlueprint(rRes.blueprint);
-      setVersions(rRes.versions || [rRes.version]);
-      setActiveVerNo(rRes.version.version_no);
-      setStageTab("preview");
-      if (typeof rRes.billing?.credits_left === "number") {
-        onCreditsUpdated?.(rRes.billing.credits_left);
-      }
-    } catch (err) {
-      setErrMsg(err instanceof Error ? err.message : String(err));
-    } finally {
-      setWorkingStep(null);
-    }
-  };
-
-  const handleRenderFromBlueprint = async (bpToRender: MechanismBlueprint) => {
-    setWorkingStep("render");
-    setErrMsg(null);
-    try {
-      const rRes = await renderMechanismFigure({
+      const res = await refineMechanismStudio({
         session_id: sessionId,
-        blueprint: { ...bpToRender, palette_id: paletteId, label_mode: labelMode },
+        mode: activeVer.mode,
+        feedback: refineText.trim(),
+        base_version_rel_path: activeVer.rel_path,
+        base_svg_rel_path: activeVer.svg_rel_path || "",
+        title: title.trim() || activeVer.title,
+        canvas_aspect: canvasAspect,
         palette_id: paletteId,
-        render_engine: renderEngine,
+        style_preset: stylePreset,
         label_mode: labelMode,
+        transparent_bg: transparentBg,
       });
-      setSessionId(rRes.session_id);
-      setBlueprint(rRes.blueprint);
-      setVersions(rRes.versions || [rRes.version]);
-      setActiveVerNo(rRes.version.version_no);
-      setStageTab("preview");
-      if (typeof rRes.billing?.credits_left === "number") {
-        onCreditsUpdated?.(rRes.billing.credits_left);
+      if (typeof res.billing?.remaining === "number") {
+        onCreditsUpdated?.(res.billing.remaining);
       }
+      const list = res.versions?.length ? res.versions : [...versions, res.version];
+      setVersions(list);
+      setSelectedVerIdx(list.length - 1);
+      setRefineText("");
     } catch (err) {
-      setErrMsg(err instanceof Error ? err.message : String(err));
+      setError(String(err));
     } finally {
-      setWorkingStep(null);
+      setRefining(false);
     }
   };
 
-  const handleRefine = async (feedbackOverride?: string) => {
-    const fb = (feedbackOverride ?? refineFeedback).trim();
-    if (!fb || !blueprint || !sessionId) return;
-    setWorkingStep("refine");
-    setErrMsg(null);
-    try {
-      const rRes = await refineMechanismFigure({
-        session_id: sessionId,
-        blueprint,
-        feedback: fb,
-        base_version_rel_path: currentVersion?.rel_path || null,
-        palette_id: paletteId,
-        render_engine: renderEngine,
-        label_mode: labelMode,
-      });
-      setBlueprint(rRes.blueprint);
-      setVersions(rRes.versions || [rRes.version]);
-      setActiveVerNo(rRes.version.version_no);
-      setFigureType(rRes.blueprint.figure_type);
-      setStylePreset(rRes.blueprint.style_preset);
-      setLabelMode(rRes.blueprint.label_mode);
-      if (!feedbackOverride) setRefineFeedback("");
-      setStageTab("preview");
-      if (typeof rRes.billing?.credits_left === "number") {
-        onCreditsUpdated?.(rRes.billing.credits_left);
-      }
-    } catch (err) {
-      setErrMsg(err instanceof Error ? err.message : String(err));
-    } finally {
-      setWorkingStep(null);
-    }
+  const handleCopy = (label: string, text: string) => {
+    navigator.clipboard
+      ?.writeText(text)
+      .then(() => {
+        setCopiedMsg(`已复制${label}`);
+        window.setTimeout(() => setCopiedMsg(null), 1800);
+      })
+      .catch(() => {});
   };
 
-  const handleCopy = (key: string, text: string) => {
-    navigator.clipboard?.writeText(text);
-    setCopiedKey(key);
-    window.setTimeout(() => setCopiedKey(null), 1800);
-  };
-
-  const handleInsertSlide = async () => {
-    if (!currentVersion || !onInsertFigureToSlide) return;
-    const figPayload: GeneratedPaperFigure = {
-      figure_id: `mech_${currentVersion.version_id}`,
-      figure_type: blueprint?.figure_type || "mechanism_cycle",
-      title: currentVersion.title || blueprint?.title || "科研机制图",
-      caption: blueprint?.legend_zh || "",
-      engine: currentVersion.engine,
-      width: currentVersion.width,
-      height: currentVersion.height,
-      rel_path: currentVersion.rel_path,
-      png_url: currentVersion.png_url,
-      source_urls: currentVersion.source_urls,
-      prompt_blueprint: currentVersion.compiled_prompt,
+  const handleInsertCurrent = async () => {
+    if (!activeVer || !onInsertFigureToSlide) return;
+    const rel = activeVer.rel_path || activeVer.svg_rel_path || "";
+    const fig: GeneratedPaperFigure = {
+      figure_id: activeVer.version_id,
+      figure_type: activeVer.mode,
+      title: activeVer.title || title || "Mechanism Figure",
+      caption: activeVer.legend_zh || activeVer.legend_en || "",
+      engine: activeVer.engine,
+      width: activeVer.width || 1600,
+      height: activeVer.height || 900,
+      rel_path: rel,
+      png_url: activeVer.png_url || activeVer.svg_url || undefined,
+      source_urls: activeVer.source_urls || {},
+      prompt_blueprint: activeVer.compiled_prompt || "",
     };
-    await onInsertFigureToSlide(figPayload);
+    await onInsertFigureToSlide(fig, activeVer.legend_zh || activeVer.legend_en || activeVer.title);
   };
-
-  const updateNode = (idx: number, patch: Partial<MechanismNode>) => {
-    if (!blueprint) return;
-    const nextNodes = blueprint.nodes.map((n, i) => (i === idx ? { ...n, ...patch } : n));
-    setBlueprint({ ...blueprint, nodes: nextNodes });
-  };
-
-  const addNode = () => {
-    if (!blueprint) return;
-    const nid = `n_custom_${blueprint.nodes.length + 1}`;
-    const zid = blueprint.zones[blueprint.zones.length - 1]?.id || "z1";
-    const nextNode: MechanismNode = {
-      id: nid,
-      label: `新节点 ${blueprint.nodes.length + 1}`,
-      sublabel: "自定义说明",
-      zone_id: zid,
-      icon_type: "protein",
-      emphasis: "normal",
-      smiles: "",
-    };
-    setBlueprint({ ...blueprint, nodes: [...blueprint.nodes, nextNode] });
-  };
-
-  const removeNode = (idx: number) => {
-    if (!blueprint || blueprint.nodes.length <= 2) return;
-    const removed = blueprint.nodes[idx];
-    const nextNodes = blueprint.nodes.filter((_, i) => i !== idx);
-    const nextEdges = blueprint.edges.filter((e) => e.source !== removed.id && e.target !== removed.id);
-    setBlueprint({ ...blueprint, nodes: nextNodes, edges: nextEdges });
-  };
-
-  const updateEdge = (idx: number, patch: Partial<MechanismEdge>) => {
-    if (!blueprint) return;
-    const nextEdges = blueprint.edges.map((e, i) => (i === idx ? { ...e, ...patch } : e));
-    setBlueprint({ ...blueprint, edges: nextEdges });
-  };
-
-  const addEdge = () => {
-    if (!blueprint || blueprint.nodes.length < 2) return;
-    const a = blueprint.nodes[0].id;
-    const b = blueprint.nodes[blueprint.nodes.length - 1].id;
-    setBlueprint({
-      ...blueprint,
-      edges: [...blueprint.edges, { source: a, target: b, kind: "activation", label: "调控" }],
-    });
-  };
-
-  const isBusy = workingStep !== null || busy;
 
   return (
-    <div style={{ flex: 1, minHeight: 0, display: "flex", background: "#FFFFFF" }}>
-      {/* Left Control Rail */}
-      <form
-        onSubmit={handleGenerateOneClick}
+    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      {/* Live Capability Honesty Bar */}
+      <div
         style={{
-          width: 372,
-          borderRight: "1px solid rgba(15, 23, 42, 0.08)",
-          background: "#F8FAFC",
-          padding: 16,
-          overflowY: "auto",
-          flexShrink: 0,
           display: "flex",
-          flexDirection: "column",
-          gap: 12,
+          flexWrap: "wrap",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 10,
+          padding: "10px 14px",
+          borderRadius: 10,
+          background: "#FFFFFF",
+          border: "1px solid rgba(15, 23, 42, 0.08)",
         }}
       >
-        {/* Quick Examples Strip */}
-        <div>
-          <div style={{ fontSize: 11.5, fontWeight: 600, color: "#475569", marginBottom: 6 }}>
-            科研示例（点击一键填入）
-          </div>
-          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-            {presets.quick_examples.map((ex) => {
-              const active = mechTitle === ex.title && figureType === ex.figure_type;
-              return (
-                <button
-                  key={ex.id}
-                  type="button"
-                  onClick={() => {
-                    setMechTitle(ex.title);
-                    setMechText(ex.text);
-                    setFigureType(ex.figure_type);
-                    setStylePreset(ex.style_preset);
-                    setCanvasAspect(ex.canvas_aspect);
-                    setSourceFile(null);
-                  }}
-                  style={{
-                    height: 26,
-                    padding: "0 10px",
-                    borderRadius: 99,
-                    border: active ? "1px solid #111827" : "1px solid rgba(15, 23, 42, 0.12)",
-                    background: active ? "#111827" : "#FFFFFF",
-                    color: active ? "#FFFFFF" : "#334155",
-                    fontSize: 11.5,
-                    fontWeight: 500,
-                    cursor: "pointer",
-                  }}
-                >
-                  {ex.label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
+        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
+          <span
+            style={{
+              fontSize: 11.5,
+              fontWeight: 600,
+              padding: "3px 9px",
+              borderRadius: 999,
+              background: caps?.text_model_ready ? "#ECFDF5" : "#FEF3C7",
+              color: caps?.text_model_ready ? "#065F46" : "#92400E",
+              border: caps?.text_model_ready ? "1px solid #A7F3D0" : "1px solid #FDE68A",
+            }}
+          >
+            {caps?.text_model_ready
+              ? `文本/SVG 模型：${caps.text_model || caps.text_backend}`
+              : "文本/SVG 模型：未连接"}
+          </span>
 
-        {/* Mechanism Prose + File Upload */}
-        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-            <span style={{ fontSize: 11.5, fontWeight: 600, color: "#475569" }}>机制描述文案（或上传论文）</span>
-            <button
-              type="button"
-              onClick={() => fileRef.current?.click()}
-              style={{
-                border: "none",
-                background: "transparent",
-                padding: "2px 6px",
-                fontSize: 11,
-                fontWeight: 600,
-                color: "#111827",
-                cursor: "pointer",
-                display: "inline-flex",
-                alignItems: "center",
-                gap: 4,
-              }}
-            >
-              <Upload size={11} /> {sourceFile ? "更换文件" : "传 PDF/Word"}
-            </button>
-            <input
-              ref={fileRef}
-              type="file"
-              accept=".pdf,.docx,.txt,.md"
-              hidden
-              onChange={(e) => {
-                const f = e.target.files?.[0];
-                e.target.value = "";
-                if (f) setSourceFile(f);
-              }}
-            />
-          </div>
+          <span
+            style={{
+              fontSize: 11.5,
+              fontWeight: 600,
+              padding: "3px 9px",
+              borderRadius: 999,
+              background: caps?.image_model_ready ? "#ECFDF5" : "#FEF3C7",
+              color: caps?.image_model_ready ? "#065F46" : "#92400E",
+              border: caps?.image_model_ready ? "1px solid #A7F3D0" : "1px solid #FDE68A",
+            }}
+          >
+            {caps?.image_model_ready
+              ? `生图模型：${caps.image_model || caps.image_backend}`
+              : "独立生图模型：未配置"}
+          </span>
 
-          {sourceFile && (
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                padding: "5px 9px",
-                borderRadius: 8,
-                background: "#FFFFFF",
-                border: "1px solid rgba(15, 23, 42, 0.10)",
-                fontSize: 11.5,
-              }}
-            >
-              <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: 500 }}>
-                {sourceFile.name}
-              </span>
-              <button
-                type="button"
-                onClick={() => setSourceFile(null)}
-                style={{ border: "none", background: "transparent", cursor: "pointer", color: "#64748B", display: "inline-flex" }}
-              >
-                <X size={12} />
-              </button>
-            </div>
+          <span
+            style={{
+              fontSize: 11.5,
+              fontWeight: 600,
+              padding: "3px 9px",
+              borderRadius: 999,
+              background: "#F1F5F9",
+              color: "#334155",
+              border: "1px solid #CBD5E1",
+            }}
+          >
+            ChemDraw 本地引擎：{caps?.chemdraw_ready === false ? "未安装 RDKit" : "免费就绪"}
+          </span>
+
+          {caps?.svg_rasterizer && (
+            <span style={{ fontSize: 11, color: "#64748B" }}>
+              光栅器：{caps.svg_rasterizer === "none" ? "仅导出 SVG（线上 Docker 支持 PNG/PDF）" : caps.svg_rasterizer}
+            </span>
           )}
-
-          <input
-            className="editorial-input"
-            value={mechTitle}
-            onChange={(e) => setMechTitle(e.target.value)}
-            placeholder="机制图题目（选填，留空自动提炼）"
-            style={{ height: 32, borderRadius: 9, fontSize: 12 }}
-          />
-
-          <textarea
-            rows={5}
-            className="editorial-textarea"
-            value={mechText}
-            onChange={(e) => setMechText(e.target.value)}
-            placeholder="输入因果过程（支持直接写药物名如 Sotorasib / Osimertinib 或 SMILES: ...），系统将自动拆解分区、节点与激活/抑制关系..."
-            style={{ borderRadius: 10, fontSize: 12, lineHeight: 1.55 }}
-          />
         </div>
 
-        {/* Figure Type Grid */}
-        <div>
-          <div style={{ fontSize: 11.5, fontWeight: 600, color: "#475569", marginBottom: 6 }}>机制图结构类型</div>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
-            {presets.figure_types.map((ft) => {
-              const active = figureType === ft.id;
-              return (
-                <button
-                  key={ft.id}
-                  type="button"
-                  onClick={() => {
-                    setFigureType(ft.id);
-                    if (ft.id === "chemdraw_reaction") setStylePreset("chemdraw_acs");
-                    else if (ft.id === "blender_delivery") setStylePreset("blender_3d");
-                  }}
-                  style={{
-                    padding: "8px 9px",
-                    textAlign: "left",
-                    borderRadius: 10,
-                    border: active ? "1.5px solid #111827" : "1px solid rgba(15, 23, 42, 0.10)",
-                    background: active ? "#FFFFFF" : "#FFFFFF",
-                    boxShadow: active ? "0 2px 8px rgba(15, 23, 42, 0.08)" : "none",
-                    cursor: "pointer",
-                  }}
-                >
-                  <div style={{ fontSize: 11.5, fontWeight: 700, color: "#111827" }}>{ft.name}</div>
-                  {ft.tag && <div style={{ fontSize: 10, color: "#64748B", marginTop: 2 }}>{ft.tag}</div>}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Style + Aspect + Palette */}
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-          <div>
-            <div style={{ fontSize: 11.5, fontWeight: 600, color: "#475569", marginBottom: 4 }}>视觉引擎风格</div>
-            <StudioSelect
-              value={stylePreset}
-              onChange={(v) => setStylePreset(v)}
-              options={presets.style_presets.map((s) => ({ value: s.id, label: s.name }))}
-              style={{ width: "100%", height: 32, fontSize: 12 }}
-            />
-          </div>
-          <div>
-            <div style={{ fontSize: 11.5, fontWeight: 600, color: "#475569", marginBottom: 4 }}>期刊色板</div>
-            <StudioSelect
-              value={paletteId}
-              onChange={(v) => setPaletteId(v)}
-              options={[
-                ...MORANDI_EDITORIAL_PRESETS.map((m) => ({ value: m.id, label: m.name, group: "主题配色" })),
-                ...(journalPalettes.length > 0 ? journalPalettes : palettes).map((p) => ({
-                  value: p.id,
-                  label: p.name,
-                  group: "顶刊色板",
-                })),
-              ]}
-              style={{ width: "100%", height: 32, fontSize: 12 }}
-              align="right"
-            />
-          </div>
-        </div>
-
-        {/* Canvas Aspect & Label Mode */}
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-          <div>
-            <div style={{ fontSize: 11.5, fontWeight: 600, color: "#475569", marginBottom: 4 }}>画幅比例</div>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 4 }}>
-              {presets.canvas_options.map((c) => {
-                const active = canvasAspect === c.id;
-                return (
-                  <button
-                    key={c.id}
-                    type="button"
-                    onClick={() => setCanvasAspect(c.id)}
-                    style={{
-                      height: 30,
-                      borderRadius: 8,
-                      border: active ? "1.5px solid #111827" : "1px solid rgba(15, 23, 42, 0.12)",
-                      background: active ? "#111827" : "#FFFFFF",
-                      color: active ? "#FFFFFF" : "#334155",
-                      fontSize: 11,
-                      fontWeight: 600,
-                      cursor: "pointer",
-                    }}
-                  >
-                    {c.id}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div>
-            <div style={{ fontSize: 11.5, fontWeight: 600, color: "#475569", marginBottom: 4 }}>标注策略</div>
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 4 }}>
-              {(
-                [
-                  { id: "short_labels", label: "短标签" },
-                  { id: "unlabeled_overlay", label: "无字底图" },
-                ] as const
-              ).map((lm) => {
-                const active = labelMode === lm.id;
-                return (
-                  <button
-                    key={lm.id}
-                    type="button"
-                    onClick={() => setLabelMode(lm.id)}
-                    style={{
-                      height: 30,
-                      borderRadius: 8,
-                      border: active ? "1.5px solid #111827" : "1px solid rgba(15, 23, 42, 0.12)",
-                      background: active ? "#111827" : "#FFFFFF",
-                      color: active ? "#FFFFFF" : "#334155",
-                      fontSize: 11,
-                      fontWeight: 600,
-                      cursor: "pointer",
-                    }}
-                  >
-                    {lm.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-
-        {/* Rendering Channel */}
-        <div>
-          <div style={{ fontSize: 11.5, fontWeight: 600, color: "#475569", marginBottom: 4 }}>渲染通道</div>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
-            <button
-              type="button"
-              onClick={() => setRenderEngine("vector_hybrid")}
-              style={{
-                padding: "7px 8px",
-                borderRadius: 9,
-                border: renderEngine === "vector_hybrid" ? "1.5px solid #111827" : "1px solid rgba(15, 23, 42, 0.10)",
-                background: "#FFFFFF",
-                textAlign: "left",
-                cursor: "pointer",
-              }}
-            >
-              <div style={{ fontSize: 11.5, fontWeight: 700, color: "#111827" }}>矢量 / 3D / RDKit</div>
-              <div style={{ fontSize: 10, color: "#64748B" }}>免费直出 SVG/PDF/PPTX</div>
-            </button>
-            <button
-              type="button"
-              onClick={() => setRenderEngine("ai_cloud")}
-              style={{
-                padding: "7px 8px",
-                borderRadius: 9,
-                border: renderEngine === "ai_cloud" ? "1.5px solid #111827" : "1px solid rgba(15, 23, 42, 0.10)",
-                background: "#FFFFFF",
-                textAlign: "left",
-                cursor: "pointer",
-              }}
-            >
-              <div style={{ fontSize: 11.5, fontWeight: 700, color: "#111827" }}>云端 AI 精绘底图</div>
-              <div style={{ fontSize: 10, color: "#64748B" }}>需已配 Gemini / GPT 图模型</div>
-            </button>
-          </div>
-        </div>
-
-        {errMsg && (
-          <div style={{ padding: "8px 10px", borderRadius: 9, background: "#FEF2F2", border: "1px solid #FECACA", fontSize: 11.5, color: "#B91C1C" }}>
-            {errMsg}
-          </div>
-        )}
-
-        <div style={{ display: "grid", gridTemplateColumns: "0.85fr 1.15fr", gap: 8, marginTop: "auto", paddingTop: 4 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <button
             type="button"
-            disabled={isBusy}
-            onClick={() => void handleExtractOnly()}
-            className="studio-btn-ghost"
-            style={{ height: 38, fontSize: 12 }}
+            onClick={refreshCapabilities}
+            disabled={capsLoading}
+            style={{
+              fontSize: 11.5,
+              padding: "4px 10px",
+              borderRadius: 6,
+              border: "1px solid rgba(15,23,42,0.12)",
+              background: "#FFFFFF",
+              color: "#475569",
+              cursor: "pointer",
+            }}
           >
-            {workingStep === "blueprint" ? <Loader2 size={13} /> : <Wand2 size={13} />}
-            仅解析蓝图
+            {capsLoading ? "检测中..." : "刷新状态"}
           </button>
-          <button
-            type="submit"
-            disabled={isBusy}
-            className="studio-btn-dark"
-            style={{ height: 38, fontSize: 12.5, background: "#111827" }}
-          >
-            {workingStep ? <Loader2 size={14} /> : <Sparkles size={14} />}
-            {workingStep === "blueprint"
-              ? "拆解机制中..."
-              : workingStep === "render"
-                ? "绘制输出中..."
-                : "一键生成机制图 →"}
-          </button>
+          {onOpenModelSettings && (
+            <button
+              type="button"
+              onClick={onOpenModelSettings}
+              style={{
+                fontSize: 11.5,
+                fontWeight: 600,
+                padding: "4px 11px",
+                borderRadius: 6,
+                border: "none",
+                background: "#0F172A",
+                color: "#FFFFFF",
+                cursor: "pointer",
+              }}
+            >
+              配置模型 / API
+            </button>
+          )}
         </div>
-      </form>
+      </div>
 
-      {/* Right Interactive Stage */}
-      <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", background: "#FFFFFF" }}>
-        {/* Stage Tabs */}
-        <div
-          style={{
-            height: 46,
-            padding: "0 20px",
-            borderBottom: "1px solid rgba(15, 23, 42, 0.08)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: 12,
-            flexShrink: 0,
-          }}
-        >
-          <div style={{ display: "inline-flex", padding: 3, borderRadius: 10, background: "#F1F5F9" }}>
-            {(
-              [
-                { id: "preview", label: `画布与多轮精修${versions.length ? ` (${versions.length})` : ""}` },
-                { id: "blueprint", label: `可视化蓝图编辑${blueprint ? ` (${blueprint.nodes.length} 节点)` : ""}` },
-                { id: "prompt", label: "结构化 Prompt & 图注" },
-              ] as const
-            ).map((t) => {
-              const active = stageTab === t.id;
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => setStageTab(t.id)}
+      {/* Mode Switcher */}
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 10 }}>
+        {(
+          [
+            {
+              id: "svg_llm" as const,
+              title: "全学科矢量机制图",
+              badge: caps?.text_model_ready ? "LLM + VLM 自检" : "需配置文本模型",
+              desc: "任意学科长文案 -> 纯净学术 SVG / PDF / PPTX，支持文字无重叠多轮精修",
+              ready: Boolean(caps?.text_model_ready),
+            },
+            {
+              id: "ai_image" as const,
+              title: "高定 AI 机制底图",
+              badge: caps?.image_model_ready ? "Seedream 5.5 / NB3 / GPT-Image" : "需配置生图模型",
+              desc: "BioRender / Blender 3D 光影质感底图与无字结构底板，支持局部对谈修图",
+              ready: Boolean(caps?.image_model_ready),
+            },
+            {
+              id: "chemdraw_local" as const,
+              title: "ChemDraw 化学结构与反应",
+              badge: "100% 免费本地",
+              desc: "SMILES / 反应式 (>>) 直出 ACS 1996 矢量 SVG、PNG、PDF、.cdxml",
+              ready: caps?.chemdraw_ready !== false,
+            },
+          ]
+        ).map((m) => {
+          const active = mode === m.id;
+          return (
+            <button
+              key={m.id}
+              type="button"
+              onClick={() => {
+                setMode(m.id);
+                setError(null);
+              }}
+              style={{
+                textAlign: "left",
+                padding: "11px 13px",
+                borderRadius: 10,
+                cursor: "pointer",
+                background: active ? "#FFFFFF" : "#F8FAFC",
+                border: active ? "1.5px solid #0F172A" : "1px solid rgba(15, 23, 42, 0.08)",
+                boxShadow: active ? "0 6px 18px rgba(15, 23, 42, 0.06)" : "none",
+              }}
+            >
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
+                <span style={{ fontSize: 13, fontWeight: 700, color: "#0F172A" }}>{m.title}</span>
+                <span
                   style={{
-                    height: 28,
-                    padding: "0 12px",
-                    borderRadius: 7,
-                    border: "none",
-                    background: active ? "#FFFFFF" : "transparent",
-                    color: active ? "#111827" : "#64748B",
-                    fontSize: 12,
-                    fontWeight: active ? 600 : 500,
-                    cursor: "pointer",
-                    boxShadow: active ? "0 1px 3px rgba(15, 23, 42, 0.08)" : "none",
+                    fontSize: 10.5,
+                    fontWeight: 600,
+                    padding: "2px 7px",
+                    borderRadius: 999,
+                    background: m.ready ? "#ECFDF5" : "#FEF3C7",
+                    color: m.ready ? "#047857" : "#92400E",
                   }}
                 >
-                  {t.label}
-                </button>
-              );
-            })}
+                  {m.badge}
+                </span>
+              </div>
+              <div style={{ fontSize: 11.5, color: "#64748B", marginTop: 4, lineHeight: 1.45 }}>
+                {m.desc}
+              </div>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Main Split Workspace */}
+      <div style={{ display: "grid", gridTemplateColumns: "minmax(340px, 430px) minmax(0, 1fr)", gap: 14, alignItems: "start" }}>
+        {/* Left Control Column */}
+        <div
+          style={{
+            background: "#FFFFFF",
+            borderRadius: 12,
+            border: "1px solid rgba(15, 23, 42, 0.08)",
+            padding: 15,
+            display: "flex",
+            flexDirection: "column",
+            gap: 12,
+          }}
+        >
+          {/* Quick Cross-Disciplinary Examples */}
+          {examples.length > 0 && (
+            <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+              <div style={{ fontSize: 11.5, fontWeight: 700, color: "#334155" }}>跨学科一键示例</div>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                {examples.map((ex) => (
+                  <button
+                    key={ex.id}
+                    type="button"
+                    onClick={() => {
+                      setTitle(ex.title);
+                      setSourceText(ex.text);
+                      setStylePreset(ex.style_preset || "biorender_clean");
+                      if (ex.style_preset === "chemdraw_acs") {
+                        setMode("chemdraw_local");
+                      }
+                      setError(null);
+                    }}
+                    style={{
+                      fontSize: 11,
+                      padding: "4px 9px",
+                      borderRadius: 6,
+                      border: "1px solid #E2E8F0",
+                      background: "#F8FAFC",
+                      color: "#1E293B",
+                      cursor: "pointer",
+                    }}
+                  >
+                    {ex.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* File + Text Input */}
+          <label style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+            <span style={{ fontSize: 11.5, fontWeight: 700, color: "#334155" }}>机制图标题（选填）</span>
+            <input
+              type="text"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="例如：KRAS-G12C 共价抑制剂阻断 MAPK 信号通路"
+              style={{
+                padding: "8px 10px",
+                borderRadius: 7,
+                border: "1px solid #CBD5E1",
+                fontSize: 12.5,
+                color: "#0F172A",
+              }}
+            />
+          </label>
+
+          <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <span style={{ fontSize: 11.5, fontWeight: 700, color: "#334155" }}>
+                {mode === "chemdraw_local" ? "反应式 / SMILES 或文献片段" : "论文机理描述 / 实验方法文案"}
+              </span>
+              <label
+                style={{
+                  fontSize: 11,
+                  color: "#2563EB",
+                  cursor: "pointer",
+                  fontWeight: 600,
+                }}
+              >
+                {docFile ? `已选：${docFile.name}` : "上传 Word / PDF / MD"}
+                <input
+                  type="file"
+                  accept=".txt,.md,.docx,.pdf"
+                  style={{ display: "none" }}
+                  onChange={(e) => setDocFile(e.target.files?.[0] || null)}
+                />
+              </label>
+            </div>
+            <textarea
+              value={sourceText}
+              onChange={(e) => setSourceText(e.target.value)}
+              rows={6}
+              placeholder={
+                mode === "chemdraw_local"
+                  ? "输入分子 SMILES 或反应式 (>>) ，例如：\nCOc1ccc(Br)cc1.C1COCCN1>>COc1ccc(N2CCOCC2)cc1\n也可直接在文中嵌入 SMILES，系统会自动抽取。"
+                  : "粘贴任意学科论文的机制段落（药物作用机制、钙钛矿界面钝化、催化循环、Transformer/MoE 模型结构等），越具体越好。"
+              }
+              style={{
+                width: "100%",
+                padding: "9px 10px",
+                borderRadius: 8,
+                border: "1px solid #CBD5E1",
+                fontSize: 12.5,
+                lineHeight: 1.55,
+                color: "#0F172A",
+                resize: "vertical",
+                fontFamily: mode === "chemdraw_local" ? "var(--font-mono)" : "inherit",
+              }}
+            />
           </div>
 
-          {currentVersion && (
-            <div style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-              {versions.map((v) => {
-                const active = v.version_no === currentVersion.version_no;
-                return (
+          {/* Style, Aspect, Palette, Label Controls */}
+          {mode !== "chemdraw_local" && (
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+              <label style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+                <span style={{ fontSize: 11, fontWeight: 600, color: "#475569" }}>视觉风格母版</span>
+                <select
+                  value={stylePreset}
+                  onChange={(e) => setStylePreset(e.target.value)}
+                  style={{ padding: "6px 8px", borderRadius: 6, border: "1px solid #CBD5E1", fontSize: 12 }}
+                >
+                  {presets.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name} · {p.tag}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+                <span style={{ fontSize: 11, fontWeight: 600, color: "#475569" }}>画布比例</span>
+                <select
+                  value={canvasAspect}
+                  onChange={(e) => setCanvasAspect(e.target.value as "16:9" | "4:3" | "1:1")}
+                  style={{ padding: "6px 8px", borderRadius: 6, border: "1px solid #CBD5E1", fontSize: 12 }}
+                >
+                  <option value="16:9">16:9（汇报/Graphic Abstract）</option>
+                  <option value="4:3">4:3（标准机制版面）</option>
+                  <option value="1:1">1:1（正方形摘要图）</option>
+                </select>
+              </label>
+
+              <label style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+                <span style={{ fontSize: 11, fontWeight: 600, color: "#475569" }}>期刊色板</span>
+                <select
+                  value={paletteId}
+                  onChange={(e) => setPaletteId(e.target.value)}
+                  style={{ padding: "6px 8px", borderRadius: 6, border: "1px solid #CBD5E1", fontSize: 12 }}
+                >
+                  {palettes.map((pal) => (
+                    <option key={pal.id} value={pal.id}>
+                      {pal.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+                <span style={{ fontSize: 11, fontWeight: 600, color: "#475569" }}>文字标签模式</span>
+                <select
+                  value={labelMode}
+                  onChange={(e) => setLabelMode(e.target.value as "short_labels" | "unlabeled_overlay")}
+                  style={{ padding: "6px 8px", borderRadius: 6, border: "1px solid #CBD5E1", fontSize: 12 }}
+                >
+                  <option value="short_labels">精简专业短标签（推荐）</option>
+                  <option value="unlabeled_overlay">完全无字底图（便于 PPT/AI 自标）</option>
+                </select>
+              </label>
+            </div>
+          )}
+
+          {mode === "ai_image" && (
+            <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: "#334155" }}>
+              <input
+                type="checkbox"
+                checked={transparentBg}
+                onChange={(e) => setTransparentBg(e.target.checked)}
+              />
+              尝试纯白/透明背景输出（便于贴入 PPT）
+            </label>
+          )}
+
+          <label style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+            <span style={{ fontSize: 11, fontWeight: 600, color: "#475569" }}>补充构图 / 配色指令（选填）</span>
+            <input
+              type="text"
+              value={customInstruction}
+              onChange={(e) => setCustomInstruction(e.target.value)}
+              placeholder="例如：突出线粒体受损后的 ROS 爆发与细胞焦亡对比"
+              style={{ padding: "7px 9px", borderRadius: 7, border: "1px solid #CBD5E1", fontSize: 12 }}
+            />
+          </label>
+
+          {/* Honest Gating Card OR Action Button */}
+          {isModeBlocked ? (
+            <div
+              style={{
+                padding: "13px 14px",
+                borderRadius: 10,
+                background: "#FFFBEB",
+                border: "1px solid #FCD34D",
+                display: "flex",
+                flexDirection: "column",
+                gap: 8,
+              }}
+            >
+              <div style={{ fontSize: 12.5, fontWeight: 700, color: "#92400E" }}>
+                {mode === "svg_llm"
+                  ? "当前未配置文本大模型，无法生成跨学科 SVG 机制图"
+                  : "当前未配置独立生图模型，无法直接渲染 AI 机制底图"}
+              </div>
+              <div style={{ fontSize: 11.5, color: "#78350F", lineHeight: 1.5 }}>
+                {mode === "svg_llm"
+                  ? "为避免生成失真或套模板的假图，全学科矢量机制图要求连接可用的文本/多模态模型（如 Gemini 4、Claude 5.5、GPT-6、DeepSeek V4.1 或 Qwen3.8）。"
+                  : "高定视觉底图需在「配置模型 / API -> 独立生图通道」中填写 Seedream 5.5 / Nano Banana 3 / GPT-Image 2.6 的 Key。"}
+              </div>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                {onOpenModelSettings && (
                   <button
-                    key={v.version_id}
                     type="button"
-                    onClick={() => setActiveVerNo(v.version_no)}
-                    className="font-mono"
+                    onClick={onOpenModelSettings}
                     style={{
-                      height: 26,
-                      padding: "0 9px",
+                      padding: "6px 12px",
                       borderRadius: 7,
-                      border: active ? "1px solid #111827" : "1px solid rgba(15, 23, 42, 0.12)",
-                      background: active ? "#111827" : "#FFFFFF",
-                      color: active ? "#FFFFFF" : "#475569",
-                      fontSize: 11,
+                      border: "none",
+                      background: "#0F172A",
+                      color: "#FFFFFF",
+                      fontSize: 12,
                       fontWeight: 600,
                       cursor: "pointer",
                     }}
                   >
-                    v{v.version_no}
+                    前往配置模型 →
                   </button>
-                );
-              })}
+                )}
+                {mode === "ai_image" && (
+                  <button
+                    type="button"
+                    disabled={generating}
+                    onClick={() => runGenerate("prompt_only")}
+                    style={{
+                      padding: "6px 12px",
+                      borderRadius: 7,
+                      border: "1px solid #CBD5E1",
+                      background: "#FFFFFF",
+                      color: "#0F172A",
+                      fontSize: 12,
+                      fontWeight: 600,
+                      cursor: generating ? "wait" : "pointer",
+                    }}
+                  >
+                    仅免费编译生图 Prompt
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setMode("chemdraw_local")}
+                  style={{
+                    padding: "6px 12px",
+                    borderRadius: 7,
+                    border: "1px solid #CBD5E1",
+                    background: "#FFFFFF",
+                    color: "#334155",
+                    fontSize: 12,
+                    cursor: "pointer",
+                  }}
+                >
+                  切到免费 ChemDraw 本地绘图
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button
+              type="button"
+              disabled={generating || busy}
+              onClick={() => runGenerate()}
+              style={{
+                padding: "10px 16px",
+                borderRadius: 9,
+                border: "none",
+                background: generating ? "#64748B" : "#0F172A",
+                color: "#FFFFFF",
+                fontSize: 13,
+                fontWeight: 700,
+                cursor: generating ? "wait" : "pointer",
+              }}
+            >
+              {generating
+                ? mode === "svg_llm"
+                  ? "正在构建跨学科矢量机制图并自检..."
+                  : mode === "ai_image"
+                    ? "正在调用 AI 生图引擎..."
+                    : "正在局部渲染 ACS ChemDraw 图形..."
+                : mode === "svg_llm"
+                  ? "生成跨学科矢量机制图 (SVG)"
+                  : mode === "ai_image"
+                    ? "生成 AI 高定机制底图"
+                    : "生成 ChemDraw 分子 / 反应图 (免费)"}
+            </button>
+          )}
+
+          {error && (
+            <div
+              style={{
+                padding: "9px 11px",
+                borderRadius: 8,
+                background: "#FEF2F2",
+                border: "1px solid #FECACA",
+                color: "#991B1B",
+                fontSize: 12,
+                lineHeight: 1.45,
+              }}
+            >
+              {error}
             </div>
           )}
         </div>
 
-        {/* Stage Body */}
-        <div style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: 20, background: "#F8FAFC" }}>
-          {!blueprint ? (
+        {/* Right Preview & Multi-Round Refinement Column */}
+        <div
+          style={{
+            background: "#FFFFFF",
+            borderRadius: 12,
+            border: "1px solid rgba(15, 23, 42, 0.08)",
+            padding: 16,
+            minHeight: 480,
+            display: "flex",
+            flexDirection: "column",
+            gap: 12,
+          }}
+        >
+          {copiedMsg && (
+            <div style={{ fontSize: 11.5, color: "#047857", fontWeight: 600 }}>{copiedMsg}</div>
+          )}
+
+          {compiledPromptOnly && (
+            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <span style={{ fontSize: 13.5, fontWeight: 700, color: "#0F172A" }}>
+                  已编译科研绘生图 Prompt（可复制到外部 Seedream / Nano Banana / Midjourney）
+                </span>
+                <button
+                  type="button"
+                  onClick={() => handleCopy("生图 Prompt", compiledPromptOnly.prompt)}
+                  style={{
+                    padding: "4px 10px",
+                    borderRadius: 6,
+                    border: "1px solid #CBD5E1",
+                    background: "#F8FAFC",
+                    fontSize: 11.5,
+                    cursor: "pointer",
+                  }}
+                >
+                  复制英文 Prompt
+                </button>
+              </div>
+              <pre
+                style={{
+                  margin: 0,
+                  padding: 12,
+                  borderRadius: 8,
+                  background: "#F8FAFC",
+                  border: "1px solid #E2E8F0",
+                  fontSize: 12,
+                  lineHeight: 1.55,
+                  whiteSpace: "pre-wrap",
+                  color: "#1E293B",
+                }}
+              >
+                {compiledPromptOnly.prompt}
+              </pre>
+            </div>
+          )}
+
+          {!activeVer && !compiledPromptOnly && (
             <div
               style={{
-                height: "100%",
-                minHeight: 360,
+                flex: 1,
                 display: "flex",
                 flexDirection: "column",
                 alignItems: "center",
                 justifyContent: "center",
                 textAlign: "center",
+                padding: "42px 24px",
                 color: "#64748B",
-                padding: 28,
+                gap: 8,
               }}
             >
-              <div style={{ fontSize: 16, fontWeight: 700, color: "#111827", marginBottom: 8 }}>
-                文案一键拆解机制蓝图 · 导出矢量 SVG / PDF / 单页 PPTX
+              <div style={{ fontSize: 14, fontWeight: 700, color: "#334155" }}>
+                机制图与分子反应画布就绪
               </div>
-              <div style={{ fontSize: 12.5, maxWidth: 520, lineHeight: 1.75 }}>
-                输入通路文案、给药机制或催化反应，即可自动识别药物 SMILES 分子结构、生物膜/核膜分区与抑制关系，
-                支持「可视化节点拖拽微调」和「自然语言多轮迭代」，并可生成 BioRender / Blender 3D / ChemDraw 规范 Prompt。
-              </div>
-            </div>
-          ) : stageTab === "preview" ? (
-            <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 960, margin: "0 auto" }}>
-              {!currentVersion ? (
-                <div style={{ padding: 28, background: "#FFFFFF", borderRadius: 14, border: "1px solid rgba(15, 23, 42, 0.08)", textAlign: "center" }}>
-                  <div style={{ fontSize: 14, fontWeight: 600, color: "#111827", marginBottom: 10 }}>
-                    蓝图已就绪（{blueprint.nodes.length} 个节点 · {blueprint.edges.length} 条关系）
-                  </div>
-                  <button
-                    type="button"
-                    disabled={isBusy}
-                    onClick={() => void handleRenderFromBlueprint(blueprint)}
-                    className="studio-btn-dark"
-                    style={{ height: 36, padding: "0 18px" }}
-                  >
-                    立即绘制机制图 →
-                  </button>
-                </div>
-              ) : (
-                <>
-                  {/* Main Rendered Figure Card */}
-                  <div
-                    style={{
-                      background: "#FFFFFF",
-                      borderRadius: 16,
-                      border: "1px solid rgba(15, 23, 42, 0.09)",
-                      boxShadow: "0 6px 24px rgba(15, 23, 42, 0.05)",
-                      overflow: "hidden",
-                    }}
-                  >
-                    <div
-                      style={{
-                        padding: "10px 14px",
-                        borderBottom: "1px solid rgba(15, 23, 42, 0.06)",
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "space-between",
-                        gap: 10,
-                        flexWrap: "wrap",
-                      }}
-                    >
-                      <div style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-                        <span className="font-mono" style={{ fontSize: 11, fontWeight: 700, padding: "2px 8px", borderRadius: 6, background: "#F1F5F9", color: "#111827" }}>
-                          {currentVersion.version_id.toUpperCase()}
-                        </span>
-                        <span style={{ fontSize: 12, color: "#475569" }}>
-                          {currentVersion.engine} · {currentVersion.width}×{currentVersion.height} px
-                        </span>
-                      </div>
-
-                      <div style={{ display: "inline-flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-                        {currentVersion.png_url && (
-                          <button
-                            type="button"
-                            className="studio-btn-ghost"
-                            style={{ height: 28, padding: "0 9px", fontSize: 11.5 }}
-                            onClick={() => setZoomOpen(true)}
-                          >
-                            <Maximize2 size={12} /> 放大查看
-                          </button>
-                        )}
-                        {currentVersion.png_url && (
-                          <a
-                            href={currentVersion.png_url}
-                            download={`mechanism_${currentVersion.version_id}.png`}
-                            className="studio-btn-ghost"
-                            style={{ height: 28, padding: "0 9px", fontSize: 11.5, textDecoration: "none" }}
-                          >
-                            <Download size={12} /> PNG
-                          </a>
-                        )}
-                        {Object.entries(currentVersion.source_urls || {}).map(([ext, url]) => (
-                          <a
-                            key={ext}
-                            href={url}
-                            download={ext === "blender_py" ? `mechanism_${currentVersion.version_id}.py` : `mechanism_${currentVersion.version_id}.${ext}`}
-                            className="studio-btn-ghost"
-                            style={{ height: 28, padding: "0 9px", fontSize: 11.5, textDecoration: "none" }}
-                          >
-                            {ext === "blender_py" ? "Blender .py" : ext === "pptx" ? "单页 .pptx" : `.${ext.toUpperCase()}`}
-                          </a>
-                        ))}
-                        {onInsertFigureToSlide && (
-                          <button
-                            type="button"
-                            disabled={!hasActiveSlide || isBusy}
-                            onClick={() => void handleInsertSlide()}
-                            className="studio-btn-dark"
-                            style={{ height: 28, padding: "0 12px", fontSize: 11.5, background: "#111827" }}
-                          >
-                            {hasActiveSlide ? "插入当前 PPT 页" : "需先打开 PPT"}
-                          </button>
-                        )}
-                      </div>
-                    </div>
-
-                    <div
-                      onClick={() => currentVersion.png_url && setZoomOpen(true)}
-                      style={{
-                        background: "#FFFFFF",
-                        padding: 12,
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        cursor: "zoom-in",
-                        minHeight: 320,
-                      }}
-                    >
-                      {currentVersion.png_url && (
-                        <img
-                          src={currentVersion.png_url}
-                          alt={currentVersion.title}
-                          style={{ maxWidth: "100%", maxHeight: "54vh", objectFit: "contain", display: "block" }}
-                        />
-                      )}
-                    </div>
-
-                    {currentVersion.qa_notes?.length > 0 && (
-                      <div style={{ padding: "8px 14px", background: "#F8FAFC", borderTop: "1px solid rgba(15, 23, 42, 0.06)", fontSize: 11.5, color: "#475569" }}>
-                        {currentVersion.qa_notes.join(" · ")}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Iterative Conversational Refinement Bar */}
-                  <div
-                    style={{
-                      background: "#FFFFFF",
-                      borderRadius: 14,
-                      border: "1px solid rgba(15, 23, 42, 0.09)",
-                      padding: 14,
-                      display: "flex",
-                      flexDirection: "column",
-                      gap: 10,
-                    }}
-                  >
-                    <div style={{ fontSize: 12.5, fontWeight: 700, color: "#111827" }}>
-                      多轮对话微调（保留当前结构，输入自然语言直接迭代下一版）
-                    </div>
-                    <div style={{ display: "flex", gap: 8 }}>
-                      <input
-                        className="editorial-input"
-                        value={refineFeedback}
-                        onChange={(e) => setRefineFeedback(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter" && !e.shiftKey) {
-                            e.preventDefault();
-                            void handleRefine();
-                          }
-                        }}
-                        placeholder="例：新增线粒体 ROS 凋亡节点 / 强化抑制红 T 棒 / 切换 Blender 3D / 转无字底图..."
-                        style={{ flex: 1, height: 36, borderRadius: 10, fontSize: 12.5 }}
-                      />
-                      <button
-                        type="button"
-                        disabled={isBusy || !refineFeedback.trim()}
-                        onClick={() => void handleRefine()}
-                        className="studio-btn-dark"
-                        style={{ height: 36, padding: "0 16px", fontSize: 12.5, background: "#111827", whiteSpace: "nowrap" }}
-                      >
-                        {workingStep === "refine" ? <Loader2 size={13} /> : <RefreshCw size={13} />}
-                        继续微调 →
-                      </button>
-                    </div>
-                    <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                      {QUICK_REFINE_CHIPS.map((chip) => (
-                        <button
-                          key={chip}
-                          type="button"
-                          disabled={isBusy}
-                          onClick={() => void handleRefine(chip)}
-                          style={{
-                            height: 24,
-                            padding: "0 10px",
-                            borderRadius: 99,
-                            border: "1px solid rgba(15, 23, 42, 0.10)",
-                            background: "#F8FAFC",
-                            color: "#475569",
-                            fontSize: 11,
-                            cursor: "pointer",
-                          }}
-                        >
-                          {chip}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </>
-              )}
-            </div>
-          ) : stageTab === "blueprint" ? (
-            <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 960, margin: "0 auto" }}>
-              {/* Title & Subtitle */}
-              <div style={{ background: "#FFFFFF", borderRadius: 14, border: "1px solid rgba(15, 23, 42, 0.08)", padding: 14, display: "grid", gridTemplateColumns: "1.4fr 1fr", gap: 10 }}>
-                <label style={{ fontSize: 11.5 }}>
-                  <div style={{ fontWeight: 600, color: "#475569", marginBottom: 4 }}>图题（Title）</div>
-                  <input
-                    className="editorial-input"
-                    value={blueprint.title}
-                    onChange={(e) => setBlueprint({ ...blueprint, title: e.target.value })}
-                    style={{ height: 32, borderRadius: 8, fontSize: 12.5 }}
-                  />
-                </label>
-                <label style={{ fontSize: 11.5 }}>
-                  <div style={{ fontWeight: 600, color: "#475569", marginBottom: 4 }}>右上副题（Subtitle）</div>
-                  <input
-                    className="editorial-input"
-                    value={blueprint.subtitle}
-                    onChange={(e) => setBlueprint({ ...blueprint, subtitle: e.target.value })}
-                    style={{ height: 32, borderRadius: 8, fontSize: 12 }}
-                  />
-                </label>
-              </div>
-
-              {/* Editable Nodes */}
-              <div style={{ background: "#FFFFFF", borderRadius: 14, border: "1px solid rgba(15, 23, 42, 0.08)", padding: 14, display: "flex", flexDirection: "column", gap: 10 }}>
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                  <span style={{ fontSize: 13, fontWeight: 700, color: "#111827" }}>节点列表（实体 / 分子 / 细胞器）</span>
-                  <button type="button" className="studio-btn-ghost" style={{ height: 28, fontSize: 11.5 }} onClick={addNode}>
-                    <Plus size={12} /> 新增节点
-                  </button>
-                </div>
-
-                {blueprint.nodes.map((node, ni) => (
-                  <div
-                    key={node.id}
-                    style={{
-                      display: "grid",
-                      gridTemplateColumns: "1.1fr 1.1fr 0.9fr 0.9fr 0.8fr 1.1fr auto",
-                      gap: 6,
-                      alignItems: "center",
-                      padding: 8,
-                      borderRadius: 10,
-                      background: "#F8FAFC",
-                      border: "1px solid rgba(15, 23, 42, 0.06)",
-                    }}
-                  >
-                    <input
-                      className="editorial-input"
-                      value={node.label}
-                      onChange={(e) => updateNode(ni, { label: e.target.value })}
-                      placeholder="短标签"
-                      style={{ height: 28, fontSize: 11.5, borderRadius: 7 }}
-                    />
-                    <input
-                      className="editorial-input"
-                      value={node.sublabel}
-                      onChange={(e) => updateNode(ni, { sublabel: e.target.value })}
-                      placeholder="机制简注"
-                      style={{ height: 28, fontSize: 11.5, borderRadius: 7 }}
-                    />
-                    <StudioSelect
-                      value={node.zone_id}
-                      onChange={(val) => updateNode(ni, { zone_id: val })}
-                      options={blueprint.zones.map((z) => ({ value: z.id, label: z.title }))}
-                      style={{ width: "100%", height: 28, fontSize: 11 }}
-                    />
-                    <StudioSelect
-                      value={node.icon_type}
-                      onChange={(val) => updateNode(ni, { icon_type: val as MechanismIconType })}
-                      options={ICON_OPTIONS}
-                      style={{ width: "100%", height: 28, fontSize: 11 }}
-                    />
-                    <StudioSelect
-                      value={node.emphasis}
-                      onChange={(val) => updateNode(ni, { emphasis: val as MechanismEmphasis })}
-                      options={EMPHASIS_OPTIONS}
-                      style={{ width: "100%", height: 28, fontSize: 11 }}
-                    />
-                    <input
-                      className="editorial-input font-mono"
-                      value={node.smiles || ""}
-                      onChange={(e) => updateNode(ni, { smiles: e.target.value })}
-                      placeholder="SMILES（可选）"
-                      style={{ height: 28, fontSize: 10.5, borderRadius: 7 }}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => removeNode(ni)}
-                      disabled={blueprint.nodes.length <= 2}
-                      style={{ border: "none", background: "transparent", cursor: "pointer", color: "#94A3B8", padding: 4 }}
-                      title="删除节点"
-                    >
-                      <Trash2 size={13} />
-                    </button>
-                  </div>
-                ))}
-              </div>
-
-              {/* Editable Edges */}
-              <div style={{ background: "#FFFFFF", borderRadius: 14, border: "1px solid rgba(15, 23, 42, 0.08)", padding: 14, display: "flex", flexDirection: "column", gap: 10 }}>
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                  <span style={{ fontSize: 13, fontWeight: 700, color: "#111827" }}>关系连线（激活 → / 抑制 ⊣）</span>
-                  <button type="button" className="studio-btn-ghost" style={{ height: 28, fontSize: 11.5 }} onClick={addEdge}>
-                    <Plus size={12} /> 新增连线
-                  </button>
-                </div>
-
-                {blueprint.edges.map((edge, ei) => (
-                  <div
-                    key={`${edge.source}_${edge.target}_${ei}`}
-                    style={{
-                      display: "grid",
-                      gridTemplateColumns: "1fr 1fr 1fr 1fr auto",
-                      gap: 8,
-                      alignItems: "center",
-                      padding: 8,
-                      borderRadius: 10,
-                      background: "#F8FAFC",
-                      border: "1px solid rgba(15, 23, 42, 0.06)",
-                    }}
-                  >
-                    <StudioSelect
-                      value={edge.source}
-                      onChange={(val) => updateEdge(ei, { source: val })}
-                      options={blueprint.nodes.map((n) => ({ value: n.id, label: n.label }))}
-                      style={{ width: "100%", height: 28, fontSize: 11.5 }}
-                    />
-                    <StudioSelect
-                      value={edge.target}
-                      onChange={(val) => updateEdge(ei, { target: val })}
-                      options={blueprint.nodes.map((n) => ({ value: n.id, label: n.label }))}
-                      style={{ width: "100%", height: 28, fontSize: 11.5 }}
-                    />
-                    <StudioSelect
-                      value={edge.kind}
-                      onChange={(val) => updateEdge(ei, { kind: val as MechanismEdgeKind })}
-                      options={EDGE_KIND_OPTIONS}
-                      style={{ width: "100%", height: 28, fontSize: 11.5 }}
-                    />
-                    <input
-                      className="editorial-input"
-                      value={edge.label}
-                      onChange={(e) => updateEdge(ei, { label: e.target.value })}
-                      placeholder="连线标注"
-                      style={{ height: 28, fontSize: 11.5, borderRadius: 7 }}
-                    />
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setBlueprint({ ...blueprint, edges: blueprint.edges.filter((_, idx) => idx !== ei) })
-                      }
-                      style={{ border: "none", background: "transparent", cursor: "pointer", color: "#94A3B8", padding: 4 }}
-                    >
-                      <Trash2 size={13} />
-                    </button>
-                  </div>
-                ))}
-
-                <div style={{ display: "flex", justifyContent: "flex-end", paddingTop: 4 }}>
-                  <button
-                    type="button"
-                    disabled={isBusy}
-                    onClick={() => void handleRenderFromBlueprint(blueprint)}
-                    className="studio-btn-dark"
-                    style={{ height: 36, padding: "0 20px", fontSize: 12.5, background: "#111827" }}
-                  >
-                    {workingStep === "render" ? <Loader2 size={13} /> : <Sparkles size={13} />}
-                    应用蓝图改动并重绘 →
-                  </button>
-                </div>
-              </div>
-            </div>
-          ) : (
-            /* Tab 3: Structured Prompt & Bilingual Legends */
-            <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 960, margin: "0 auto" }}>
-              <div style={{ background: "#FFFFFF", borderRadius: 14, border: "1px solid rgba(15, 23, 42, 0.08)", padding: 14, display: "flex", flexDirection: "column", gap: 8 }}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <span style={{ fontSize: 13, fontWeight: 700, color: "#111827" }}>
-                    结构化机制图 Prompt（已按 BioRender / Blender / ChemDraw 规范编译）
-                  </span>
-                  <button
-                    type="button"
-                    className="studio-btn-ghost"
-                    style={{ height: 28, fontSize: 11.5 }}
-                    onClick={() => handleCopy("prompt", blueprint.compiled_prompt)}
-                  >
-                    {copiedKey === "prompt" ? <Check size={12} /> : <Copy size={12} />}
-                    {copiedKey === "prompt" ? "已复制" : "复制 Prompt"}
-                  </button>
-                </div>
-                <textarea
-                  rows={10}
-                  className="editorial-textarea font-mono"
-                  value={blueprint.compiled_prompt}
-                  onChange={(e) => setBlueprint({ ...blueprint, compiled_prompt: e.target.value })}
-                  style={{ fontSize: 11.5, lineHeight: 1.55, borderRadius: 10 }}
-                />
-              </div>
-
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-                <div style={{ background: "#FFFFFF", borderRadius: 14, border: "1px solid rgba(15, 23, 42, 0.08)", padding: 14, display: "flex", flexDirection: "column", gap: 8 }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                    <span style={{ fontSize: 12.5, fontWeight: 700, color: "#111827" }}>中文 Figure Legend（写入 PPT 备注）</span>
-                    <button
-                      type="button"
-                      className="studio-btn-ghost"
-                      style={{ height: 26, fontSize: 11 }}
-                      onClick={() => handleCopy("zh", blueprint.legend_zh)}
-                    >
-                      {copiedKey === "zh" ? <Check size={11} /> : <Copy size={11} />}
-                      {copiedKey === "zh" ? "已复制" : "复制"}
-                    </button>
-                  </div>
-                  <textarea
-                    rows={4}
-                    className="editorial-textarea"
-                    value={blueprint.legend_zh}
-                    onChange={(e) => setBlueprint({ ...blueprint, legend_zh: e.target.value })}
-                    style={{ fontSize: 12, lineHeight: 1.6, borderRadius: 8 }}
-                  />
-                </div>
-
-                <div style={{ background: "#FFFFFF", borderRadius: 14, border: "1px solid rgba(15, 23, 42, 0.08)", padding: 14, display: "flex", flexDirection: "column", gap: 8 }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                    <span style={{ fontSize: 12.5, fontWeight: 700, color: "#111827" }}>English Figure Legend</span>
-                    <button
-                      type="button"
-                      className="studio-btn-ghost"
-                      style={{ height: 26, fontSize: 11 }}
-                      onClick={() => handleCopy("en", blueprint.legend_en)}
-                    >
-                      {copiedKey === "en" ? <Check size={11} /> : <Copy size={11} />}
-                      {copiedKey === "en" ? "Copied" : "Copy"}
-                    </button>
-                  </div>
-                  <textarea
-                    rows={4}
-                    className="editorial-textarea"
-                    value={blueprint.legend_en}
-                    onChange={(e) => setBlueprint({ ...blueprint, legend_en: e.target.value })}
-                    style={{ fontSize: 12, lineHeight: 1.6, borderRadius: 8 }}
-                  />
-                </div>
+              <div style={{ fontSize: 12, maxWidth: 460, lineHeight: 1.6 }}>
+                左侧支持任一学科论文段落生成纯净 SVG 矢量机制图、Seedream 5.5 / Nano Banana 3 高定底图，或 100% 免费的本地 RDKit ChemDraw ACS 反应式。
               </div>
             </div>
           )}
+
+          {activeVer && (
+            <>
+              {/* Version & Engine Header */}
+              <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                  {versions.map((v, idx) => {
+                    const isSel = v.version_id === activeVer.version_id;
+                    return (
+                      <button
+                        key={v.version_id}
+                        type="button"
+                        onClick={() => setSelectedVerIdx(idx)}
+                        style={{
+                          padding: "4px 10px",
+                          borderRadius: 999,
+                          fontSize: 11.5,
+                          fontWeight: 700,
+                          cursor: "pointer",
+                          border: isSel ? "1.5px solid #0F172A" : "1px solid #CBD5E1",
+                          background: isSel ? "#0F172A" : "#FFFFFF",
+                          color: isSel ? "#FFFFFF" : "#334155",
+                        }}
+                      >
+                        v{v.version_no}
+                      </button>
+                    );
+                  })}
+                  <span style={{ fontSize: 11.5, color: "#64748B" }}>{activeVer.engine}</span>
+                  {typeof activeVer.critic_score === "number" && (
+                    <span
+                      style={{
+                        fontSize: 11,
+                        fontWeight: 600,
+                        padding: "2px 8px",
+                        borderRadius: 999,
+                        background: "#ECFDF5",
+                        color: "#065F46",
+                      }}
+                    >
+                      视觉质检 {activeVer.critic_score}/10{activeVer.repaired ? " · 已自动修复" : ""}
+                    </span>
+                  )}
+                </div>
+
+                <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                  {Object.entries(activeVer.source_urls || {}).map(([fmt, url]) => (
+                    <a
+                      key={fmt}
+                      href={url}
+                      download
+                      target="_blank"
+                      rel="noreferrer"
+                      style={{
+                        fontSize: 11.5,
+                        fontWeight: 600,
+                        padding: "4px 10px",
+                        borderRadius: 6,
+                        border: "1px solid #CBD5E1",
+                        background: "#F8FAFC",
+                        color: "#0F172A",
+                        textDecoration: "none",
+                      }}
+                    >
+                      下载 {SOURCE_LABELS[fmt] || fmt.toUpperCase()}
+                    </a>
+                  ))}
+                  {hasActiveSlide && Boolean(onInsertFigureToSlide) && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={handleInsertCurrent}
+                      style={{
+                        fontSize: 11.5,
+                        fontWeight: 700,
+                        padding: "5px 12px",
+                        borderRadius: 6,
+                        border: "none",
+                        background: "#2563EB",
+                        color: "#FFFFFF",
+                        cursor: busy ? "wait" : "pointer",
+                      }}
+                    >
+                      插入当前 PPT 页
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Graphic Canvas */}
+              <div
+                style={{
+                  borderRadius: 10,
+                  border: "1px solid #E2E8F0",
+                  background: "#FAFBFD",
+                  padding: 10,
+                  display: "flex",
+                  justifyContent: "center",
+                  alignItems: "center",
+                  minHeight: 320,
+                }}
+              >
+                {activeVer.preview_url || activeVer.png_url || activeVer.svg_url ? (
+                  <img
+                    src={activeVer.preview_url || activeVer.png_url || activeVer.svg_url || ""}
+                    alt={activeVer.title || "Mechanism Preview"}
+                    style={{ maxWidth: "100%", maxHeight: 460, objectFit: "contain", borderRadius: 6 }}
+                  />
+                ) : (
+                  <span style={{ fontSize: 12, color: "#64748B" }}>暂无预览文件，请使用上方导出链接。</span>
+                )}
+              </div>
+
+              {/* Multi-Round Refinement Bar */}
+              {(activeVer.mode === "svg_llm" || activeVer.mode === "ai_image") && (
+                <div style={{ display: "flex", gap: 8 }}>
+                  <input
+                    type="text"
+                    value={refineText}
+                    onChange={(e) => setRefineText(e.target.value)}
+                    placeholder="多轮对话微调：例如“把磷酸化修饰符号改为琥珀色”或“放大线粒体箭头与文字间距”"
+                    style={{
+                      flex: 1,
+                      padding: "8px 11px",
+                      borderRadius: 8,
+                      border: "1px solid #CBD5E1",
+                      fontSize: 12.5,
+                    }}
+                  />
+                  <button
+                    type="button"
+                    disabled={refining || !refineText.trim()}
+                    onClick={handleRefine}
+                    style={{
+                      padding: "8px 14px",
+                      borderRadius: 8,
+                      border: "none",
+                      background: refining || !refineText.trim() ? "#94A3B8" : "#0F172A",
+                      color: "#FFFFFF",
+                      fontSize: 12.5,
+                      fontWeight: 700,
+                      cursor: refining ? "wait" : "pointer",
+                    }}
+                  >
+                    {refining ? "精修中..." : "多轮精修"}
+                  </button>
+                </div>
+              )}
+
+              {/* Bilingual Legends & QA Notes */}
+              {(activeVer.legend_zh || activeVer.legend_en || activeVer.qa_notes?.length > 0) && (
+                <div
+                  style={{
+                    padding: 12,
+                    borderRadius: 8,
+                    background: "#F8FAFC",
+                    border: "1px solid #E2E8F0",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 6,
+                    fontSize: 12,
+                    color: "#334155",
+                  }}
+                >
+                  {activeVer.legend_zh && (
+                    <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
+                      <span>
+                        <strong>中文图注：</strong>
+                        {activeVer.legend_zh}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleCopy("中文图注", activeVer.legend_zh || "")}
+                        style={{
+                          flexShrink: 0,
+                          fontSize: 11,
+                          padding: "2px 8px",
+                          borderRadius: 5,
+                          border: "1px solid #CBD5E1",
+                          background: "#FFFFFF",
+                          cursor: "pointer",
+                        }}
+                      >
+                        复制
+                      </button>
+                    </div>
+                  )}
+                  {activeVer.legend_en && (
+                    <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
+                      <span>
+                        <strong>Figure Legend：</strong>
+                        {activeVer.legend_en}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleCopy("英文 Legend", activeVer.legend_en || "")}
+                        style={{
+                          flexShrink: 0,
+                          fontSize: 11,
+                          padding: "2px 8px",
+                          borderRadius: 5,
+                          border: "1px solid #CBD5E1",
+                          background: "#FFFFFF",
+                          cursor: "pointer",
+                        }}
+                      >
+                        复制
+                      </button>
+                    </div>
+                  )}
+                  {activeVer.qa_notes?.length > 0 && (
+                    <div style={{ fontSize: 11, color: "#64748B", marginTop: 2 }}>
+                      {activeVer.qa_notes.join(" · ")}
+                    </div>
+                  )}
+                </div>
+              )}
+            </>
+          )}
         </div>
       </div>
-
-      {/* 1:1 Lightbox */}
-      {zoomOpen && currentVersion?.png_url && (
-        <div className="studio-modal-backdrop" style={{ zIndex: 1020 }} onClick={() => setZoomOpen(false)}>
-          <div
-            style={{
-              maxWidth: "90vw",
-              maxHeight: "90vh",
-              background: "#FFFFFF",
-              border: "1px solid rgba(15, 23, 42, 0.10)",
-              borderRadius: 18,
-              boxShadow: "var(--shadow-lg)",
-              padding: 16,
-              display: "flex",
-              flexDirection: "column",
-              gap: 12,
-            }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <span style={{ fontSize: 14, fontWeight: 700, color: "#111827" }}>
-                {currentVersion.title} · {currentVersion.version_id.toUpperCase()} ({currentVersion.width}×{currentVersion.height})
-              </span>
-              <button type="button" className="studio-icon-btn" onClick={() => setZoomOpen(false)}>
-                <X size={16} />
-              </button>
-            </div>
-            <img
-              src={currentVersion.png_url}
-              alt={currentVersion.title}
-              style={{ maxWidth: "84vw", maxHeight: "76vh", objectFit: "contain" }}
-            />
-          </div>
-        </div>
-      )}
     </div>
   );
 };

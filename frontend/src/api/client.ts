@@ -799,3 +799,31 @@ export async function applyPaperFigureToSlide(payload: {
     body: JSON.stringify(payload),
   });
 }
+
+export async function fetchProviderModels(
+  cfg: AiConfig,
+  forFigure = false,
+): Promise<{ ok: boolean; provider: string; models: string[]; message: string }> {
+  const provider = forFigure ? cfg.figureProvider : cfg.provider;
+  const apiKey = forFigure
+    ? cfg.figureApiKey.trim() || (cfg.provider === cfg.figureProvider ? cfg.apiKey.trim() : "")
+    : cfg.apiKey.trim();
+  const baseUrl = forFigure ? cfg.figureBaseUrl.trim() : cfg.baseUrl.trim();
+  const res = await fetch("/api/models/list", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...buildAiHeaders(cfg),
+    },
+    body: JSON.stringify({
+      provider,
+      api_key: apiKey,
+      base_url: baseUrl,
+      for_figure: forFigure,
+    }),
+  });
+  if (!res.ok) {
+    throw new Error(extractApiError(res.status, await res.text()));
+  }
+  return res.json();
+}

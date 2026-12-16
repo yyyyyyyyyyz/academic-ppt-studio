@@ -1,92 +1,11 @@
 import { buildAiHeaders, loadAiConfig } from "../types/aiConfig";
-import type { BillingReceipt } from "./client";
 
-export interface MechanismZone {
-  id: string;
-  title: string;
-  zone_kind: string;
-}
+export type MechanismRenderMode = "svg_llm" | "ai_image" | "chemdraw_local" | "prompt_only";
 
-export type MechanismIconType =
-  | "small_molecule"
-  | "receptor"
-  | "protein"
-  | "cell"
-  | "nanoparticle"
-  | "mitochondria"
-  | "dna_rna"
-  | "catalyst"
-  | "antibody"
-  | "assay"
-  | "outcome";
-
-export type MechanismEmphasis = "normal" | "primary" | "inhibitor" | "alert";
-export type MechanismEdgeKind = "activation" | "inhibition" | "transport" | "indirect";
-
-export interface MechanismNode {
-  id: string;
-  label: string;
-  sublabel: string;
-  zone_id: string;
-  icon_type: MechanismIconType;
-  emphasis: MechanismEmphasis;
-  smiles?: string;
-}
-
-export interface MechanismEdge {
-  source: string;
-  target: string;
-  kind: MechanismEdgeKind;
-  label: string;
-}
-
-export interface MechanismCompound {
-  name: string;
-  smiles: string;
-  role: string;
-}
-
-export interface MechanismBlueprint {
-  title: string;
-  subtitle: string;
-  figure_type: string;
-  style_preset: string;
-  canvas_aspect: string;
-  audience: string;
-  palette_id: string;
-  label_mode: "short_labels" | "unlabeled_overlay";
-  zones: MechanismZone[];
-  nodes: MechanismNode[];
-  edges: MechanismEdge[];
-  steps: string[];
-  compounds: MechanismCompound[];
-  exact_labels: string[];
-  legend_zh: string;
-  legend_en: string;
-  blender_scene: string;
-  refinement_notes: string[];
-  compiled_prompt: string;
-}
-
-export interface MechanismRenderedVersion {
-  version_id: string;
-  version_no: number;
-  title: string;
-  rel_path: string;
-  png_url: string | null;
-  width: number;
-  height: number;
-  engine: string;
-  source_urls: Record<string, string>;
-  compiled_prompt: string;
-  qa_notes: string[];
-  created_at: string;
-}
-
-export interface MechanismPresetOption {
+export interface MechanismPreset {
   id: string;
   name: string;
-  tag?: string;
+  tag: string;
   desc: string;
 }
 
@@ -94,92 +13,123 @@ export interface MechanismQuickExample {
   id: string;
   label: string;
   title: string;
-  figure_type: string;
+  figure_type?: string;
   style_preset: string;
-  canvas_aspect: string;
+  canvas_aspect?: string;
   text: string;
 }
 
-export interface MechanismPresetsPayload {
-  figure_types: MechanismPresetOption[];
-  style_presets: MechanismPresetOption[];
-  canvas_options: MechanismPresetOption[];
-  quick_examples: MechanismQuickExample[];
+export interface MechanismCapabilities {
+  text_model_ready: boolean;
+  text_backend: string;
+  text_model: string;
+  vision_critic_ready: boolean;
+  image_model_ready: boolean;
+  image_backend: string;
+  image_model: string;
+  svg_rasterizer: string;
+  chemdraw_ready: boolean;
 }
 
-async function parseError(res: Response): Promise<string> {
-  const txt = await res.text();
-  try {
-    const parsed = JSON.parse(txt) as { detail?: string };
-    if (parsed?.detail) return parsed.detail;
-  } catch {
-    // ignore
-  }
-  return `请求失败 (${res.status})：${txt.slice(0, 180)}`;
+export interface MechanismVersion {
+  version_id: string;
+  version_no: number;
+  mode: string;
+  title: string;
+  rel_path: string;
+  svg_rel_path?: string;
+  png_url?: string | null;
+  svg_url?: string | null;
+  preview_url?: string | null;
+  width?: number;
+  height?: number;
+  engine: string;
+  source_urls: Record<string, string>;
+  compiled_prompt: string;
+  legend_zh?: string;
+  legend_en?: string;
+  qa_notes: string[];
+  critic_score?: number | null;
+  repaired: boolean;
+  created_at: string;
 }
 
-export async function fetchMechanismPresets(): Promise<MechanismPresetsPayload> {
-  const res = await fetch("/api/mechanism/presets");
-  if (!res.ok) throw new Error(await parseError(res));
-  return res.json() as Promise<MechanismPresetsPayload>;
-}
-
-export async function extractMechanismBlueprint(formData: FormData): Promise<{
+export interface MechanismGenerateResponse {
   session_id: string;
-  blueprint: MechanismBlueprint;
-  engine_used: string;
-  billing?: BillingReceipt | null;
+  mode: MechanismRenderMode;
+  compiled_prompt?: string;
+  legend_zh?: string;
+  legend_en?: string;
+  version?: MechanismVersion;
+  versions?: MechanismVersion[];
+  billing?: { remaining?: number | null; cost?: number | null } | null;
+}
+
+export interface MechanismRefineResponse {
+  session_id: string;
+  mode: MechanismRenderMode;
+  version: MechanismVersion;
+  versions: MechanismVersion[];
+  billing?: { remaining?: number | null; cost?: number | null } | null;
+}
+
+function parseErr(status: number, bodyText: string): string {
+  try {
+    const parsed = JSON.parse(bodyText);
+    if (typeof parsed?.detail === "string" && parsed.detail.trim()) {
+      return parsed.detail.trim();
+    }
+    if (typeof parsed?.message === "string" && parsed.message.trim()) {
+      return parsed.message.trim();
+    }
+  } catch {
+    // raw text
+  }
+  return `HTTP ${status}: ${bodyText.slice(0, 260) || "请求失败"}`;
+}
+
+export async function fetchMechanismPresets(): Promise<{
+  style_presets: MechanismPreset[];
+  quick_examples: MechanismQuickExample[];
 }> {
-  const res = await fetch("/api/mechanism/blueprint", {
+  const res = await fetch("/api/mechanism/presets");
+  if (!res.ok) throw new Error(parseErr(res.status, await res.text()));
+  return res.json();
+}
+
+export async function fetchMechanismCapabilities(): Promise<MechanismCapabilities> {
+  const res = await fetch("/api/mechanism/capabilities", {
+    headers: buildAiHeaders(loadAiConfig()),
+  });
+  if (!res.ok) throw new Error(parseErr(res.status, await res.text()));
+  return res.json();
+}
+
+export async function generateMechanismStudio(
+  formData: FormData,
+): Promise<MechanismGenerateResponse> {
+  const res = await fetch("/api/mechanism/generate", {
     method: "POST",
     headers: buildAiHeaders(loadAiConfig()),
     body: formData,
   });
-  if (!res.ok) throw new Error(await parseError(res));
+  if (!res.ok) throw new Error(parseErr(res.status, await res.text()));
   return res.json();
 }
 
-export async function renderMechanismFigure(payload: {
-  session_id?: string | null;
-  blueprint: MechanismBlueprint;
-  palette_id?: string;
-  render_engine?: "vector_hybrid" | "ai_cloud";
-  label_mode?: "short_labels" | "unlabeled_overlay";
-}): Promise<{
+export async function refineMechanismStudio(payload: {
   session_id: string;
-  blueprint: MechanismBlueprint;
-  version: MechanismRenderedVersion;
-  versions: MechanismRenderedVersion[];
-  billing?: BillingReceipt | null;
-}> {
-  const res = await fetch("/api/mechanism/render", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      ...buildAiHeaders(loadAiConfig()),
-    },
-    body: JSON.stringify(payload),
-  });
-  if (!res.ok) throw new Error(await parseError(res));
-  return res.json();
-}
-
-export async function refineMechanismFigure(payload: {
-  session_id: string;
-  blueprint: MechanismBlueprint;
+  mode: "svg_llm" | "ai_image";
   feedback: string;
-  base_version_rel_path?: string | null;
+  base_version_rel_path?: string;
+  base_svg_rel_path?: string;
+  title?: string;
+  canvas_aspect?: string;
   palette_id?: string;
-  render_engine?: "vector_hybrid" | "ai_cloud";
-  label_mode?: "short_labels" | "unlabeled_overlay";
-}): Promise<{
-  session_id: string;
-  blueprint: MechanismBlueprint;
-  refine_engine: string;
-  version: MechanismRenderedVersion;
-  versions: MechanismRenderedVersion[];
-  billing?: BillingReceipt | null;
-}> {
+  style_preset?: string;
+  label_mode?: string;
+  transparent_bg?: boolean;
+}): Promise<MechanismRefineResponse> {
   const res = await fetch("/api/mechanism/refine", {
     method: "POST",
     headers: {
@@ -188,6 +138,6 @@ export async function refineMechanismFigure(payload: {
     },
     body: JSON.stringify(payload),
   });
-  if (!res.ok) throw new Error(await parseError(res));
+  if (!res.ok) throw new Error(parseErr(res.status, await res.text()));
   return res.json();
 }

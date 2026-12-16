@@ -2364,6 +2364,11 @@ export function App() {
                   onApplyV6WashedToSlide={handleApplyV6WashedToSlide}
                   onApplyV6CollageToSlide={handleApplyV6CollageToSlide}
                   onCreditsUpdated={setHostedCredits}
+                  aiConfigSignature={`${aiConfig.provider}:${aiConfig.model}:${aiConfig.accessCode}:${aiConfig.figureProvider}:${aiConfig.figureModel}:${Boolean(aiConfig.apiKey || aiConfig.figureApiKey)}`}
+                  onOpenModelSettings={() => {
+                    setModelSettingsInitTab("byok");
+                    setModelSettingsOpen(true);
+                  }}
                 />
               )}
             </div>
@@ -2446,6 +2451,11 @@ export function App() {
                 onApplyV6WashedToSlide={handleApplyV6WashedToSlide}
                 onApplyV6CollageToSlide={handleApplyV6CollageToSlide}
                 onCreditsUpdated={setHostedCredits}
+                aiConfigSignature={`${aiConfig.provider}:${aiConfig.model}:${aiConfig.accessCode}:${aiConfig.figureProvider}:${aiConfig.figureModel}:${Boolean(aiConfig.apiKey || aiConfig.figureApiKey)}`}
+                onOpenModelSettings={() => {
+                  setModelSettingsInitTab("byok");
+                  setModelSettingsOpen(true);
+                }}
               />
             </div>
           </div>
@@ -3182,6 +3192,12 @@ export function App() {
         onApplyV6WashedToSlide={handleApplyV6WashedToSlide}
         onApplyV6CollageToSlide={handleApplyV6CollageToSlide}
         onCreditsUpdated={setHostedCredits}
+        aiConfigSignature={`${aiConfig.provider}:${aiConfig.model}:${aiConfig.accessCode}:${aiConfig.figureProvider}:${aiConfig.figureModel}:${Boolean(aiConfig.apiKey || aiConfig.figureApiKey)}`}
+        onOpenModelSettings={() => {
+          setPaperFigureOpen(false);
+          setModelSettingsInitTab("byok");
+          setModelSettingsOpen(true);
+        }}
       />
 
       <V6PricingRedeemModal

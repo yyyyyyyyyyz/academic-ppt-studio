@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import {
   checkAccessCode,
   fetchBillingStatus,
+  fetchProviderModels,
   testAiConnection,
 } from "../api/client";
 import type { BillingStatus, RedeemCheckResult } from "../api/client";
@@ -46,6 +47,12 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
   const [billingStatus, setBillingStatus] = useState<BillingStatus | null>(null);
   const [checkingCode, setCheckingCode] = useState(false);
   const [redeemResult, setRedeemResult] = useState<RedeemCheckResult | null>(null);
+  const [liveTextModels, setLiveTextModels] = useState<string[]>([]);
+  const [loadingTextModels, setLoadingTextModels] = useState(false);
+  const [textModelsMsg, setTextModelsMsg] = useState<string | null>(null);
+  const [liveFigureModels, setLiveFigureModels] = useState<string[]>([]);
+  const [loadingFigureModels, setLoadingFigureModels] = useState(false);
+  const [figureModelsMsg, setFigureModelsMsg] = useState<string | null>(null);
 
   useEffect(() => {
     if (open) {
@@ -67,6 +74,10 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
       setDraft(nextDraft);
       setTestResult(null);
       setRedeemResult(null);
+      setLiveTextModels([]);
+      setTextModelsMsg(null);
+      setLiveFigureModels([]);
+      setFigureModelsMsg(null);
       setShowKey(false);
       fetchBillingStatus()
         .then((st) => setBillingStatus(st))
@@ -115,6 +126,8 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
     const p = byokPresets.find((item) => item.id === presetId);
     if (!p) return;
     setTestResult(null);
+    setLiveTextModels([]);
+    setTextModelsMsg(null);
     setDraft((prev) => ({
       ...prev,
       presetId: p.id,
@@ -123,6 +136,33 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
       model: p.model,
       apiKey: prev.provider === p.provider ? prev.apiKey : "",
     }));
+  };
+
+  const handleFetchModels = async (forFigure: boolean) => {
+    if (forFigure) {
+      setLoadingFigureModels(true);
+      setFigureModelsMsg(null);
+    } else {
+      setLoadingTextModels(true);
+      setTextModelsMsg(null);
+    }
+    try {
+      const res = await fetchProviderModels(draft, forFigure);
+      if (forFigure) {
+        setLiveFigureModels(res.models || []);
+        setFigureModelsMsg(res.ok ? `已拉取 ${res.models.length} 个可用模型` : res.message);
+      } else {
+        setLiveTextModels(res.models || []);
+        setTextModelsMsg(res.ok ? `已拉取 ${res.models.length} 个可用模型` : res.message);
+      }
+    } catch (err) {
+      const msg = String(err);
+      if (forFigure) setFigureModelsMsg(msg);
+      else setTextModelsMsg(msg);
+    } finally {
+      if (forFigure) setLoadingFigureModels(false);
+      else setLoadingTextModels(false);
+    }
   };
 
   const handleCheckCode = async () => {
@@ -457,7 +497,25 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
                     </label>
                   )}
                   <label style={{ fontSize: 12 }}>
-                    <div style={{ fontWeight: 600, marginBottom: 4, color: "var(--ink-secondary)" }}>模型名称</div>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
+                      <span style={{ fontWeight: 600, color: "var(--ink-secondary)" }}>模型名称</span>
+                      <button
+                        type="button"
+                        onClick={() => handleFetchModels(false)}
+                        disabled={loadingTextModels}
+                        style={{
+                          fontSize: 10.5,
+                          padding: "1px 7px",
+                          borderRadius: 4,
+                          border: "1px solid #DCD8CF",
+                          background: "#FAFAF8",
+                          color: "var(--ink-secondary)",
+                          cursor: loadingTextModels ? "wait" : "pointer",
+                        }}
+                      >
+                        {loadingTextModels ? "拉取中..." : "拉取最新模型"}
+                      </button>
+                    </div>
                     <input
                       className="editorial-input"
                       value={draft.model}
@@ -495,6 +553,41 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
                     })}
                   </div>
                 )}
+                {(textModelsMsg || liveTextModels.length > 0) && (
+                  <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
+                    {textModelsMsg && (
+                      <div style={{ fontSize: 11, color: liveTextModels.length > 0 ? "#166534" : "#9A3412" }}>
+                        {textModelsMsg}
+                      </div>
+                    )}
+                    {liveTextModels.length > 0 && (
+                      <div style={{ display: "flex", alignItems: "center", gap: 5, flexWrap: "wrap", maxHeight: 84, overflowY: "auto" }}>
+                        {liveTextModels.slice(0, 24).map((mName) => {
+                          const active = draft.model.trim() === mName;
+                          return (
+                            <button
+                              key={`live-${mName}`}
+                              type="button"
+                              onClick={() => setDraft({ ...draft, model: mName })}
+                              className="font-mono"
+                              style={{
+                                fontSize: 10.5,
+                                padding: "2px 7px",
+                                borderRadius: 4,
+                                cursor: "pointer",
+                                border: active ? `1px solid ${accentColor}` : "1px solid #C8D6CE",
+                                background: active ? accentColor : "#F5FAF7",
+                                color: active ? "#FFFFFF" : "#1F4D37",
+                              }}
+                            >
+                              {mName}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
 
               {/* Independent Scientific Figure & 3D Generation Routing */}
@@ -511,43 +604,79 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
               >
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
                   <div style={{ fontSize: 12, fontWeight: 700, color: "var(--ink-primary)" }}>
-                    独立生图通道
+                    独立生图通道（Seedream 5.5 / Nano Banana 3 / GPT-Image 2.6）
                   </div>
                 </div>
 
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 6 }}>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 6 }}>
                   {(
                     [
-                      { id: "local", title: "本地确定性绘图引擎", sub: "高清矢量图表与流程图" },
-                      { id: "gemini", title: "Gemini 图像生成", sub: "gemini-2.5-flash-image" },
-                      { id: "openai", title: "OpenAI 兼容生图", sub: "gpt-image-1 / 中转站" },
-                    ] as Array<{ id: FigureProviderMode; title: string; sub: string }>
+                      {
+                        key: "local",
+                        provider: "local",
+                        title: "未启用云端生图",
+                        sub: "仅开放本地统计图 / ChemDraw",
+                        baseUrl: "",
+                        model: "",
+                      },
+                      {
+                        key: "volc_seedream",
+                        provider: "openai",
+                        title: "火山方舟 Seedream 5.5",
+                        sub: "doubao-seedream-5-5-261028",
+                        baseUrl: "https://ark.cn-beijing.volces.com/api/v3",
+                        model: "doubao-seedream-5-5-261028",
+                      },
+                      {
+                        key: "gemini",
+                        provider: "gemini",
+                        title: "Gemini Nano Banana 3",
+                        sub: "gemini-nano-banana-3",
+                        baseUrl: "",
+                        model: "gemini-nano-banana-3",
+                      },
+                      {
+                        key: "openai",
+                        provider: "openai",
+                        title: "OpenAI GPT-Image 2.6",
+                        sub: "gpt-image-2.6-sunburst / 中转站",
+                        baseUrl: "https://api.openai.com/v1",
+                        model: "gpt-image-2.6-sunburst",
+                      },
+                    ] as Array<{
+                      key: string;
+                      provider: FigureProviderMode;
+                      title: string;
+                      sub: string;
+                      baseUrl: string;
+                      model: string;
+                    }>
                   ).map((fp) => {
-                    const active = (draft.figureProvider || "local") === fp.id;
+                    const isVolcSelected =
+                      draft.figureProvider === "openai" &&
+                      (draft.figureBaseUrl.includes("volces.com") || draft.figureModel.toLowerCase().includes("seedream"));
+                    const active =
+                      fp.key === "local"
+                        ? (draft.figureProvider || "local") === "local"
+                        : fp.key === "volc_seedream"
+                          ? isVolcSelected
+                          : fp.key === "gemini"
+                            ? draft.figureProvider === "gemini"
+                            : draft.figureProvider === "openai" && !isVolcSelected;
                     return (
                       <button
-                        key={fp.id}
+                        key={fp.key}
                         type="button"
-                        onClick={() =>
+                        onClick={() => {
+                          setLiveFigureModels([]);
+                          setFigureModelsMsg(null);
                           setDraft((prev) => ({
                             ...prev,
-                            figureProvider: fp.id,
-                            figureModel:
-                              fp.id === "gemini"
-                                ? prev.figureProvider === "gemini" && prev.figureModel
-                                  ? prev.figureModel
-                                  : "gemini-2.5-flash-image-preview"
-                                : fp.id === "openai"
-                                  ? prev.figureProvider === "openai" && prev.figureModel
-                                    ? prev.figureModel
-                                    : "gpt-image-1"
-                                  : "",
-                            figureBaseUrl:
-                              fp.id === "openai"
-                                ? prev.figureBaseUrl || "https://api.openai.com/v1"
-                                : "",
-                          }))
-                        }
+                            figureProvider: fp.provider,
+                            figureModel: fp.model,
+                            figureBaseUrl: fp.baseUrl,
+                          }));
+                        }}
                         style={{
                           textAlign: "left",
                           padding: "7px 9px",
@@ -580,7 +709,7 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
                           type={showFigKey ? "text" : "password"}
                           value={draft.figureApiKey}
                           onChange={(e) => setDraft({ ...draft, figureApiKey: e.target.value })}
-                          placeholder={draft.figureProvider === "gemini" ? "AIza...（选填）" : "sk-...（选填）"}
+                          placeholder={draft.figureProvider === "gemini" ? "AIza...（选填）" : "sk- / Ark API Key（选填）"}
                           autoComplete="off"
                           style={{ flex: 1, fontFamily: "var(--font-mono)", fontSize: 11.5 }}
                         />
@@ -597,22 +726,109 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
                             className="editorial-input"
                             value={draft.figureBaseUrl}
                             onChange={(e) => setDraft({ ...draft, figureBaseUrl: e.target.value })}
-                            placeholder="https://api.openai.com/v1"
+                            placeholder="https://ark.cn-beijing.volces.com/api/v3"
                             style={{ fontFamily: "var(--font-mono)", fontSize: 11.5 }}
                           />
                         </label>
                       )}
                       <label style={{ fontSize: 11.5 }}>
-                        <div style={{ fontWeight: 600, marginBottom: 3, color: "var(--ink-secondary)" }}>生图模型名</div>
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 3 }}>
+                          <span style={{ fontWeight: 600, color: "var(--ink-secondary)" }}>生图模型名</span>
+                          <button
+                            type="button"
+                            onClick={() => handleFetchModels(true)}
+                            disabled={loadingFigureModels}
+                            style={{
+                              fontSize: 10,
+                              padding: "1px 6px",
+                              borderRadius: 4,
+                              border: "1px solid #DCD8CF",
+                              background: "#FAFAF8",
+                              color: "var(--ink-secondary)",
+                              cursor: loadingFigureModels ? "wait" : "pointer",
+                            }}
+                          >
+                            {loadingFigureModels ? "拉取中..." : "拉取生图模型"}
+                          </button>
+                        </div>
                         <input
                           className="editorial-input"
                           value={draft.figureModel}
                           onChange={(e) => setDraft({ ...draft, figureModel: e.target.value })}
-                          placeholder={draft.figureProvider === "gemini" ? "gemini-2.5-flash-image-preview" : "gpt-image-1"}
+                          placeholder={draft.figureProvider === "gemini" ? "gemini-nano-banana-3" : "doubao-seedream-5-5-261028"}
                           style={{ fontFamily: "var(--font-mono)", fontSize: 11.5 }}
                         />
                       </label>
                     </div>
+                    <div style={{ display: "flex", alignItems: "center", gap: 5, flexWrap: "wrap" }}>
+                      <span style={{ fontSize: 10.5, color: "var(--ink-muted)" }}>推荐生图模型：</span>
+                      {(draft.figureProvider === "gemini"
+                        ? ["gemini-nano-banana-3", "imagen-4.0-generate-001"]
+                        : [
+                            "doubao-seedream-5-5-261028",
+                            "dola-seedream-5-0-pro-260628",
+                            "dola-seedream-5-0-flash-260915",
+                            "gpt-image-2.6-sunburst",
+                            "gpt-image-2.6-flare",
+                          ]
+                      ).map((mName) => {
+                        const active = draft.figureModel.trim() === mName;
+                        return (
+                          <button
+                            key={`fig-${mName}`}
+                            type="button"
+                            onClick={() => setDraft({ ...draft, figureModel: mName })}
+                            className="font-mono"
+                            style={{
+                              fontSize: 10,
+                              padding: "2px 6px",
+                              borderRadius: 4,
+                              cursor: "pointer",
+                              border: active ? `1px solid ${accentColor}` : "1px solid #DCD8CF",
+                              background: active ? accentColor : "#FFFFFF",
+                              color: active ? "#FFFFFF" : "var(--ink-secondary)",
+                            }}
+                          >
+                            {mName}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {(figureModelsMsg || liveFigureModels.length > 0) && (
+                      <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                        {figureModelsMsg && (
+                          <div style={{ fontSize: 10.5, color: liveFigureModels.length > 0 ? "#166534" : "#9A3412" }}>
+                            {figureModelsMsg}
+                          </div>
+                        )}
+                        {liveFigureModels.length > 0 && (
+                          <div style={{ display: "flex", alignItems: "center", gap: 5, flexWrap: "wrap", maxHeight: 72, overflowY: "auto" }}>
+                            {liveFigureModels.slice(0, 20).map((mName) => {
+                              const active = draft.figureModel.trim() === mName;
+                              return (
+                                <button
+                                  key={`live-fig-${mName}`}
+                                  type="button"
+                                  onClick={() => setDraft({ ...draft, figureModel: mName })}
+                                  className="font-mono"
+                                  style={{
+                                    fontSize: 10,
+                                    padding: "2px 6px",
+                                    borderRadius: 4,
+                                    cursor: "pointer",
+                                    border: active ? `1px solid ${accentColor}` : "1px solid #C8D6CE",
+                                    background: active ? accentColor : "#F5FAF7",
+                                    color: active ? "#FFFFFF" : "#1F4D37",
+                                  }}
+                                >
+                                  {mName}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
                 )}
               </div>

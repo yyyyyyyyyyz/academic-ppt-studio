@@ -34,6 +34,8 @@ interface PaperFigureModalProps {
   onApplyV6WashedToSlide?: (payload: V6WasherApplyPayload) => Promise<void>;
   onApplyV6CollageToSlide?: (payload: V6CollageApplyPayload) => Promise<void>;
   onCreditsUpdated?: (credits: number) => void;
+  aiConfigSignature?: string;
+  onOpenModelSettings?: () => void;
 }
 
 export const PaperFigureModal: React.FC<PaperFigureModalProps> = ({
@@ -57,6 +59,8 @@ export const PaperFigureModal: React.FC<PaperFigureModalProps> = ({
   onApplyV6WashedToSlide,
   onApplyV6CollageToSlide,
   onCreditsUpdated,
+  aiConfigSignature,
+  onOpenModelSettings,
 }) => {
   const [studioMode, setStudioMode] = useState<"v6studio" | "paper">(initialStudioTab);
   const [skillContent, setSkillContent] = useState<string>("");
@@ -219,6 +223,8 @@ export const PaperFigureModal: React.FC<PaperFigureModalProps> = ({
             activePaletteId={activePaletteId}
             hasActiveSlide={hasActiveSlide}
             busy={busy}
+            aiConfigSignature={aiConfigSignature}
+            onOpenModelSettings={onOpenModelSettings}
             onInsertFigureToSlide={onInsertFigureToSlide}
             onCreditsUpdated={onCreditsUpdated}
           />

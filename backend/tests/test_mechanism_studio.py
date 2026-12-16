@@ -1,156 +1,248 @@
-"""Tests for Text-to-Mechanism Blueprint Extraction, Dynamic Rendering, Multi-Format Export & Refinement."""
+"""Tests for Dec 2026 Mechanism Studio v2: capability gating, ChemDraw local, prompt compiler, universal SVG engine, VLM repair, and live /api/models/list."""
 
 from __future__ import annotations
 
 import sys
+from dataclasses import replace
 from pathlib import Path
+from typing import Any, List
 
 from fastapi.testclient import TestClient
+from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from app.agents.mechanism_agent import MECHANISM_QUICK_EXAMPLES, MechanismAgent
-from app.main import app
+from app.figure_factory import mechanism_svg_engine as mse
+from app.figure_factory.mechanism_svg_engine import (
+    generate_universal_svg_mechanism,
+    refine_universal_svg_mechanism,
+    sanitize_and_validate_svg,
+)
+from app import main as app_main
+from app.main import app, settings
 
 
 client = TestClient(app)
 
 
-def test_mechanism_presets_endpoint() -> None:
-    resp = client.get("/api/mechanism/presets")
+def test_mechanism_presets_and_capabilities_honesty(monkeypatch) -> None:
+    clean_settings = replace(
+        settings,
+        openai_api_key="",
+        gemini_api_key="",
+        anthropic_api_key="",
+        figure_api_key="",
+        llm_provider_mode="local",
+        figure_provider_mode="local",
+    )
+    monkeypatch.setattr(app_main, "settings", clean_settings)
+
+    presets_resp = client.get("/api/mechanism/presets")
+    assert presets_resp.status_code == 200
+    pdata = presets_resp.json()
+    assert len(pdata["style_presets"]) == 4
+    assert len(pdata["quick_examples"]) == 4
+
+    caps_resp = client.get("/api/mechanism/capabilities")
+    assert caps_resp.status_code == 200
+    caps = caps_resp.json()
+    assert caps["text_model_ready"] is False
+    assert caps["image_model_ready"] is False
+    assert caps["chemdraw_ready"] is True
+
+
+def test_strict_gating_rejects_unconfigured_ai_modes(monkeypatch) -> None:
+    clean_settings = replace(
+        settings,
+        openai_api_key="",
+        gemini_api_key="",
+        anthropic_api_key="",
+        figure_api_key="",
+        llm_provider_mode="local",
+        figure_provider_mode="local",
+    )
+    monkeypatch.setattr(app_main, "settings", clean_settings)
+
+    svg_resp = client.post(
+        "/api/mechanism/generate",
+        headers={"x-llm-provider": "local", "x-figure-provider": "local"},
+        data={"mode": "svg_llm", "text": "Perovskite grain boundary passivation diagram"},
+    )
+    assert svg_resp.status_code == 400
+
+    img_resp = client.post(
+        "/api/mechanism/generate",
+        headers={"x-llm-provider": "local", "x-figure-provider": "local"},
+        data={"mode": "ai_image", "text": "BioRender EGFR dimerization signaling pathway"},
+    )
+    assert img_resp.status_code == 400
+
+
+def test_chemdraw_local_reaction_and_empty_error() -> None:
+    empty_resp = client.post(
+        "/api/mechanism/generate",
+        data={"mode": "chemdraw_local", "text": "Pure prose without any SMILES string"},
+    )
+    assert empty_resp.status_code == 400
+
+    ok_resp = client.post(
+        "/api/mechanism/generate",
+        data={
+            "mode": "chemdraw_local",
+            "title": "Buchwald-Hartwig Amination",
+            "text": "COc1ccc(Br)cc1.C1COCCN1>>COc1ccc(N2CCOCC2)cc1",
+        },
+    )
+    assert ok_resp.status_code == 200
+    body = ok_resp.json()
+    assert body["mode"] == "chemdraw_local"
+    ver = body["version"]
+    assert ver["svg_url"]
+    assert ver["png_url"]
+    assert {"svg", "png", "pdf", "cdxml", "pptx"}.issubset(set(ver["source_urls"].keys()))
+    for url in ver["source_urls"].values():
+        dl = client.get(url)
+        assert dl.status_code == 200
+
+
+def test_prompt_only_mode_compiles_without_api_key() -> None:
+    resp = client.post(
+        "/api/mechanism/generate",
+        data={
+            "mode": "prompt_only",
+            "title": "KRAS G12C Covalent Blockade",
+            "text": "Sotorasib binds the Switch-II pocket of KRAS G12C, blocking SOS1 and MAPK phosphorylation.",
+            "style_preset": "biorender_clean",
+            "canvas_aspect": "16:9",
+            "label_mode": "unlabeled_overlay",
+        },
+    )
     assert resp.status_code == 200
     data = resp.json()
-    assert len(data["figure_types"]) == 5
-    assert len(data["style_presets"]) == 4
-    assert len(data["canvas_options"]) == 4
-    assert len(data["quick_examples"]) == 4
+    assert data["mode"] == "prompt_only"
+    assert len(data["compiled_prompt"]) > 80
 
 
-def test_blueprint_extraction_for_all_quick_examples() -> None:
-    for ex in MECHANISM_QUICK_EXAMPLES:
-        resp = client.post(
-            "/api/mechanism/blueprint",
-            data={
-                "text": ex["text"],
-                "title": ex["title"],
-                "figure_type": ex["figure_type"],
-                "style_preset": ex["style_preset"],
-                "canvas_aspect": ex["canvas_aspect"],
-                "palette_id": "editorial_cool",
-                "label_mode": "short_labels",
-            },
-        )
-        assert resp.status_code == 200
-        body = resp.json()
-        bp = body["blueprint"]
-        assert body["session_id"].startswith("mech_")
-        assert len(bp["zones"]) >= 2
-        assert len(bp["nodes"]) >= 3
-        assert len(bp["edges"]) >= 1
-        assert len(bp["steps"]) >= 3
-        assert bp["legend_zh"] and bp["legend_en"]
-        assert "print-ready" in bp["compiled_prompt"]
-
-        if ex["id"] in ("kras_sotorasib", "cn_coupling_chemdraw"):
-            assert len(bp["compounds"]) >= 1
+def test_sanitize_svg_strips_unsafe_elements() -> None:
+    dirty = """```xml
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 810">
+  <script>alert(1)</script>
+  <rect x="20" y="20" width="200" height="80" fill="#ffffff" onclick="steal()" />
+  <circle cx="300" cy="100" r="30" fill="#2563EB" />
+  <path d="M 220 60 L 270 100" stroke="#0F172A" />
+  <text x="60" y="65" font-size="20" fill="#0F172A">Perovskite Film</text>
+</svg>
+```"""
+    clean, diags = sanitize_and_validate_svg(dirty, canvas_aspect="16:9")
+    assert "<script" not in clean.lower()
+    assert "onclick" not in clean.lower()
+    assert "Perovskite Film" in clean
+    assert isinstance(diags, list)
 
 
-def test_render_all_five_mechanism_figure_types() -> None:
-    cases = [
-        ("pathway_mechanism", "biorender_clean", MECHANISM_QUICK_EXAMPLES[0]["text"], "16:9", ["svg", "pdf", "pptx", "cdxml"]),
-        ("blender_delivery", "blender_3d", MECHANISM_QUICK_EXAMPLES[1]["text"], "16:9", ["svg", "pdf", "pptx", "blender_py"]),
-        ("chemdraw_reaction", "chemdraw_acs", MECHANISM_QUICK_EXAMPLES[2]["text"], "16:9", ["svg", "pdf", "pptx", "cdxml"]),
-        ("review_multipanel", "nature_hybrid", MECHANISM_QUICK_EXAMPLES[3]["text"], "4:3", ["svg", "pdf", "pptx"]),
-        ("experimental_workflow", "biorender_clean", "构建模型 -> 药物处理 -> 流式细胞术与蛋白免疫印迹 -> 统计定量验证", "1:1", ["svg", "pdf", "pptx"]),
-    ]
-    for ftype, style, text, aspect, expected_exts in cases:
-        bp_resp = client.post(
-            "/api/mechanism/blueprint",
-            data={
-                "text": text,
-                "figure_type": ftype,
-                "style_preset": style,
-                "canvas_aspect": aspect,
-                "palette_id": "editorial_cool",
-            },
-        )
-        assert bp_resp.status_code == 200
-        bp_data = bp_resp.json()
+def test_universal_svg_vlm_repair_and_refine(tmp_path: Path, monkeypatch) -> None:
+    calls: List[str] = []
 
-        r_resp = client.post(
-            "/api/mechanism/render",
-            json={
-                "session_id": bp_data["session_id"],
-                "blueprint": bp_data["blueprint"],
-                "palette_id": "editorial_cool",
-                "render_engine": "vector_hybrid",
-            },
-        )
-        assert r_resp.status_code == 200
-        ver = r_resp.json()["version"]
-        assert ver["version_no"] == 1
-        assert ver["png_url"]
+    class FakeProvider:
+        def active_text_backend(self) -> str:
+            return "gemini"
 
-        png_http = client.get(ver["png_url"])
-        assert png_http.status_code == 200
-        assert len(png_http.content) > 5000
+        def active_text_model_name(self) -> str:
+            return "gemini-4-neon"
 
-        for ext in expected_exts:
-            assert ext in ver["source_urls"], f"Missing {ext} for {ftype}"
-            src_http = client.get(ver["source_urls"][ext])
-            assert src_http.status_code == 200
-            assert len(src_http.content) > 100
+        def supports_vision_critique(self) -> bool:
+            return True
+
+        def critique_image(self, image_path: Path, rubric: str, timeout: float = 35.0) -> dict:
+            return {
+                "aesthetic_score": 7.0,
+                "has_text_issue": True,
+                "fix_instructions": "Increase spacing cleanly",
+            }
+
+        def generate_text(self, system_prompt: str, user_prompt: str, **kwargs: Any) -> str:
+            calls.append(user_prompt)
+            if "精修" in user_prompt or "amber" in user_prompt.lower() or "Spacing" in user_prompt or "spacing" in user_prompt:
+                return (
+                    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 810">'
+                    '<rect id="studio_bg" x="0" y="0" width="100%" height="100%" fill="#FFFFFF"/>'
+                    '<rect x="120" y="120" width="360" height="140" rx="16" fill="#F59E0B"/>'
+                    '<circle cx="620" cy="200" r="40" fill="#2563EB"/>'
+                    '<path d="M 480 190 L 580 190" stroke="#0F172A"/>'
+                    '<text x="300" y="200" text-anchor="middle" font-size="22" fill="#0F172A">Updated Defect Node</text>'
+                    '</svg>'
+                    "<!-- LEGEND_ZH: 钙钛矿界面钝化机理图 -->"
+                    "<!-- LEGEND_EN: Perovskite interface passivation schematic. -->"
+                )
+            return (
+                '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 810">'
+                '<rect id="studio_bg" x="0" y="0" width="100%" height="100%" fill="#FFFFFF"/>'
+                '<rect x="100" y="100" width="320" height="140" rx="14" fill="#EFF6FF"/>'
+                '<circle cx="520" cy="170" r="35" fill="#2563EB"/>'
+                '<path d="M 420 170 L 485 170" stroke="#0F172A"/>'
+                '<text x="260" y="180" text-anchor="middle" font-size="22" fill="#0F172A">CsPbI2Br Surface</text>'
+                '</svg>'
+                "<!-- LEGEND_ZH: 钙钛矿界面钝化机理图 -->"
+                "<!-- LEGEND_EN: Perovskite interface passivation schematic. -->"
+            )
+
+    def _fake_rasterize(svg_path: Path, png_path: Path, pdf_path: Path, width_px: int = 1800) -> tuple[bool, bool]:
+        Image.new("RGB", (640, 360), (255, 255, 255)).save(png_path)
+        return True, False
+
+    monkeypatch.setattr(mse, "rasterize_svg_to_png_and_pdf", _fake_rasterize)
+
+    fp = FakeProvider()
+    v1 = generate_universal_svg_mechanism(
+        output_dir=tmp_path,
+        version_no=1,
+        text="Passivation molecule coordinates Pb2+ defects on perovskite grain boundaries.",
+        title="Perovskite Interface Passivation",
+        canvas_aspect="16:9",
+        palette_id="editorial_cool",
+        label_mode="short_labels",
+        custom_instruction="",
+        provider=fp,
+    )
+    assert Path(v1["svg_path"]).is_file()
+    assert "svg" in v1["sources"]
+    assert "png" in v1["sources"]
+    assert "pptx" in v1["sources"] and Path(v1["sources"]["pptx"]).is_file()
+    assert v1["repaired"] is True
+    assert v1["legend_zh"] == "钙钛矿界面钝化机理图"
+
+    v2 = refine_universal_svg_mechanism(
+        output_dir=tmp_path,
+        version_no=2,
+        base_svg=Path(v1["svg_path"]).read_text(encoding="utf-8"),
+        feedback="Change defect block to amber",
+        title="Perovskite Interface Passivation",
+        canvas_aspect="16:9",
+        palette_id="editorial_cool",
+        label_mode="short_labels",
+        provider=fp,
+    )
+    assert Path(v2["svg_path"]).is_file()
+    assert "Updated Defect Node" in Path(v2["svg_path"]).read_text(encoding="utf-8")
 
 
-def test_iterative_refinement_preserves_history_and_updates_blueprint() -> None:
-    ex = MECHANISM_QUICK_EXAMPLES[0]
-    bp_resp = client.post(
-        "/api/mechanism/blueprint",
-        data={
-            "text": ex["text"],
-            "title": ex["title"],
-            "figure_type": ex["figure_type"],
-            "style_preset": ex["style_preset"],
+def test_models_list_endpoint_with_mock(monkeypatch) -> None:
+    monkeypatch.setattr(
+        "app.providers.llm_image_provider.ModelProvider.list_available_models",
+        lambda self, for_figure=False: {
+            "ok": True,
+            "provider": "gemini",
+            "models": ["gemini-4-carbon", "gemini-4-neon", "gemini-nano-banana-3"],
+            "message": "ok",
         },
     )
-    sess_id = bp_resp.json()["session_id"]
-    bp = bp_resp.json()["blueprint"]
-    init_count = len(bp["nodes"])
-
-    v1 = client.post(
-        "/api/mechanism/render",
-        json={"session_id": sess_id, "blueprint": bp, "render_engine": "vector_hybrid"},
-    ).json()
-    assert v1["version"]["version_no"] == 1
-
-    # Round 2 refinement: add Caspase-3 node + switch to unlabeled overlay
-    v2_resp = client.post(
-        "/api/mechanism/refine",
-        json={
-            "session_id": sess_id,
-            "blueprint": v1["blueprint"],
-            "feedback": "新增 Caspase-3 凋亡节点，并转为无字底图方便后期排版",
-            "base_version_rel_path": v1["version"]["rel_path"],
-            "render_engine": "vector_hybrid",
-        },
+    resp = client.post(
+        "/api/models/list",
+        json={"provider": "gemini", "api_key": "fake-key", "for_figure": False},
     )
-    assert v2_resp.status_code == 200
-    v2 = v2_resp.json()
-    assert v2["version"]["version_no"] == 2
-    assert len(v2["versions"]) == 2
-    assert v2["blueprint"]["label_mode"] == "unlabeled_overlay"
-    assert len(v2["blueprint"]["nodes"]) == init_count + 1
-    assert "STRICTLY ZERO TEXT" in v2["blueprint"]["compiled_prompt"]
-
-
-def test_mechanism_agent_deterministic_fallback_handles_empty_custom_text() -> None:
-    agent = MechanismAgent()
-    bp, eng = agent.extract_blueprint(
-        text="药物干预靶点蛋白促进线粒体自噬",
-        figure_type="pathway_mechanism",
-        style_preset="biorender_clean",
-    )
-    assert eng == "local_mechanism"
-    assert any(n["icon_type"] == "mitochondria" for n in bp["nodes"])
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["ok"] is True
+    assert "gemini-4-carbon" in data["models"]
