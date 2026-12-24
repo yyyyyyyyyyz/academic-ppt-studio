@@ -1,10 +1,10 @@
 <view class="container">
-  <!-- Hero Greeting + Daily Lab Fortune -->
+  <!-- Editorial Obsidian Silk & Champagne Gold Daily Fortune Card -->
   <view class="card-dark">
     <view class="row-between">
       <view>
         <text class="hero-greet">{{daily.greeting || '科研辛苦了'}}</text>
-        <view class="hero-sub">手机端轻工作台 · 成果自动云端归档</view>
+        <view class="hero-sub">手机端轻实验台 · 成果云端自动归档</view>
       </view>
       <text class="badge badge-gold">已省 {{savedHours}} h</text>
     </view>
@@ -25,47 +25,56 @@
     </view>
   </view>
 
-  <!-- 2x2 Core Workbench Grid -->
-  <view class="section-head">
-    <text class="title-sm">快捷实验工具</text>
-    <text class="muted">全免费原生能力 · 无需配置 Key</text>
+  <!-- Full-Width Real-Cover Hero Card: PPT Studio -->
+  <view class="hero-feature-card" bindtap="onGoTab" data-url="/pages/ppt/index">
+    <view class="hero-cover-wrap">
+      <image src="{{showcase.ppt}}" mode="aspectFill" class="hero-cover-img" />
+      <view class="hero-cover-scrim"></view>
+      <text class="hero-cover-pill">10 套 V9.0 模板 · 原生可编辑 .pptx</text>
+    </view>
+    <view class="hero-feature-foot">
+      <view>
+        <view class="hero-feature-title">一键生成学术 PPT</view>
+        <view class="muted" style="margin-top: 2rpx;">聊天选 Word / PDF · 多页预览发电脑</view>
+      </view>
+      <text class="hero-cta-pill">去制作 →</text>
+    </view>
   </view>
 
-  <view class="grid-2x2">
-    <view class="tool-card" bindtap="onGoTab" data-url="/pages/washer/index" data-mode="split">
-      <view class="tool-top">
-        <view class="tool-icon icon-blue">拆</view>
-        <text class="badge badge-blue">三合一</text>
+  <!-- 2-Column Real-Visual Studio Cards -->
+  <view class="visual-grid-2">
+    <view class="visual-card" bindtap="onGoTab" data-url="/pages/washer/index" data-mode="split">
+      <view class="visual-thumb-wrap">
+        <image src="{{showcase.wash}}" mode="aspectFill" class="visual-thumb" />
       </view>
-      <view class="tool-name">洗图 · 拆图 · 拼板</view>
-      <view class="tool-desc">组合图裁切、荧光去噪、1×2 / 2×2 拼板</view>
+      <view class="visual-meta">
+        <view class="visual-title">洗图 · 拆图 · 拼板</view>
+        <view class="visual-desc">子图裁切 · 荧光去噪</view>
+      </view>
     </view>
 
-    <view class="tool-card" bindtap="onGoTab" data-url="/pages/chemdraw/index" data-mode="chemdraw">
-      <view class="tool-top">
-        <view class="tool-icon icon-emerald">化</view>
-        <text class="badge badge-green">RDKit</text>
+    <view class="visual-card" bindtap="onGoTab" data-url="/pages/chemdraw/index" data-mode="chemdraw">
+      <view class="visual-thumb-wrap visual-thumb-light">
+        <image src="{{showcase.chem}}" mode="aspectFit" class="visual-thumb" />
       </view>
-      <view class="tool-name">ChemDraw 反应式</view>
-      <view class="tool-desc">中英药名/SMILES 出图与成药性计算</view>
+      <view class="visual-meta">
+        <view class="visual-title">ChemDraw 反应式</view>
+        <view class="visual-desc">结构式 · 成药性评估</view>
+      </view>
     </view>
+  </view>
 
-    <view class="tool-card" bindtap="onGoTab" data-url="/pages/chemdraw/index" data-mode="origin">
-      <view class="tool-top">
-        <view class="tool-icon icon-amber">图</view>
-        <text class="badge badge-amber">300 DPI</text>
-      </view>
-      <view class="tool-name">Origin 统计绘图</view>
-      <view class="tool-desc">8 种顶刊图型、显著性标注与矢量导出</view>
+  <!-- Full-Width Horizontal Visual Card: Origin Statistical Plotting -->
+  <view class="horiz-card" bindtap="onGoTab" data-url="/pages/chemdraw/index" data-mode="origin">
+    <view class="horiz-thumb-wrap">
+      <image src="{{showcase.origin}}" mode="aspectFit" class="horiz-thumb" />
     </view>
-
-    <view class="tool-card" bindtap="onGoTab" data-url="/pages/ppt/index">
-      <view class="tool-top">
-        <view class="tool-icon icon-slate">P</view>
-        <text class="badge">10 套模板</text>
+    <view class="horiz-body">
+      <view class="row-between">
+        <text class="visual-title">Origin 统计绘图</text>
+        <text class="badge badge-blue">300 DPI</text>
       </view>
-      <view class="tool-name">一键生成 PPT</view>
-      <view class="tool-desc">聊天选文档出汇报稿、多页预览发电脑</view>
+      <view class="visual-desc" style="margin-top: 6rpx;">8 种高频顶刊图型 · 显著性标注与 SVG/PDF 导出</view>
     </view>
   </view>
 
@@ -87,12 +96,12 @@
     </scroll-view>
   </view>
 
-  <!-- Lab Stats + Companion Entry -->
+  <!-- Archive & Report Entry -->
   <view class="card row-between" bindtap="onGoTab" data-url="/pages/companion/index">
     <view>
-      <view class="title-sm">作品库 · 科研战报 · 审稿回复</view>
+      <view class="title-sm">作品库 · 科研战报 · 审稿翻译</view>
       <view class="muted" style="margin-top: 4rpx;">累计完成 {{(profile && profile.total_actions) || 0}} 次任务 · 生成分享战报图</view>
     </view>
-    <text class="go-arrow">查看 →</text>
+    <text class="go-arrow">→</text>
   </view>
 </view>

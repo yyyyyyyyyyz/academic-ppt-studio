@@ -99,7 +99,7 @@ export const PaperFigureModal: React.FC<PaperFigureModalProps> = ({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Header */}
-        <div className="studio-modal-header" style={{ padding: embedded ? "12px 24px" : "14px 24px" }}>
+        <div className={embedded ? "studio-modal-header embedded-mobile-hide-header" : "studio-modal-header"} style={{ padding: embedded ? "12px 24px" : "14px 24px" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <div
               style={{

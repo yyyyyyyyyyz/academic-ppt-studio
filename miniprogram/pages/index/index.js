@@ -8,6 +8,12 @@ Page({
     savedHours: "0.0",
     recentWorks: [],
     loadingFortune: false,
+    showcase: {
+      ppt: api.fullUrl("/showcase/pack09_cover.jpg"),
+      wash: api.fullUrl("/showcase/comp_2x2.jpg"),
+      chem: api.fullUrl("/showcase/chem3d.jpg"),
+      origin: api.fullUrl("/showcase/origin_chart.jpg"),
+    },
   },
 
   onLoad() {

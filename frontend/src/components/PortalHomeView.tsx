@@ -86,11 +86,303 @@ export const PortalHomeView: React.FC<PortalHomeViewProps> = ({
   const activeStage = PORTAL_STAGES[stageIdx] || PORTAL_STAGES[0];
 
   return (
-    <main
-      className={`hero-ambient-bg portal-shell ${paused ? "is-paused" : ""}`}
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
-    >
+    <>
+      {/* Dedicated Mobile Editorial Home (Porcelain + Obsidian + Real Artwork) */}
+      <main className="portal-mobile-view">
+        {/* Obsidian Silk & Champagne Gold Daily Companion Card */}
+        <button
+          type="button"
+          onClick={() => onOpenCompanion?.("fortune")}
+          style={{
+            width: "100%",
+            textAlign: "left",
+            borderRadius: 22,
+            padding: "18px 18px",
+            background: "linear-gradient(148deg, #0D1424 0%, #1B263B 62%, #243248 100%)",
+            border: "1px solid rgba(253, 230, 138, 0.24)",
+            boxShadow: "0 16px 36px -14px rgba(15, 23, 42, 0.34)",
+            color: "#FFFFFF",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 12,
+            cursor: "pointer",
+          }}
+        >
+          <div style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 6 }}>
+            <span
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 5,
+                alignSelf: "flex-start",
+                padding: "3px 10px",
+                borderRadius: 999,
+                background: "rgba(253, 230, 138, 0.14)",
+                border: "1px solid rgba(253, 230, 138, 0.34)",
+                color: "#FDE68A",
+                fontSize: 11,
+                fontWeight: 600,
+              }}
+            >
+              <Sparkles size={11} />
+              <span>今日科研签</span>
+            </span>
+            <div style={{ fontSize: 19, fontWeight: 700, letterSpacing: "-0.02em", color: "#FFFFFF" }}>
+              {labGreet.greeting}
+            </div>
+            <div style={{ fontSize: 12, color: "rgba(255, 255, 255, 0.72)", lineHeight: 1.4 }}>
+              排版、拆图与统计绘图交给工具
+            </div>
+          </div>
+          <span
+            style={{
+              width: 34,
+              height: 34,
+              borderRadius: 999,
+              background: "rgba(255, 255, 255, 0.10)",
+              border: "1px solid rgba(255, 255, 255, 0.16)",
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              flexShrink: 0,
+              color: "#FDE68A",
+            }}
+          >
+            <ArrowRight size={15} />
+          </span>
+        </button>
+
+        {/* Resume Draft Pill */}
+        {savedDraftTitle && onResumeDraft && (
+          <button
+            type="button"
+            onClick={onResumeDraft}
+            style={{
+              width: "100%",
+              padding: "11px 14px",
+              borderRadius: 14,
+              border: "1px solid rgba(15, 23, 42, 0.08)",
+              background: "#FFFFFF",
+              boxShadow: "0 4px 16px -8px rgba(15, 23, 42, 0.08)",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 10,
+              cursor: "pointer",
+            }}
+          >
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+              <FileText size={14} style={{ color: "#0F172A", flexShrink: 0 }} />
+              <span style={{ fontSize: 12.5, fontWeight: 600, color: "#0F172A", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                继续草稿：{savedDraftTitle}
+              </span>
+            </span>
+            <span style={{ fontSize: 12, fontWeight: 700, color: "#0F172A", flexShrink: 0 }}>打开 →</span>
+          </button>
+        )}
+
+        {/* Hero Feature Card: PPT Studio */}
+        <button
+          type="button"
+          onClick={() => onEnterWorkspace("ppt")}
+          style={{
+            width: "100%",
+            textAlign: "left",
+            padding: 0,
+            borderRadius: 22,
+            overflow: "hidden",
+            background: "#FFFFFF",
+            border: "1px solid rgba(15, 23, 42, 0.06)",
+            boxShadow: "0 12px 32px -14px rgba(15, 23, 42, 0.14)",
+            cursor: "pointer",
+          }}
+        >
+          <div style={{ position: "relative", width: "100%", aspectRatio: "16 / 9", background: "#EEF1F6", overflow: "hidden" }}>
+            <img
+              src="/showcase/pack09_cover.jpg"
+              alt="10 套 V9.0 学术 PPT 模板"
+              style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+            />
+            <div
+              style={{
+                position: "absolute",
+                inset: 0,
+                background: "linear-gradient(180deg, transparent 52%, rgba(15, 23, 42, 0.42) 100%)",
+              }}
+            />
+            <span
+              style={{
+                position: "absolute",
+                left: 12,
+                bottom: 10,
+                padding: "4px 10px",
+                borderRadius: 999,
+                background: "rgba(255, 255, 255, 0.88)",
+                backdropFilter: "blur(8px)",
+                WebkitBackdropFilter: "blur(8px)",
+                color: "#0F172A",
+                fontSize: 11,
+                fontWeight: 600,
+              }}
+            >
+              10 套 V9.0 模板 · 免费原生 .pptx
+            </span>
+          </div>
+          <div style={{ padding: "14px 16px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontSize: 17, fontWeight: 700, color: "#0F172A", letterSpacing: "-0.02em" }}>
+                文稿直出高定 PPT
+              </div>
+              <div style={{ fontSize: 12, color: "#64748B", marginTop: 2 }}>
+                导入 Word / PDF / 大纲一键排版
+              </div>
+            </div>
+            <span
+              style={{
+                padding: "8px 14px",
+                borderRadius: 999,
+                background: "#111827",
+                color: "#FFFFFF",
+                fontSize: 12,
+                fontWeight: 600,
+                whiteSpace: "nowrap",
+                flexShrink: 0,
+              }}
+            >
+              去制作 →
+            </span>
+          </div>
+        </button>
+
+        {/* 2-Column Real-Visual Studio Cards */}
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+          <button
+            type="button"
+            onClick={() => onEnterWorkspace("splitter")}
+            style={{
+              textAlign: "left",
+              padding: 0,
+              borderRadius: 20,
+              overflow: "hidden",
+              background: "#FFFFFF",
+              border: "1px solid rgba(15, 23, 42, 0.06)",
+              boxShadow: "0 8px 24px -12px rgba(15, 23, 42, 0.12)",
+              cursor: "pointer",
+            }}
+          >
+            <div style={{ width: "100%", aspectRatio: "16 / 10", background: "#EEF1F6", overflow: "hidden" }}>
+              <img
+                src="/showcase/comp_2x2.jpg"
+                alt="组合图拆解与洗图"
+                style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+              />
+            </div>
+            <div style={{ padding: "11px 12px 13px" }}>
+              <div style={{ fontSize: 14.5, fontWeight: 700, color: "#0F172A" }}>洗图与拆图</div>
+              <div style={{ fontSize: 11.5, color: "#64748B", marginTop: 2 }}>子图切分 · 荧光去噪</div>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onEnterWorkspace("plotting")}
+            style={{
+              textAlign: "left",
+              padding: 0,
+              borderRadius: 20,
+              overflow: "hidden",
+              background: "#FFFFFF",
+              border: "1px solid rgba(15, 23, 42, 0.06)",
+              boxShadow: "0 8px 24px -12px rgba(15, 23, 42, 0.12)",
+              cursor: "pointer",
+            }}
+          >
+            <div style={{ width: "100%", aspectRatio: "16 / 10", background: "#EEF1F6", overflow: "hidden" }}>
+              <img
+                src="/showcase/mech_synapse.jpg"
+                alt="科研统计绘图与机制图"
+                style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+              />
+            </div>
+            <div style={{ padding: "11px 12px 13px" }}>
+              <div style={{ fontSize: 14.5, fontWeight: 700, color: "#0F172A" }}>科研绘图</div>
+              <div style={{ fontSize: 11.5, color: "#64748B", marginTop: 2 }}>24 种统计图 · 机制图</div>
+            </div>
+          </button>
+        </div>
+
+        {/* Curated V9.0 Horizontal Template Showcase Strip */}
+        <section style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 2 }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 2px" }}>
+            <span style={{ fontSize: 14.5, fontWeight: 700, color: "#0F172A", letterSpacing: "-0.015em" }}>
+              精选 V9.0 模板
+            </span>
+            <button
+              type="button"
+              onClick={onBrowseTemplates}
+              style={{
+                border: "none",
+                background: "transparent",
+                padding: 0,
+                fontSize: 12.5,
+                fontWeight: 600,
+                color: "#475569",
+                cursor: "pointer",
+              }}
+            >
+              全部 10 套 →
+            </button>
+          </div>
+          <div
+            style={{
+              display: "flex",
+              gap: 10,
+              overflowX: "auto",
+              WebkitOverflowScrolling: "touch",
+              paddingBottom: 4,
+            }}
+          >
+            {[
+              { code: "06", name: "冰瓷磨砂", img: "/showcase/pack06_cover.jpg" },
+              { code: "07", name: "顶刊精读", img: "/showcase/pack07_s08.jpg" },
+              { code: "08", name: "森系油画", img: "/showcase/pack08_cover.jpg" },
+              { code: "09", name: "硕士开题", img: "/showcase/pack09_cover.jpg" },
+            ].map((tpl) => (
+              <button
+                key={tpl.code}
+                type="button"
+                onClick={onBrowseTemplates}
+                style={{
+                  flex: "0 0 156px",
+                  padding: 0,
+                  borderRadius: 15,
+                  overflow: "hidden",
+                  background: "#FFFFFF",
+                  border: "1px solid rgba(15, 23, 42, 0.06)",
+                  boxShadow: "0 6px 18px -10px rgba(15, 23, 42, 0.12)",
+                  textAlign: "left",
+                  cursor: "pointer",
+                }}
+              >
+                <div style={{ width: "100%", aspectRatio: "16 / 9", background: "#EEF1F6", overflow: "hidden" }}>
+                  <img src={tpl.img} alt={tpl.name} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+                </div>
+                <div style={{ padding: "8px 10px", fontSize: 12.5, fontWeight: 600, color: "#0F172A" }}>
+                  {tpl.code} {tpl.name}
+                </div>
+              </button>
+            ))}
+          </div>
+        </section>
+      </main>
+
+      {/* Desktop Flowing 100vh Showcase Portal (unchanged for >768px) */}
+      <main
+        className={`hero-ambient-bg portal-shell portal-desktop-view ${paused ? "is-paused" : ""}`}
+        onMouseEnter={() => setPaused(true)}
+        onMouseLeave={() => setPaused(false)}
+      >
       {/* Center Flowing Showcase Stage */}
       <div className="portal-stage-grid">
         <div key={activeStage.id} className="portal-stage-enter" style={{ minWidth: 0 }}>
@@ -473,5 +765,6 @@ export const PortalHomeView: React.FC<PortalHomeViewProps> = ({
         })}
       </section>
     </main>
+    </>
   );
 };

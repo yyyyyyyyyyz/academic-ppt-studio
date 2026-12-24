@@ -2298,9 +2298,9 @@ export function App() {
             <div className="workbench-subtabs">
               {(
                 [
-                  { id: "split", label: "组合图自动拆解" },
-                  { id: "washer", label: "暗底荧光洗图" },
-                  { id: "collage", label: "多图对比拼板" },
+                  { id: "split", label: isMobileViewport ? "组合拆图" : "组合图自动拆解" },
+                  { id: "washer", label: isMobileViewport ? "荧光洗图" : "暗底荧光洗图" },
+                  { id: "collage", label: isMobileViewport ? "多图拼板" : "多图对比拼板" },
                 ] as const
               ).map((sm) => {
                 const active = splitterSubMode === sm.id;
@@ -2308,6 +2308,7 @@ export function App() {
                   <button
                     key={sm.id}
                     type="button"
+                    className={active ? "is-active" : undefined}
                     onClick={() => setSplitterSubMode(sm.id)}
                     style={{
                       height: 28,
@@ -2400,8 +2401,8 @@ export function App() {
             <div className="workbench-subtabs">
               {(
                 [
-                  { id: "v6studio", label: "OriginPro 统计绘图（24 种）" },
-                  { id: "paper", label: "机制图 · Blender / ChemDraw" },
+                  { id: "v6studio", label: isMobileViewport ? "统计绘图" : "OriginPro 统计绘图（24 种）" },
+                  { id: "paper", label: isMobileViewport ? "机制图 · ChemDraw" : "机制图 · Blender / ChemDraw" },
                 ] as const
               ).map((pm) => {
                 const active = plottingSubMode === pm.id;
@@ -2409,6 +2410,7 @@ export function App() {
                   <button
                     key={pm.id}
                     type="button"
+                    className={active ? "is-active" : undefined}
                     onClick={() => setPlottingSubMode(pm.id)}
                     style={{
                       height: 28,
@@ -2596,7 +2598,7 @@ export function App() {
             <section style={{ maxWidth: 860, width: "100%", margin: "0 auto", display: "flex", flexDirection: "column", gap: 14 }}>
               <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 16, flexWrap: "wrap" }}>
                 <div>
-                  <div className="kicker" style={{ marginBottom: 4 }}>WORKBENCH 01 · PPT COMPOSER</div>
+                  <div className="kicker mobile-hide" style={{ marginBottom: 4 }}>WORKBENCH 01 · PPT COMPOSER</div>
                   <h1 style={{ margin: 0, fontSize: "clamp(24px, 2.2vw, 30px)", fontWeight: 700, letterSpacing: "-0.025em", color: "#111827" }}>
                     把文稿与数据整理成科研 PPT
                   </h1>
@@ -2877,7 +2879,11 @@ export function App() {
                       disabled={importBusy}
                       onClick={() => void handleQuickDirectGenerate()}
                       className="studio-btn-dark"
-                      style={{ height: 34, padding: "0 18px", fontSize: 12.5 }}
+                      style={
+                        isMobileViewport
+                          ? { height: 40, padding: "0 18px", fontSize: 13, borderRadius: 12, flex: 1 }
+                          : { height: 34, padding: "0 18px", fontSize: 12.5 }
+                      }
                     >
                       {importBusy ? "生成中…" : "立即生成 PPT →"}
                     </button>
@@ -2902,7 +2908,7 @@ export function App() {
             <section style={{ display: "flex", flexDirection: "column", gap: 18 }}>
               <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
                 <div>
-                  <div className="kicker" style={{ marginBottom: 4 }}>V9.0 TEMPLATE OVERVIEW · CLICK TO INSPECT 20 PAGES</div>
+                  <div className="kicker mobile-hide" style={{ marginBottom: 4 }}>V9.0 TEMPLATE OVERVIEW · CLICK TO INSPECT 20 PAGES</div>
                   <h2 style={{ margin: 0, fontSize: 20, fontWeight: 700, color: "#111827", letterSpacing: "-0.02em" }}>
                     全站 10 套 20 页科研模板总览
                   </h2>
@@ -2946,7 +2952,7 @@ export function App() {
                 <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                   <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: 12, color: "#475569" }}>
                     <span style={{ fontWeight: 600, color: "#111827" }}>高定旗舰模板 · V9.0 全新实景配图与差异化排版（06–10）</span>
-                    <span className="font-mono" style={{ fontSize: 11, color: "#64748B" }}>5 SUITES · 20 SLIDES EACH</span>
+                    <span className="font-mono mobile-hide" style={{ fontSize: 11, color: "#64748B" }}>5 SUITES · 20 SLIDES EACH</span>
                   </div>
                   <div className="template-overview-5col">
                     {flagshipList.map((tpl) => {
@@ -3006,7 +3012,7 @@ export function App() {
                 <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                   <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: 12, color: "#475569" }}>
                     <span style={{ fontWeight: 600, color: "#111827" }}>经典科研主题 · 20 页完整骨架（01–05）</span>
-                    <span className="font-mono" style={{ fontSize: 11, color: "#64748B" }}>5 SUITES · 20 SLIDES EACH</span>
+                    <span className="font-mono mobile-hide" style={{ fontSize: 11, color: "#64748B" }}>5 SUITES · 20 SLIDES EACH</span>
                   </div>
                   <div className="template-overview-5col">
                     {classicList.map((tpl) => {
@@ -3094,7 +3100,7 @@ export function App() {
                   机构署名
                 </button>
               </div>
-              <span className="font-mono" style={{ fontSize: 11 }}>
+              <span className="font-mono mobile-hide" style={{ fontSize: 11 }}>
                 13.333 × 7.5 IN · NATIVE .PPTX · CHROMELESS LIGHT
               </span>
             </footer>
@@ -3399,7 +3405,9 @@ export function App() {
                 window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
               }}
             >
-              <IconComp size={19} strokeWidth={active ? 2.2 : 1.7} />
+              <span className="mobile-bottom-tab-icon">
+                <IconComp size={18} strokeWidth={active ? 2.2 : 1.75} />
+              </span>
               <span>{item.label}</span>
               {item.id === "ppt" && deck && (
                 <span

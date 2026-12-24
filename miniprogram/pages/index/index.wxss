@@ -1,21 +1,22 @@
 .hero-greet {
-  font-size: 36rpx;
+  font-size: 38rpx;
   font-weight: 700;
   color: #FFFFFF;
+  letter-spacing: -0.4rpx;
 }
 
 .hero-sub {
   font-size: 22rpx;
-  color: rgba(255, 255, 255, 0.7);
+  color: rgba(255, 255, 255, 0.68);
   margin-top: 4rpx;
 }
 
 .fortune-panel {
   margin-top: 22rpx;
   padding: 20rpx 22rpx;
-  border-radius: 20rpx;
-  background: rgba(255, 255, 255, 0.09);
-  border: 1rpx solid rgba(255, 255, 255, 0.14);
+  border-radius: 22rpx;
+  background: rgba(255, 255, 255, 0.075);
+  border: 1rpx solid rgba(255, 255, 255, 0.12);
 }
 
 .row-inline {
@@ -25,24 +26,28 @@
 }
 
 .fortune-level {
-  font-size: 21rpx;
+  font-size: 20rpx;
   font-weight: 700;
-  color: #0F172A;
+  color: #0D1424;
   background: #FDE68A;
-  padding: 3rpx 12rpx;
+  padding: 4rpx 14rpx;
   border-radius: 999rpx;
 }
 
 .fortune-title {
-  font-size: 26rpx;
+  font-size: 27rpx;
   font-weight: 700;
   color: #FFFFFF;
 }
 
 .fortune-btn {
-  font-size: 22rpx;
+  font-size: 21rpx;
   color: #FDE68A;
   font-weight: 600;
+  padding: 4rpx 14rpx;
+  border-radius: 999rpx;
+  background: rgba(253, 230, 138, 0.14);
+  border: 1rpx solid rgba(253, 230, 138, 0.28);
 }
 
 .fortune-body {
@@ -61,86 +66,168 @@
 
 .fortune-chip {
   font-size: 20rpx;
-  color: rgba(255, 255, 255, 0.85);
-  background: rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.84);
+  background: rgba(255, 255, 255, 0.09);
   padding: 4rpx 12rpx;
   border-radius: 10rpx;
 }
 
-.section-head {
+/* Full-width Real Cover PPT Hero Card */
+.hero-feature-card {
+  background: #FFFFFF;
+  border-radius: 28rpx;
+  overflow: hidden;
+  border: 1rpx solid rgba(15, 23, 42, 0.055);
+  box-shadow: 0 14rpx 36rpx -16rpx rgba(15, 23, 42, 0.14);
+}
+
+.hero-cover-wrap {
+  position: relative;
+  width: 100%;
+  height: 310rpx;
+  background: #EEF1F6;
+  overflow: hidden;
+}
+
+.hero-cover-img {
+  width: 100%;
+  height: 100%;
+}
+
+.hero-cover-scrim {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 120rpx;
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0) 0%, rgba(15, 23, 42, 0.36) 100%);
+}
+
+.hero-cover-pill {
+  position: absolute;
+  left: 20rpx;
+  bottom: 18rpx;
+  font-size: 20rpx;
+  font-weight: 600;
+  color: #0F172A;
+  background: rgba(255, 255, 255, 0.9);
+  padding: 6rpx 16rpx;
+  border-radius: 999rpx;
+}
+
+.hero-feature-foot {
+  padding: 22rpx 24rpx;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 4rpx 6rpx 0;
-}
-
-.grid-2x2 {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
   gap: 16rpx;
 }
 
-.tool-card {
-  background: #FFFFFF;
-  border-radius: 22rpx;
-  padding: 22rpx 20rpx;
-  border: 1rpx solid rgba(15, 23, 42, 0.06);
-  box-shadow: 0 8rpx 22rpx -14rpx rgba(15, 23, 42, 0.12);
-  display: flex;
-  flex-direction: column;
-  gap: 10rpx;
+.hero-feature-title {
+  font-size: 31rpx;
+  font-weight: 700;
+  color: #0F172A;
+  letter-spacing: -0.2rpx;
 }
 
-.tool-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.tool-icon {
-  width: 56rpx;
-  height: 56rpx;
-  border-radius: 16rpx;
-  font-size: 26rpx;
-  font-weight: 800;
+.hero-cta-pill {
+  font-size: 22rpx;
+  font-weight: 600;
   color: #FFFFFF;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  background: #111827;
+  padding: 12rpx 24rpx;
+  border-radius: 999rpx;
+  flex-shrink: 0;
 }
 
-.icon-blue {
-  background: linear-gradient(135deg, #2563EB, #3B82F6);
+/* 2-Column Real-Visual Studio Cards */
+.visual-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18rpx;
 }
 
-.icon-emerald {
-  background: linear-gradient(135deg, #059669, #10B981);
+.visual-card {
+  background: #FFFFFF;
+  border-radius: 26rpx;
+  overflow: hidden;
+  border: 1rpx solid rgba(15, 23, 42, 0.055);
+  box-shadow: 0 10rpx 28rpx -14rpx rgba(15, 23, 42, 0.12);
 }
 
-.icon-amber {
-  background: linear-gradient(135deg, #D97706, #F59E0B);
+.visual-thumb-wrap {
+  width: 100%;
+  height: 196rpx;
+  background: #EEF1F6;
+  overflow: hidden;
 }
 
-.icon-slate {
-  background: linear-gradient(135deg, #0F172A, #334155);
+.visual-thumb-light {
+  background: #F8FAFC;
+  padding: 12rpx;
+  box-sizing: border-box;
 }
 
-.tool-name {
-  font-size: 27rpx;
+.visual-thumb {
+  width: 100%;
+  height: 100%;
+}
+
+.visual-meta {
+  padding: 18rpx 18rpx 20rpx;
+}
+
+.visual-title {
+  font-size: 26rpx;
   font-weight: 700;
   color: #0F172A;
 }
 
-.tool-desc {
+.visual-desc {
   font-size: 21rpx;
   color: #64748B;
+  margin-top: 4rpx;
   line-height: 1.4;
+}
+
+/* Horizontal Visual Card for Origin Plots */
+.horiz-card {
+  background: #FFFFFF;
+  border-radius: 26rpx;
+  padding: 16rpx 22rpx 16rpx 16rpx;
+  border: 1rpx solid rgba(15, 23, 42, 0.055);
+  box-shadow: 0 10rpx 28rpx -14rpx rgba(15, 23, 42, 0.11);
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+}
+
+.horiz-thumb-wrap {
+  width: 184rpx;
+  height: 132rpx;
+  border-radius: 18rpx;
+  background: #F8FAFC;
+  border: 1rpx solid rgba(15, 23, 42, 0.05);
+  overflow: hidden;
+  padding: 8rpx;
+  box-sizing: border-box;
+  flex-shrink: 0;
+}
+
+.horiz-thumb {
+  width: 100%;
+  height: 100%;
+}
+
+.horiz-body {
+  flex: 1;
+  min-width: 0;
 }
 
 .link-text {
   font-size: 22rpx;
   font-weight: 600;
-  color: #2563EB;
+  color: #0F172A;
 }
 
 .recent-scroll {
@@ -151,19 +238,19 @@
 .recent-card {
   display: inline-flex;
   flex-direction: column;
-  width: 204rpx;
+  width: 208rpx;
   margin-right: 14rpx;
   vertical-align: top;
 }
 
 .recent-thumb-wrap {
   position: relative;
-  width: 204rpx;
+  width: 208rpx;
   height: 132rpx;
-  border-radius: 14rpx;
+  border-radius: 16rpx;
   overflow: hidden;
   background: #F1F5F9;
-  border: 1rpx solid #E2E8F0;
+  border: 1rpx solid rgba(15, 23, 42, 0.06);
 }
 
 .recent-thumb {
@@ -190,9 +277,9 @@
   font-size: 18rpx;
   font-weight: 700;
   color: #FFFFFF;
-  background: rgba(15, 23, 42, 0.78);
-  padding: 2rpx 9rpx;
-  border-radius: 8rpx;
+  background: rgba(13, 20, 36, 0.78);
+  padding: 2rpx 10rpx;
+  border-radius: 999rpx;
 }
 
 .recent-title {
@@ -205,8 +292,15 @@
 }
 
 .go-arrow {
-  font-size: 24rpx;
+  width: 52rpx;
+  height: 52rpx;
+  border-radius: 999rpx;
+  background: #F1F5F9;
+  color: #0F172A;
+  font-size: 26rpx;
   font-weight: 700;
-  color: #111827;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
 }

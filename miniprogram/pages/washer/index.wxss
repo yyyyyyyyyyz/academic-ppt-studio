@@ -80,10 +80,10 @@
 }
 
 .slot-card {
-  background: #F8FAFC;
-  border: 1rpx dashed #CBD5E1;
-  border-radius: 16rpx;
-  padding: 12rpx;
+  background: #F6F7FA;
+  border: 1rpx solid rgba(15, 23, 42, 0.08);
+  border-radius: 20rpx;
+  padding: 14rpx;
   min-height: 176rpx;
   display: flex;
   flex-direction: column;

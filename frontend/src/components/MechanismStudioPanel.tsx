@@ -424,8 +424,9 @@ export const MechanismStudioPanel: React.FC<MechanismStudioPanelProps> = ({
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-      {/* Compact Capability Status Bar */}
+      {/* Compact Capability Status Bar (Desktop) */}
       <div
+        className="mech-cap-full"
         style={{
           display: "flex",
           flexWrap: "wrap",
@@ -524,6 +525,46 @@ export const MechanismStudioPanel: React.FC<MechanismStudioPanelProps> = ({
         </div>
       </div>
 
+      {/* Sleek 1-Line Mobile Capability Pill */}
+      <div
+        className="mech-cap-compact"
+        style={{
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 8,
+          padding: "8px 12px",
+          borderRadius: 12,
+          background: "#FFFFFF",
+          border: "1px solid rgba(15, 23, 42, 0.07)",
+          boxShadow: "0 4px 12px -8px rgba(15, 23, 42, 0.08)",
+          fontSize: 12,
+        }}
+      >
+        <span style={{ display: "inline-flex", alignItems: "center", gap: 6, color: "#334155", fontWeight: 500, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+          <span style={{ width: 6, height: 6, borderRadius: 99, background: "#10B981", flexShrink: 0 }} />
+          ChemDraw 免费 · {caps?.text_model_ready ? "模型已连" : "可配模型"}
+        </span>
+        {onOpenModelSettings && (
+          <button
+            type="button"
+            onClick={onOpenModelSettings}
+            style={{
+              border: "none",
+              background: "#F1F5F9",
+              color: "#0F172A",
+              fontSize: 11.5,
+              fontWeight: 600,
+              padding: "4px 10px",
+              borderRadius: 999,
+              flexShrink: 0,
+              cursor: "pointer",
+            }}
+          >
+            配置 API →
+          </button>
+        )}
+      </div>
+
       {/* 3 Mode Switcher */}
       <div className="mech-mode-grid">
         {(
@@ -531,6 +572,7 @@ export const MechanismStudioPanel: React.FC<MechanismStudioPanelProps> = ({
             {
               id: "svg_llm" as const,
               title: "全学科矢量机制图",
+              shortTitle: "矢量机制图",
               badge: caps?.text_model_ready ? "已就绪" : "需文本模型",
               desc: "任意学科文案直出可编辑 SVG / PDF / PPTX，支持多轮精修。",
               ready: Boolean(caps?.text_model_ready),
@@ -538,6 +580,7 @@ export const MechanismStudioPanel: React.FC<MechanismStudioPanelProps> = ({
             {
               id: "ai_image" as const,
               title: "高定 AI 机制底图",
+              shortTitle: "AI 机制图",
               badge: caps?.image_model_ready ? "已就绪" : "需生图模型",
               desc: "一键渲染 BioRender / Blender 3D 质感底图，支持无字底板与局部改图。",
               ready: Boolean(caps?.image_model_ready),
@@ -545,6 +588,7 @@ export const MechanismStudioPanel: React.FC<MechanismStudioPanelProps> = ({
             {
               id: "chemdraw_local" as const,
               title: "ChemDraw 结构与反应",
+              shortTitle: "ChemDraw",
               badge: "免费本地",
               desc: "支持中文括号 SMILES 与反应式，本地免费直出 ACS 1996 矢量与 .cdxml。",
               ready: caps?.chemdraw_ready !== false,
@@ -556,7 +600,7 @@ export const MechanismStudioPanel: React.FC<MechanismStudioPanelProps> = ({
             <button
               key={m.id}
               type="button"
-              className="mech-mode-card"
+              className={`mech-mode-card ${active ? "is-active" : ""}`}
               onClick={() => {
                 setMode(m.id);
                 setError(null);
@@ -573,8 +617,16 @@ export const MechanismStudioPanel: React.FC<MechanismStudioPanelProps> = ({
               }}
             >
               <div className="mech-mode-card-head" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
-                <span style={{ fontSize: 13, fontWeight: 700, color: "#0F172A" }}>{m.title}</span>
+                <span className="desktop-only-label" style={{ fontSize: 13, fontWeight: 700, color: "#0F172A" }}>{m.title}</span>
+                <span className="mobile-only-label" style={{ fontSize: 12, fontWeight: active ? 700 : 600, color: active ? "#0F172A" : "#475569", whiteSpace: "nowrap" }}>
+                  {m.shortTitle}
+                </span>
                 <span
+                  className="mobile-only-dot"
+                  style={{ background: m.ready ? "#10B981" : "#F59E0B" }}
+                />
+                <span
+                  className="mobile-hide"
                   style={{
                     fontSize: 10.5,
                     fontWeight: 600,

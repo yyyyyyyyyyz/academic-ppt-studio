@@ -288,7 +288,7 @@ export const LiteratureSplitterModal: React.FC<LiteratureSplitterModalProps> = (
             background: "#FFFFFF",
           }}
         >
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <div className={embedded ? "mobile-hide" : undefined} style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <span style={{ fontSize: 15, fontWeight: 700, color: "#0F172A", letterSpacing: "-0.015em" }}>
               组图与文献拆图
             </span>
