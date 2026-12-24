@@ -25,3 +25,5 @@ Thumbs.db
 # Environment secrets
 .env
 .env.local
+*.key
+private.*.key
