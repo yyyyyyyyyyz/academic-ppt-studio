@@ -1,67 +1,98 @@
 <view class="container">
-  <!-- Brand Header -->
-  <view style="display:flex;align-items:center;justify-content:space-between;">
-    <view style="display:flex;align-items:center;gap:10rpx;">
-      <text style="font-size:40rpx;font-weight:700;color:#111827;">academic</text>
-      <text style="font-size:18rpx;font-weight:700;color:#FFFFFF;background:#111827;padding:4rpx 10rpx;border-radius:8rpx;">STUDIO</text>
-    </view>
-    <view class="badge badge-green">已省下 {{savedMinutes}} 分钟</view>
-  </view>
-
-  <!-- Time-aware Greeting + Daily Academic Fortune Slip -->
-  <view class="card-dark" bindtap="openCompanion">
-    <view style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14rpx;">
-      <text class="badge badge-gold">今日科研签 · {{fortune.rank || '上上签'}}</text>
-      <text catchtap="redrawFortune" style="font-size:22rpx;color:#CBD5E1;border:1rpx solid rgba(255,255,255,0.22);padding:4rpx 14rpx;border-radius:999rpx;">换一签</text>
-    </view>
-    <view style="font-size:42rpx;font-weight:700;margin-bottom:8rpx;">{{fortune.title || '过柱一次纯'}}</view>
-    <view style="font-size:24rpx;color:#CBD5E1;line-height:1.5;margin-bottom:16rpx;">{{fortune.blessing || '排版交给工具，早点回宿舍休息。'}}</view>
-    <view class="fortune-yi-ji">
-      <text class="yi-pill">宜：{{suitableText}}</text>
-      <text class="ji-pill">忌：{{avoidText}}</text>
-    </view>
-    <view style="font-size:22rpx;color:#94A3B8;margin-top:16rpx;">{{greeting}} · {{subGreeting}}</view>
-  </view>
-
-  <!-- 3 Core Tools -->
-  <view class="card" bindtap="goTab" data-url="/pages/washer/index">
-    <view style="display:flex;align-items:center;justify-content:space-between;">
-      <view style="flex:1;">
-        <view class="title-md">01 · 洗图与组合图拆解</view>
-        <view class="muted" style="margin-top:6rpx;">从微信聊天直选 PDF / 截图，自动切分子图并增强暗底荧光</view>
+  <!-- Hero Greeting + Daily Lab Fortune -->
+  <view class="card-dark">
+    <view class="row-between">
+      <view>
+        <text class="hero-greet">{{daily.greeting || '科研辛苦了'}}</text>
+        <view class="hero-sub">手机端轻工作台 · 成果自动云端归档</view>
       </view>
-      <text class="arrow-pill">打开 →</text>
+      <text class="badge badge-gold">已省 {{savedHours}} h</text>
+    </view>
+
+    <view class="fortune-panel" wx:if="{{daily && daily.fortune}}">
+      <view class="row-between">
+        <view class="row-inline">
+          <text class="fortune-level">{{daily.fortune.rank || '上上签'}}</text>
+          <text class="fortune-title">{{daily.fortune.title}}</text>
+        </view>
+        <text class="fortune-btn" bindtap="onRedrawFortune">{{loadingFortune ? '抽签中…' : '换一签'}}</text>
+      </view>
+      <view class="fortune-body">{{daily.fortune.blessing || '愿今日实验一次成功，图表配色一稿过审。'}}</view>
+      <view class="fortune-meta">
+        <text class="fortune-chip">宜：{{daily.fortune.suitableText || '出图 / 写方法'}}</text>
+        <text class="fortune-chip">忌：{{daily.fortune.avoidText || '不备份改稿'}}</text>
+      </view>
     </view>
   </view>
 
-  <view class="card" bindtap="goTab" data-url="/pages/chemdraw/index">
-    <view style="display:flex;align-items:center;justify-content:space-between;">
-      <view style="flex:1;">
-        <view class="title-md">02 · ChemDraw 反应与结构式</view>
-        <view class="muted" style="margin-top:6rpx;">支持中文括号 SMILES，免费直出高清图与 .cdxml 发电脑</view>
+  <!-- 2x2 Core Workbench Grid -->
+  <view class="section-head">
+    <text class="title-sm">快捷实验工具</text>
+    <text class="muted">全免费原生能力 · 无需配置 Key</text>
+  </view>
+
+  <view class="grid-2x2">
+    <view class="tool-card" bindtap="onGoTab" data-url="/pages/washer/index" data-mode="split">
+      <view class="tool-top">
+        <view class="tool-icon icon-blue">拆</view>
+        <text class="badge badge-blue">三合一</text>
       </view>
-      <text class="arrow-pill">打开 →</text>
+      <view class="tool-name">洗图 · 拆图 · 拼板</view>
+      <view class="tool-desc">组合图裁切、荧光去噪、1×2 / 2×2 拼板</view>
+    </view>
+
+    <view class="tool-card" bindtap="onGoTab" data-url="/pages/chemdraw/index" data-mode="chemdraw">
+      <view class="tool-top">
+        <view class="tool-icon icon-emerald">化</view>
+        <text class="badge badge-green">RDKit</text>
+      </view>
+      <view class="tool-name">ChemDraw 反应式</view>
+      <view class="tool-desc">中英药名/SMILES 出图与成药性计算</view>
+    </view>
+
+    <view class="tool-card" bindtap="onGoTab" data-url="/pages/chemdraw/index" data-mode="origin">
+      <view class="tool-top">
+        <view class="tool-icon icon-amber">图</view>
+        <text class="badge badge-amber">300 DPI</text>
+      </view>
+      <view class="tool-name">Origin 统计绘图</view>
+      <view class="tool-desc">8 种顶刊图型、显著性标注与矢量导出</view>
+    </view>
+
+    <view class="tool-card" bindtap="onGoTab" data-url="/pages/ppt/index">
+      <view class="tool-top">
+        <view class="tool-icon icon-slate">P</view>
+        <text class="badge">10 套模板</text>
+      </view>
+      <view class="tool-name">一键生成 PPT</view>
+      <view class="tool-desc">聊天选文档出汇报稿、多页预览发电脑</view>
     </view>
   </view>
 
-  <view class="card" bindtap="goTab" data-url="/pages/ppt/index">
-    <view style="display:flex;align-items:center;justify-content:space-between;">
-      <view style="flex:1;">
-        <view class="title-md">03 · 一键套模板生成 PPT</view>
-        <view class="muted" style="margin-top:6rpx;">聊天选 Word / PDF 或贴大纲，直出可编辑 .pptx 发传输助手</view>
-      </view>
-      <text class="arrow-pill">打开 →</text>
+  <!-- Recent Works Quick Strip -->
+  <view class="card" wx:if="{{recentWorks.length > 0}}">
+    <view class="row-between" style="margin-bottom: 14rpx;">
+      <text class="title-sm">最近作品</text>
+      <text class="link-text" bindtap="onGoTab" data-url="/pages/companion/index">全部作品库 →</text>
     </view>
+    <scroll-view scroll-x="true" class="recent-scroll">
+      <view class="recent-card" wx:for="{{recentWorks}}" wx:key="id" bindtap="onPreviewRecent" data-item="{{item}}">
+        <view class="recent-thumb-wrap">
+          <image wx:if="{{item.previewUrl}}" src="{{item.previewUrl}}" mode="aspectFill" class="recent-thumb" />
+          <view wx:else class="recent-placeholder">{{item.kindLabel}}</view>
+          <text class="recent-tag">{{item.kindLabel}}</text>
+        </view>
+        <view class="recent-title">{{item.title}}</view>
+      </view>
+    </scroll-view>
   </view>
 
-  <!-- Companion / Gentle Review Translator Entry -->
-  <view class="card" bindtap="openCompanion" style="background:#F8FAFC;">
-    <view style="display:flex;align-items:center;justify-content:space-between;">
-      <view style="flex:1;">
-        <view class="title-md">审稿意见温柔翻译器 & 科研战报</view>
-        <view class="muted" style="margin-top:6rpx;">把导师/审稿人锐评翻译成冷静行动清单，生成今日战报卡</view>
-      </view>
-      <text class="badge">进入</text>
+  <!-- Lab Stats + Companion Entry -->
+  <view class="card row-between" bindtap="onGoTab" data-url="/pages/companion/index">
+    <view>
+      <view class="title-sm">作品库 · 科研战报 · 审稿回复</view>
+      <view class="muted" style="margin-top: 4rpx;">累计完成 {{(profile && profile.total_actions) || 0}} 次任务 · 生成分享战报图</view>
     </view>
+    <text class="go-arrow">查看 →</text>
   </view>
 </view>

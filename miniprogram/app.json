@@ -10,19 +10,45 @@
     "navigationBarTitleText": "科研效率实验台",
     "navigationBarBackgroundColor": "#FFFFFF",
     "navigationBarTextStyle": "black",
-    "backgroundColor": "#F7F8FA",
+    "backgroundColor": "#F4F6F9",
     "backgroundTextStyle": "dark"
   },
   "tabBar": {
     "color": "#64748B",
     "selectedColor": "#111827",
     "backgroundColor": "#FFFFFF",
-    "borderStyle": "black",
+    "borderStyle": "white",
     "list": [
-      { "pagePath": "pages/index/index", "text": "实验台" },
-      { "pagePath": "pages/washer/index", "text": "洗图拆图" },
-      { "pagePath": "pages/chemdraw/index", "text": "ChemDraw" },
-      { "pagePath": "pages/ppt/index", "text": "一键PPT" }
+      {
+        "pagePath": "pages/index/index",
+        "text": "实验台",
+        "iconPath": "assets/icons/home.png",
+        "selectedIconPath": "assets/icons/home_active.png"
+      },
+      {
+        "pagePath": "pages/washer/index",
+        "text": "洗图拆图",
+        "iconPath": "assets/icons/wash.png",
+        "selectedIconPath": "assets/icons/wash_active.png"
+      },
+      {
+        "pagePath": "pages/chemdraw/index",
+        "text": "科研绘图",
+        "iconPath": "assets/icons/plot.png",
+        "selectedIconPath": "assets/icons/plot_active.png"
+      },
+      {
+        "pagePath": "pages/ppt/index",
+        "text": "一键PPT",
+        "iconPath": "assets/icons/ppt.png",
+        "selectedIconPath": "assets/icons/ppt_active.png"
+      },
+      {
+        "pagePath": "pages/companion/index",
+        "text": "作品库",
+        "iconPath": "assets/icons/me.png",
+        "selectedIconPath": "assets/icons/me_active.png"
+      }
     ]
   },
   "style": "v2",

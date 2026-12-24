@@ -1,58 +1,100 @@
 <view class="container">
-  <!-- Stats & Badges -->
-  <view class="card-dark">
-    <view style="font-size:24rpx;color:#94A3B8;">累计为你省下排版与绘图时间</view>
-    <view style="display:flex;align-items:baseline;gap:10rpx;margin:8rpx 0 18rpx;">
-      <text style="font-size:68rpx;font-weight:700;color:#FFFFFF;">{{profile.saved_minutes || 0}}</text>
-      <text style="font-size:26rpx;color:#CBD5E1;">分钟</text>
-    </view>
-    <view class="badge-grid">
-      <view wx:for="{{profile.badges}}" wx:key="id" class="badge-card {{item.unlocked?'badge-on':''}}">
-        <text style="font-size:22rpx;font-weight:700;">{{item.name}}</text>
-        <text style="font-size:18rpx;opacity:0.75;margin-top:4rpx;">{{item.unlocked ? '已解锁' : '待解锁'}}</text>
+  <view class="seg-bar">
+    <view class="seg-item {{activeTab === 'library' ? 'seg-active' : ''}}" bindtap="onSwitchTab" data-tab="library">作品与战报</view>
+    <view class="seg-item {{activeTab === 'reviewer' ? 'seg-active' : ''}}" bindtap="onSwitchTab" data-tab="reviewer">审稿回复翻译</view>
+  </view>
+
+  <!-- Tab 1: Persistent History Library + Stats & Poster -->
+  <block wx:if="{{activeTab === 'library'}}">
+    <!-- Hero Saved-Time Card -->
+    <view class="card-dark">
+      <view class="row-between">
+        <view>
+          <text class="hero-k">累计节省科研时间</text>
+          <view class="hero-v">{{savedHours}}<text class="hero-unit"> 小时</text></view>
+        </view>
+        <button class="btn-mini poster-btn" disabled="{{busyPoster}}" bindtap="onDrawPoster">{{busyPoster ? '绘制中…' : '保存战报图'}}</button>
+      </view>
+      <view class="hero-meta">
+        已完成 {{(profile && profile.total_actions) || 0}} 次任务 · 已归档 {{historyList.length}} 份成果
+      </view>
+      <view class="badge-row" wx:if="{{badges.length > 0}}">
+        <text class="badge badge-gold" wx:for="{{badges}}" wx:key="*this">{{item}}</text>
       </view>
     </view>
-    <button class="btn-ghost" style="margin-top:20rpx;background:rgba(255,255,255,0.12);color:#FFFFFF;border-color:rgba(255,255,255,0.22);" bindtap="generateReportPoster">生成今日科研战报图（存相册）</button>
-  </view>
 
-  <!-- Hidden offscreen canvas for poster generation -->
-  <canvas type="2d" id="reportCanvas" style="position:fixed;left:-9999px;top:-9999px;width:375px;height:520px;"></canvas>
-
-  <!-- Gentle Review Translator -->
-  <view class="card" style="display:flex;flex-direction:column;gap:14rpx;">
-    <view class="title-md">审稿意见 / 导师批注温柔翻译器</view>
-    <view class="muted">先帮你剥离情绪噪音，拆成冷静行动清单 + 礼貌英文回复模板。</view>
-    <view class="chip-wrap">
-      <text class="chip" bindtap="fillExample1">缺对照与统计</text>
-      <text class="chip" bindtap="fillExample2">导师追问机理</text>
-    </view>
-    <textarea
-      class="textarea-box"
-      value="{{reviewText}}"
-      bindinput="onReviewInput"
-      maxlength="2000"
-      placeholder="粘贴导师批注或 Reviewer 2 的评语…"
-    />
-    <button class="btn-primary" bindtap="translate" disabled="{{busy}}">
-      {{busy ? '正在帮你去情绪化拆解…' : '温柔翻译并生成回复模板'}}
-    </button>
-    <view wx:if="{{error}}" class="error-box">{{error}}</view>
-  </view>
-
-  <view wx:if="{{result}}" class="card" style="display:flex;flex-direction:column;gap:14rpx;">
-    <view class="note-box">{{result.comfort_summary}}</view>
-    <view wx:for="{{result.core_points}}" wx:key="tag" style="background:#F8FAFC;border:1rpx solid #E2E8F0;border-radius:14rpx;padding:16rpx;">
-      <view style="font-weight:700;margin-bottom:6rpx;">{{index + 1}}. {{item.tag}}</view>
-      <view class="muted" style="margin-bottom:4rpx;">解读：{{item.gentle_decode}}</view>
-      <view style="font-size:24rpx;color:#1D4ED8;font-weight:600;">行动：{{item.action_item}}</view>
-    </view>
-    <view style="border:1rpx solid #CBD5E1;border-radius:14rpx;padding:16rpx;">
-      <view style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8rpx;">
-        <text style="font-weight:700;font-size:26rpx;">礼貌英文回复模板</text>
-        <text class="chip" bindtap="copyReply">复制</text>
+    <!-- Persistent History Library -->
+    <view class="card">
+      <view class="row-between" style="margin-bottom: 14rpx;">
+        <text class="title-md">历史作品库</text>
+        <text class="muted">云端同步 · 反复下载发电脑</text>
       </view>
-      <text style="font-size:22rpx;color:#334155;line-height:1.5;white-space:pre-wrap;">{{result.reply_en}}</text>
-      <view class="muted" style="margin-top:8rpx;">{{result.reply_zh_tip}}</view>
+
+      <view wx:if="{{historyList.length === 0}}" class="empty-box">
+        暂无归档作品，去「洗图拆图」「科研绘图」或「一键PPT」生成后会同步出现在这里。
+      </view>
+
+      <view class="hist-item" wx:for="{{historyList}}" wx:key="id">
+        <view class="hist-thumb-wrap" bindtap="onPreviewHistory" data-item="{{item}}">
+          <image wx:if="{{item.previewUrl}}" src="{{item.previewUrl}}" mode="aspectFill" class="hist-thumb" />
+          <view wx:else class="hist-placeholder">{{item.kindLabel}}</view>
+        </view>
+        <view class="hist-body">
+          <view class="row-between">
+            <text class="hist-title">{{item.title}}</text>
+            <text class="badge badge-blue">{{item.kindLabel}}</text>
+          </view>
+          <view class="hist-time">{{item.created_at}}</view>
+          <view class="hist-actions">
+            <button class="btn-mini" bindtap="onPreviewHistory" data-item="{{item}}">预览</button>
+            <button class="btn-mini" wx:if="{{item.previewUrl || item.isImageFile}}" bindtap="onSaveHistoryImg" data-item="{{item}}">存相册</button>
+            <button class="btn-mini btn-mini-dark" wx:if="{{item.fileUrl}}" bindtap="onShareHistoryFile" data-item="{{item}}">发电脑</button>
+          </view>
+        </view>
+      </view>
     </view>
-  </view>
+
+    <!-- Hidden Canvas 2D for Poster Generation -->
+    <canvas type="2d" id="posterCanvas" class="poster-canvas"></canvas>
+  </block>
+
+  <!-- Tab 2: Reviewer Reply Translator -->
+  <block wx:if="{{activeTab === 'reviewer'}}">
+    <view class="card">
+      <view class="title-md">审稿意见高情商翻译器</view>
+      <view class="muted" style="margin: 6rpx 0 14rpx;">粘贴尖锐审稿意见，一键提炼核心诉求并生成礼貌得体的英文回复骨架。</view>
+
+      <view class="chip-wrap" style="margin-bottom: 12rpx;">
+        <view class="chip {{reviewerStyle === 'polite' ? 'chip-active' : ''}}" bindtap="onSetReviewerStyle" data-style="polite">礼貌学术</view>
+        <view class="chip {{reviewerStyle === 'firm' ? 'chip-active' : ''}}" bindtap="onSetReviewerStyle" data-style="firm">不卑不亢</view>
+        <view class="chip {{reviewerStyle === 'concise' ? 'chip-active' : ''}}" bindtap="onSetReviewerStyle" data-style="concise">简明扼要</view>
+      </view>
+
+      <textarea class="textarea-box" value="{{reviewerComment}}" bindinput="onReviewerInput" maxlength="1500" placeholder="例如：The sample size seems insufficient and the novelty over previous work is unclear." />
+
+      <view class="error-box" style="margin-top: 12rpx;" wx:if="{{reviewerError}}">{{reviewerError}}</view>
+
+      <button class="btn-primary" style="margin-top: 14rpx;" disabled="{{reviewerBusy}}" bindtap="onTranslateReviewer">{{reviewerBusy ? '生成中…' : '解读诉求并生成回复'}}</button>
+    </view>
+
+    <view class="card" wx:if="{{reviewerReply}}">
+      <view class="title-sm" wx:if="{{reviewerReply.comfort_summary}}" style="color: #065F46; margin-bottom: 10rpx; line-height: 1.5;">{{reviewerReply.comfort_summary}}</view>
+      <view class="reply-block" wx:for="{{reviewerReply.core_points}}" wx:key="tag">
+        <view class="row-between">
+          <text class="badge badge-blue">{{item.tag}}</text>
+          <text class="muted">{{item.raw_concern}}</text>
+        </view>
+        <view class="reply-text" style="margin-top: 6rpx;">{{item.gentle_decode}}</view>
+        <view class="muted" style="margin-top: 4rpx; color: #065F46;">建议动作：{{item.action_item}}</view>
+      </view>
+      <view class="reply-block" wx:if="{{reviewerReply.reply_en}}">
+        <view class="row-between">
+          <text class="reply-label">英文回复参考</text>
+          <button class="btn-mini btn-mini-dark" bindtap="onCopyReply">复制英文</button>
+        </view>
+        <view class="reply-text" style="margin-top: 6rpx; white-space: pre-wrap;">{{reviewerReply.reply_en}}</view>
+      </view>
+      <view class="muted" wx:if="{{reviewerReply.reply_zh_tip}}" style="margin-top: 8rpx;">{{reviewerReply.reply_zh_tip}}</view>
+    </view>
+  </block>
 </view>

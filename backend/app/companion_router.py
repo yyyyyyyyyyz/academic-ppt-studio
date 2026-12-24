@@ -34,6 +34,7 @@ from .figure_factory.factory import ScientificFigureFactory
 from .providers.llm_image_provider import ModelProvider, settings_from_request_headers
 from .qa.slide_renderer import render_slide_preview_png
 from .schemas.deck_spec import ScenarioType, TemplatePackId
+from .templates import ensure_slide_visual_ready
 
 
 companion_router = APIRouter(tags=["companion_wx"])
@@ -238,6 +239,20 @@ def _init_db() -> sqlite3.Connection:
             wash_cnt INTEGER NOT NULL DEFAULT 0,
             saved_minutes INTEGER NOT NULL DEFAULT 0,
             updated_at TEXT NOT NULL
+        )
+        """
+    )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS wx_history (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            uid TEXT NOT NULL,
+            kind TEXT NOT NULL,
+            title TEXT NOT NULL,
+            preview_url TEXT NOT NULL DEFAULT '',
+            file_url TEXT NOT NULL DEFAULT '',
+            filename TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
         )
         """
     )
@@ -510,6 +525,64 @@ def api_wx_milestone(req: WxMilestoneRequest) -> Dict[str, Any]:
     return {"ok": True, "saved_delta": delta, "warm_note": warm_note, "profile": prof}
 
 
+class WxHistoryCreateRequest(BaseModel):
+    uid: str
+    kind: str = "other"
+    title: str = ""
+    preview_url: str = ""
+    file_url: str = ""
+    filename: str = ""
+
+
+@companion_router.post("/api/wx/history")
+def api_wx_history_add(req: WxHistoryCreateRequest) -> Dict[str, Any]:
+    clean_uid = re.sub(r"[^a-zA-Z0-9_\-]", "", (req.uid or "").strip())[:32] or "guest_default"
+    now_iso = _dt.datetime.now(_dt.timezone(_dt.timedelta(hours=8))).strftime("%Y-%m-%d %H:%M")
+    with _DB_LOCK:
+        conn = _init_db()
+        try:
+            conn.execute(
+                """
+                INSERT INTO wx_history (uid, kind, title, preview_url, file_url, filename, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    clean_uid,
+                    (req.kind or "other")[:24],
+                    (req.title or "科研成果")[:60],
+                    (req.preview_url or "")[:400],
+                    (req.file_url or "")[:400],
+                    (req.filename or "")[:120],
+                    now_iso,
+                ),
+            )
+            conn.commit()
+            rows = conn.execute(
+                "SELECT id, kind, title, preview_url, file_url, filename, created_at FROM wx_history WHERE uid = ? ORDER BY id DESC LIMIT 20",
+                (clean_uid,),
+            ).fetchall()
+        finally:
+            conn.close()
+    return {"ok": True, "items": [dict(r) for r in rows]}
+
+
+@companion_router.get("/api/wx/history")
+def api_wx_history_list(uid: str = "") -> Dict[str, Any]:
+    clean_uid = re.sub(r"[^a-zA-Z0-9_\-]", "", (uid or "").strip())[:32]
+    if not clean_uid:
+        return {"ok": True, "items": []}
+    with _DB_LOCK:
+        conn = _init_db()
+        try:
+            rows = conn.execute(
+                "SELECT id, kind, title, preview_url, file_url, filename, created_at FROM wx_history WHERE uid = ? ORDER BY id DESC LIMIT 20",
+                (clean_uid,),
+            ).fetchall()
+        finally:
+            conn.close()
+    return {"ok": True, "items": [dict(r) for r in rows]}
+
+
 @companion_router.post("/api/wx/quick-pptx")
 async def api_wx_quick_pptx(
     file: Optional[UploadFile] = File(default=None),
@@ -517,6 +590,9 @@ async def api_wx_quick_pptx(
     deck_title: str = Form(default=""),
     template_pack_id: str = Form(default="editorial_precision"),
     palette_id: str = Form(default="lancet"),
+    scenario: str = Form(default="group_meeting"),
+    target_slide_count: int = Form(default=8),
+    discipline: str = Form(default="auto"),
     author: str = Form(default=""),
     affiliation: str = Form(default=""),
 ) -> Dict[str, Any]:
@@ -550,11 +626,22 @@ async def api_wx_quick_pptx(
             inferred_title = parsed_doc.title
         source_text = parsed_doc.raw_text or source_text
 
-    # Safe template pack fallback
     try:
         pack_enum = TemplatePackId(template_pack_id)
     except Exception:
         pack_enum = TemplatePackId.editorial_precision
+    raw_scenario = (scenario or "").strip().lower()
+    is_proposal_mode = raw_scenario == "proposal"
+    if is_proposal_mode:
+        scenario_enum = ScenarioType.defense
+    elif raw_scenario == "journal_club":
+        scenario_enum = ScenarioType.literature_review
+    else:
+        try:
+            scenario_enum = ScenarioType(raw_scenario)
+        except Exception:
+            scenario_enum = ScenarioType.group_meeting
+    clamped_pages = max(4, min(16, int(target_slide_count or 8)))
 
     local_cfg = get_settings()
     local_provider = ModelProvider(
@@ -572,35 +659,55 @@ async def api_wx_quick_pptx(
         deck_title=inferred_title or "科研汇报文稿",
         author=author.strip() or "课题组汇报人",
         affiliation=affiliation.strip() or "Academic Studio",
-        scenario=ScenarioType.group_meeting,
-        target_slide_count=10,
+        scenario=scenario_enum,
+        target_slide_count=clamped_pages,
         palette_id=palette_id or "lancet",
-        is_proposal=False,
+        is_proposal=is_proposal_mode,
         deck_id=deck_id,
         parsed_doc=parsed_doc,
+        discipline=discipline or "auto",
         template_pack_id=pack_enum,
     )
 
     factory = ScientificFigureFactory(settings=local_cfg, provider=local_provider)
-    for sl in deck.slides:
+    shared_cache = st.decks_root / "template_gallery" / "slot_cache_v900"
+    shared_cache.mkdir(parents=True, exist_ok=True)
+    for idx, sl in enumerate(deck.slides):
         if sl.figure_spec:
             factory.render_figure_spec(
                 sl.figure_spec,
                 output_dir=d_dir / "figures" / f"slide_{sl.slide_no:02d}",
                 palette_id=deck.meta.palette_id,
-                is_proposal=False,
+                is_proposal=is_proposal_mode,
             )
+        if sl.slide_type.value == "content":
+            try:
+                ensure_slide_visual_ready(sl, deck, shared_cache, allow_synthetic=False, slot_idx=idx)
+            except Exception:
+                pass
+        if not getattr(sl, "speaker_notes", None):
+            title_s = getattr(sl, "title", "") or f"第 {sl.slide_no} 页"
+            takeaway_s = getattr(sl, "takeaway", "") or ""
+            sl.speaker_notes = f"【讲解要点】{title_s}。{takeaway_s}".strip()
 
-    cover_png = d_dir / "previews" / "slide_01.png"
-    cover_png.parent.mkdir(parents=True, exist_ok=True)
-    render_slide_preview_png(deck.slides[0], deck, cover_png)
+    previews_dir = d_dir / "previews"
+    previews_dir.mkdir(parents=True, exist_ok=True)
+    root = st.artifacts_root.resolve()
+    slide_preview_urls: List[str] = []
+    for sl in deck.slides[:6]:
+        p_out = previews_dir / f"slide_{sl.slide_no:02d}.png"
+        try:
+            render_slide_preview_png(sl, deck, p_out)
+            if p_out.is_file():
+                rel = p_out.resolve().relative_to(root).as_posix()
+                slide_preview_urls.append(f"/api/artifacts/{rel}")
+        except Exception:
+            pass
 
     pptx_path = d_dir / f"{deck_id}.pptx"
     compile_deck_to_pptx(deck, pptx_path)
 
-    root = st.artifacts_root.resolve()
     pptx_rel = pptx_path.resolve().relative_to(root).as_posix()
-    cover_rel = cover_png.resolve().relative_to(root).as_posix() if cover_png.is_file() else ""
     safe_title = re.sub(r'[\\/:*?"<>|]+', "_", (deck.meta.deck_title or deck_id).strip())[:40] or deck_id
 
     return {
@@ -609,7 +716,8 @@ async def api_wx_quick_pptx(
         "slide_count": len(deck.slides),
         "pptx_url": f"/api/artifacts/{pptx_rel}",
         "pptx_filename": f"{safe_title}.pptx",
-        "cover_preview_url": f"/api/artifacts/{cover_rel}" if cover_rel else None,
+        "cover_preview_url": slide_preview_urls[0] if slide_preview_urls else None,
+        "slide_preview_urls": slide_preview_urls,
         "saved_minutes": 45,
-        "warm_note": f"已为你生成 {len(deck.slides)} 页可编辑科研 PPT，约省下 45 分钟手调，发到文件传输助手回电脑就能讲！",
+        "warm_note": f"已为你生成 {len(deck.slides)} 页带讲稿备注的可编辑 PPT，约省下 45 分钟手调，发到文件传输助手回电脑就能讲！",
     }

@@ -1,5 +1,5 @@
 page {
-  background: #F7F8FA;
+  background: #F4F6F9;
   color: #0F172A;
   font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
   font-size: 28rpx;
@@ -8,43 +8,84 @@ page {
 }
 
 .container {
-  padding: 24rpx 28rpx 48rpx;
+  padding: 22rpx 24rpx 56rpx;
   display: flex;
   flex-direction: column;
-  gap: 22rpx;
+  gap: 20rpx;
 }
 
 .card {
   background: #FFFFFF;
   border-radius: 24rpx;
-  border: 1rpx solid rgba(15, 23, 42, 0.08);
-  padding: 26rpx 28rpx;
-  box-shadow: 0 8rpx 24rpx -12rpx rgba(15, 23, 42, 0.08);
+  border: 1rpx solid rgba(15, 23, 42, 0.06);
+  padding: 24rpx 26rpx;
+  box-shadow: 0 10rpx 28rpx -14rpx rgba(15, 23, 42, 0.09);
+}
+
+.card-soft {
+  background: #F8FAFC;
+  border-radius: 20rpx;
+  border: 1rpx solid rgba(15, 23, 42, 0.06);
+  padding: 20rpx 22rpx;
 }
 
 .card-dark {
-  background: linear-gradient(135deg, #0F172A 0%, #1E293B 100%);
+  background: linear-gradient(145deg, #0B1220 0%, #1E293B 58%, #263549 100%);
   color: #FFFFFF;
-  border-radius: 26rpx;
+  border-radius: 28rpx;
   padding: 28rpx 30rpx;
-  box-shadow: 0 12rpx 32rpx -12rpx rgba(15, 23, 42, 0.24);
+  box-shadow: 0 16rpx 36rpx -14rpx rgba(15, 23, 42, 0.3);
 }
 
 .title-lg {
   font-size: 36rpx;
   font-weight: 700;
   color: #0F172A;
+  letter-spacing: -0.4rpx;
 }
 
 .title-md {
-  font-size: 30rpx;
+  font-size: 29rpx;
   font-weight: 700;
   color: #0F172A;
 }
 
+.title-sm {
+  font-size: 25rpx;
+  font-weight: 700;
+  color: #1E293B;
+}
+
 .muted {
-  font-size: 24rpx;
+  font-size: 23rpx;
   color: #64748B;
+}
+
+.seg-bar {
+  display: flex;
+  background: #E9EEF5;
+  border-radius: 18rpx;
+  padding: 6rpx;
+  gap: 6rpx;
+}
+
+.seg-item {
+  flex: 1;
+  text-align: center;
+  height: 64rpx;
+  line-height: 64rpx;
+  border-radius: 13rpx;
+  font-size: 24rpx;
+  font-weight: 600;
+  color: #475569;
+  transition: all 0.15s ease;
+}
+
+.seg-active {
+  background: #FFFFFF;
+  color: #0F172A;
+  font-weight: 700;
+  box-shadow: 0 4rpx 12rpx -4rpx rgba(15, 23, 42, 0.14);
 }
 
 .badge {
@@ -58,30 +99,52 @@ page {
   color: #334155;
 }
 
+.badge-blue {
+  background: #EFF6FF;
+  color: #1D4ED8;
+}
+
 .badge-green {
   background: #ECFDF5;
   color: #047857;
 }
 
+.badge-amber {
+  background: #FFFBEB;
+  color: #B45309;
+}
+
+.badge-red {
+  background: #FEF2F2;
+  color: #B91C1C;
+}
+
 .badge-gold {
-  background: rgba(253, 230, 138, 0.18);
+  background: rgba(253, 230, 138, 0.16);
   color: #FDE68A;
-  border: 1rpx solid rgba(253, 230, 138, 0.35);
+  border: 1rpx solid rgba(253, 230, 138, 0.36);
 }
 
 .btn-primary {
   background: #111827;
   color: #FFFFFF;
-  font-size: 28rpx;
+  font-size: 27rpx;
   font-weight: 600;
   border-radius: 18rpx;
-  height: 84rpx;
-  line-height: 84rpx;
+  height: 82rpx;
+  line-height: 82rpx;
   text-align: center;
   border: none;
-  padding: 0 28rpx;
+  padding: 0 26rpx;
   width: 100%;
   box-sizing: border-box;
+}
+
+.btn-primary::after,
+.btn-ghost::after,
+.btn-blue::after,
+.btn-mini::after {
+  border: none;
 }
 
 .btn-primary[disabled] {
@@ -92,14 +155,14 @@ page {
 .btn-ghost {
   background: #FFFFFF;
   color: #0F172A;
-  font-size: 26rpx;
+  font-size: 25rpx;
   font-weight: 600;
   border-radius: 16rpx;
-  height: 76rpx;
-  line-height: 74rpx;
+  height: 74rpx;
+  line-height: 72rpx;
   text-align: center;
   border: 1rpx solid rgba(15, 23, 42, 0.14);
-  padding: 0 24rpx;
+  padding: 0 20rpx;
   width: 100%;
   box-sizing: border-box;
 }
@@ -107,48 +170,89 @@ page {
 .btn-blue {
   background: #2563EB;
   color: #FFFFFF;
-  font-size: 26rpx;
+  font-size: 25rpx;
   font-weight: 600;
   border-radius: 16rpx;
-  height: 76rpx;
-  line-height: 76rpx;
+  height: 74rpx;
+  line-height: 74rpx;
   text-align: center;
   border: none;
-  padding: 0 24rpx;
+  padding: 0 20rpx;
   width: 100%;
   box-sizing: border-box;
 }
 
-.textarea-box {
+.btn-mini {
+  background: #F1F5F9;
+  color: #0F172A;
+  font-size: 21rpx;
+  font-weight: 600;
+  border-radius: 12rpx;
+  height: 54rpx;
+  line-height: 54rpx;
+  padding: 0 16rpx;
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+}
+
+.btn-mini-dark {
+  background: #111827;
+  color: #FFFFFF;
+}
+
+.input-box {
   width: 100%;
-  min-height: 180rpx;
   background: #F8FAFC;
   border: 1rpx solid #CBD5E1;
   border-radius: 16rpx;
-  padding: 18rpx 20rpx;
+  padding: 14rpx 18rpx;
   font-size: 26rpx;
+  color: #0F172A;
+  box-sizing: border-box;
+  height: 76rpx;
+}
+
+.textarea-box {
+  width: 100%;
+  min-height: 170rpx;
+  background: #F8FAFC;
+  border: 1rpx solid #CBD5E1;
+  border-radius: 16rpx;
+  padding: 16rpx 18rpx;
+  font-size: 25rpx;
   color: #0F172A;
   box-sizing: border-box;
 }
 
 .row-gap {
   display: flex;
-  gap: 16rpx;
+  gap: 14rpx;
+  align-items: center;
 }
 
 .row-gap > button {
   flex: 1;
 }
 
+.row-between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+}
+
 .chip-wrap {
   display: flex;
   flex-wrap: wrap;
-  gap: 12rpx;
+  gap: 10rpx;
 }
 
 .chip {
   font-size: 22rpx;
-  padding: 8rpx 18rpx;
+  padding: 8rpx 16rpx;
   border-radius: 999rpx;
   background: #F1F5F9;
   color: #334155;
@@ -161,12 +265,35 @@ page {
   border-color: #111827;
 }
 
+.chip-scroll {
+  display: flex;
+  white-space: nowrap;
+  gap: 10rpx;
+}
+
+.chip-inline {
+  display: inline-block;
+  font-size: 22rpx;
+  padding: 9rpx 18rpx;
+  border-radius: 999rpx;
+  background: #F1F5F9;
+  color: #334155;
+  border: 1rpx solid #E2E8F0;
+  margin-right: 10rpx;
+}
+
+.chip-inline-active {
+  background: #111827;
+  color: #FFFFFF;
+  border-color: #111827;
+}
+
 .error-box {
   background: #FEF2F2;
   border: 1rpx solid #FECACA;
   color: #991B1B;
-  font-size: 24rpx;
-  padding: 16rpx 20rpx;
+  font-size: 23rpx;
+  padding: 14rpx 18rpx;
   border-radius: 14rpx;
 }
 
@@ -174,8 +301,24 @@ page {
   background: #ECFDF5;
   border: 1rpx solid #A7F3D0;
   color: #065F46;
-  font-size: 24rpx;
-  padding: 16rpx 20rpx;
+  font-size: 23rpx;
+  padding: 14rpx 18rpx;
   border-radius: 14rpx;
   line-height: 1.5;
+}
+
+.preview-stage {
+  background: #F8FAFC;
+  border: 1rpx solid #E2E8F0;
+  border-radius: 18rpx;
+  padding: 14rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.divider {
+  height: 1rpx;
+  background: #E2E8F0;
+  margin: 4rpx 0;
 }

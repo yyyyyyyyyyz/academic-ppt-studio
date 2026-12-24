@@ -1434,6 +1434,7 @@ def _serialize_mechanism_version(ver: Dict[str, Any], bust: Optional[str] = None
         "legend_zh": ver.get("legend_zh") or "",
         "legend_en": ver.get("legend_en") or "",
         "qa_notes": ver.get("qa_notes") or [],
+        "molecules": ver.get("molecules") or [],
         "critic_score": ver.get("critic_score"),
         "repaired": bool(ver.get("repaired", False)),
         "created_at": ver.get("created_at") or "",

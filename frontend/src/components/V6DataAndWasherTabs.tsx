@@ -476,7 +476,10 @@ export const V6DataAndWasherTabs: React.FC<V6DataAndWasherTabsProps> = ({
       const res = await washFigureProV6(fd);
       setWashRes(res);
       setOverlays(res.overlay_textboxes || []);
-      recordResearchMilestone("wash", washFile ? washFile.name.slice(0, 18) : "暗底荧光洗图");
+      recordResearchMilestone("wash", washFile ? washFile.name.slice(0, 18) : "暗底荧光洗图", {
+        previewUrl: res.after_url || undefined,
+        fileUrl: res.after_url || undefined,
+      });
       addToCollageTray({
         label: washFile ? `洗图·${washFile.name.slice(0, 14)}` : "高清洗图结果",
         relPath: res.washed_rel_path,

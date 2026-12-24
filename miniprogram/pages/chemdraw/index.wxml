@@ -1,49 +1,117 @@
 <view class="container">
-  <view class="card" style="display:flex;flex-direction:column;gap:16rpx;">
-    <view style="display:flex;justify-content:space-between;align-items:center;">
-      <text class="title-md">免费本地 ACS 1996 绘图</text>
-      <text class="badge badge-green">离线引擎</text>
-    </view>
-    <view class="muted">支持中文全角括号（SMILES）、嵌套括号及真实反应条件自动提取，一键输出 .cdxml 给电脑继续编辑。</view>
-
-    <view class="chip-wrap">
-      <text wx:for="{{examples}}" wx:key="label" class="chip" bindtap="pickExample" data-idx="{{index}}">{{item.label}}</text>
-    </view>
-
-    <input
-      value="{{title}}"
-      bindinput="onTitleInput"
-      placeholder="反应标题（选填）"
-      style="background:#F8FAFC;border:1rpx solid #CBD5E1;border-radius:14rpx;padding:16rpx 20rpx;font-size:26rpx;"
-    />
-
-    <textarea
-      class="textarea-box"
-      value="{{text}}"
-      bindinput="onTextInput"
-      maxlength="2000"
-      placeholder="例如：氯苯（c1ccccc1Cl）+ 哌啶（C1CCNCC1）→ 1-苯基哌啶（c1ccc(N2CCCCC2)cc1），Fe-N-C，30 Hz, 90 min，收率 91.4%"
-    />
-
-    <button class="btn-primary" bindtap="generate" disabled="{{busy}}">
-      {{busy ? '正在校准键角…' : '生成 ChemDraw 结构与反应式'}}
-    </button>
-
-    <view wx:if="{{error}}" class="error-box">{{error}}</view>
-    <view wx:if="{{warmNote}}" class="note-box">{{warmNote}}</view>
+  <!-- 2-Way Toggle -->
+  <view class="seg-bar">
+    <view class="seg-item {{activeTab === 'chemdraw' ? 'seg-active' : ''}}" bindtap="onSwitchTab" data-tab="chemdraw">ChemDraw 结构反应</view>
+    <view class="seg-item {{activeTab === 'origin' ? 'seg-active' : ''}}" bindtap="onSwitchTab" data-tab="origin">Origin 统计绘图</view>
   </view>
 
-  <view wx:if="{{resultPng}}" class="card" style="display:flex;flex-direction:column;gap:16rpx;">
-    <view class="title-md">渲染结果（点击放大查看细节）</view>
-    <image src="{{resultPng}}" mode="widthFix" style="width:100%;border-radius:12rpx;border:1rpx solid #E2E8F0;background:#FFFFFF;" bindtap="previewResult" />
-    <view class="muted">{{qaText}}</view>
-    <view class="row-gap">
-      <button class="btn-primary" bindtap="savePng">保存高清图</button>
-      <button wx:if="{{cdxmlUrl}}" class="btn-blue" bindtap="sendCdxml">发 .cdxml 给电脑</button>
+  <view class="error-box" wx:if="{{error}}">{{error}}</view>
+  <view class="note-box" wx:if="{{note}}">{{note}}</view>
+
+  <!-- Tab 1: ChemDraw -->
+  <block wx:if="{{activeTab === 'chemdraw'}}">
+    <view class="card">
+      <view class="title-md">ChemDraw 反应式与成药性</view>
+      <view class="muted" style="margin: 6rpx 0 14rpx;">支持中英药名、嵌套括号 SMILES 与反应条件自动解析，导出 .cdxml。</view>
+
+      <view class="chip-wrap" style="margin-bottom: 12rpx;">
+        <view class="chip" wx:for="{{chemPresets}}" wx:key="label" bindtap="onPickChemPreset" data-text="{{item.text}}">{{item.label}}</view>
+      </view>
+
+      <textarea class="textarea-box" value="{{chemText}}" bindinput="onChemInput" maxlength="1000" placeholder="输入如：塞来昔布，或 氯苯（c1ccccc1Cl） + 哌啶（C1CCNCC1） → 产物" />
+
+      <button class="btn-primary" style="margin-top: 16rpx;" disabled="{{busy}}" bindtap="onRunChemDraw">{{busy ? 'RDKit 渲染中…' : '生成 ACS 结构式与属性'}}</button>
     </view>
-    <view class="row-gap">
-      <button wx:if="{{pdfUrl}}" class="btn-ghost" bindtap="sendPdf">发 PDF 印刷稿</button>
-      <button wx:if="{{pptxUrl}}" class="btn-ghost" bindtap="sendPptx">发单页 .pptx</button>
+
+    <view class="card" wx:if="{{chemPreviewUrl}}">
+      <view class="row-between" style="margin-bottom: 12rpx;">
+        <text class="title-sm">{{chemTitle}}</text>
+        <text class="badge badge-green">ACS 1996</text>
+      </view>
+      <view class="preview-stage">
+        <image src="{{chemPreviewUrl}}" mode="widthFix" style="width: 100%;" bindtap="onPreviewImg" data-url="{{chemPreviewUrl}}" />
+      </view>
+      <view class="row-gap" style="margin-top: 14rpx;">
+        <button class="btn-blue" bindtap="onSaveImg" data-url="{{chemPngUrl}}">存高清 PNG</button>
+        <button class="btn-ghost" wx:if="{{chemCdxmlUrl}}" bindtap="onShareAsset" data-url="{{chemCdxmlUrl}}" data-name="scheme.cdxml">发 .cdxml</button>
+      </view>
     </view>
-  </view>
+
+    <!-- Drug-Likeness Property Cards -->
+    <view class="card" wx:if="{{chemMolecules.length > 0}}">
+      <view class="row-between" style="margin-bottom: 12rpx;">
+        <text class="title-sm">成药性与理化指标（Lipinski / QED）</text>
+        <button class="btn-mini" bindtap="onCopyMolProps">复制文本</button>
+      </view>
+      <view class="mol-card" wx:for="{{chemMolecules}}" wx:key="smiles">
+        <view class="row-between">
+          <text class="mol-name">{{item.name || item.smiles}}</text>
+          <text class="badge {{item.lipinski_pass ? 'badge-green' : 'badge-red'}}">{{item.lipinski_pass ? 'Lipinski 通过' : '违规 ' + item.lipinski_violations}}</text>
+        </view>
+        <view class="mol-formula">{{item.formula}}</view>
+        <view class="mol-stats">
+          <view class="stat-cell"><text class="stat-k">MW</text><text class="stat-v">{{item.mwText}}</text></view>
+          <view class="stat-cell"><text class="stat-k">cLogP</text><text class="stat-v">{{item.clogpText}}</text></view>
+          <view class="stat-cell"><text class="stat-k">TPSA</text><text class="stat-v">{{item.tpsaText}}</text></view>
+          <view class="stat-cell"><text class="stat-k">QED</text><text class="stat-v">{{item.qedText}}</text></view>
+          <view class="stat-cell"><text class="stat-k">HBD/A</text><text class="stat-v">{{item.hbd}}/{{item.hba}}</text></view>
+        </view>
+      </view>
+    </view>
+  </block>
+
+  <!-- Tab 2: Origin Statistical Plotting -->
+  <block wx:if="{{activeTab === 'origin'}}">
+    <view class="card">
+      <view class="title-md">Origin 顶刊统计绘图</view>
+      <view class="muted" style="margin: 6rpx 0 12rpx;">粘贴 CSV 或选示例，一键出 300 DPI PNG 与 SVG/PDF/PPTX。</view>
+
+      <view class="field-label">内置示例数据</view>
+      <view class="chip-wrap" style="margin-bottom: 12rpx;">
+        <view class="chip" wx:for="{{originDatasets}}" wx:key="name" bindtap="onPickDataset" data-idx="{{index}}">{{item.name}}</view>
+      </view>
+
+      <view class="field-label">图表标题</view>
+      <input class="input-box" style="margin-bottom: 12rpx;" value="{{originTitle}}" bindinput="onOriginTitleInput" placeholder="输入图标题" />
+
+      <view class="field-label">CSV 表格数据（首行为列名）</view>
+      <textarea class="textarea-box mono-area" value="{{originCsv}}" bindinput="onOriginCsvInput" maxlength="4000" />
+
+      <view class="field-label" style="margin-top: 14rpx;">图型（8 种高频）</view>
+      <scroll-view scroll-x="true" class="chip-scroll">
+        <view class="chip-inline {{originChartType === item.id ? 'chip-inline-active' : ''}}" wx:for="{{chartTypes}}" wx:key="id" bindtap="onSetChartType" data-id="{{item.id}}">{{item.label}}</view>
+      </scroll-view>
+
+      <view class="field-label" style="margin-top: 14rpx;">顶刊配色</view>
+      <view class="chip-wrap">
+        <view class="chip {{originColorPreset === item.id ? 'chip-active' : ''}}" wx:for="{{colorPresets}}" wx:key="id" bindtap="onSetColorPreset" data-id="{{item.id}}">{{item.label}}</view>
+      </view>
+
+      <view class="field-label" style="margin-top: 14rpx;">显著性标注</view>
+      <view class="chip-wrap">
+        <view class="chip {{originSigMode === item.id ? 'chip-active' : ''}}" wx:for="{{sigModes}}" wx:key="id" bindtap="onSetSigMode" data-id="{{item.id}}">{{item.label}}</view>
+      </view>
+
+      <button class="btn-primary" style="margin-top: 18rpx;" disabled="{{busy}}" bindtap="onRunOriginPlot">{{busy ? '绘制统计图中…' : '生成 300 DPI 顶刊统计图'}}</button>
+    </view>
+
+    <view class="card" wx:if="{{originPngUrl}}">
+      <view class="row-between" style="margin-bottom: 10rpx;">
+        <text class="title-sm">成图预览</text>
+        <text class="badge badge-blue">{{originColorPreset}}</text>
+      </view>
+      <view class="preview-stage">
+        <image src="{{originPngUrl}}" mode="widthFix" style="width: 100%;" bindtap="onPreviewImg" data-url="{{originPngUrl}}" />
+      </view>
+      <view class="stats-tip" wx:if="{{originStatsText}}">{{originStatsText}}</view>
+      <view class="row-gap" style="margin-top: 12rpx;">
+        <button class="btn-blue" bindtap="onSaveImg" data-url="{{originPngUrl}}">保存 PNG</button>
+        <button class="btn-ghost" wx:if="{{originSvgUrl}}" bindtap="onShareAsset" data-url="{{originSvgUrl}}" data-name="plot.svg">发 SVG</button>
+      </view>
+      <view class="row-gap" style="margin-top: 10rpx;">
+        <button class="btn-ghost" wx:if="{{originPdfUrl}}" bindtap="onShareAsset" data-url="{{originPdfUrl}}" data-name="plot.pdf">发 PDF</button>
+        <button class="btn-ghost" wx:if="{{originPptxUrl}}" bindtap="onShareAsset" data-url="{{originPptxUrl}}" data-name="plot.pptx">发单页 PPTX</button>
+      </view>
+    </view>
+  </block>
 </view>

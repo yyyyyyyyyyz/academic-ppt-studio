@@ -3,133 +3,194 @@ const companion = require("../../utils/companion");
 
 Page({
   data: {
-    profile: { saved_minutes: 0, badges: [] },
-    reviewText: "",
-    busy: false,
-    error: "",
-    result: null,
+    activeTab: "library", // library | reviewer
+    profile: null,
+    savedHours: "0.0",
+    badges: [],
+    historyList: [],
+    posterReady: false,
+    busyPoster: false,
+
+    // Reviewer translator
+    reviewerComment: "",
+    reviewerStyle: "polite",
+    reviewerReply: null,
+    reviewerBusy: false,
+    reviewerError: "",
   },
 
   onShow() {
-    companion
-      .fetchProfile()
-      .then((prof) => {
-        if (prof) this.setData({ profile: prof });
-      })
-      .catch(() => {});
+    this.loadData();
   },
 
-  fillExample1() {
-    this.setData({
-      reviewText:
-        "The conclusions are overclaimed and lack proper vehicle/positive controls. Sample size and statistical test methods are unclear, and Figure 3 labels are too small to read.",
-      result: null,
-      error: "",
-    });
+  onPullDownRefresh() {
+    this.loadData().finally(() => wx.stopPullDownRefresh());
   },
 
-  fillExample2() {
-    this.setData({
-      reviewText: "这组结果只能看出相关性，为什么会有效还没讲清楚。图表字号太小，下周组会把对照和重复次数补齐再讲一遍。",
-      result: null,
-      error: "",
-    });
+  loadData() {
+    const local = companion.getLocalHistory();
+    if (local.length) this.setData({ historyList: local });
+
+    return Promise.all([
+      companion.fetchProfile().then((prof) => {
+        if (!prof) return;
+        const mins = prof.saved_minutes || 0;
+        const badges = Array.isArray(prof.badges)
+          ? prof.badges.filter((b) => b && (typeof b === "string" || b.unlocked)).map((b) => (typeof b === "string" ? b : b.title))
+          : [];
+        this.setData({
+          profile: prof,
+          savedHours: (mins / 60).toFixed(1),
+          badges,
+        });
+      }),
+      companion.loadWorkHistory().then((items) => {
+        this.setData({ historyList: items || [] });
+      }),
+    ]).catch(() => {});
   },
 
-  onReviewInput(e) {
-    this.setData({ reviewText: e.detail.value });
+  onSwitchTab(e) {
+    this.setData({ activeTab: e.currentTarget.dataset.tab });
   },
 
-  translate() {
-    if (!this.data.reviewText.trim()) {
-      this.setData({ error: "请先粘贴导师批注或审稿意见。" });
+  // ---------- History Library Actions ----------
+  onPreviewHistory(e) {
+    const item = e.currentTarget.dataset.item;
+    if (!item) return;
+    if (item.previewUrl) {
+      wx.previewImage({ urls: [item.previewUrl] });
+    } else if (item.fileUrl) {
+      api.downloadAndOpenDocument(item.fileUrl).catch((err) => {
+        wx.showToast({ title: err.message || "无法预览", icon: "none" });
+      });
+    }
+  },
+
+  onSaveHistoryImg(e) {
+    const item = e.currentTarget.dataset.item;
+    const url = (item && (item.isImageFile ? item.fileUrl : item.previewUrl)) || "";
+    if (!url) {
+      wx.showToast({ title: "无可保存图片", icon: "none" });
       return;
     }
-    this.setData({ busy: true, error: "" });
-    api
-      .requestJson("/api/companion/translate-review", {
-        method: "POST",
-        data: { text: this.data.reviewText.trim(), tone: "warm" },
-      })
-      .then((res) => this.setData({ result: res }))
-      .catch((err) => this.setData({ error: err.message }))
-      .finally(() => this.setData({ busy: false }));
+    api.saveImageToAlbum(url).catch(() => {});
   },
 
-  copyReply() {
-    if (!this.data.result || !this.data.result.reply_en) return;
-    wx.setClipboardData({
-      data: this.data.result.reply_en,
-      success: () => wx.showToast({ title: "已复制英文模板", icon: "success" }),
+  onShareHistoryFile(e) {
+    const item = e.currentTarget.dataset.item;
+    if (!item || !item.fileUrl) {
+      wx.showToast({ title: "暂无可转发文件", icon: "none" });
+      return;
+    }
+    const ext = item.kind === "pptx" ? ".pptx" : ".png";
+    const fname = item.filename || `${item.kindLabel || "academic"}_${item.id}${ext}`;
+    api.downloadAndShareFile(item.fileUrl, fname).catch((err) => {
+      wx.showToast({ title: err.message || "转发失败", icon: "none" });
     });
   },
 
-  generateReportPoster() {
-    const cachedDaily = wx.getStorageSync("academic_wx_daily") || {};
-    const fortune = cachedDaily.fortune || { rank: "上上签", title: "过柱一次纯", blessing: "排版交给工具，早点回宿舍休息。" };
-    const prof = this.data.profile || {};
+  // ---------- Poster ----------
+  onDrawPoster() {
+    this.setData({ busyPoster: true });
     const query = wx.createSelectorQuery();
     query
-      .select("#reportCanvas")
+      .select("#posterCanvas")
       .fields({ node: true, size: true })
       .exec((res) => {
         if (!res || !res[0] || !res[0].node) {
-          wx.showToast({ title: "画布初始化失败", icon: "none" });
+          this.setData({ busyPoster: false });
+          wx.showToast({ title: "画布未就绪，请重试", icon: "none" });
           return;
         }
         const canvas = res[0].node;
         const ctx = canvas.getContext("2d");
-        const w = 375;
-        const h = 520;
-        const dpr = 2;
-        canvas.width = w * dpr;
-        canvas.height = h * dpr;
-        ctx.scale(dpr, dpr);
+        const w = 600;
+        const h = 400;
+        canvas.width = w;
+        canvas.height = h;
 
-        ctx.fillStyle = "#F7F8FA";
+        const grad = ctx.createLinearGradient(0, 0, w, h);
+        grad.addColorStop(0, "#0F172A");
+        grad.addColorStop(1, "#1E293B");
+        ctx.fillStyle = grad;
         ctx.fillRect(0, 0, w, h);
-        ctx.fillStyle = "#FFFFFF";
-        ctx.fillRect(20, 20, w - 40, h - 40);
-        ctx.fillStyle = "#111827";
-        ctx.font = "bold 18px sans-serif";
-        ctx.fillText("academic STUDIO", 40, 62);
-        ctx.fillStyle = "#0F172A";
-        ctx.fillRect(40, 84, w - 80, 130);
+
+        ctx.strokeStyle = "rgba(253, 230, 138, 0.35)";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(24, 24, w - 48, h - 48);
+
         ctx.fillStyle = "#FDE68A";
-        ctx.font = "bold 12px sans-serif";
-        ctx.fillText(`今日科研签 · ${fortune.rank}`, 56, 114);
+        ctx.font = "bold 20px sans-serif";
+        ctx.fillText("科研效率实验台 · 个人战报", 52, 74);
+
         ctx.fillStyle = "#FFFFFF";
-        ctx.font = "bold 26px sans-serif";
-        ctx.fillText(fortune.title, 56, 152);
-        ctx.fillStyle = "#CBD5E1";
-        ctx.font = "12px sans-serif";
-        ctx.fillText(String(fortune.blessing || "").slice(0, 22), 56, 184);
+        ctx.font = "bold 62px sans-serif";
+        ctx.fillText(`${this.data.savedHours} 小时`, 52, 168);
 
-        ctx.fillStyle = "#0F172A";
-        ctx.font = "bold 13px sans-serif";
-        ctx.fillText("累计为你省下排版与绘图时间", 40, 258);
-        ctx.fillStyle = "#2563EB";
-        ctx.font = "bold 46px monospace";
-        ctx.fillText(`${prof.saved_minutes || 0} min`, 40, 314);
+        ctx.fillStyle = "rgba(255,255,255,0.78)";
+        ctx.font = "22px sans-serif";
+        ctx.fillText("累计为你省下的手工排版与出图时间", 52, 210);
 
-        ctx.fillStyle = "#475569";
-        ctx.font = "13px sans-serif";
-        ctx.fillText(`汇报 PPT：${prof.pptx_cnt || 0} 份   ChemDraw：${prof.chemdraw_cnt || 0} 次`, 40, 368);
-        ctx.fillText(`洗图 / 拆图：${(prof.wash_cnt || 0) + (prof.split_cnt || 0)} 次`, 40, 396);
-        ctx.fillStyle = "#94A3B8";
-        ctx.font = "11px sans-serif";
-        ctx.fillText("yzckhub.cn · 排版交给工具，今晚准时关机", 40, 466);
+        const acts = (this.data.profile && this.data.profile.total_actions) || 0;
+        const histCount = this.data.historyList.length || 0;
+        ctx.fillStyle = "#FFFFFF";
+        ctx.font = "bold 24px sans-serif";
+        ctx.fillText(`完成任务 ${acts} 次   ·   归档作品 ${histCount} 份`, 52, 286);
+
+        ctx.fillStyle = "rgba(255,255,255,0.56)";
+        ctx.font = "18px sans-serif";
+        ctx.fillText("yzckhub.cn · 愿每一组数据都一次过审", 52, 344);
 
         wx.canvasToTempFilePath({
           canvas,
-          success: (r) => {
+          success: (tmp) => {
             wx.saveImageToPhotosAlbum({
-              filePath: r.tempFilePath,
+              filePath: tmp.tempFilePath,
               success: () => wx.showToast({ title: "战报已存相册", icon: "success" }),
               fail: () => wx.showToast({ title: "请允许相册权限", icon: "none" }),
             });
+            this.setData({ posterReady: true });
           },
+          fail: () => wx.showToast({ title: "导出失败", icon: "none" }),
+          complete: () => this.setData({ busyPoster: false }),
         });
       });
+  },
+
+  // ---------- Reviewer Translator ----------
+  onReviewerInput(e) {
+    this.setData({ reviewerComment: e.detail.value });
+  },
+
+  onSetReviewerStyle(e) {
+    this.setData({ reviewerStyle: e.currentTarget.dataset.style });
+  },
+
+  onTranslateReviewer() {
+    const comment = (this.data.reviewerComment || "").trim();
+    if (!comment || comment.length < 4) {
+      this.setData({ reviewerError: "请先粘贴至少 4 个字符的审稿人意见或导师评语。" });
+      return;
+    }
+    this.setData({ reviewerBusy: true, reviewerError: "", reviewerReply: null });
+    api
+      .requestJson("/api/companion/translate-review", {
+        method: "POST",
+        data: { text: comment, tone: this.data.reviewerStyle },
+      })
+      .then((res) => this.setData({ reviewerReply: res }))
+      .catch((err) => this.setData({ reviewerError: err.message }))
+      .finally(() => this.setData({ reviewerBusy: false }));
+  },
+
+  onCopyReply() {
+    const r = this.data.reviewerReply;
+    const text = (r && r.reply_en) || "";
+    if (!text) return;
+    wx.setClipboardData({
+      data: text,
+      success: () => wx.showToast({ title: "已复制英文回复", icon: "success" }),
+    });
   },
 });

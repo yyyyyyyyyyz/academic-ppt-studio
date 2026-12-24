@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { pickLoadingQuip, recordResearchMilestone } from "../utils/researchCompanion";
 import type {
   GeneratedPaperFigure,
@@ -140,6 +140,14 @@ export const MechanismStudioPanel: React.FC<MechanismStudioPanelProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [copiedMsg, setCopiedMsg] = useState<string | null>(null);
 
+  const [svgEditOpen, setSvgEditOpen] = useState(false);
+  const [svgEditLoading, setSvgEditLoading] = useState(false);
+  const [svgTextNodes, setSvgTextNodes] = useState<Array<{ idx: number; text: string }>>([]);
+  const [svgEditedUrl, setSvgEditedUrl] = useState<string | null>(null);
+  const svgDocRef = useRef<Document | null>(null);
+  const svgElsRef = useRef<Element[]>([]);
+  const svgBlobUrlRef = useRef<string | null>(null);
+
   const refreshCapabilities = useCallback(() => {
     setCapsLoading(true);
     fetchMechanismCapabilities()
@@ -171,6 +179,108 @@ export const MechanismStudioPanel: React.FC<MechanismStudioPanelProps> = ({
       : versions.length > 0
         ? versions[versions.length - 1]
         : null;
+
+  useEffect(() => {
+    setSvgEditOpen(false);
+    setSvgTextNodes([]);
+    svgDocRef.current = null;
+    svgElsRef.current = [];
+    if (svgBlobUrlRef.current) {
+      URL.revokeObjectURL(svgBlobUrlRef.current);
+      svgBlobUrlRef.current = null;
+    }
+    setSvgEditedUrl(null);
+  }, [activeVer?.version_id]);
+
+  useEffect(() => {
+    return () => {
+      if (svgBlobUrlRef.current) {
+        URL.revokeObjectURL(svgBlobUrlRef.current);
+      }
+    };
+  }, []);
+
+  const handleToggleSvgEditor = async () => {
+    if (svgEditOpen) {
+      setSvgEditOpen(false);
+      return;
+    }
+    if (!activeVer?.svg_url) return;
+    if (svgDocRef.current && svgElsRef.current.length > 0) {
+      setSvgEditOpen(true);
+      return;
+    }
+    setSvgEditLoading(true);
+    setError(null);
+    try {
+      const resp = await fetch(activeVer.svg_url);
+      if (!resp.ok) throw new Error(`读取 SVG 失败 (${resp.status})`);
+      const xml = await resp.text();
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(xml, "image/svg+xml");
+      const allTexts = Array.from(doc.getElementsByTagName("text")).filter((el) => {
+        const raw = (el.textContent || "").trim();
+        return raw.length > 0;
+      });
+      svgDocRef.current = doc;
+      svgElsRef.current = allTexts;
+      setSvgTextNodes(
+        allTexts.map((el, idx) => ({
+          idx,
+          text: (el.textContent || "").replace(/\s+/g, " ").trim(),
+        })),
+      );
+      setSvgEditOpen(true);
+    } catch (e) {
+      setError(`SVG 轻编辑加载失败：${String(e)}`);
+    } finally {
+      setSvgEditLoading(false);
+    }
+  };
+
+  const handleSvgTextChange = (idx: number, nextVal: string) => {
+    const el = svgElsRef.current[idx];
+    const doc = svgDocRef.current;
+    if (!el || !doc) return;
+    const tspan = el.getElementsByTagName("tspan")[0];
+    if (tspan && el.childNodes.length === 1) {
+      tspan.textContent = nextVal;
+    } else {
+      el.textContent = nextVal;
+    }
+    setSvgTextNodes((prev) => prev.map((it) => (it.idx === idx ? { ...it, text: nextVal } : it)));
+    const serialized = new XMLSerializer().serializeToString(doc);
+    const nextUrl = URL.createObjectURL(new Blob([serialized], { type: "image/svg+xml;charset=utf-8" }));
+    if (svgBlobUrlRef.current) {
+      URL.revokeObjectURL(svgBlobUrlRef.current);
+    }
+    svgBlobUrlRef.current = nextUrl;
+    setSvgEditedUrl(nextUrl);
+  };
+
+  const handleDownloadEditedSvg = () => {
+    if (!svgEditedUrl) return;
+    const a = document.createElement("a");
+    a.href = svgEditedUrl;
+    a.download = `mechanism_v${activeVer?.version_no || 1}_edited.svg`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  };
+
+  const handleCopyMoleculeTable = () => {
+    const mols = activeVer?.molecules || [];
+    if (!mols.length) return;
+    const lines = [
+      "| 分子 | 分子式 | MW | cLogP | TPSA | HBD/HBA | QED | Lipinski |",
+      "| :--- | :--- | ---: | ---: | ---: | :---: | ---: | :---: |",
+      ...mols.map(
+        (m) =>
+          `| ${m.name || m.smiles} | ${m.formula || "-"} | ${(m.mw ?? 0).toFixed(1)} | ${(m.clogp ?? 0).toFixed(2)} | ${(m.tpsa ?? 0).toFixed(1)} | ${m.hbd ?? 0}/${m.hba ?? 0} | ${(m.qed ?? 0).toFixed(2)} | ${m.lipinski_pass ? "通过" : `违规 ${m.lipinski_violations ?? 0}`} |`,
+      ),
+    ];
+    handleCopy("成药性 Markdown 表格", lines.join("\n"));
+  };
 
   const isModeBlocked =
     (mode === "svg_llm" && caps !== null && !caps.text_model_ready) ||
@@ -232,6 +342,15 @@ export const MechanismStudioPanel: React.FC<MechanismStudioPanelProps> = ({
         recordResearchMilestone(
           res.mode === "chemdraw_local" ? "chemdraw" : "mechanism",
           res.version.title || title.trim(),
+          {
+            previewUrl: res.version.preview_url || res.version.png_url || undefined,
+            fileUrl:
+              res.version.source_urls?.pptx ||
+              res.version.source_urls?.pdf ||
+              res.version.source_urls?.cdxml ||
+              res.version.png_url ||
+              undefined,
+          },
         );
       }
     } catch (err) {
@@ -1026,6 +1145,43 @@ export const MechanismStudioPanel: React.FC<MechanismStudioPanelProps> = ({
                 </div>
 
                 <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                  {activeVer.mode === "svg_llm" && activeVer.svg_url && (
+                    <button
+                      type="button"
+                      disabled={svgEditLoading}
+                      onClick={handleToggleSvgEditor}
+                      style={{
+                        fontSize: 11.5,
+                        fontWeight: 600,
+                        padding: "4px 10px",
+                        borderRadius: 6,
+                        border: svgEditOpen ? "1px solid #0F172A" : "1px solid #CBD5E1",
+                        background: svgEditOpen ? "#0F172A" : "#FFFFFF",
+                        color: svgEditOpen ? "#FFFFFF" : "#0F172A",
+                        cursor: svgEditLoading ? "wait" : "pointer",
+                      }}
+                    >
+                      {svgEditLoading ? "加载中..." : svgEditOpen ? "收起文字编辑" : "轻编辑文字"}
+                    </button>
+                  )}
+                  {svgEditedUrl && (
+                    <button
+                      type="button"
+                      onClick={handleDownloadEditedSvg}
+                      style={{
+                        fontSize: 11.5,
+                        fontWeight: 600,
+                        padding: "4px 10px",
+                        borderRadius: 6,
+                        border: "1px solid #059669",
+                        background: "#ECFDF5",
+                        color: "#065F46",
+                        cursor: "pointer",
+                      }}
+                    >
+                      下载修改后 SVG
+                    </button>
+                  )}
                   {Object.entries(activeVer.source_urls || {}).map(([fmt, url]) => (
                     <a
                       key={fmt}
@@ -1082,9 +1238,9 @@ export const MechanismStudioPanel: React.FC<MechanismStudioPanelProps> = ({
                   minHeight: 320,
                 }}
               >
-                {activeVer.preview_url || activeVer.png_url || activeVer.svg_url ? (
+                {svgEditedUrl || activeVer.preview_url || activeVer.png_url || activeVer.svg_url ? (
                   <img
-                    src={activeVer.preview_url || activeVer.png_url || activeVer.svg_url || ""}
+                    src={svgEditedUrl || activeVer.preview_url || activeVer.png_url || activeVer.svg_url || ""}
                     alt={activeVer.title || "Mechanism Preview"}
                     style={{ maxWidth: "100%", maxHeight: 460, objectFit: "contain", borderRadius: 6 }}
                   />
@@ -1092,6 +1248,161 @@ export const MechanismStudioPanel: React.FC<MechanismStudioPanelProps> = ({
                   <span style={{ fontSize: 12, color: "#64748B" }}>暂无预览文件，请使用上方导出链接。</span>
                 )}
               </div>
+
+              {/* SVG Inline Text Light Editor */}
+              {svgEditOpen && (
+                <div
+                  style={{
+                    padding: 12,
+                    borderRadius: 10,
+                    background: "#F8FAFC",
+                    border: "1px solid #CBD5E1",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 8,
+                  }}
+                >
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                    <span style={{ fontSize: 12, fontWeight: 700, color: "#0F172A" }}>
+                      SVG 图内文字轻编辑（共 {svgTextNodes.length} 处，实时预览）
+                    </span>
+                    {svgEditedUrl && (
+                      <button
+                        type="button"
+                        onClick={handleDownloadEditedSvg}
+                        style={{
+                          fontSize: 11,
+                          fontWeight: 600,
+                          padding: "3px 9px",
+                          borderRadius: 6,
+                          border: "1px solid #059669",
+                          background: "#ECFDF5",
+                          color: "#065F46",
+                          cursor: "pointer",
+                        }}
+                      >
+                        下载修改后 SVG
+                      </button>
+                    )}
+                  </div>
+                  {svgTextNodes.length === 0 ? (
+                    <div style={{ fontSize: 11.5, color: "#64748B" }}>
+                      当前 SVG 中未检测到可编辑的 &lt;text&gt; 标签。
+                    </div>
+                  ) : (
+                    <div
+                      style={{
+                        display: "grid",
+                        gridTemplateColumns: "repeat(auto-fill, minmax(190px, 1fr))",
+                        gap: 6,
+                        maxHeight: 200,
+                        overflowY: "auto",
+                        paddingRight: 2,
+                      }}
+                    >
+                      {svgTextNodes.map((node) => (
+                        <input
+                          key={node.idx}
+                          type="text"
+                          value={node.text}
+                          onChange={(e) => handleSvgTextChange(node.idx, e.target.value)}
+                          style={{
+                            padding: "5px 8px",
+                            borderRadius: 6,
+                            border: "1px solid #CBD5E1",
+                            background: "#FFFFFF",
+                            fontSize: 11.5,
+                            color: "#0F172A",
+                          }}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* ChemDraw Drug-Likeness & Property Card */}
+              {activeVer.molecules && activeVer.molecules.length > 0 && (
+                <div
+                  style={{
+                    padding: 12,
+                    borderRadius: 10,
+                    background: "#F8FAFC",
+                    border: "1px solid #E2E8F0",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 8,
+                  }}
+                >
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                    <span style={{ fontSize: 12, fontWeight: 700, color: "#0F172A" }}>
+                      ChemDraw 药化理化属性与 Lipinski 成药性评估
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleCopyMoleculeTable}
+                      style={{
+                        fontSize: 11,
+                        fontWeight: 600,
+                        padding: "3px 9px",
+                        borderRadius: 6,
+                        border: "1px solid #CBD5E1",
+                        background: "#FFFFFF",
+                        color: "#0F172A",
+                        cursor: "pointer",
+                      }}
+                    >
+                      复制 Markdown 表格
+                    </button>
+                  </div>
+                  <div style={{ overflowX: "auto" }}>
+                    <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 11.5, color: "#1E293B" }}>
+                      <thead>
+                        <tr style={{ background: "#EEF2F6", textAlign: "left" }}>
+                          <th style={{ padding: "6px 8px", fontWeight: 700 }}>分子</th>
+                          <th style={{ padding: "6px 8px", fontWeight: 700 }}>分子式</th>
+                          <th style={{ padding: "6px 8px", fontWeight: 700, textAlign: "right" }}>MW</th>
+                          <th style={{ padding: "6px 8px", fontWeight: 700, textAlign: "right" }}>cLogP</th>
+                          <th style={{ padding: "6px 8px", fontWeight: 700, textAlign: "right" }}>TPSA</th>
+                          <th style={{ padding: "6px 8px", fontWeight: 700, textAlign: "center" }}>HBD/HBA</th>
+                          <th style={{ padding: "6px 8px", fontWeight: 700, textAlign: "right" }}>QED</th>
+                          <th style={{ padding: "6px 8px", fontWeight: 700, textAlign: "center" }}>Lipinski</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {activeVer.molecules.map((mol, mIdx) => (
+                          <tr key={`${mol.smiles}-${mIdx}`} style={{ borderTop: "1px solid #E2E8F0" }}>
+                            <td style={{ padding: "6px 8px", fontWeight: 600, maxWidth: 160, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={mol.smiles}>
+                              {mol.name || mol.smiles}
+                            </td>
+                            <td style={{ padding: "6px 8px", fontFamily: "ui-monospace, monospace" }}>{mol.formula || "-"}</td>
+                            <td style={{ padding: "6px 8px", textAlign: "right", fontFamily: "ui-monospace, monospace" }}>{(mol.mw ?? 0).toFixed(1)}</td>
+                            <td style={{ padding: "6px 8px", textAlign: "right", fontFamily: "ui-monospace, monospace" }}>{(mol.clogp ?? 0).toFixed(2)}</td>
+                            <td style={{ padding: "6px 8px", textAlign: "right", fontFamily: "ui-monospace, monospace" }}>{(mol.tpsa ?? 0).toFixed(1)}</td>
+                            <td style={{ padding: "6px 8px", textAlign: "center", fontFamily: "ui-monospace, monospace" }}>{mol.hbd ?? 0}/{mol.hba ?? 0}</td>
+                            <td style={{ padding: "6px 8px", textAlign: "right", fontFamily: "ui-monospace, monospace" }}>{(mol.qed ?? 0).toFixed(2)}</td>
+                            <td style={{ padding: "6px 8px", textAlign: "center" }}>
+                              <span
+                                style={{
+                                  display: "inline-block",
+                                  padding: "2px 7px",
+                                  borderRadius: 999,
+                                  fontSize: 10.5,
+                                  fontWeight: 700,
+                                  background: mol.lipinski_pass ? "#ECFDF5" : "#FEF2F2",
+                                  color: mol.lipinski_pass ? "#065F46" : "#991B1B",
+                                }}
+                              >
+                                {mol.lipinski_pass ? "通过" : `违规 ${mol.lipinski_violations}`}
+                              </span>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
 
               {/* Multi-Round Refinement Bar */}
               {(activeVer.mode === "svg_llm" || activeVer.mode === "ai_image") && (

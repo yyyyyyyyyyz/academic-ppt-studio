@@ -64,6 +64,72 @@ _KNOWN_COMPOUNDS: Dict[str, str] = {
     "喹唑啉": "c1ccc2ncncc2c1",
     "morpholine": "C1COCCN1",
     "吗啉": "C1COCCN1",
+    # Common organic substrates, heterocycles & building blocks
+    "chlorobenzene": "Clc1ccccc1",
+    "氯苯": "Clc1ccccc1",
+    "piperidine": "C1CCNCC1",
+    "哌啶": "C1CCNCC1",
+    "1-phenylpiperidine": "c1ccc(N2CCCCC2)cc1",
+    "1-苯基哌啶": "c1ccc(N2CCCCC2)cc1",
+    "aniline": "Nc1ccccc1",
+    "苯胺": "Nc1ccccc1",
+    "pyridine": "c1ccncc1",
+    "吡啶": "c1ccncc1",
+    "indole": "c1ccc2[nH]ccc2c1",
+    "吲哚": "c1ccc2[nH]ccc2c1",
+    "pyrrolidine": "C1CCNC1",
+    "吡咯烷": "C1CCNC1",
+    "piperazine": "C1CNCCN1",
+    "哌嗪": "C1CNCCN1",
+    "imidazole": "c1c[nH]cn1",
+    "咪唑": "c1c[nH]cn1",
+    "thiazole": "c1cscn1",
+    "噻唑": "c1cscn1",
+    "quinoline": "c1ccc2ncccc2c1",
+    "喹啉": "c1ccc2ncccc2c1",
+    "coumarin": "O=c1ccc2ccccc2o1",
+    "香豆素": "O=c1ccc2ccccc2o1",
+    "phenylboronic acid": "OB(O)c1ccccc1",
+    "苯硼酸": "OB(O)c1ccccc1",
+    "4-bromoanisole": "COc1ccc(Br)cc1",
+    "4-溴苯甲醚": "COc1ccc(Br)cc1",
+    "caffeine": "Cn1cnc2c1c(=O)n(C)c(=O)n2C",
+    "咖啡因": "Cn1cnc2c1c(=O)n(C)c(=O)n2C",
+    # Classic approved drugs across oncology, CVD, antiviral & CNS
+    "celecoxib": "Cc1ccc(-c2cc(C(F)(F)F)nn2-c2ccc(S(N)(=O)=O)cc2)cc1",
+    "塞来昔布": "Cc1ccc(-c2cc(C(F)(F)F)nn2-c2ccc(S(N)(=O)=O)cc2)cc1",
+    "atorvastatin": "CC(C)c1c(C(=O)Nc2ccccc2)c(-c2ccccc2)c(-c2ccc(F)cc2)n1CC[C@@H](O)C[C@@H](O)CC(=O)O",
+    "阿托伐他汀": "CC(C)c1c(C(=O)Nc2ccccc2)c(-c2ccccc2)c(-c2ccc(F)cc2)n1CC[C@@H](O)C[C@@H](O)CC(=O)O",
+    "sorafenib": "CNC(=O)c1cc(Oc2ccc(NC(=O)Nc3ccc(Cl)c(C(F)(F)F)c3)cc2)ccn1",
+    "索拉非尼": "CNC(=O)c1cc(Oc2ccc(NC(=O)Nc3ccc(Cl)c(C(F)(F)F)c3)cc2)ccn1",
+    "lapatinib": "CS(=O)(=O)CCNCc1ccc(-c2ccc3ncnc(Nc4ccc(OCc5cccc(F)c5)c(Cl)c4)c3c2)o1",
+    "拉帕替尼": "CS(=O)(=O)CCNCc1ccc(-c2ccc3ncnc(Nc4ccc(OCc5cccc(F)c5)c(Cl)c4)c3c2)o1",
+    "oseltamivir": "CCOC(=O)C1=C[C@@H](OC(CC)CC)[C@H](NC(C)=O)[C@@H](N)C1",
+    "奥司他韦": "CCOC(=O)C1=C[C@@H](OC(CC)CC)[C@H](NC(C)=O)[C@@H](N)C1",
+    "rivaroxaban": "O=C(NC[C@H]1CN(c2ccc(N3CCOCC3=O)cc2)C(=O)O1)c1ccc(Cl)s1",
+    "利伐沙班": "O=C(NC[C@H]1CN(c2ccc(N3CCOCC3=O)cc2)C(=O)O1)c1ccc(Cl)s1",
+    "thalidomide": "O=C1CCC(N2C(=O)c3ccccc3C2=O)C(=O)N1",
+    "沙利度胺": "O=C1CCC(N2C(=O)c3ccccc3C2=O)C(=O)N1",
+    "lenalidomide": "Nc1cccc2c1CN(C1CCC(=O)NC1=O)C2=O",
+    "来那度胺": "Nc1cccc2c1CN(C1CCC(=O)NC1=O)C2=O",
+    "methotrexate": "CN(Cc1cnc2nc(N)nc(N)c2n1)c1ccc(C(=O)N[C@@H](CCC(=O)O)C(=O)O)cc1",
+    "甲氨蝶呤": "CN(Cc1cnc2nc(N)nc(N)c2n1)c1ccc(C(=O)N[C@@H](CCC(=O)O)C(=O)O)cc1",
+    "carbamazepine": "NC(=O)N1c2ccccc2C=Cc2ccccc21",
+    "卡马西平": "NC(=O)N1c2ccccc2C=Cc2ccccc21",
+    "docetaxel": "CC(=O)O[C@H]1C(=O)[C@@]2(C)[C@@H](O)C[C@H]3OC[C@@]3(OC(C)=O)[C@H]2[C@H](OC(=O)c2ccccc2)[C@]2(O)C[C@H](OC(=O)[C@H](O)[C@@H](NC(=O)OC(C)(C)C)c3ccccc3)C(C)=C1C2(C)C",
+    "多西他赛": "CC(=O)O[C@H]1C(=O)[C@@]2(C)[C@@H](O)C[C@H]3OC[C@@]3(OC(C)=O)[C@H]2[C@H](OC(=O)c2ccccc2)[C@]2(O)C[C@H](OC(=O)[C@H](O)[C@@H](NC(=O)OC(C)(C)C)c3ccccc3)C(C)=C1C2(C)C",
+    "capecitabine": "CCCCCOC(=O)Nc1nc(=O)n([C@@H]2O[C@H](C)[C@@H](O)[C@H]2O)cc1F",
+    "卡培他滨": "CCCCCOC(=O)Nc1nc(=O)n([C@@H]2O[C@H](C)[C@@H](O)[C@H]2O)cc1F",
+    "sildenafil": "CCCc1nn(C)c2c(=O)[nH]c(-c3cc(S(=O)(=O)N4CCN(C)CC4)ccc3OCC)nc12",
+    "西地那非": "CCCc1nn(C)c2c(=O)[nH]c(-c3cc(S(=O)(=O)N4CCN(C)CC4)ccc3OCC)nc12",
+    "naproxen": "COc1ccc2cc([C@H](C)C(=O)O)ccc2c1",
+    "萘普生": "COc1ccc2cc([C@H](C)C(=O)O)ccc2c1",
+    "diclofenac": "O=C(O)Cc1ccccc1Nc1c(Cl)cccc1Cl",
+    "双氯芬酸": "O=C(O)Cc1ccccc1Nc1c(Cl)cccc1Cl",
+    "fluoxetine": "CNCCC(Oc1ccc(C(F)(F)F)cc1)c1ccccc1",
+    "氟西汀": "CNCCC(Oc1ccc(C(F)(F)F)cc1)c1ccccc1",
+    "omeprazole": "COc1ccc2nc(S(=O)Cc3ncc(C)c(OC)c3C)[nH]c2c1",
+    "奥美拉唑": "COc1ccc2nc(S(=O)Cc3ncc(C)c(OC)c3C)[nH]c2c1",
 }
 
 _SMILES_IN_TEXT_PAT = re.compile(r"SMILES[:：]\s*([A-Za-z0-9@+\-\[\]\(\)=#$./\\]+)", flags=re.IGNORECASE)
@@ -81,6 +147,43 @@ def canonicalize_smiles(raw: str) -> Optional[str]:
     except Exception:
         return None
     return None
+
+
+def compute_mol_properties(smiles: str) -> Optional[Dict[str, object]]:
+    """Compute medicinal chemistry physicochemical descriptors & Lipinski Ro5 locally via RDKit."""
+    canon = canonicalize_smiles(smiles)
+    if not canon:
+        return None
+    try:
+        from rdkit.Chem import QED, Crippen, Descriptors, Lipinski, rdMolDescriptors
+
+        mol = Chem.MolFromSmiles(canon)
+        if mol is None:
+            return None
+        mw = round(float(Descriptors.MolWt(mol)), 2)
+        clogp = round(float(Crippen.MolLogP(mol)), 2)
+        tpsa = round(float(rdMolDescriptors.CalcTPSA(mol)), 2)
+        hbd = int(Lipinski.NumHDonors(mol))
+        hba = int(Lipinski.NumHAcceptors(mol))
+        rot = int(Lipinski.NumRotatableBonds(mol))
+        qed_val = round(float(QED.qed(mol)), 3)
+        formula = str(rdMolDescriptors.CalcMolFormula(mol))
+        violations = int(mw > 500.0) + int(clogp > 5.0) + int(hbd > 5) + int(hba > 10)
+        return {
+            "smiles": canon,
+            "formula": formula,
+            "mw": mw,
+            "clogp": clogp,
+            "tpsa": tpsa,
+            "hbd": hbd,
+            "hba": hba,
+            "rot_bonds": rot,
+            "qed": qed_val,
+            "lipinski_violations": violations,
+            "lipinski_pass": violations <= 1,
+        }
+    except Exception:
+        return None
 
 
 def resolve_compound_smiles(query: str, allow_pubchem: bool = False, timeout: float = 3.5) -> Optional[str]:

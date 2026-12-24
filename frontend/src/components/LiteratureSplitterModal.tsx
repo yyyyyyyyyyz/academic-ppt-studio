@@ -134,7 +134,10 @@ export const LiteratureSplitterModal: React.FC<LiteratureSplitterModalProps> = (
   const applyExtractedSession = (res: LiteratureExtractResult) => {
     setSession(res);
     setActiveFigId(res.figures[0]?.figure_id || "");
-    recordResearchMilestone("split", res.title || "文献组合图拆解");
+    recordResearchMilestone("split", res.title || "文献组合图拆解", {
+      previewUrl: res.figures?.[0]?.panels?.[0]?.png_url || res.figures?.[0]?.orig_url || undefined,
+      fileUrl: res.figures?.[0]?.panels?.[0]?.png_url || undefined,
+    });
     setManualMode(false);
     setCustomBoxes([]);
     const nextSel: Record<string, boolean> = {};

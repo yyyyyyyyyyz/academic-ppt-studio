@@ -31,6 +31,21 @@ export interface MechanismCapabilities {
   chemdraw_ready: boolean;
 }
 
+export interface ChemMoleculeProperty {
+  name: string;
+  smiles: string;
+  formula?: string;
+  mw?: number;
+  clogp?: number;
+  tpsa?: number;
+  hbd?: number;
+  hba?: number;
+  rot_bonds?: number;
+  qed?: number;
+  lipinski_violations?: number;
+  lipinski_pass?: boolean;
+}
+
 export interface MechanismVersion {
   version_id: string;
   version_no: number;
@@ -49,6 +64,7 @@ export interface MechanismVersion {
   legend_zh?: string;
   legend_en?: string;
   qa_notes: string[];
+  molecules?: ChemMoleculeProperty[];
   critic_score?: number | null;
   repaired: boolean;
   created_at: string;

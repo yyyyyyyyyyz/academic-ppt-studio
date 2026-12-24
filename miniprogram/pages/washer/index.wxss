@@ -1,1 +1,131 @@
-/* Inherits global Apple Graphite styles from app.wxss */
+.field-label {
+  font-size: 22rpx;
+  font-weight: 600;
+  color: #475569;
+  margin-bottom: 8rpx;
+}
+
+.panel-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14rpx;
+}
+
+.panel-item {
+  background: #F8FAFC;
+  border: 1rpx solid #E2E8F0;
+  border-radius: 16rpx;
+  padding: 12rpx;
+  display: flex;
+  flex-direction: column;
+}
+
+.panel-img {
+  width: 100%;
+  height: 190rpx;
+  background: #FFFFFF;
+  border-radius: 10rpx;
+}
+
+.panel-label {
+  font-size: 22rpx;
+  font-weight: 700;
+  color: #0F172A;
+}
+
+.panel-actions {
+  display: flex;
+  gap: 6rpx;
+  margin-top: 10rpx;
+}
+
+.panel-actions .btn-mini {
+  flex: 1;
+  padding: 0 6rpx;
+  font-size: 19rpx;
+  height: 48rpx;
+  line-height: 48rpx;
+}
+
+.compare-grid {
+  display: flex;
+  gap: 12rpx;
+}
+
+.compare-box {
+  flex: 1;
+  background: #F8FAFC;
+  border: 1rpx solid #E2E8F0;
+  border-radius: 16rpx;
+  padding: 10rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8rpx;
+}
+
+.compare-img {
+  width: 100%;
+  height: 220rpx;
+}
+
+.slot-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12rpx;
+}
+
+.slot-col {
+  grid-template-columns: 1fr;
+}
+
+.slot-card {
+  background: #F8FAFC;
+  border: 1rpx dashed #CBD5E1;
+  border-radius: 16rpx;
+  padding: 12rpx;
+  min-height: 176rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.slot-empty {
+  width: 100%;
+  height: 148rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6rpx;
+}
+
+.slot-plus {
+  font-size: 40rpx;
+  font-weight: 300;
+  color: #64748B;
+  line-height: 1;
+}
+
+.slot-img {
+  width: 100%;
+  height: 140rpx;
+  border-radius: 10rpx;
+  background: #FFFFFF;
+}
+
+.slot-name {
+  font-size: 20rpx;
+  color: #334155;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 160rpx;
+}
+
+.slot-del {
+  font-size: 20rpx;
+  color: #DC2626;
+  font-weight: 600;
+}

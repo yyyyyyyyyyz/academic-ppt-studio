@@ -1,1 +1,82 @@
-/* Uses global styles from app.wxss */
+.field-label {
+  font-size: 22rpx;
+  font-weight: 600;
+  color: #475569;
+  margin-bottom: 8rpx;
+}
+
+.mono-area {
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 22rpx;
+  min-height: 190rpx;
+  line-height: 1.45;
+}
+
+.mol-card {
+  background: #F8FAFC;
+  border: 1rpx solid #E2E8F0;
+  border-radius: 16rpx;
+  padding: 16rpx 18rpx;
+  margin-bottom: 12rpx;
+}
+
+.mol-card:last-child {
+  margin-bottom: 0;
+}
+
+.mol-name {
+  font-size: 25rpx;
+  font-weight: 700;
+  color: #0F172A;
+  max-width: 420rpx;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mol-formula {
+  font-size: 22rpx;
+  color: #475569;
+  font-family: ui-monospace, Menlo, monospace;
+  margin-top: 4rpx;
+}
+
+.mol-stats {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8rpx;
+  margin-top: 12rpx;
+}
+
+.stat-cell {
+  background: #FFFFFF;
+  border: 1rpx solid #E2E8F0;
+  border-radius: 10rpx;
+  padding: 8rpx 4rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.stat-k {
+  font-size: 18rpx;
+  color: #64748B;
+}
+
+.stat-v {
+  font-size: 21rpx;
+  font-weight: 700;
+  color: #0F172A;
+  font-family: ui-monospace, Menlo, monospace;
+  margin-top: 2rpx;
+}
+
+.stats-tip {
+  margin-top: 10rpx;
+  font-size: 21rpx;
+  color: #475569;
+  background: #F8FAFC;
+  border-radius: 12rpx;
+  padding: 10rpx 14rpx;
+  line-height: 1.45;
+}

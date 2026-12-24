@@ -39,7 +39,12 @@ from pptx.util import Inches, Pt
 from ..mpl_lock import MPL_LOCK
 from ..providers.llm_image_provider import ModelProvider
 from ..qa.font_resolver import configure_matplotlib_cjk_fonts
-from .chem_grounding import canonicalize_smiles, extract_compounds_from_text, resolve_compound_smiles
+from .chem_grounding import (
+    canonicalize_smiles,
+    compute_mol_properties,
+    extract_compounds_from_text,
+    resolve_compound_smiles,
+)
 from .chemdraw_engine import render_molecule
 from .palettes import get_palette
 
@@ -718,6 +723,41 @@ def extract_reaction_compounds(text: str) -> List[Tuple[str, str, int]]:
             entries.append((nm, canon, pos if pos >= 0 else len(raw) + len(entries)))
 
     entries.sort(key=lambda item: item[2])
+    # Fallback: try PubChem lookup only for plausible standalone chemical names (never arbitrary English prose)
+    if not entries:
+        prose_stops = {
+            "smiles", "yield", "with", "from", "catalyst", "reaction", "solvent",
+            "hour", "hours", "pure", "prose", "without", "string", "text", "none", "test",
+            "this", "that", "have", "into", "over", "under", "about", "after", "before",
+            "using", "used", "only", "sample", "data", "figure", "scheme", "model",
+        }
+        chem_morph_re = re.compile(
+            r"(?:^\d+-|-(?:yl|ol|one|ane|ene|yne|ate|ide|ine|ic)$|"
+            r"(?:inib|statin|pril|sartan|olol|caine|cycline|mycin|zole|prazole|fenac|profen|"
+            r"tidine|dine|pine|quin|benzene|toluene|phenol|aniline|amine|amide|boronic|nitrile|"
+            r"furan|indole|pyrrole|morpholine|piperazine|piperidine|pyridine|pyrimidine|coumarin|"
+            r"acid|chloride|bromide|iodide|fluoride|oxide|vir|mab|xaban|gliptin|gliflozin)$)",
+            re.IGNORECASE,
+        )
+        segs = [s.strip() for s in re.split(r"(?:\+|->|→|>>|,|，|;|；|\n)+", raw) if s.strip()]
+        is_name_list = bool(segs) and all(len(s.split()) <= 2 for s in segs) and len(raw.split()) <= 4
+        pubchem_calls = 0
+        for tok in re.findall(r"\b[A-Za-z][A-Za-z0-9\-]{3,36}\b", raw):
+            low_tok = tok.lower()
+            if low_tok in prose_stops:
+                continue
+            looks_chemical = bool(chem_morph_re.search(tok))
+            if not looks_chemical and not (is_name_list and len(tok) >= 5):
+                continue
+            if pubchem_calls >= 3:
+                break
+            pubchem_calls += 1
+            pub_smi = resolve_compound_smiles(tok, allow_pubchem=True, timeout=2.5)
+            if pub_smi and pub_smi not in seen_smiles:
+                seen_smiles.add(pub_smi)
+                entries.append((tok, pub_smi, raw.lower().find(low_tok)))
+                if len(entries) >= 3:
+                    break
     return entries
 
 
@@ -747,6 +787,7 @@ def render_chemdraw_deterministic_bundle(
     positions = [pos for _, _, pos in extracted]
 
     sprites: List[Tuple[str, str, Path]] = []
+    molecules: List[Dict[str, Any]] = []
     cdxml_path: Optional[Path] = None
     for idx, (nm, smi) in enumerate(compounds):
         sp_png = out_dir / f"{v_tag}_mol_{idx}.png"
@@ -761,6 +802,8 @@ def render_chemdraw_deterministic_bundle(
             supersample=2,
         )
         sprites.append((nm, smi, res.png_path))
+        props = compute_mol_properties(smi) or {"smiles": smi}
+        molecules.append({"name": nm, **props})
         if idx == 0 and res.cdxml_path and res.cdxml_path.is_file():
             cdxml_path = res.cdxml_path
 
@@ -833,7 +876,12 @@ def render_chemdraw_deterministic_bundle(
             ax.imshow(arr, extent=(cx - dw * 0.5, cx + dw * 0.5, (cy + 0.24) - dh * 0.5, (cy + 0.24) + dh * 0.5), aspect="equal", zorder=5)
 
             ax.text(cx, cy - box_h * 0.34, nm[:24], ha="center", va="center", fontsize=11.0, fontweight="bold", color=pal.ink, zorder=6)
-            ax.text(cx, cy - box_h * 0.43, smi[:34] + ("..." if len(smi) > 34 else ""), ha="center", va="center", fontsize=8.0, color=pal.muted, zorder=6)
+            mol_meta = molecules[idx] if idx < len(molecules) else {}
+            if mol_meta.get("mw") is not None and mol_meta.get("clogp") is not None:
+                prop_line = f"{mol_meta.get('formula', '')} · MW {mol_meta['mw']:.1f} · cLogP {mol_meta['clogp']:.2f}"
+                ax.text(cx, cy - box_h * 0.43, prop_line, ha="center", va="center", fontsize=7.6, color=pal.muted, zorder=6)
+            else:
+                ax.text(cx, cy - box_h * 0.43, smi[:34] + ("..." if len(smi) > 34 else ""), ha="center", va="center", fontsize=8.0, color=pal.muted, zorder=6)
 
             if idx < n_c - 1:
                 nx = xs[idx + 1]
@@ -894,6 +942,7 @@ def render_chemdraw_deterministic_bundle(
         "legend_zh": legend_zh,
         "legend_en": legend_en,
         "qa_notes": [f"已精准识别 {len(sprites)} 个化合物并生成原生 SVG / PDF / CDXML / PPTX。"],
+        "molecules": molecules,
         "critic_score": None,
         "repaired": False,
         "created_at": _dt.datetime.now(_dt.timezone.utc).isoformat(timespec="seconds"),

@@ -109,3 +109,62 @@ def test_wx_quick_pptx_generation() -> None:
         dl_cov = client.get(data["cover_preview_url"])
         assert dl_cov.status_code == 200
         assert dl_cov.content[:4] == b"\x89PNG"
+    assert isinstance(data.get("slide_preview_urls"), list)
+    assert len(data["slide_preview_urls"]) >= 2
+
+
+def test_wx_history_crud() -> None:
+    uid = "test_wx_history_001"
+    add = client.post(
+        "/api/wx/history",
+        json={
+            "uid": uid,
+            "kind": "chemdraw",
+            "title": "塞来昔布成药性评估",
+            "preview_url": "/api/artifacts/demo.png",
+            "file_url": "/api/artifacts/demo.png",
+            "filename": "celecoxib.png",
+        },
+    )
+    assert add.status_code == 200
+    assert add.json()["ok"] is True
+    assert len(add.json()["items"]) >= 1
+
+    lst = client.get(f"/api/wx/history?uid={uid}")
+    assert lst.status_code == 200
+    items = lst.json()["items"]
+    assert any(it["title"] == "塞来昔布成药性评估" for it in items)
+
+
+def test_known_compounds_and_chemdraw_properties() -> None:
+    from rdkit import Chem
+
+    from app.figure_factory.chem_grounding import _KNOWN_COMPOUNDS, compute_mol_properties
+
+    assert len(_KNOWN_COMPOUNDS) >= 30
+    for name, smi in _KNOWN_COMPOUNDS.items():
+        mol = Chem.MolFromSmiles(smi)
+        assert mol is not None, f"Invalid SMILES for {name}: {smi}"
+
+    cele = compute_mol_properties(_KNOWN_COMPOUNDS["celecoxib"])
+    assert cele is not None
+    assert 375.0 <= cele["mw"] <= 390.0
+    assert cele["lipinski_pass"] is True
+
+    cb = compute_mol_properties(_KNOWN_COMPOUNDS["chlorobenzene"])
+    assert cb is not None
+    assert cb["formula"] == "C6H5Cl"
+
+    resp = client.post(
+        "/api/mechanism/generate",
+        data={
+            "mode": "chemdraw_local",
+            "text": "氯苯（c1ccccc1Cl） + 哌啶（C1CCNCC1） → 1-苯基哌啶（c1ccc(N2CCCCC2)cc1），Fe-N-C，30 Hz, 90 min，91.4%",
+            "style_preset": "chemdraw_acs",
+        },
+    )
+    assert resp.status_code == 200
+    ver = resp.json()["version"]
+    mols = ver.get("molecules") or []
+    assert len(mols) == 3
+    assert all("formula" in m and "mw" in m and "qed" in m and "lipinski_pass" in m for m in mols)

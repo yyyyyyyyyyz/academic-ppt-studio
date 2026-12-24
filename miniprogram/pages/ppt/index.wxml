@@ -1,49 +1,84 @@
 <view class="container">
-  <view class="card" style="display:flex;flex-direction:column;gap:14rpx;">
-    <view class="title-md">选择模板风格（16:9 可编辑 .pptx）</view>
-    <view class="tpl-grid">
+  <view class="error-box" wx:if="{{error}}">{{error}}</view>
+
+  <!-- Step 1: 10 Template Strip -->
+  <view class="card">
+    <view class="row-between" style="margin-bottom: 12rpx;">
+      <text class="title-md">1. 选择学术模板</text>
+      <text class="badge">10 套 V9.0</text>
+    </view>
+    <scroll-view scroll-x="true" class="tpl-scroll">
       <view
+        class="tpl-card {{selectedPackId === item.id ? 'tpl-card-active' : ''}}"
         wx:for="{{templates}}"
         wx:key="id"
-        class="tpl-item {{selectedTpl===item.id?'tpl-active':''}}"
-        bindtap="selectTpl"
+        bindtap="onSelectTemplate"
         data-id="{{item.id}}"
+        data-palette="{{item.palette}}"
       >
-        <image src="{{item.thumb}}" mode="aspectFill" class="tpl-img" />
-        <text class="tpl-name">{{item.name}}</text>
+        <view class="tpl-banner" style="background: {{item.color}};">
+          <image wx:if="{{item.cover}}" src="{{item.cover}}" mode="aspectFill" class="tpl-cover-img" />
+          <text class="tpl-code">{{item.code}}</text>
+        </view>
+        <view class="tpl-name">{{item.name}}</view>
+        <view class="tpl-sub">{{item.subtitle}}</view>
+      </view>
+    </scroll-view>
+  </view>
+
+  <!-- Step 2: Scenario & Page Count & Content -->
+  <view class="card">
+    <view class="title-md" style="margin-bottom: 12rpx;">2. 汇报场景与大纲</view>
+
+    <view class="field-label">场景</view>
+    <view class="chip-wrap" style="margin-bottom: 12rpx;">
+      <view class="chip {{scenario === item.id ? 'chip-active' : ''}}" wx:for="{{scenarios}}" wx:key="id" bindtap="onSelectScenario" data-id="{{item.id}}">{{item.label}}</view>
+    </view>
+
+    <view class="field-label">页数</view>
+    <view class="chip-wrap" style="margin-bottom: 14rpx;">
+      <view class="chip {{targetSlideCount === item ? 'chip-active' : ''}}" wx:for="{{slideCounts}}" wx:key="*this" bindtap="onSelectSlideCount" data-count="{{item}}">{{item}} 页</view>
+    </view>
+
+    <view class="row-between" style="margin-bottom: 10rpx;">
+      <text class="field-label" style="margin: 0;">导入文档或选大纲</text>
+      <view class="row-inline">
+        <text class="tpl-quick" wx:for="{{outlineTemplates}}" wx:key="label" bindtap="onApplyOutline" data-idx="{{index}}">{{item.label}}</text>
       </view>
     </view>
+
+    <view class="file-bar" wx:if="{{pickedFileName}}">
+      <text class="file-name">已选：{{pickedFileName}}</text>
+      <text class="file-clear" bindtap="onClearFile">移除</text>
+    </view>
+    <button wx:else class="btn-ghost" style="margin-bottom: 12rpx;" bindtap="onPickChatFile">从微信聊天选择 Word / PDF</button>
+
+    <input class="input-box" style="margin-bottom: 10rpx;" value="{{deckTitle}}" bindinput="onTitleInput" placeholder="PPT 标题（可选，自动识别）" />
+    <textarea class="textarea-box" value="{{text}}" bindinput="onTextInput" maxlength="4000" placeholder="粘贴汇报要点，或点上方「组会进展 / 开题答辩 / 文献精读」一键填入…" />
+
+    <button class="btn-primary" style="margin-top: 16rpx;" disabled="{{busy}}" bindtap="onGenerate">{{busy ? '排版渲染与讲稿生成中…' : '一键生成可编辑 .pptx'}}</button>
   </view>
 
-  <view class="card" style="display:flex;flex-direction:column;gap:14rpx;">
-    <view class="title-md">从微信聊天直选 Word / PDF 或粘贴大纲</view>
-    <button class="btn-ghost" bindtap="pickDoc" disabled="{{busy}}">
-      {{pickedFileName ? '已选：' + pickedFileName : '从微信聊天选择 Word / PDF'}}
-    </button>
-    <input
-      value="{{deckTitle}}"
-      bindinput="onTitleInput"
-      placeholder="汇报标题（选填）"
-      style="background:#F8FAFC;border:1rpx solid #CBD5E1;border-radius:14rpx;padding:16rpx 20rpx;font-size:26rpx;"
-    />
-    <textarea
-      class="textarea-box"
-      value="{{outlineText}}"
-      bindinput="onTextInput"
-      maxlength="4000"
-      placeholder="或直接粘贴汇报要点（支持 Markdown 标题），例如：&#10;# 课题组周会汇报&#10;## 1. 研究背景&#10;- ...&#10;## 2. 本周实验结果&#10;- ..."
-    />
-    <button class="btn-primary" bindtap="buildPpt" disabled="{{busy}}">
-      {{busy ? '正在帮你的数据穿西装…' : '一键生成原生 .pptx'}}
-    </button>
-    <view wx:if="{{error}}" class="error-box">{{error}}</view>
-    <view wx:if="{{warmNote}}" class="note-box">{{warmNote}}</view>
-  </view>
+  <!-- Step 3: Multi-Slide Swipe Preview Gallery -->
+  <view class="card" wx:if="{{result}}">
+    <view class="row-between" style="margin-bottom: 10rpx;">
+      <text class="title-sm">{{result.title}}</text>
+      <text class="badge badge-green">{{result.slide_count}} 页 · 含备注</text>
+    </view>
 
-  <view wx:if="{{pptxUrl}}" class="card" style="display:flex;flex-direction:column;gap:14rpx;">
-    <view class="title-md">{{resultTitle}}（共 {{slideCount}} 页）</view>
-    <image wx:if="{{coverUrl}}" src="{{coverUrl}}" mode="widthFix" style="width:100%;border-radius:12rpx;border:1rpx solid #E2E8F0;" bindtap="previewCover" />
-    <button class="btn-blue" bindtap="sharePptx">一键发给文件传输助手 / 导师</button>
-    <button class="btn-ghost" bindtap="openPptx">在微信内直接预览 .pptx</button>
+    <view class="note-box" style="margin-bottom: 12rpx;" wx:if="{{result.warm_note}}">{{result.warm_note}}</view>
+
+    <scroll-view scroll-x="true" class="slide-strip" wx:if="{{previewUrls.length > 0}}">
+      <view class="slide-thumb-wrap" wx:for="{{previewUrls}}" wx:key="*this" bindtap="onPreviewSlide" data-url="{{item}}">
+        <image src="{{item}}" mode="aspectFit" class="slide-thumb-img" />
+        <text class="slide-no">P{{index + 1}}</text>
+      </view>
+    </scroll-view>
+    <view class="muted" style="text-align: center; margin-top: 6rpx;" wx:if="{{previewUrls.length > 1}}">左右滑动预览前 {{previewUrls.length}} 页 · 点击放大</view>
+
+    <view class="row-gap" style="margin-top: 14rpx;">
+      <button class="btn-blue" bindtap="onSendToComputer">发到文件传输助手</button>
+      <button class="btn-ghost" bindtap="onOpenInWechat">微信内预览</button>
+    </view>
   </view>
 </view>

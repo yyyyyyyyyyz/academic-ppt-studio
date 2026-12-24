@@ -1238,7 +1238,9 @@ export function App() {
       }
       lastBlobUrlRef.current = res.is_memory_blob ? res.pptx_url : null;
       setBuildResult(res);
-      recordResearchMilestone("pptx", deck.meta.deck_title);
+      recordResearchMilestone("pptx", deck.meta.deck_title, {
+        fileUrl: res.is_memory_blob ? undefined : res.pptx_url,
+      });
     } catch (err) {
       const msg = formatFriendlyError(err);
       setExportError(msg);

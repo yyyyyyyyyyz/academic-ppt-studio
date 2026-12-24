@@ -26,6 +26,8 @@ export interface CompanionRecentWork {
   title: string;
   savedMinutes: number;
   at: string;
+  previewUrl?: string;
+  fileUrl?: string;
 }
 
 export interface CompanionStats {
@@ -238,7 +240,11 @@ export async function fetchDailyCompanion(redraw = 0): Promise<CompanionDailyPay
   }
 }
 
-export function recordResearchMilestone(kind: CompanionMilestoneKind, title: string): void {
+export function recordResearchMilestone(
+  kind: CompanionMilestoneKind,
+  title: string,
+  extra?: { previewUrl?: string; fileUrl?: string },
+): void {
   const meta = ACTION_META[kind];
   const stats = loadCompanionStats();
   stats.counts[kind] = (stats.counts[kind] || 0) + 1;
@@ -250,9 +256,11 @@ export function recordResearchMilestone(kind: CompanionMilestoneKind, title: str
       title: (title || meta.label).slice(0, 36),
       savedMinutes: meta.minutes,
       at: new Date().toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" }),
+      previewUrl: extra?.previewUrl,
+      fileUrl: extra?.fileUrl,
     },
     ...stats.recentWorks,
-  ].slice(0, 12);
+  ].slice(0, 20);
   try {
     window.localStorage.setItem(STATS_KEY, JSON.stringify(stats));
   } catch {

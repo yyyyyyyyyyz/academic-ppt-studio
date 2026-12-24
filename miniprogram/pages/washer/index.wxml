@@ -1,57 +1,157 @@
 <view class="container">
-  <view class="card" style="padding:12rpx;display:flex;gap:10rpx;">
-    <button class="{{mode==='split'?'btn-primary':'btn-ghost'}}" style="flex:1;height:68rpx;line-height:68rpx;font-size:26rpx;" bindtap="switchMode" data-mode="split">组合图拆解</button>
-    <button class="{{mode==='wash'?'btn-primary':'btn-ghost'}}" style="flex:1;height:68rpx;line-height:68rpx;font-size:26rpx;" bindtap="switchMode" data-mode="wash">暗底荧光洗图</button>
+  <!-- 3-Way Segmented Switcher -->
+  <view class="seg-bar">
+    <view class="seg-item {{activeTab === 'split' ? 'seg-active' : ''}}" bindtap="onSwitchTab" data-tab="split">组合图拆解</view>
+    <view class="seg-item {{activeTab === 'wash' ? 'seg-active' : ''}}" bindtap="onSwitchTab" data-tab="wash">荧光洗图</view>
+    <view class="seg-item {{activeTab === 'collage' ? 'seg-active' : ''}}" bindtap="onSwitchTab" data-tab="collage">多图拼板</view>
   </view>
 
-  <view class="card" style="display:flex;flex-direction:column;gap:16rpx;">
-    <view class="title-md">{{mode==='split' ? '上传论文 PDF 或组合图截图' : '上传显微荧光或灰度实验图'}}</view>
-    <view class="muted">{{mode==='split' ? '直接从微信群聊天记录挑选文件，自动切分 (a)–(d) 子图' : '智能去灰噪、增强荧光对比度，同时保护原始比例尺'}}</view>
+  <view class="error-box" wx:if="{{error}}">{{error}}</view>
+  <view class="note-box" wx:if="{{note}}">{{note}}</view>
 
-    <view wx:if="{{mode==='wash'}}" style="display:flex;flex-direction:column;gap:10rpx;">
-      <view class="chip-wrap">
-        <text class="chip {{fluorescenceEnhance?'chip-active':''}}" bindtap="toggleFluo">暗底荧光增强</text>
-        <text class="chip {{bleachWhiteBg?'chip-active':''}}" bindtap="toggleBleach">白底去灰噪</text>
-        <text class="chip {{protectScalebar?'chip-active':''}}" bindtap="toggleScale">保护比例尺</text>
-      </view>
-    </view>
-
-    <button class="btn-primary" bindtap="pickFromChat" disabled="{{busy}}">从微信聊天选文件 / 图片</button>
-    <view class="row-gap">
-      <button class="btn-ghost" bindtap="pickFromAlbum" disabled="{{busy}}">相册 / 拍照选图</button>
-      <button wx:if="{{mode==='split'}}" class="btn-ghost" bindtap="loadSampleSplit" disabled="{{busy}}">载入 2×2 示例</button>
-    </view>
-    <view wx:if="{{statusText}}" class="muted">{{statusText}}</view>
-    <view wx:if="{{error}}" class="error-box">{{error}}</view>
-    <view wx:if="{{warmNote}}" class="note-box">{{warmNote}}</view>
-  </view>
-
-  <!-- Split Panels Result -->
-  <view wx:if="{{mode==='split' && panels.length > 0}}" class="card" style="display:flex;flex-direction:column;gap:16rpx;">
-    <view class="title-md">已切分子图（{{panels.length}} 张）</view>
-    <view wx:for="{{panels}}" wx:key="panel_id" style="border:1rpx solid #E2E8F0;border-radius:16rpx;padding:16rpx;display:flex;flex-direction:column;gap:12rpx;">
-      <view style="display:flex;justify-content:space-between;align-items:center;">
-        <text style="font-weight:700;">子图 ({{item.label || index+1}})</text>
-        <text class="muted">{{item.width}} × {{item.height}}</text>
-      </view>
-      <image src="{{item.fullUrl}}" mode="widthFix" style="width:100%;border-radius:10rpx;background:#FAFBFD;" bindtap="previewUrl" data-url="{{item.fullUrl}}" />
+  <!-- Tab 1: Split -->
+  <block wx:if="{{activeTab === 'split'}}">
+    <view class="card">
+      <view class="title-md">论文组合图一键拆解</view>
+      <view class="muted" style="margin: 6rpx 0 18rpx;">自动识别 Panel A/B/C/D 边界并裁切高清子图，可直接送去洗图或拼板。</view>
       <view class="row-gap">
-        <button class="btn-ghost" style="height:64rpx;line-height:64rpx;font-size:24rpx;" bindtap="saveImg" data-url="{{item.fullUrl}}">保存相册</button>
-        <button class="btn-blue" style="height:64rpx;line-height:64rpx;font-size:24rpx;" bindtap="shareFile" data-url="{{item.fullUrl}}" data-name="panel_{{item.label || index+1}}.png">发给电脑</button>
+        <button class="btn-primary" disabled="{{busy}}" bindtap="onPickSplitImage">{{busy ? '拆解中…' : '相册/拍照选图'}}</button>
+        <button class="btn-ghost" disabled="{{busy}}" bindtap="onRunSplitSample">体验示例</button>
       </view>
     </view>
-  </view>
 
-  <!-- Wash Result -->
-  <view wx:if="{{mode==='wash' && washAfterUrl}}" class="card" style="display:flex;flex-direction:column;gap:16rpx;">
-    <view class="title-md">洗图增强对比</view>
-    <view class="muted">处理前</view>
-    <image src="{{washBeforeUrl}}" mode="widthFix" style="width:100%;border-radius:12rpx;border:1rpx solid #E2E8F0;" bindtap="previewUrl" data-url="{{washBeforeUrl}}" />
-    <view class="muted">处理后（点击放大）</view>
-    <image src="{{washAfterUrl}}" mode="widthFix" style="width:100%;border-radius:12rpx;border:1rpx solid #CBD5E1;" bindtap="previewUrl" data-url="{{washAfterUrl}}" />
-    <view class="row-gap">
-      <button class="btn-primary" bindtap="saveImg" data-url="{{washAfterUrl}}">保存高清图</button>
-      <button class="btn-blue" bindtap="shareFile" data-url="{{washAfterUrl}}" data-name="washed_figure.png">发给传输助手</button>
+    <view class="card" wx:if="{{splitPanels.length > 0}}">
+      <view class="row-between" style="margin-bottom: 14rpx;">
+        <text class="title-sm">{{splitTitle}}</text>
+        <text class="badge badge-green">{{splitPanels.length}} 张子图</text>
+      </view>
+      <view class="panel-grid">
+        <view class="panel-item" wx:for="{{splitPanels}}" wx:key="id">
+          <image src="{{item.url}}" mode="aspectFit" class="panel-img" bindtap="onPreviewSplit" data-url="{{item.url}}" />
+          <view class="row-between" style="margin-top: 8rpx;">
+            <text class="panel-label">{{item.label}}</text>
+            <text class="badge">{{item.tag}}</text>
+          </view>
+          <view class="panel-actions">
+            <button class="btn-mini" bindtap="onSaveUrl" data-url="{{item.url}}">存相册</button>
+            <button class="btn-mini" bindtap="onSendPanelToWash" data-item="{{item}}">去洗图</button>
+            <button class="btn-mini btn-mini-dark" bindtap="onAddPanelToCollage" data-item="{{item}}">+拼板</button>
+          </view>
+        </view>
+      </view>
     </view>
-  </view>
+  </block>
+
+  <!-- Tab 2: Wash -->
+  <block wx:if="{{activeTab === 'wash'}}">
+    <view class="card">
+      <view class="title-md">科研图片精洗与超分</view>
+      <view class="muted" style="margin: 6rpx 0 14rpx;">保护比例尺清晰度，一键漂白灰底、提亮暗底荧光信号。</view>
+
+      <button class="btn-ghost" bindtap="onPickWashImage" style="margin-bottom: 16rpx;">{{washBeforeUrl ? '重新选择原图' : '从相册 / 拍照选择原图'}}</button>
+
+      <view class="field-label">学科预设</view>
+      <view class="chip-wrap" style="margin-bottom: 14rpx;">
+        <view class="chip {{washParadigm === 'life_med' ? 'chip-active' : ''}}" bindtap="onSetParadigm" data-val="life_med">生医 / 荧光</view>
+        <view class="chip {{washParadigm === 'chem_mat' ? 'chip-active' : ''}}" bindtap="onSetParadigm" data-val="chem_mat">材料 / SEM</view>
+        <view class="chip {{washParadigm === 'general' ? 'chip-active' : ''}}" bindtap="onSetParadigm" data-val="general">通用白底</view>
+      </view>
+
+      <view class="row-gap" style="margin-bottom: 14rpx;">
+        <view style="flex: 1.4;">
+          <view class="field-label">比例尺标注（可选）</view>
+          <input class="input-box" placeholder="如 50 μm / 200 nm" value="{{washScalebar}}" bindinput="onScalebarInput" />
+        </view>
+        <view style="flex: 1;">
+          <view class="field-label">超分倍率</view>
+          <view class="chip-wrap">
+            <view class="chip {{washUpscale === 2 ? 'chip-active' : ''}}" bindtap="onSetUpscale" data-val="2">2×</view>
+            <view class="chip {{washUpscale === 3 ? 'chip-active' : ''}}" bindtap="onSetUpscale" data-val="3">3×</view>
+          </view>
+        </view>
+      </view>
+
+      <view class="chip-wrap" style="margin-bottom: 18rpx;">
+        <view class="chip {{washProtectScalebar ? 'chip-active' : ''}}" bindtap="onToggleWashOpt" data-key="washProtectScalebar">保护比例尺</view>
+        <view class="chip {{washFluorescence ? 'chip-active' : ''}}" bindtap="onToggleWashOpt" data-key="washFluorescence">荧光增强</view>
+        <view class="chip {{washBleachWhite ? 'chip-active' : ''}}" bindtap="onToggleWashOpt" data-key="washBleachWhite">漂白灰底</view>
+      </view>
+
+      <button class="btn-primary" disabled="{{busy}}" bindtap="onRunWash">{{busy ? '精洗处理中…' : '一键高清精洗'}}</button>
+    </view>
+
+    <view class="card" wx:if="{{washBeforeUrl || washAfterUrl}}">
+      <view class="row-between" style="margin-bottom: 12rpx;">
+        <text class="title-sm">{{washAfterUrl ? '精洗前后对照' : '待处理原图'}}</text>
+        <text class="badge badge-green" wx:if="{{washAfterUrl}}">{{washUpscale}}× 已完成</text>
+      </view>
+      <view class="compare-grid">
+        <view class="compare-box" wx:if="{{washBeforeUrl}}">
+          <image src="{{washBeforeUrl}}" mode="aspectFit" class="compare-img" bindtap="onPreviewSingle" data-url="{{washBeforeUrl}}" />
+          <text class="muted">原图</text>
+        </view>
+        <view class="compare-box" wx:if="{{washAfterUrl}}">
+          <image src="{{washAfterUrl}}" mode="aspectFit" class="compare-img" bindtap="onPreviewSingle" data-url="{{washAfterUrl}}" />
+          <text class="badge badge-green">洗图后</text>
+        </view>
+      </view>
+      <view class="row-gap" wx:if="{{washAfterUrl}}" style="margin-top: 14rpx;">
+        <button class="btn-blue" bindtap="onSaveUrl" data-url="{{washAfterUrl}}">保存到相册</button>
+        <button class="btn-ghost" bindtap="onAddWashedToCollage">加入多图拼板</button>
+      </view>
+    </view>
+  </block>
+
+  <!-- Tab 3: Collage -->
+  <block wx:if="{{activeTab === 'collage'}}">
+    <view class="card">
+      <view class="title-md">学术多图拼板（600 DPI）</view>
+      <view class="muted" style="margin: 6rpx 0 14rpx;">自动对齐边距并生成期刊风格 (a)/(b)/(c)/(d) 子图编号。</view>
+
+      <view class="field-label">版式布局</view>
+      <view class="chip-wrap" style="margin-bottom: 14rpx;">
+        <view class="chip {{collageLayout === '1x2' ? 'chip-active' : ''}}" bindtap="onSetCollageLayout" data-layout="1x2">1×2 横排</view>
+        <view class="chip {{collageLayout === '2x1' ? 'chip-active' : ''}}" bindtap="onSetCollageLayout" data-layout="2x1">2×1 竖排</view>
+        <view class="chip {{collageLayout === '2x2' ? 'chip-active' : ''}}" bindtap="onSetCollageLayout" data-layout="2x2">2×2 四宫格</view>
+      </view>
+
+      <view class="chip-wrap" style="margin-bottom: 16rpx;">
+        <view class="chip {{collageShowLabels ? 'chip-active' : ''}}" bindtap="onToggleCollageLabels">显示编号</view>
+        <view class="chip {{collageLabelStyle === 'plain' ? 'chip-active' : ''}}" bindtap="onSetLabelStyle" data-style="plain">样式 a b</view>
+        <view class="chip {{collageLabelStyle === 'paren' ? 'chip-active' : ''}}" bindtap="onSetLabelStyle" data-style="paren">样式 (a) (b)</view>
+      </view>
+
+      <view class="slot-grid {{collageLayout === '2x1' ? 'slot-col' : ''}}">
+        <view class="slot-card" wx:for="{{collageLayout === '2x2' ? [0,1,2,3] : [0,1]}}" wx:key="*this">
+          <block wx:if="{{collageSlots[item]}}">
+            <image src="{{collageSlots[item].url}}" mode="aspectFit" class="slot-img" bindtap="onPickCollageSlot" data-idx="{{item}}" />
+            <view class="row-between" style="width: 100%; margin-top: 6rpx;">
+              <text class="slot-name">{{collageSlots[item].label}}</text>
+              <text class="slot-del" bindtap="onClearCollageSlot" data-idx="{{item}}">移除</text>
+            </view>
+          </block>
+          <view wx:else class="slot-empty" bindtap="onPickCollageSlot" data-idx="{{item}}">
+            <text class="slot-plus">+</text>
+            <text class="muted">上传格位 {{item + 1}}</text>
+          </view>
+        </view>
+      </view>
+
+      <button class="btn-primary" style="margin-top: 18rpx;" disabled="{{busy}}" bindtap="onComposeCollage">{{busy ? '合成拼板中…' : '生成 600 DPI 拼板'}}</button>
+    </view>
+
+    <view class="card" wx:if="{{collagePreviewUrl}}">
+      <view class="row-between" style="margin-bottom: 12rpx;">
+        <text class="title-sm">拼板预览</text>
+        <text class="badge badge-green">600 DPI</text>
+      </view>
+      <view class="preview-stage">
+        <image src="{{collagePreviewUrl}}" mode="widthFix" style="width: 100%;" bindtap="onPreviewSingle" data-url="{{collagePreviewUrl}}" />
+      </view>
+      <view class="row-gap" style="margin-top: 14rpx;">
+        <button class="btn-blue" bindtap="onSaveUrl" data-url="{{collagePngUrl}}">保存 PNG</button>
+        <button class="btn-ghost" wx:if="{{collagePdfUrl}}" bindtap="onSharePdf" data-url="{{collagePdfUrl}}">导出 / 发 PDF</button>
+      </view>
+    </view>
+  </block>
 </view>

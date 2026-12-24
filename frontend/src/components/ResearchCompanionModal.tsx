@@ -342,6 +342,71 @@ export const ResearchCompanionModal: React.FC<ResearchCompanionModalProps> = ({
                   </div>
                 )}
               </div>
+
+              {stats.recentWorks.length > 0 && (
+                <div
+                  style={{
+                    borderRadius: 14,
+                    border: "1px solid #E2E8F0",
+                    background: "#FFFFFF",
+                    padding: "12px 14px",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 8,
+                  }}
+                >
+                  <div style={{ fontSize: 12, fontWeight: 700, color: "#0F172A" }}>
+                    最近作品记录（共 {stats.recentWorks.length} 条）
+                  </div>
+                  <div style={{ display: "flex", flexDirection: "column", gap: 6, maxHeight: 200, overflowY: "auto" }}>
+                    {stats.recentWorks.map((w) => (
+                      <div
+                        key={w.id}
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          gap: 8,
+                          padding: "7px 10px",
+                          borderRadius: 9,
+                          background: "#F8FAFC",
+                          border: "1px solid #E2E8F0",
+                          fontSize: 12,
+                        }}
+                      >
+                        <div style={{ minWidth: 0, flex: 1 }}>
+                          <div style={{ fontWeight: 600, color: "#0F172A", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                            {w.title}
+                          </div>
+                          <div style={{ fontSize: 10.5, color: "#64748B" }}>
+                            {w.kind.toUpperCase()} · {w.at} · 省 {w.savedMinutes} min
+                          </div>
+                        </div>
+                        {(w.fileUrl || w.previewUrl) && (
+                          <a
+                            href={w.fileUrl || w.previewUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            style={{
+                              fontSize: 11,
+                              fontWeight: 600,
+                              padding: "3px 8px",
+                              borderRadius: 6,
+                              border: "1px solid #CBD5E1",
+                              background: "#FFFFFF",
+                              color: "#0F172A",
+                              textDecoration: "none",
+                              flexShrink: 0,
+                            }}
+                          >
+                            下载/查看
+                          </a>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </>
           )}
 
