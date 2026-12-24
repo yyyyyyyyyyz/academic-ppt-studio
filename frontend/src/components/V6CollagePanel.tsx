@@ -166,6 +166,7 @@ export const V6CollagePanel: React.FC<V6CollagePanelProps> = ({
 
   return (
     <div
+      className="mobile-stack-grid"
       style={{
         display: "grid",
         gridTemplateColumns: isWide ? "minmax(340px, 1.05fr) minmax(360px, 1.15fr)" : "1fr",

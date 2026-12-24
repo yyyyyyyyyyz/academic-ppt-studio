@@ -1213,6 +1213,7 @@ export const V6DataAndWasherTabs: React.FC<V6DataAndWasherTabsProps> = ({
       {/* TAB 2: Deep Figure Washer Pro — Compact 2-Column Split in Wide Modal Mode */}
       {tab === "washer" && (
         <div
+          className="mobile-stack-grid"
           style={{
             display: "grid",
             gridTemplateColumns: layout === "wide" ? "minmax(290px, 0.92fr) minmax(360px, 1.25fr)" : "1fr",
@@ -1347,7 +1348,7 @@ export const V6DataAndWasherTabs: React.FC<V6DataAndWasherTabsProps> = ({
                     文字层可编辑中英标注（导出 PPTX 后可自由拖拽）
                   </div>
                   {overlays.map((ov, idx) => (
-                    <div key={idx} style={{ display: "grid", gridTemplateColumns: "1fr 1fr 54px", gap: 4 }}>
+                    <div key={idx} style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr) 54px", gap: 4 }}>
                       <input
                         className="editorial-input"
                         value={ov.text_zh}

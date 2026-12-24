@@ -181,7 +181,7 @@ export const ResearchCompanionModal: React.FC<ResearchCompanionModalProps> = ({
           <div className="workbench-subtabs" style={{ width: "100%", display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))" }}>
             {[
               { id: "fortune" as const, label: "好运签 & 战报", icon: Sparkles },
-              { id: "review" as const, label: "审稿意见翻译器", icon: HeartHandshake },
+              { id: "review" as const, label: "审稿翻译", icon: HeartHandshake },
               { id: "wx" as const, label: "微信小程序", icon: Smartphone },
             ].map((item) => {
               const Icon = item.icon;
@@ -197,12 +197,14 @@ export const ResearchCompanionModal: React.FC<ResearchCompanionModalProps> = ({
                     border: "none",
                     background: active ? "#111827" : "transparent",
                     color: active ? "#FFFFFF" : "#475569",
-                    fontSize: 12,
+                    fontSize: 11.5,
                     fontWeight: 600,
+                    padding: "0 4px",
+                    whiteSpace: "nowrap",
                     display: "inline-flex",
                     alignItems: "center",
                     justifyContent: "center",
-                    gap: 5,
+                    gap: 4,
                     cursor: "pointer",
                   }}
                 >

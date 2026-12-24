@@ -26,6 +26,7 @@ Page({
 
     // Collage state
     collageLayout: "1x2", // 1x2 | 2x1 | 2x2
+    collageSlotIndices: [0, 1],
     collageSlots: [null, null, null, null], // { relPath, url, label }
     collageShowLabels: true,
     collageLabelStyle: "plain", // plain | paren
@@ -247,7 +248,11 @@ Page({
 
   // ---------- 3. Collage ----------
   onSetCollageLayout(e) {
-    this.setData({ collageLayout: e.currentTarget.dataset.layout });
+    const layout = e.currentTarget.dataset.layout;
+    this.setData({
+      collageLayout: layout,
+      collageSlotIndices: layout === "2x2" ? [0, 1, 2, 3] : [0, 1],
+    });
   },
 
   onToggleCollageLabels() {

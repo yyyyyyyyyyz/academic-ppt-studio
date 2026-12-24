@@ -141,8 +141,8 @@ export const PortalHomeView: React.FC<PortalHomeViewProps> = ({
 
           <h1
             style={{
-              margin: "0 0 14px",
-              fontSize: "clamp(34px, 3.3vw, 48px)",
+              margin: "0 0 12px",
+              fontSize: "clamp(26px, 4.2vw, 48px)",
               fontWeight: 700,
               lineHeight: 1.16,
               letterSpacing: "-0.035em",
@@ -156,7 +156,7 @@ export const PortalHomeView: React.FC<PortalHomeViewProps> = ({
 
           <p
             style={{
-              margin: "0 0 28px",
+              margin: "0 0 18px",
               fontSize: 15.5,
               lineHeight: 1.65,
               color: "#64748B",
@@ -194,7 +194,7 @@ export const PortalHomeView: React.FC<PortalHomeViewProps> = ({
             </button>
           )}
 
-          <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+          <div className="portal-cta-row" style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
             <button
               type="button"
               onClick={() => onEnterWorkspace(activeStage.id)}
@@ -301,7 +301,7 @@ export const PortalHomeView: React.FC<PortalHomeViewProps> = ({
           {activeStage.id === "splitter" && (
             <div
               key="vis-split"
-              className="portal-stage-enter"
+              className="portal-stage-enter portal-vis-pad"
               onClick={() => onEnterWorkspace("splitter")}
               title="点击进入洗图拆图工作台"
               style={{
@@ -348,7 +348,7 @@ export const PortalHomeView: React.FC<PortalHomeViewProps> = ({
           {activeStage.id === "plotting" && (
             <div
               key="vis-plot"
-              className="portal-stage-enter"
+              className="portal-stage-enter portal-vis-pad"
               onClick={() => onEnterWorkspace("plotting")}
               title="点击进入科研绘图与机制图工作台"
               style={{
@@ -423,7 +423,7 @@ export const PortalHomeView: React.FC<PortalHomeViewProps> = ({
               type="button"
               className={`portal-dock-card ${active ? "active" : ""}`}
               onClick={() => {
-                if (active) {
+                if (active || (typeof window !== "undefined" && window.innerWidth <= 768)) {
                   onEnterWorkspace(st.id);
                 } else {
                   setStageIdx(idx);

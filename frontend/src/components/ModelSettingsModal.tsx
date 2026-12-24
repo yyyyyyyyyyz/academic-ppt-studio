@@ -721,7 +721,7 @@ export const ModelSettingsModal: React.FC<ModelSettingsModalProps> = ({
                         </button>
                       </div>
                     </label>
-                    <div style={{ display: "grid", gridTemplateColumns: draft.figureProvider === "openai" ? "1.3fr 1fr" : "1fr", gap: 8 }}>
+                    <div className="mobile-stack-grid" style={{ display: "grid", gridTemplateColumns: draft.figureProvider === "openai" ? "1.3fr 1fr" : "1fr", gap: 8 }}>
                       {draft.figureProvider === "openai" && (
                         <label style={{ fontSize: 11.5 }}>
                           <div style={{ fontWeight: 600, marginBottom: 3, color: "var(--ink-secondary)" }}>生图 Base URL</div>

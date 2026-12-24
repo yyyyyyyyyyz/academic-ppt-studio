@@ -122,7 +122,7 @@
       </view>
 
       <view class="slot-grid {{collageLayout === '2x1' ? 'slot-col' : ''}}">
-        <view class="slot-card" wx:for="{{collageLayout === '2x2' ? [0,1,2,3] : [0,1]}}" wx:key="*this">
+        <view class="slot-card" wx:for="{{collageSlotIndices}}" wx:key="*this">
           <block wx:if="{{collageSlots[item]}}">
             <image src="{{collageSlots[item].url}}" mode="aspectFit" class="slot-img" bindtap="onPickCollageSlot" data-idx="{{item}}" />
             <view class="row-between" style="width: 100%; margin-top: 6rpx;">

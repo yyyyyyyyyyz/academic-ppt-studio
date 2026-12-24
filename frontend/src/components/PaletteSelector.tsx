@@ -140,6 +140,7 @@ export const PaletteSelector: React.FC<PaletteSelectorProps> = ({
             </div>
 
             <div
+              className="mobile-2col-grid"
               style={{
                 display: "grid",
                 gridTemplateColumns: "repeat(5, minmax(0, 1fr))",
@@ -340,6 +341,7 @@ export const PaletteSelector: React.FC<PaletteSelectorProps> = ({
 
           {/* 15 Unified Palettes Grid — Balanced 5-Column Layout (10 classic = 2x5, 5 sci = 1x5, 15 all = 3x5) */}
           <div
+            className="mobile-2col-grid"
             style={{
               display: "grid",
               gridTemplateColumns: "repeat(5, minmax(0, 1fr))",

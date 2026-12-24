@@ -556,6 +556,7 @@ export const MechanismStudioPanel: React.FC<MechanismStudioPanelProps> = ({
             <button
               key={m.id}
               type="button"
+              className="mech-mode-card"
               onClick={() => {
                 setMode(m.id);
                 setError(null);
@@ -571,7 +572,7 @@ export const MechanismStudioPanel: React.FC<MechanismStudioPanelProps> = ({
                 boxShadow: active ? "0 6px 18px rgba(15, 23, 42, 0.06)" : "none",
               }}
             >
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
+              <div className="mech-mode-card-head" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
                 <span style={{ fontSize: 13, fontWeight: 700, color: "#0F172A" }}>{m.title}</span>
                 <span
                   style={{
@@ -586,7 +587,7 @@ export const MechanismStudioPanel: React.FC<MechanismStudioPanelProps> = ({
                   {m.badge}
                 </span>
               </div>
-              <div style={{ fontSize: 11.5, color: "#64748B", marginTop: 4, lineHeight: 1.45 }}>
+              <div className="mech-mode-desc" style={{ fontSize: 11.5, color: "#64748B", marginTop: 4, lineHeight: 1.45 }}>
                 {m.desc}
               </div>
             </button>

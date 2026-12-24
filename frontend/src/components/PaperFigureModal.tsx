@@ -83,7 +83,7 @@ export const PaperFigureModal: React.FC<PaperFigureModalProps> = ({
   const studioShell = (
     <>
       <div
-        className={embedded ? undefined : "studio-modal-shell"}
+        className={embedded ? "embedded-workbench-shell" : "studio-modal-shell"}
         style={{
           maxWidth: embedded ? "100%" : 1040,
           width: "100%",
@@ -115,10 +115,11 @@ export const PaperFigureModal: React.FC<PaperFigureModalProps> = ({
             >
               <Sparkles size={14} />
             </div>
-            <div style={{ fontSize: 15, fontWeight: 700, color: "#0F172A", display: "flex", alignItems: "center", gap: 8, whiteSpace: "nowrap" }}>
+            <div style={{ fontSize: 15, fontWeight: 700, color: "#0F172A", display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", minWidth: 0 }}>
               <span>{studioMode === "paper" ? "文案生成机制图工坊" : "科研统计绘图与洗图"}</span>
               {!hasActiveSlide && (
                 <span
+                  className="mobile-hide"
                   style={{
                     fontSize: 11,
                     fontWeight: 500,
@@ -199,7 +200,7 @@ export const PaperFigureModal: React.FC<PaperFigureModalProps> = ({
         )}
 
         {studioMode === "v6studio" ? (
-          <div style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: 18, background: "#FFFFFF" }}>
+          <div className="embedded-workbench-body" style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: 18, background: "#FFFFFF" }}>
             <div style={{ maxWidth: 980, margin: "0 auto", background: "#FFFFFF" }}>
               <V6DataAndWasherTabs
                 slideKey={`modal_${activeParadigm}`}
@@ -218,16 +219,18 @@ export const PaperFigureModal: React.FC<PaperFigureModalProps> = ({
             </div>
           </div>
         ) : (
-          <MechanismStudioPanel
-            palettes={palettes}
-            activePaletteId={activePaletteId}
-            hasActiveSlide={hasActiveSlide}
-            busy={busy}
-            aiConfigSignature={aiConfigSignature}
-            onOpenModelSettings={onOpenModelSettings}
-            onInsertFigureToSlide={onInsertFigureToSlide}
-            onCreditsUpdated={onCreditsUpdated}
-          />
+          <div className="embedded-workbench-body" style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: 16, background: "#F8FAFC" }}>
+            <MechanismStudioPanel
+              palettes={palettes}
+              activePaletteId={activePaletteId}
+              hasActiveSlide={hasActiveSlide}
+              busy={busy}
+              aiConfigSignature={aiConfigSignature}
+              onOpenModelSettings={onOpenModelSettings}
+              onInsertFigureToSlide={onInsertFigureToSlide}
+              onCreditsUpdated={onCreditsUpdated}
+            />
+          </div>
         )}
       </div>
     </>

@@ -443,7 +443,7 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
         }}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="studio-modal-header">
+        <div className="studio-modal-header template-gallery-header">
           <div style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 0 }}>
             {carouselTpl && (
               <button
@@ -468,7 +468,7 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                     : "V9.0 旗舰模板画廊（10 套）"}
                 </span>
               </div>
-              <div style={{ fontSize: 11.5, color: "#64748B", marginTop: 2 }}>
+              <div className="mobile-hide" style={{ fontSize: 11.5, color: "#64748B", marginTop: 2 }}>
                 {carouselTpl
                   ? `${carouselTpl.desc} · 点击下方任意缩略图或按键盘 ← / → 切换查看`
                   : "高定视觉旗舰系列（06–10）+ 经典学术答辩系列（01–05），点击任意简略图可放大细看全套 20 页"}
@@ -476,7 +476,7 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
             </div>
           </div>
 
-          <div style={{ display: "flex", alignItems: "center", gap: 10, flexShrink: 0 }}>
+          <div className="mobile-wrap-bar" style={{ display: "flex", alignItems: "center", gap: 10, flexShrink: 0 }}>
             {carouselTpl ? (
               <>
                 {!activeDeck && onSelectForHero && (
@@ -568,6 +568,7 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
 
         {!carouselTpl && (
           <div
+            className="mobile-wrap-bar"
             style={{
               padding: "10px 24px",
               borderBottom: "1px solid rgba(15, 23, 42, 0.06)",
@@ -618,6 +619,7 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
 
         {errorMsg && (
           <div
+            className="mobile-wrap-bar"
             style={{
               padding: "10px 24px",
               background: "#FEF2F2",
@@ -676,7 +678,7 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
         ) : (
           /* Click-to-Inspect Detail View: Large Stage + 10x2 Zero-Scroll 20-Page Matrix */
           <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", background: "#EEF1F6" }}>
-            <div style={{ flex: 1, minHeight: 0, display: "flex", alignItems: "center", justifyContent: "center", padding: "18px 64px", position: "relative", overflow: "hidden" }}>
+            <div className="template-detail-stage" style={{ flex: 1, minHeight: 0, display: "flex", alignItems: "center", justifyContent: "center", padding: "18px 64px", position: "relative", overflow: "hidden" }}>
               {loadingCarousel ? (
                 <div style={{ display: "inline-flex", alignItems: "center", gap: 10, padding: "12px 20px", borderRadius: 12, background: "rgba(255,255,255,0.92)", boxShadow: "var(--shadow-sm)", fontSize: 13, color: "#475569" }}>
                   <Loader2 size={16} className="spin" />

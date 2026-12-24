@@ -259,6 +259,7 @@ export const LiteratureSplitterModal: React.FC<LiteratureSplitterModalProps> = (
 
   const innerShell = (
       <div
+        className={embedded ? "embedded-workbench-shell" : "studio-modal-shell"}
         style={{
           width: "100%",
           maxWidth: embedded ? "100%" : 1100,
@@ -275,6 +276,7 @@ export const LiteratureSplitterModal: React.FC<LiteratureSplitterModalProps> = (
       >
         {/* Header Bar */}
         <div
+          className="mobile-wrap-bar"
           style={{
             padding: embedded ? "12px 24px" : "14px 22px",
             borderBottom: "1px solid rgba(15, 23, 42, 0.08)",
@@ -292,6 +294,7 @@ export const LiteratureSplitterModal: React.FC<LiteratureSplitterModalProps> = (
             </span>
             {!hasActiveSlide && (
               <span
+                className="mobile-hide"
                 style={{
                   fontSize: 11,
                   fontWeight: 500,
@@ -306,7 +309,7 @@ export const LiteratureSplitterModal: React.FC<LiteratureSplitterModalProps> = (
             )}
           </div>
 
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", maxWidth: "100%" }}>
             <StudioSelect
               value={selectedDisc}
               onChange={(val) => setSelectedDisc(val as DisciplineOptionId)}
@@ -391,6 +394,7 @@ export const LiteratureSplitterModal: React.FC<LiteratureSplitterModalProps> = (
             }}
           >
             <div
+              className="splitter-empty-dropzone"
               onClick={() => fileRef.current?.click()}
               style={{
                 maxWidth: 520,

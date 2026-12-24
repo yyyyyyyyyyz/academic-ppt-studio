@@ -315,7 +315,7 @@ export const SlideCanvasPreview: React.FC<SlideCanvasPreviewProps> = ({
           boxShadow: "0 4px 16px rgba(15, 23, 42, 0.04)",
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "nowrap", fontSize: 12, minWidth: 0 }}>
+        <div className="slide-toolbar-group" style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", fontSize: 12, minWidth: 0 }}>
           {onUpdateFonts && (
             <StudioSelect
               value={curFontId}
@@ -325,7 +325,7 @@ export const SlideCanvasPreview: React.FC<SlideCanvasPreviewProps> = ({
               }}
               options={FONT_PRESETS.map((fp) => ({ value: fp.id, label: fp.label }))}
               title="切换全局字体"
-              style={{ minWidth: 138, height: 30, fontSize: 12 }}
+              style={{ minWidth: 112, height: 30, fontSize: 12 }}
             />
           )}
 
@@ -341,7 +341,7 @@ export const SlideCanvasPreview: React.FC<SlideCanvasPreviewProps> = ({
                   : []),
               ]}
               title="切换封面样式"
-              style={{ minWidth: 148, height: 30, fontSize: 12 }}
+              style={{ minWidth: 112, height: 30, fontSize: 12 }}
             />
           )}
 
@@ -356,14 +356,14 @@ export const SlideCanvasPreview: React.FC<SlideCanvasPreviewProps> = ({
                   label: layoutLabels?.[opt.id] || opt.label,
                 }))}
                 title="换一种版式"
-                style={{ minWidth: 148, height: 30, fontSize: 12 }}
+                style={{ minWidth: 112, height: 30, fontSize: 12 }}
                 menuMinWidth={210}
               />
             </div>
           )}
         </div>
 
-        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "nowrap", flexShrink: 0 }}>
+        <div className="slide-toolbar-group" style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", flexShrink: 0 }}>
           {onPrevSlide && onNextSlide && (
             <div style={{ display: "inline-flex", alignItems: "center", border: "1px solid rgba(15, 23, 42, 0.12)", borderRadius: 9, overflow: "hidden", background: "#FFFFFF" }}>
               <button

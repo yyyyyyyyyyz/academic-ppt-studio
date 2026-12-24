@@ -4,9 +4,11 @@ import {
   Eye,
   FileText,
   FolderOpen,
+  Home,
   LayoutGrid,
   MoreHorizontal,
   Palette,
+  Presentation,
   Scissors,
   Settings,
   Sparkles,
@@ -1859,7 +1861,7 @@ export function App() {
         </nav>
 
         {/* Right Zone: Contextual Actions */}
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 6, flexShrink: 0, flexWrap: "nowrap" }}>
+        <div className="topbar-right-actions" style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 6, flexShrink: 0, flexWrap: "nowrap" }}>
           {activeWorkspace === "ppt" && deck && (
             <>
               <div ref={styleMenuRef} style={{ position: "relative", display: "inline-flex" }}>
@@ -1879,7 +1881,7 @@ export function App() {
                       display: "inline-block",
                     }}
                   />
-                  <span>换风格 ▾</span>
+                  <span>{isMobileViewport ? "风格" : "换风格 ▾"}</span>
                 </button>
                 {styleMenuOpen && (
                   <div
@@ -1997,7 +1999,7 @@ export function App() {
 
               <button
                 type="button"
-                className="studio-btn-ghost"
+                className="studio-btn-ghost mobile-hide-sm"
                 style={{ height: 32, padding: "0 11px", fontSize: 12, whiteSpace: "nowrap" }}
                 onClick={() => {
                   setInspectorOpen(false);
@@ -2025,7 +2027,7 @@ export function App() {
           {!isHostedAiActive(aiConfig) && (
             <button
               type="button"
-              className="nav-ghost-btn"
+              className="nav-ghost-btn mobile-hide"
               style={{ fontSize: 12.5, padding: "0 10px" }}
               title="方案与兑换码激活"
               onClick={() => {
@@ -2287,7 +2289,7 @@ export function App() {
       ) : activeWorkspace === "splitter" ? (
         <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", background: "#F7F8FA" }}>
           <div className="workbench-subbar">
-            <div style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+            <div className="workbench-subbar-title" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
               <span className="font-mono" style={{ fontSize: 10.5, fontWeight: 700, color: "#64748B", letterSpacing: "0.06em" }}>
                 WORKBENCH 02 ·
               </span>
@@ -2389,7 +2391,7 @@ export function App() {
       ) : activeWorkspace === "plotting" ? (
         <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", background: "#F7F8FA" }}>
           <div className="workbench-subbar">
-            <div style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+            <div className="workbench-subbar-title" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
               <span className="font-mono" style={{ fontSize: 10.5, fontWeight: 700, color: "#64748B", letterSpacing: "0.06em" }}>
                 WORKBENCH 03 ·
               </span>
@@ -2704,7 +2706,7 @@ export function App() {
                       <span style={{ fontSize: 13, fontWeight: 600, color: "#111827", whiteSpace: "nowrap" }}>
                         {activeSelectedTpl.name}
                       </span>
-                      <span style={{ fontSize: 11.5, color: "#64748B", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                      <span className="mobile-hide" style={{ fontSize: 11.5, color: "#64748B", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                         {activeSelectedTpl.desc}
                       </span>
                     </div>
@@ -2813,6 +2815,7 @@ export function App() {
 
                 {/* Console Footer Actions */}
                 <div
+                  className="mobile-wrap-bar"
                   style={{
                     display: "flex",
                     alignItems: "center",
@@ -2845,12 +2848,12 @@ export function App() {
                         <span style={{ width: 6, height: 6, borderRadius: 99, background: "#111827", display: "inline-block" }} />
                       )}
                     </button>
-                    <span className="font-mono" style={{ fontSize: 10.5, color: "#94A3B8", marginLeft: 4 }}>
+                    <span className="font-mono mobile-hide" style={{ fontSize: 10.5, color: "#94A3B8", marginLeft: 4 }}>
                       Ctrl + Enter 生成
                     </span>
                   </div>
 
-                  <div style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+                  <div style={{ display: "inline-flex", alignItems: "center", gap: 8, flex: "1 1 auto", justifyContent: "flex-end" }}>
                     <button
                       type="button"
                       className="studio-btn-ghost"
@@ -2905,7 +2908,7 @@ export function App() {
                   </h2>
                 </div>
 
-                <div style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: 3, borderRadius: 10, background: "rgba(15, 23, 42, 0.05)" }}>
+                <div className="mobile-scroll-x" style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: 3, borderRadius: 10, background: "rgba(15, 23, 42, 0.05)" }}>
                   {(
                     [
                       { id: "all", label: "全部 10" },
@@ -3371,6 +3374,51 @@ export function App() {
           }}
         />
       )}
+      {/* Mobile Native-Style Fixed Bottom Tab Bar */}
+      <nav aria-label="移动端主导航" className="mobile-bottom-tabbar">
+        {(
+          [
+            { id: "home", label: "首页", Icon: Home },
+            { id: "ppt", label: "PPT 制作", Icon: Presentation },
+            { id: "splitter", label: "洗图拆图", Icon: Scissors },
+            { id: "plotting", label: "科研绘图", Icon: BarChart3 },
+          ] as const
+        ).map((item) => {
+          const active = activeWorkspace === item.id;
+          const IconComp = item.Icon;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              className={`mobile-bottom-tab ${active ? "active" : ""}`}
+              onClick={() => {
+                setActiveWorkspace(item.id);
+                setStyleMenuOpen(false);
+                setMoreMenuOpen(false);
+                setSettingsDrawerOpen(false);
+                window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+              }}
+            >
+              <IconComp size={19} strokeWidth={active ? 2.2 : 1.7} />
+              <span>{item.label}</span>
+              {item.id === "ppt" && deck && (
+                <span
+                  style={{
+                    position: "absolute",
+                    top: 7,
+                    right: "calc(50% - 14px)",
+                    width: 6,
+                    height: 6,
+                    borderRadius: 99,
+                    background: "#10B981",
+                  }}
+                />
+              )}
+            </button>
+          );
+        })}
+      </nav>
+
       <input
         ref={projectFileInputRef}
         type="file"

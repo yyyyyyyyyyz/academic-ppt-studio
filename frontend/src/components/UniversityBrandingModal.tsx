@@ -449,6 +449,7 @@ export const UniversityBrandingModal: React.FC<UniversityBrandingModalProps> = (
 
         <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0, background: "#FFFFFF" }}>
           <div
+            className="mobile-stack-grid"
             style={{
               flex: 1,
               overflowY: "auto",
