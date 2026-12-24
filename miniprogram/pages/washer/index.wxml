@@ -1,0 +1,57 @@
+<view class="container">
+  <view class="card" style="padding:12rpx;display:flex;gap:10rpx;">
+    <button class="{{mode==='split'?'btn-primary':'btn-ghost'}}" style="flex:1;height:68rpx;line-height:68rpx;font-size:26rpx;" bindtap="switchMode" data-mode="split">组合图拆解</button>
+    <button class="{{mode==='wash'?'btn-primary':'btn-ghost'}}" style="flex:1;height:68rpx;line-height:68rpx;font-size:26rpx;" bindtap="switchMode" data-mode="wash">暗底荧光洗图</button>
+  </view>
+
+  <view class="card" style="display:flex;flex-direction:column;gap:16rpx;">
+    <view class="title-md">{{mode==='split' ? '上传论文 PDF 或组合图截图' : '上传显微荧光或灰度实验图'}}</view>
+    <view class="muted">{{mode==='split' ? '直接从微信群聊天记录挑选文件，自动切分 (a)–(d) 子图' : '智能去灰噪、增强荧光对比度，同时保护原始比例尺'}}</view>
+
+    <view wx:if="{{mode==='wash'}}" style="display:flex;flex-direction:column;gap:10rpx;">
+      <view class="chip-wrap">
+        <text class="chip {{fluorescenceEnhance?'chip-active':''}}" bindtap="toggleFluo">暗底荧光增强</text>
+        <text class="chip {{bleachWhiteBg?'chip-active':''}}" bindtap="toggleBleach">白底去灰噪</text>
+        <text class="chip {{protectScalebar?'chip-active':''}}" bindtap="toggleScale">保护比例尺</text>
+      </view>
+    </view>
+
+    <button class="btn-primary" bindtap="pickFromChat" disabled="{{busy}}">从微信聊天选文件 / 图片</button>
+    <view class="row-gap">
+      <button class="btn-ghost" bindtap="pickFromAlbum" disabled="{{busy}}">相册 / 拍照选图</button>
+      <button wx:if="{{mode==='split'}}" class="btn-ghost" bindtap="loadSampleSplit" disabled="{{busy}}">载入 2×2 示例</button>
+    </view>
+    <view wx:if="{{statusText}}" class="muted">{{statusText}}</view>
+    <view wx:if="{{error}}" class="error-box">{{error}}</view>
+    <view wx:if="{{warmNote}}" class="note-box">{{warmNote}}</view>
+  </view>
+
+  <!-- Split Panels Result -->
+  <view wx:if="{{mode==='split' && panels.length > 0}}" class="card" style="display:flex;flex-direction:column;gap:16rpx;">
+    <view class="title-md">已切分子图（{{panels.length}} 张）</view>
+    <view wx:for="{{panels}}" wx:key="panel_id" style="border:1rpx solid #E2E8F0;border-radius:16rpx;padding:16rpx;display:flex;flex-direction:column;gap:12rpx;">
+      <view style="display:flex;justify-content:space-between;align-items:center;">
+        <text style="font-weight:700;">子图 ({{item.label || index+1}})</text>
+        <text class="muted">{{item.width}} × {{item.height}}</text>
+      </view>
+      <image src="{{item.fullUrl}}" mode="widthFix" style="width:100%;border-radius:10rpx;background:#FAFBFD;" bindtap="previewUrl" data-url="{{item.fullUrl}}" />
+      <view class="row-gap">
+        <button class="btn-ghost" style="height:64rpx;line-height:64rpx;font-size:24rpx;" bindtap="saveImg" data-url="{{item.fullUrl}}">保存相册</button>
+        <button class="btn-blue" style="height:64rpx;line-height:64rpx;font-size:24rpx;" bindtap="shareFile" data-url="{{item.fullUrl}}" data-name="panel_{{item.label || index+1}}.png">发给电脑</button>
+      </view>
+    </view>
+  </view>
+
+  <!-- Wash Result -->
+  <view wx:if="{{mode==='wash' && washAfterUrl}}" class="card" style="display:flex;flex-direction:column;gap:16rpx;">
+    <view class="title-md">洗图增强对比</view>
+    <view class="muted">处理前</view>
+    <image src="{{washBeforeUrl}}" mode="widthFix" style="width:100%;border-radius:12rpx;border:1rpx solid #E2E8F0;" bindtap="previewUrl" data-url="{{washBeforeUrl}}" />
+    <view class="muted">处理后（点击放大）</view>
+    <image src="{{washAfterUrl}}" mode="widthFix" style="width:100%;border-radius:12rpx;border:1rpx solid #CBD5E1;" bindtap="previewUrl" data-url="{{washAfterUrl}}" />
+    <view class="row-gap">
+      <button class="btn-primary" bindtap="saveImg" data-url="{{washAfterUrl}}">保存高清图</button>
+      <button class="btn-blue" bindtap="shareFile" data-url="{{washAfterUrl}}" data-name="washed_figure.png">发给传输助手</button>
+    </view>
+  </view>
+</view>

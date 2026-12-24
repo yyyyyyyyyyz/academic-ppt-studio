@@ -1,0 +1,30 @@
+{
+  "pages": [
+    "pages/index/index",
+    "pages/washer/index",
+    "pages/chemdraw/index",
+    "pages/ppt/index",
+    "pages/companion/index"
+  ],
+  "window": {
+    "navigationBarTitleText": "科研效率实验台",
+    "navigationBarBackgroundColor": "#FFFFFF",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#F7F8FA",
+    "backgroundTextStyle": "dark"
+  },
+  "tabBar": {
+    "color": "#64748B",
+    "selectedColor": "#111827",
+    "backgroundColor": "#FFFFFF",
+    "borderStyle": "black",
+    "list": [
+      { "pagePath": "pages/index/index", "text": "实验台" },
+      { "pagePath": "pages/washer/index", "text": "洗图拆图" },
+      { "pagePath": "pages/chemdraw/index", "text": "ChemDraw" },
+      { "pagePath": "pages/ppt/index", "text": "一键PPT" }
+    ]
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json"
+}

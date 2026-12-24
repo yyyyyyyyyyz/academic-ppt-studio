@@ -1,0 +1,67 @@
+<view class="container">
+  <!-- Brand Header -->
+  <view style="display:flex;align-items:center;justify-content:space-between;">
+    <view style="display:flex;align-items:center;gap:10rpx;">
+      <text style="font-size:40rpx;font-weight:700;color:#111827;">academic</text>
+      <text style="font-size:18rpx;font-weight:700;color:#FFFFFF;background:#111827;padding:4rpx 10rpx;border-radius:8rpx;">STUDIO</text>
+    </view>
+    <view class="badge badge-green">已省下 {{savedMinutes}} 分钟</view>
+  </view>
+
+  <!-- Time-aware Greeting + Daily Academic Fortune Slip -->
+  <view class="card-dark" bindtap="openCompanion">
+    <view style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14rpx;">
+      <text class="badge badge-gold">今日科研签 · {{fortune.rank || '上上签'}}</text>
+      <text catchtap="redrawFortune" style="font-size:22rpx;color:#CBD5E1;border:1rpx solid rgba(255,255,255,0.22);padding:4rpx 14rpx;border-radius:999rpx;">换一签</text>
+    </view>
+    <view style="font-size:42rpx;font-weight:700;margin-bottom:8rpx;">{{fortune.title || '过柱一次纯'}}</view>
+    <view style="font-size:24rpx;color:#CBD5E1;line-height:1.5;margin-bottom:16rpx;">{{fortune.blessing || '排版交给工具，早点回宿舍休息。'}}</view>
+    <view class="fortune-yi-ji">
+      <text class="yi-pill">宜：{{suitableText}}</text>
+      <text class="ji-pill">忌：{{avoidText}}</text>
+    </view>
+    <view style="font-size:22rpx;color:#94A3B8;margin-top:16rpx;">{{greeting}} · {{subGreeting}}</view>
+  </view>
+
+  <!-- 3 Core Tools -->
+  <view class="card" bindtap="goTab" data-url="/pages/washer/index">
+    <view style="display:flex;align-items:center;justify-content:space-between;">
+      <view style="flex:1;">
+        <view class="title-md">01 · 洗图与组合图拆解</view>
+        <view class="muted" style="margin-top:6rpx;">从微信聊天直选 PDF / 截图，自动切分子图并增强暗底荧光</view>
+      </view>
+      <text class="arrow-pill">打开 →</text>
+    </view>
+  </view>
+
+  <view class="card" bindtap="goTab" data-url="/pages/chemdraw/index">
+    <view style="display:flex;align-items:center;justify-content:space-between;">
+      <view style="flex:1;">
+        <view class="title-md">02 · ChemDraw 反应与结构式</view>
+        <view class="muted" style="margin-top:6rpx;">支持中文括号 SMILES，免费直出高清图与 .cdxml 发电脑</view>
+      </view>
+      <text class="arrow-pill">打开 →</text>
+    </view>
+  </view>
+
+  <view class="card" bindtap="goTab" data-url="/pages/ppt/index">
+    <view style="display:flex;align-items:center;justify-content:space-between;">
+      <view style="flex:1;">
+        <view class="title-md">03 · 一键套模板生成 PPT</view>
+        <view class="muted" style="margin-top:6rpx;">聊天选 Word / PDF 或贴大纲，直出可编辑 .pptx 发传输助手</view>
+      </view>
+      <text class="arrow-pill">打开 →</text>
+    </view>
+  </view>
+
+  <!-- Companion / Gentle Review Translator Entry -->
+  <view class="card" bindtap="openCompanion" style="background:#F8FAFC;">
+    <view style="display:flex;align-items:center;justify-content:space-between;">
+      <view style="flex:1;">
+        <view class="title-md">审稿意见温柔翻译器 & 科研战报</view>
+        <view class="muted" style="margin-top:6rpx;">把导师/审稿人锐评翻译成冷静行动清单，生成今日战报卡</view>
+      </view>
+      <text class="badge">进入</text>
+    </view>
+  </view>
+</view>

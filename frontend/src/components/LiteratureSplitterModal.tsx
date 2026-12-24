@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { extractLiterature, loadLiteratureSample, resplitLiteratureFigure } from "../api/client";
 import { downloadSingleFigureExport } from "../api/v6Client";
 import { addToCollageTray } from "../utils/collageTray";
+import { recordResearchMilestone } from "../utils/researchCompanion";
 import { StudioSelect } from "./StudioSelect";
 
 function cleanFigCaption(raw?: string): string {
@@ -133,6 +134,7 @@ export const LiteratureSplitterModal: React.FC<LiteratureSplitterModalProps> = (
   const applyExtractedSession = (res: LiteratureExtractResult) => {
     setSession(res);
     setActiveFigId(res.figures[0]?.figure_id || "");
+    recordResearchMilestone("split", res.title || "文献组合图拆解");
     setManualMode(false);
     setCustomBoxes([]);
     const nextSel: Record<string, boolean> = {};

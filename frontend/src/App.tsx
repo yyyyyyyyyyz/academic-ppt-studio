@@ -40,7 +40,9 @@ import {
   trackFunnelEvent,
 } from "./api/v6Client";
 import { AdminCodesPage } from "./components/AdminCodesPage";
+import { ResearchCompanionModal } from "./components/ResearchCompanionModal";
 import { deriveUniversityMonogram } from "./utils/universitySearch";
+import { recordResearchMilestone } from "./utils/researchCompanion";
 import type { V6ParadigmInfo, V6PlanDonePayload } from "./api/v6Client";
 import {
   clearLatestDraft,
@@ -211,6 +213,9 @@ export function App() {
   const [exportError, setExportError] = useState<string | null>(null);
   const [modelSettingsOpen, setModelSettingsOpen] = useState(false);
   const [modelSettingsInitTab, setModelSettingsInitTab] = useState<"local" | "byok" | "hosted" | undefined>(undefined);
+  const [companionOpen, setCompanionOpen] = useState(false);
+  const [companionTab, setCompanionTab] = useState<"fortune" | "review" | "wx">("fortune");
+  const [milestoneToast, setMilestoneToast] = useState<{ warmNote: string } | null>(null);
   const [isMobileViewport, setIsMobileViewport] = useState<boolean>(() => {
     if (typeof window === "undefined") return false;
     return window.innerWidth < 768;
@@ -333,6 +338,22 @@ export function App() {
     const onResize = () => setIsMobileViewport(window.innerWidth < 768);
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
+  }, []);
+
+  useEffect(() => {
+    let timer: number | undefined;
+    const onMilestone = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ warmNote?: string }>).detail;
+      if (!detail?.warmNote) return;
+      setMilestoneToast({ warmNote: detail.warmNote });
+      if (timer) window.clearTimeout(timer);
+      timer = window.setTimeout(() => setMilestoneToast(null), 6000);
+    };
+    window.addEventListener("academic-milestone", onMilestone);
+    return () => {
+      window.removeEventListener("academic-milestone", onMilestone);
+      if (timer) window.clearTimeout(timer);
+    };
   }, []);
 
   useEffect(() => {
@@ -1217,6 +1238,7 @@ export function App() {
       }
       lastBlobUrlRef.current = res.is_memory_blob ? res.pptx_url : null;
       setBuildResult(res);
+      recordResearchMilestone("pptx", deck.meta.deck_title);
     } catch (err) {
       const msg = formatFriendlyError(err);
       setExportError(msg);
@@ -2014,6 +2036,19 @@ export function App() {
           )}
           <button
             type="button"
+            onClick={() => {
+              setCompanionTab("fortune");
+              setCompanionOpen(true);
+            }}
+            className="nav-ghost-btn"
+            style={{ fontSize: 12.5, padding: "0 10px" }}
+            title="今日科研好运签、审稿意见翻译器与微信小程序"
+          >
+            <Sparkles size={13} strokeWidth={1.7} />
+            <span>好运签</span>
+          </button>
+          <button
+            type="button"
             onClick={() => setSettingsDrawerOpen((v) => !v)}
             className={`nav-ghost-btn ${settingsDrawerOpen ? "active" : ""}`}
             style={{ fontSize: 12.5, padding: "0 10px" }}
@@ -2239,6 +2274,10 @@ export function App() {
           onBrowseTemplates={() => {
             setGalleryInitialTpl(null);
             setTemplateGalleryOpen(true);
+          }}
+          onOpenCompanion={(t) => {
+            setCompanionTab(t || "fortune");
+            setCompanionOpen(true);
           }}
           savedDraftTitle={showInlineDraftLink && savedDraft ? truncateBalancedTitle(savedDraft.title, 22) : null}
           onResumeDraft={showInlineDraftLink ? handleResumeDraft : undefined}
@@ -3195,6 +3234,56 @@ export function App() {
           setModelSettingsInitTab(undefined);
         }}
       />
+
+      <ResearchCompanionModal
+        open={companionOpen}
+        initialTab={companionTab}
+        onClose={() => setCompanionOpen(false)}
+      />
+
+      {milestoneToast && (
+        <div
+          style={{
+            position: "fixed",
+            right: 18,
+            bottom: 20,
+            zIndex: 95,
+            maxWidth: "calc(100vw - 36px)",
+            background: "#0F172A",
+            color: "#FFFFFF",
+            borderRadius: 12,
+            padding: "10px 14px",
+            boxShadow: "0 16px 36px rgba(15, 23, 42, 0.28)",
+            display: "flex",
+            alignItems: "center",
+            gap: 10,
+            fontSize: 12.5,
+          }}
+        >
+          <span style={{ color: "#34D399", fontWeight: 700 }}>✓</span>
+          <span>{milestoneToast.warmNote}</span>
+          <button
+            type="button"
+            onClick={() => {
+              setMilestoneToast(null);
+              setCompanionTab("fortune");
+              setCompanionOpen(true);
+            }}
+            style={{
+              border: "1px solid rgba(255,255,255,0.28)",
+              background: "rgba(255,255,255,0.10)",
+              color: "#FFFFFF",
+              borderRadius: 6,
+              padding: "3px 8px",
+              fontSize: 11,
+              cursor: "pointer",
+              whiteSpace: "nowrap",
+            }}
+          >
+            看战报
+          </button>
+        </div>
+      )}
 
       <TemplateGalleryModal
         open={templateGalleryOpen}

@@ -1,0 +1,49 @@
+<view class="container">
+  <view class="card" style="display:flex;flex-direction:column;gap:14rpx;">
+    <view class="title-md">选择模板风格（16:9 可编辑 .pptx）</view>
+    <view class="tpl-grid">
+      <view
+        wx:for="{{templates}}"
+        wx:key="id"
+        class="tpl-item {{selectedTpl===item.id?'tpl-active':''}}"
+        bindtap="selectTpl"
+        data-id="{{item.id}}"
+      >
+        <image src="{{item.thumb}}" mode="aspectFill" class="tpl-img" />
+        <text class="tpl-name">{{item.name}}</text>
+      </view>
+    </view>
+  </view>
+
+  <view class="card" style="display:flex;flex-direction:column;gap:14rpx;">
+    <view class="title-md">从微信聊天直选 Word / PDF 或粘贴大纲</view>
+    <button class="btn-ghost" bindtap="pickDoc" disabled="{{busy}}">
+      {{pickedFileName ? '已选：' + pickedFileName : '从微信聊天选择 Word / PDF'}}
+    </button>
+    <input
+      value="{{deckTitle}}"
+      bindinput="onTitleInput"
+      placeholder="汇报标题（选填）"
+      style="background:#F8FAFC;border:1rpx solid #CBD5E1;border-radius:14rpx;padding:16rpx 20rpx;font-size:26rpx;"
+    />
+    <textarea
+      class="textarea-box"
+      value="{{outlineText}}"
+      bindinput="onTextInput"
+      maxlength="4000"
+      placeholder="或直接粘贴汇报要点（支持 Markdown 标题），例如：&#10;# 课题组周会汇报&#10;## 1. 研究背景&#10;- ...&#10;## 2. 本周实验结果&#10;- ..."
+    />
+    <button class="btn-primary" bindtap="buildPpt" disabled="{{busy}}">
+      {{busy ? '正在帮你的数据穿西装…' : '一键生成原生 .pptx'}}
+    </button>
+    <view wx:if="{{error}}" class="error-box">{{error}}</view>
+    <view wx:if="{{warmNote}}" class="note-box">{{warmNote}}</view>
+  </view>
+
+  <view wx:if="{{pptxUrl}}" class="card" style="display:flex;flex-direction:column;gap:14rpx;">
+    <view class="title-md">{{resultTitle}}（共 {{slideCount}} 页）</view>
+    <image wx:if="{{coverUrl}}" src="{{coverUrl}}" mode="widthFix" style="width:100%;border-radius:12rpx;border:1rpx solid #E2E8F0;" bindtap="previewCover" />
+    <button class="btn-blue" bindtap="sharePptx">一键发给文件传输助手 / 导师</button>
+    <button class="btn-ghost" bindtap="openPptx">在微信内直接预览 .pptx</button>
+  </view>
+</view>

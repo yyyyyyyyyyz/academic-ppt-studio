@@ -1,0 +1,32 @@
+.fortune-yi-ji {
+  display: flex;
+  flex-direction: column;
+  gap: 8rpx;
+}
+
+.yi-pill {
+  font-size: 22rpx;
+  color: #D1FAE5;
+  background: rgba(16, 185, 129, 0.16);
+  padding: 8rpx 14rpx;
+  border-radius: 12rpx;
+}
+
+.ji-pill {
+  font-size: 22rpx;
+  color: #FEE2E2;
+  background: rgba(248, 113, 113, 0.16);
+  padding: 8rpx 14rpx;
+  border-radius: 12rpx;
+}
+
+.arrow-pill {
+  margin-left: 16rpx;
+  font-size: 22rpx;
+  font-weight: 600;
+  color: #111827;
+  background: #F1F5F9;
+  padding: 10rpx 18rpx;
+  border-radius: 999rpx;
+  flex-shrink: 0;
+}

@@ -1,0 +1,58 @@
+<view class="container">
+  <!-- Stats & Badges -->
+  <view class="card-dark">
+    <view style="font-size:24rpx;color:#94A3B8;">累计为你省下排版与绘图时间</view>
+    <view style="display:flex;align-items:baseline;gap:10rpx;margin:8rpx 0 18rpx;">
+      <text style="font-size:68rpx;font-weight:700;color:#FFFFFF;">{{profile.saved_minutes || 0}}</text>
+      <text style="font-size:26rpx;color:#CBD5E1;">分钟</text>
+    </view>
+    <view class="badge-grid">
+      <view wx:for="{{profile.badges}}" wx:key="id" class="badge-card {{item.unlocked?'badge-on':''}}">
+        <text style="font-size:22rpx;font-weight:700;">{{item.name}}</text>
+        <text style="font-size:18rpx;opacity:0.75;margin-top:4rpx;">{{item.unlocked ? '已解锁' : '待解锁'}}</text>
+      </view>
+    </view>
+    <button class="btn-ghost" style="margin-top:20rpx;background:rgba(255,255,255,0.12);color:#FFFFFF;border-color:rgba(255,255,255,0.22);" bindtap="generateReportPoster">生成今日科研战报图（存相册）</button>
+  </view>
+
+  <!-- Hidden offscreen canvas for poster generation -->
+  <canvas type="2d" id="reportCanvas" style="position:fixed;left:-9999px;top:-9999px;width:375px;height:520px;"></canvas>
+
+  <!-- Gentle Review Translator -->
+  <view class="card" style="display:flex;flex-direction:column;gap:14rpx;">
+    <view class="title-md">审稿意见 / 导师批注温柔翻译器</view>
+    <view class="muted">先帮你剥离情绪噪音，拆成冷静行动清单 + 礼貌英文回复模板。</view>
+    <view class="chip-wrap">
+      <text class="chip" bindtap="fillExample1">缺对照与统计</text>
+      <text class="chip" bindtap="fillExample2">导师追问机理</text>
+    </view>
+    <textarea
+      class="textarea-box"
+      value="{{reviewText}}"
+      bindinput="onReviewInput"
+      maxlength="2000"
+      placeholder="粘贴导师批注或 Reviewer 2 的评语…"
+    />
+    <button class="btn-primary" bindtap="translate" disabled="{{busy}}">
+      {{busy ? '正在帮你去情绪化拆解…' : '温柔翻译并生成回复模板'}}
+    </button>
+    <view wx:if="{{error}}" class="error-box">{{error}}</view>
+  </view>
+
+  <view wx:if="{{result}}" class="card" style="display:flex;flex-direction:column;gap:14rpx;">
+    <view class="note-box">{{result.comfort_summary}}</view>
+    <view wx:for="{{result.core_points}}" wx:key="tag" style="background:#F8FAFC;border:1rpx solid #E2E8F0;border-radius:14rpx;padding:16rpx;">
+      <view style="font-weight:700;margin-bottom:6rpx;">{{index + 1}}. {{item.tag}}</view>
+      <view class="muted" style="margin-bottom:4rpx;">解读：{{item.gentle_decode}}</view>
+      <view style="font-size:24rpx;color:#1D4ED8;font-weight:600;">行动：{{item.action_item}}</view>
+    </view>
+    <view style="border:1rpx solid #CBD5E1;border-radius:14rpx;padding:16rpx;">
+      <view style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8rpx;">
+        <text style="font-weight:700;font-size:26rpx;">礼貌英文回复模板</text>
+        <text class="chip" bindtap="copyReply">复制</text>
+      </view>
+      <text style="font-size:22rpx;color:#334155;line-height:1.5;white-space:pre-wrap;">{{result.reply_en}}</text>
+      <view class="muted" style="margin-top:8rpx;">{{result.reply_zh_tip}}</view>
+    </view>
+  </view>
+</view>

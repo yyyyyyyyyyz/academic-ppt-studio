@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
+import { pickLoadingQuip, recordResearchMilestone } from "../utils/researchCompanion";
 import type {
   GeneratedPaperFigure,
   PaletteInfo,
@@ -228,6 +229,10 @@ export const MechanismStudioPanel: React.FC<MechanismStudioPanelProps> = ({
         const list = res.versions?.length ? res.versions : [res.version];
         setVersions(list);
         setSelectedVerIdx(list.length - 1);
+        recordResearchMilestone(
+          res.mode === "chemdraw_local" ? "chemdraw" : "mechanism",
+          res.version.title || title.trim(),
+        );
       }
     } catch (err) {
       setError(String(err));
@@ -706,11 +711,7 @@ export const MechanismStudioPanel: React.FC<MechanismStudioPanelProps> = ({
             }}
           >
             {generating
-              ? mode === "svg_llm"
-                ? "正在生成矢量机制图并自检..."
-                : mode === "ai_image"
-                  ? "正在生成高定 AI 机制底图..."
-                  : "正在局部渲染 ACS ChemDraw..."
+              ? pickLoadingQuip(sourceText.length)
               : mode === "svg_llm"
                 ? "生成全学科矢量机制图 (SVG)"
                 : mode === "ai_image"

@@ -1,0 +1,49 @@
+<view class="container">
+  <view class="card" style="display:flex;flex-direction:column;gap:16rpx;">
+    <view style="display:flex;justify-content:space-between;align-items:center;">
+      <text class="title-md">免费本地 ACS 1996 绘图</text>
+      <text class="badge badge-green">离线引擎</text>
+    </view>
+    <view class="muted">支持中文全角括号（SMILES）、嵌套括号及真实反应条件自动提取，一键输出 .cdxml 给电脑继续编辑。</view>
+
+    <view class="chip-wrap">
+      <text wx:for="{{examples}}" wx:key="label" class="chip" bindtap="pickExample" data-idx="{{index}}">{{item.label}}</text>
+    </view>
+
+    <input
+      value="{{title}}"
+      bindinput="onTitleInput"
+      placeholder="反应标题（选填）"
+      style="background:#F8FAFC;border:1rpx solid #CBD5E1;border-radius:14rpx;padding:16rpx 20rpx;font-size:26rpx;"
+    />
+
+    <textarea
+      class="textarea-box"
+      value="{{text}}"
+      bindinput="onTextInput"
+      maxlength="2000"
+      placeholder="例如：氯苯（c1ccccc1Cl）+ 哌啶（C1CCNCC1）→ 1-苯基哌啶（c1ccc(N2CCCCC2)cc1），Fe-N-C，30 Hz, 90 min，收率 91.4%"
+    />
+
+    <button class="btn-primary" bindtap="generate" disabled="{{busy}}">
+      {{busy ? '正在校准键角…' : '生成 ChemDraw 结构与反应式'}}
+    </button>
+
+    <view wx:if="{{error}}" class="error-box">{{error}}</view>
+    <view wx:if="{{warmNote}}" class="note-box">{{warmNote}}</view>
+  </view>
+
+  <view wx:if="{{resultPng}}" class="card" style="display:flex;flex-direction:column;gap:16rpx;">
+    <view class="title-md">渲染结果（点击放大查看细节）</view>
+    <image src="{{resultPng}}" mode="widthFix" style="width:100%;border-radius:12rpx;border:1rpx solid #E2E8F0;background:#FFFFFF;" bindtap="previewResult" />
+    <view class="muted">{{qaText}}</view>
+    <view class="row-gap">
+      <button class="btn-primary" bindtap="savePng">保存高清图</button>
+      <button wx:if="{{cdxmlUrl}}" class="btn-blue" bindtap="sendCdxml">发 .cdxml 给电脑</button>
+    </view>
+    <view class="row-gap">
+      <button wx:if="{{pdfUrl}}" class="btn-ghost" bindtap="sendPdf">发 PDF 印刷稿</button>
+      <button wx:if="{{pptxUrl}}" class="btn-ghost" bindtap="sendPptx">发单页 .pptx</button>
+    </view>
+  </view>
+</view>

@@ -64,6 +64,10 @@ class Settings:
     figure_base_url: str = os.environ.get("FIGURE_BASE_URL", "").rstrip("/")
     figure_model: str = os.environ.get("FIGURE_MODEL", "")
 
+    # Optional WeChat Mini Program credentials (personal entity works in guest mode when blank)
+    wx_appid: str = os.environ.get("WX_APPID", "").strip()
+    wx_appsecret: str = os.environ.get("WX_APPSECRET", "").strip()
+
     # Local Windows fonts
     windows_fonts_dir: Path = Path(r"C:\Windows\Fonts")
 

@@ -1,11 +1,13 @@
 import React, { useEffect, useState } from "react";
-import { ArrowRight, FileText } from "lucide-react";
+import { ArrowRight, FileText, Sparkles } from "lucide-react";
+import { getLabTimeGreeting } from "../utils/researchCompanion";
 
 export type WorkspaceMode = "home" | "ppt" | "splitter" | "plotting";
 
 interface PortalHomeViewProps {
   onEnterWorkspace: (mode: Exclude<WorkspaceMode, "home">) => void;
   onBrowseTemplates: () => void;
+  onOpenCompanion?: (tab?: "fortune" | "review" | "wx") => void;
   savedDraftTitle?: string | null;
   onResumeDraft?: () => void;
 }
@@ -65,11 +67,13 @@ const PORTAL_STAGES: PortalStageSpec[] = [
 export const PortalHomeView: React.FC<PortalHomeViewProps> = ({
   onEnterWorkspace,
   onBrowseTemplates,
+  onOpenCompanion,
   savedDraftTitle,
   onResumeDraft,
 }) => {
   const [stageIdx, setStageIdx] = useState(0);
   const [paused, setPaused] = useState(false);
+  const labGreet = getLabTimeGreeting();
 
   useEffect(() => {
     if (paused) return;
@@ -90,24 +94,49 @@ export const PortalHomeView: React.FC<PortalHomeViewProps> = ({
       {/* Center Flowing Showcase Stage */}
       <div className="portal-stage-grid">
         <div key={activeStage.id} className="portal-stage-enter" style={{ minWidth: 0 }}>
-          <div
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 8,
-              padding: "5px 12px",
-              borderRadius: 999,
-              background: "rgba(255, 255, 255, 0.90)",
-              border: "1px solid rgba(15, 23, 42, 0.08)",
-              boxShadow: "0 2px 8px rgba(15, 23, 42, 0.04)",
-              fontSize: 12,
-              fontWeight: 600,
-              color: "#111827",
-              marginBottom: 18,
-            }}
-          >
-            <span style={{ width: 7, height: 7, borderRadius: 99, background: "#10B981", display: "inline-block" }} />
-            <span className="mono">{activeStage.num} / 03</span>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 18 }}>
+            <div
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 8,
+                padding: "5px 12px",
+                borderRadius: 999,
+                background: "rgba(255, 255, 255, 0.90)",
+                border: "1px solid rgba(15, 23, 42, 0.08)",
+                boxShadow: "0 2px 8px rgba(15, 23, 42, 0.04)",
+                fontSize: 12,
+                fontWeight: 600,
+                color: "#111827",
+              }}
+            >
+              <span style={{ width: 7, height: 7, borderRadius: 99, background: "#10B981", display: "inline-block" }} />
+              <span className="mono">{activeStage.num} / 03</span>
+            </div>
+
+            {onOpenCompanion && (
+              <button
+                type="button"
+                onClick={() => onOpenCompanion("fortune")}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 6,
+                  padding: "5px 11px",
+                  borderRadius: 999,
+                  background: labGreet.isLateNight ? "#0F172A" : "rgba(255, 255, 255, 0.90)",
+                  color: labGreet.isLateNight ? "#FDE68A" : "#334155",
+                  border: labGreet.isLateNight ? "1px solid #0F172A" : "1px solid rgba(15, 23, 42, 0.09)",
+                  boxShadow: "0 2px 8px rgba(15, 23, 42, 0.04)",
+                  fontSize: 11.5,
+                  fontWeight: 600,
+                  cursor: "pointer",
+                }}
+              >
+                <Sparkles size={12} />
+                <span>{labGreet.greeting} · 今日科研签</span>
+              </button>
+            )}
           </div>
 
           <h1

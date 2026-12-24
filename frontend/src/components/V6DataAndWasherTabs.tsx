@@ -25,6 +25,7 @@ import type {
 } from "../api/v6Client";
 import type { ParadigmId } from "../utils/draftStorage";
 import { addToCollageTray } from "../utils/collageTray";
+import { recordResearchMilestone } from "../utils/researchCompanion";
 import { V6CollagePanel } from "./V6CollagePanel";
 import type { V6CollageApplyPayload } from "./V6CollagePanel";
 
@@ -475,6 +476,7 @@ export const V6DataAndWasherTabs: React.FC<V6DataAndWasherTabsProps> = ({
       const res = await washFigureProV6(fd);
       setWashRes(res);
       setOverlays(res.overlay_textboxes || []);
+      recordResearchMilestone("wash", washFile ? washFile.name.slice(0, 18) : "暗底荧光洗图");
       addToCollageTray({
         label: washFile ? `洗图·${washFile.name.slice(0, 14)}` : "高清洗图结果",
         relPath: res.washed_rel_path,

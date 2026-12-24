@@ -97,6 +97,7 @@ from .templates import (
     get_template_pack,
     list_template_packs,
 )
+from .companion_router import companion_router
 from .v6_router import v6_router
 
 
@@ -2423,6 +2424,7 @@ def api_route_scientific_figures(request: Request, req: RouteScientificFiguresRe
 
 
 app.include_router(v6_router)
+app.include_router(companion_router)
 
 
 @app.get("/api/artifacts/{file_path:path}")
